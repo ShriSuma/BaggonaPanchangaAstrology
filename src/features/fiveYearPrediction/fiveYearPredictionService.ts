@@ -87,22 +87,22 @@ export async function prepare5YearPredictionData(
 
       const prompt = `You are a revered Vedic Astrologer from Sri Kshetra Gokarna.
 Enhance the following 5-Year Horoscope prediction for devotee ${mathematicalPayload.devoteeName} (Age: ${Math.round(mathematicalPayload.ageYears)}, Lagna: ${mathematicalPayload.lagnaRashi}, Moon: ${mathematicalPayload.moonRashi}, Nakshatra: ${mathematicalPayload.nakshatra}).
-The output language MUST BE PURE ${targetLang.toUpperCase()} (${targetLang === "kn" ? "Kannada" : targetLang === "mr" ? "Marathi" : targetLang === "hi" ? "Hindi" : targetLang === "te" ? "Telugu" : targetLang === "ta" ? "Tamil" : "English"}) in native script. Zero English words in regional text.
+The output language MUST BE PURE ${targetLang.toUpperCase()} (${targetLang === "kn" ? "Kannada" : targetLang === "mr" ? "Marathi" : targetLang === "hi" ? "Hindi" : targetLang === "te" ? "Telugu" : targetLang === "ta" ? "Tamil" : "English"}) in native script. Zero English words in regional text and zero vague metaphors.
 Current 5-year timeline: ${mathematicalPayload.startYear} to ${mathematicalPayload.endYear}.
 Focus heavily on:
-1. Exact expected milestones for each year.
-2. Age-appropriate guidance (${mathematicalPayload.ageCategory}).
-3. Reassurance, spiritual solace, and practical wisdom.
+1. Clear, certain, realistic expected milestones for each year (work, finance, education/family suited strictly to age ${mathematicalPayload.ageCategory}).
+2. Direct, practical guidance with confident timing clarity.
+3. Reassurance and grounded spiritual wisdom.
 
 Respond in clean JSON format:
 {
-  "macroTrend": "2-3 profound sentences summarizing the 5-year destiny trajectory in ${targetLang}",
+  "macroTrend": "2-3 clear, decisive sentences summarizing the 5-year destiny trajectory in ${targetLang}",
   "annualHighlights": [
-    "highlight for Year 1 in ${targetLang}",
-    "highlight for Year 2 in ${targetLang}",
-    "highlight for Year 3 in ${targetLang}",
-    "highlight for Year 4 in ${targetLang}",
-    "highlight for Year 5 in ${targetLang}"
+    "clear, certain 1-sentence milestone & outcome highlight for Year 1 in ${targetLang}",
+    "clear, certain 1-sentence milestone & outcome highlight for Year 2 in ${targetLang}",
+    "clear, certain 1-sentence milestone & outcome highlight for Year 3 in ${targetLang}",
+    "clear, certain 1-sentence milestone & outcome highlight for Year 4 in ${targetLang}",
+    "clear, certain 1-sentence milestone & outcome highlight for Year 5 in ${targetLang}"
   ]
 }`;
 
@@ -121,7 +121,11 @@ Respond in clean JSON format:
         if (Array.isArray(parsed.annualHighlights) && parsed.annualHighlights.length === 5) {
           parsed.annualHighlights.forEach((hl: string, idx: number) => {
             if (hl && mathematicalPayload.years[idx]) {
-              mathematicalPayload.years[idx].headline = `${mathematicalPayload.years[idx].gregorianRange}: ${hl}`;
+              const cleanHl = hl.trim();
+              mathematicalPayload.years[idx].headline = `${mathematicalPayload.years[idx].gregorianRange}: ${cleanHl}`;
+              if (cleanHl.length >= 16) {
+                mathematicalPayload.years[idx].yearTakeawayOneLiner = cleanHl;
+              }
             }
           });
         }

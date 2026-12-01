@@ -119,12 +119,15 @@ import {
 
 const toGraha = (planet: PlanetName | string): GrahaKey => String(planet) as GrahaKey;
 
-function formatDashaBalance(panchanga: any, lang: string, mahaLord: any): string {
+function formatDashaBalance(panchanga: any, lang: string, _unusedMahaLord?: any): string {
   if (!panchanga || !panchanga.dashaLord) return "";
   const y = panchanga.dashaYears ?? 0;
   const m = panchanga.dashaMonths ?? 0;
   const d = panchanga.dashaDays ?? 0;
-  const lordName = mahaLord ? pick(GRAHA_L5[mahaLord as keyof typeof GRAHA_L5], lang) : panchanga.dashaLord;
+  const rawLord = String(panchanga.dashaLord).trim();
+  const normalizedKey = rawLord.charAt(0).toUpperCase() + rawLord.slice(1).toLowerCase();
+  const mappedLord = GRAHA_L5[normalizedKey as keyof typeof GRAHA_L5];
+  const lordName = mappedLord ? pick(mappedLord, lang) : rawLord;
   const baseLang = lang.split("-")[0];
   if (baseLang === "kn") {
     return `${lordName} ದಶಾ ಶೇಷ: ${toKnDigits(y)} ವರ್ಷ, ${toKnDigits(m)} ತಿಂಗಳು, ${toKnDigits(d)} ದಿನ`;
@@ -572,7 +575,7 @@ export async function prepareBhavishyaV1Data(
     sunsetLabel: tp("sunsetLabel", lang),
     sunsetValue: panchanga.sunset || "",
     dashaBalanceLabel: tp("dashaBalanceLabel", lang),
-    dashaBalanceValue: formatDashaBalance(panchanga, lang, mahaLord),
+    dashaBalanceValue: formatDashaBalance(panchanga, lang),
     bhuktiEndLabel: tp("bhuktiEndLabel", lang),
     bhuktiEndValue: formatBhuktiEndDate(session.input.birthDate, currentBhuktiData?.bhuktiEndAge, lang),
     bhavishyaTitle: tp("bhavishyaTitle", lang),

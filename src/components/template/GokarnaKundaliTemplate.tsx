@@ -6,6 +6,9 @@ import type { TraditionalBaggonaPanchanga } from "../../core/TraditionalBaggonaE
 import { localTranslations } from "../../utils/localTranslations";
 import { NAKSHATRA_L5, RASHI_L5, pick, getTimeOfDayLabel } from "../../features/seva/sevaLocale";
 import { GOTRA_OPTIONS } from "../../data/gotras";
+import gotrasI18n from "../../data/gotrasI18n.json";
+import { resolveDevoteeDisplayName } from "../../utils/transliterator";
+import { GRAHA_7L, NAKSHATRA_7L, RASHI_7L, normalizeSevenLang } from "../../services/sampoornaMaster25Locale7L";
 
 type Props = {
   kundli: KundliOutput;
@@ -84,10 +87,14 @@ export const GokarnaKundaliTemplate: React.FC<Props> = ({
   });
   const lagnaRashiId = kundli.lagnaRashi.index;
 
+  const sevenLang = normalizeSevenLang(pdfLanguage);
+  const patrikaUiLang = sevenLang === "mr" ? "hi" : sevenLang === "ml" ? "en" : sevenLang;
+
   const getLabel = (key: string) => {
-    const localVal = localTranslations[pdfLanguage]?.[key];
+    const localVal = localTranslations[pdfLanguage]?.[key] ?? localTranslations[patrikaUiLang]?.[key];
     if (localVal) return localVal;
-    return t(key, { lng: pdfLanguage });
+    const tr = t(key, { lng: patrikaUiLang });
+    return tr && tr !== key ? tr : key;
   };
 
   const getFontFamily = (langCode: string): string => {
@@ -99,7 +106,10 @@ export const GokarnaKundaliTemplate: React.FC<Props> = ({
       case "ta":
         return `'Noto Sans Tamil', serif, sans-serif`;
       case "hi":
+      case "mr":
         return `'Noto Sans Devanagari', serif, sans-serif`;
+      case "ml":
+        return `'Noto Sans Malayalam', serif, sans-serif`;
       case "en":
       default:
         return `'Outfit', 'Cinzel', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
@@ -146,9 +156,25 @@ export const GokarnaKundaliTemplate: React.FC<Props> = ({
   const gata = panchanga ? <>{formatChartHouseNumber(panchanga.ghatadina.ghati, pdfLanguage)} {getLabel("Ghati")} {formatChartHouseNumber(panchanga.ghatadina.vighati, pdfLanguage)} {getLabel("Pale")}</> : "";
   const suryodayadi = panchanga ? <>{formatChartHouseNumber(panchanga.suryodhayadgata.ghati, pdfLanguage)} {getLabel("Ghati")} {formatChartHouseNumber(panchanga.suryodhayadgata.vighati, pdfLanguage)} {getLabel("Pale")}</> : "";
   
+  const normalizeCanonicalPlanetKey = (raw: string): string => {
+    const low = raw.trim().toLowerCase();
+    if (low === "sun" || low === "ravi" || low === "surya") return "Sun";
+    if (low === "moon" || low === "chandra" || low === "soma") return "Moon";
+    if (low === "mars" || low === "kuja" || low === "mangal" || low === "mangala") return "Mars";
+    if (low === "mercury" || low === "budha") return "Mercury";
+    if (low === "jupiter" || low === "guru" || low === "brihaspati") return "Jupiter";
+    if (low === "venus" || low === "shukra") return "Venus";
+    if (low === "saturn" || low === "shani") return "Saturn";
+    if (low === "rahu") return "Rahu";
+    if (low === "ketu") return "Ketu";
+    return raw.trim();
+  };
+
   let dashaBalance = "";
   if (panchanga?.dashaLord) {
-    const pName = getValue("dashaLord", getLabel(panchanga.dashaLord || ""));
+    const canonicalLord = normalizeCanonicalPlanetKey(panchanga.dashaLord || "");
+    const localizedLord = GRAHA_7L[canonicalLord]?.[sevenLang] || getLabel(panchanga.dashaLord || "");
+    const pName = getValue("dashaLord", localizedLord);
     dashaBalance = `${pName} ${getLabel("Dasha Bhukti")} ${formatChartHouseNumber(panchanga.dashaYears!, pdfLanguage)} ${getLabel("Masa")} ${formatChartHouseNumber(panchanga.dashaMonths!, pdfLanguage)} ${getLabel("Dina")} ${formatChartHouseNumber(panchanga.dashaDays!, pdfLanguage)}`;
   }
   
@@ -173,40 +199,61 @@ export const GokarnaKundaliTemplate: React.FC<Props> = ({
   const moonPlanet = kundli.planets.find((p) => p.name === "Moon");
   const moonNakshatra = moonPlanet?.nakshatra.sanskrit || "";
   const moonNakshatraIndex = moonPlanet?.nakshatra.index ?? -1;
-  const moonNakshatraName = NAKSHATRA_L5[moonNakshatraIndex]
-    ? pick(NAKSHATRA_L5[moonNakshatraIndex], pdfLanguage)
-    : getValue("moonNakshatraName", getLabel(moonPlanet?.nakshatra.sanskrit || ""));
+  const moonNakshatraName = NAKSHATRA_7L[moonNakshatraIndex]?.[sevenLang]
+    || (NAKSHATRA_L5[moonNakshatraIndex] ? pick(NAKSHATRA_L5[moonNakshatraIndex], patrikaUiLang) : "")
+    || getValue("moonNakshatraName", getLabel(moonPlanet?.nakshatra.sanskrit || ""));
 
   const moonRashiIndex = kundli.moonSign.index;
-  const moonRashiName = RASHI_L5[moonRashiIndex]
-    ? pick(RASHI_L5[moonRashiIndex], pdfLanguage)
-    : getValue("moonRashiName", getLabel(kundli.moonSign.sanskrit));
+  const moonRashiName = RASHI_7L[moonRashiIndex]?.[sevenLang]
+    || (RASHI_L5[moonRashiIndex] ? pick(RASHI_L5[moonRashiIndex], patrikaUiLang) : "")
+    || getValue("moonRashiName", getLabel(kundli.moonSign.sanskrit));
 
   const lagnaAmsha = formatChartHouseNumber(patrikaNavamshaFromDegree(kundli.ascendant), pdfLanguage);
   const maandi = kundli.maandi;
   const maandiAmsha = maandi ? formatChartHouseNumber(patrikaNavamshaFromDegree(maandi.degree), pdfLanguage) : "";
 
   const renderPlanetKn = (p: PlanetPosition) => {
-    let base = getValue(`planet_${p.name}`, t(`planets.${p.name}`, { lng: pdfLanguage }));
+    const fallbackPlanet = GRAHA_7L[String(p.name)]?.[sevenLang] || t(`planets.${p.name}`, { lng: patrikaUiLang });
+    let base = getValue(`planet_${p.name}`, fallbackPlanet);
     if (p.isRetrograde) base += getLabel("Retrograde");
     const amsha = formatChartHouseNumber(patrikaNavamshaFromDegree(p.degree), pdfLanguage);
     return `${base}(${amsha})`;
   };
 
+  const displayPersonName = resolveDevoteeDisplayName(personName, sevenLang);
+
   const localizeGotra = (g?: string): string => {
     if (!g || !g.trim() || g.trim() === "—") return "—";
-    const clean = g.replace(/gotra|ಗೋತ್ರ|గోత్రం|கோத்திரம்|गोत्र/gi, "").trim();
-    const matched = GOTRA_OPTIONS.find(opt => 
-      opt.toLowerCase() === clean.toLowerCase() || 
-      g.toLowerCase().includes(opt.toLowerCase())
+    const trimmed = g.trim();
+    const clean = trimmed.replace(/gotra|ಗೋತ್ರ|గోత్రం|கோத்திரம்|गोत्र|ഗോത്രം/gi, "").trim();
+    const i18nTable = gotrasI18n as Record<string, Record<string, string>>;
+    let matched = GOTRA_OPTIONS.find(
+      (opt) => opt.toLowerCase() === clean.toLowerCase() || trimmed.toLowerCase().includes(opt.toLowerCase())
     );
-    if (matched) {
-      const trans = t(`gotras.${matched}` as any, { lng: pdfLanguage });
-      if (trans && !trans.startsWith("gotras.")) {
-        return trans;
-      }
+    if (!matched) {
+      matched = GOTRA_OPTIONS.find((opt) => {
+        const entry = i18nTable[opt];
+        if (!entry) return false;
+        return Object.values(entry).some((val) => {
+          const valClean = val.replace(/gotra|ಗೋತ್ರ|గోత్రం|கோத்திரம்|गोत्र|ഗോത്രം/gi, "").trim().toLowerCase();
+          return val.toLowerCase() === trimmed.toLowerCase() || (clean && valClean === clean.toLowerCase());
+        });
+      });
     }
-    return g;
+    if (matched) {
+      if (sevenLang !== "ml" && sevenLang !== "mr") {
+        const trans = t(`gotras.${matched}` as any, { lng: pdfLanguage });
+        if (trans && !trans.startsWith("gotras.")) {
+          return trans;
+        }
+      }
+      if (i18nTable[matched]) {
+        if (sevenLang === "mr" && i18nTable[matched].hi) return i18nTable[matched].hi;
+        if (i18nTable[matched][sevenLang]) return i18nTable[matched][sevenLang];
+      }
+      return resolveDevoteeDisplayName(matched, sevenLang);
+    }
+    return resolveDevoteeDisplayName(trimmed, sevenLang);
   };
 
   return (
@@ -344,7 +391,7 @@ export const GokarnaKundaliTemplate: React.FC<Props> = ({
                     >
                       <div style={{ display: "flex", alignItems: "center", whiteSpace: "nowrap", marginBottom: "4px" }}>
                         <span style={{ width: "95px", display: "inline-block" }}>{getLabel("Name")}</span>
-                        <span>: {personName || (pdfLanguage === "kn" ? "ಜಾತಕರು" : pdfLanguage === "hi" ? "जातक" : pdfLanguage === "te" ? "జాతకుడు" : pdfLanguage === "ta" ? "ஜாதகர்" : "Devotee")}</span>
+                        <span>: {displayPersonName}</span>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", whiteSpace: "nowrap", marginBottom: "4px" }}>
                         <span style={{ width: "95px", display: "inline-block" }}>{getLabel("Gotra")}</span>

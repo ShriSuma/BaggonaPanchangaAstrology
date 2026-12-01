@@ -61,6 +61,8 @@ import HotelTableQrPage from "./pages/HotelTableQrPage";
 import SuperAdminQrQaPage from "./pages/SuperAdminQrQaPage";
 import PriestDoshaPrescriptionPage from "./pages/PriestDoshaPrescriptionPage";
 import LivePrashnaOraclePage from "./pages/LivePrashnaOraclePage";
+import BalaQuestPortalPage from "./pages/BalaQuestPortalPage";
+import { decodeBalaQuestToken } from "./features/balaBhavishya/balaBhavishyaEngine";
 
 export default function App(): JSX.Element {
   const isPriestPanchangaRoute = typeof window !== "undefined" && (
@@ -192,7 +194,18 @@ export default function App(): JSX.Element {
     (window.location.search.includes("game=learnkundli") && window.location.search.includes("mode=standalone"))
   );
 
-  const isDailyRoute = typeof window !== "undefined" && !isPriestPanchangaRoute && !isAcademyRoute && !isConsultationRoute && !isConsultationGeneratorRoute && !isSandhyavandanaRoute && !isKarmaMandalaRoute && (
+  const isBalaQuestRoute = typeof window !== "undefined" && !isPriestPanchangaRoute && !isConsultationRoute && !isConsultationGeneratorRoute && !isSandhyavandanaRoute && !isKarmaMandalaRoute && !isAcademyRoute && (
+    window.location.pathname.startsWith("/bala-quest") ||
+    window.location.pathname.startsWith("/child-quest") ||
+    window.location.search.includes("portal=bala_quest") ||
+    window.location.search.includes("portal=child_quest") ||
+    window.location.search.includes("cq=") ||
+    window.location.search.includes("token=bgn_bq_") ||
+    window.location.hash.includes("#/bala-quest") ||
+    window.location.hash.includes("#/child-quest")
+  );
+
+  const isDailyRoute = typeof window !== "undefined" && !isPriestPanchangaRoute && !isAcademyRoute && !isBalaQuestRoute && !isConsultationRoute && !isConsultationGeneratorRoute && !isSandhyavandanaRoute && !isKarmaMandalaRoute && (
     window.location.pathname.startsWith("/daily") ||
     window.location.pathname.startsWith("/darshana") ||
     window.location.pathname.startsWith("/calendar-scan") ||
@@ -204,10 +217,13 @@ export default function App(): JSX.Element {
       !window.location.search.includes("token=bgn_km_") &&
       !window.location.search.includes("token=bgn_cst_") &&
       !window.location.search.includes("token=bgn_acad_") &&
+      !window.location.search.includes("token=bgn_bq_") &&
       !window.location.pathname.startsWith("/sandhya") &&
       !window.location.pathname.startsWith("/karma") &&
       !window.location.pathname.startsWith("/parihara") &&
       !window.location.pathname.startsWith("/academy") &&
+      !window.location.pathname.startsWith("/bala-quest") &&
+      !window.location.pathname.startsWith("/child-quest") &&
       !window.location.pathname.startsWith("/consultation") &&
       !window.location.search.includes("portal=sandhya") &&
       !window.location.search.includes("portal=karma") &&
@@ -507,6 +523,39 @@ export default function App(): JSX.Element {
   const wallet = useWalletStore((state) => state.wallet);
   const initWallet = useWalletStore((state) => state.initWallet);
 
+  const hasValidBalaToken = (() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const p = new URLSearchParams(window.location.search);
+      return Boolean(decodeBalaQuestToken(p.get("cq") || p.get("token") || ""));
+    } catch {
+      return false;
+    }
+  })();
+
+  const EXT_BALA_LOCK_KEY = "baggona_ext_child_lock_v1";
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (isAuthenticated) {
+        window.sessionStorage.removeItem(EXT_BALA_LOCK_KEY);
+      } else if (isBalaQuestRoute && hasValidBalaToken) {
+        window.sessionStorage.setItem(EXT_BALA_LOCK_KEY, "1");
+      }
+    } catch {}
+  }, [isAuthenticated, isBalaQuestRoute, hasValidBalaToken]);
+
+  const isExternallyLockedToChildQuest =
+    typeof window !== "undefined" &&
+    !isAuthenticated &&
+    (() => {
+      try {
+        return window.sessionStorage.getItem(EXT_BALA_LOCK_KEY) === "1";
+      } catch {
+        return false;
+      }
+    })();
+
   // Auto-fetch priest wallet when authenticated
   useEffect(() => {
     if (isAuthenticated && currentUser) {
@@ -581,9 +630,10 @@ export default function App(): JSX.Element {
             localStorage.removeItem("baggona_vedic_grid_active_session");
           }
 
-          // If coming from a deep link URL (token, portal, or reset flag), validate URL once and bypass recurring popups
+          // If coming from a deep link URL (token, cq, portal, or reset flag), validate URL once and bypass recurring popups
           if (
             urlParams.has("token") ||
+            urlParams.has("cq") ||
             urlParams.has("portal") ||
             urlParams.has("fromCal") ||
             urlParams.has("reset") ||
@@ -592,6 +642,7 @@ export default function App(): JSX.Element {
             isConsultationGeneratorRoute ||
             isDailyRoute ||
             isAcademyRoute ||
+            isBalaQuestRoute ||
             isPublicKundliRoute ||
             isPublisherRoute ||
             isQuickCalendarRoute ||
@@ -625,7 +676,14 @@ export default function App(): JSX.Element {
       await analytics.track("app_loaded");
     };
     void run();
-  }, [hydrateSettings, checkSession, setConsentResolved, isConsultationRoute, isConsultationGeneratorRoute, isKarmaMandalaRoute, isSandhyavandanaRoute, isDailyRoute, isAcademyRoute, isPublicKundliRoute, isPublisherRoute, isQuickCalendarRoute, isCalendarRoute, isDoshaDeskRoute, isPrashnaOracleRoute, isDoshasRoute, isAstodayaGrahanaRoute, isAstrologyQARoute, isPriestPortalRoute, isGuidedPoojaRoute, isOmkarDeskRoute, isAntarangaRoute, isHotelQrRoute, isQrQaRoute]);
+  }, [hydrateSettings, checkSession, setConsentResolved, isConsultationRoute, isConsultationGeneratorRoute, isKarmaMandalaRoute, isSandhyavandanaRoute, isDailyRoute, isAcademyRoute, isBalaQuestRoute, isPublicKundliRoute, isPublisherRoute, isQuickCalendarRoute, isCalendarRoute, isDoshaDeskRoute, isPrashnaOracleRoute, isDoshasRoute, isAstodayaGrahanaRoute, isAstrologyQARoute, isPriestPortalRoute, isGuidedPoojaRoute, isOmkarDeskRoute, isAntarangaRoute, isHotelQrRoute, isQrQaRoute]);
+
+  // STRICT AUTHENTICATION LOCK FOR EXTERNAL CHILD QUEST RECIPIENTS:
+  // If an unauthenticated visitor arrived via /bala-quest external link, block navigation
+  // to any other portal or page unless they authenticate first.
+  if (!isAuthenticated && isExternallyLockedToChildQuest && !isBalaQuestRoute) {
+    return <LoginPage />;
+  }
 
   if (isAntarangaRoute) {
     return (
@@ -718,6 +776,17 @@ export default function App(): JSX.Element {
 
   if (isAcademyRoute) {
     return <KundliAcademyStandalonePage />;
+  }
+
+  if (isBalaQuestRoute) {
+    if (!isAuthenticated && !hasValidBalaToken) {
+      return <LoginPage />;
+    }
+    return (
+      <ErrorBoundary>
+        <BalaQuestPortalPage />
+      </ErrorBoundary>
+    );
   }
 
   if (isDailyRoute) {

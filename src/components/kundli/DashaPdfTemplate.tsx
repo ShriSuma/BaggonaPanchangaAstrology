@@ -1,10 +1,17 @@
 import { forwardRef } from "react";
 import type { KundliViewerSession } from "../../stores/kundliViewerStore";
-import { generateDashaTimeline, generateBhuktisInMahadasha } from "../../core/DashaBhuktiEngine";
+import { generateDashaTimeline, generateBhuktisInMahadasha, findBhuktiAtAge } from "../../core/DashaBhuktiEngine";
+import { ageDecimalYearsAt } from "../../core/birthTime";
 import { PlanetName } from "../../core/AstroTypes";
-import { format, parseISO, addDays, differenceInDays } from "date-fns";
-import { RASHI_L5, pick } from "../../features/seva/sevaLocale";
-import { formatChartHouseNumber } from "../../core/localeNumbers";
+import { format, parseISO, addDays } from "date-fns";
+import { resolveDevoteeDisplayName } from "../../utils/transliterator";
+import {
+  GRAHA_7L,
+  RASHI_7L,
+  toNativeDigits7L,
+  normalizeSevenLang,
+  type SevenLang
+} from "../../services/sampoornaMaster25Locale7L";
 
 type Props = {
   session: KundliViewerSession;
@@ -136,22 +143,78 @@ const PLANET_NAMES_L5: Record<PlanetName, Record<LangCode, string>> = {
   [PlanetName.Ketu]: { en: "Ketu", kn: "ಕೇತು", te: "కేతు", ta: "கேது", hi: "केतु" },
 };
 
-const MONTH_NAMES_L5: Record<number, Record<LangCode, string>> = {
-  0: { en: "Jan", kn: "ಜನವರಿ", hi: "जनवरी", te: "జనవరి", ta: "ஜனவரி" },
-  1: { en: "Feb", kn: "ಫೆಬ್ರವರಿ", hi: "फरवरी", te: "ఫిబ్రవరి", ta: "பிப்ரவரி" },
-  2: { en: "Mar", kn: "ಮಾರ್ಚ್", hi: "मार्च", te: "మార్చి", ta: "மார்ச்" },
-  3: { en: "Apr", kn: "ಏಪ್ರಿಲ್", hi: "अप्रैल", te: "ఏప్రిల్", ta: "ஏப்ரல்" },
-  4: { en: "May", kn: "ಮೇ", hi: "मई", te: "మే", ta: "மே" },
-  5: { en: "Jun", kn: "ಜೂನ್", hi: "जून", te: "జూన్", ta: "ஜூன்" },
-  6: { en: "Jul", kn: "ಜುಲೈ", hi: "जुलाई", te: "జూలై", ta: "ஜூலை" },
-  7: { en: "Aug", kn: "ಆಗಸ್ಟ್", hi: "अगस्त", te: "ఆగస్టు", ta: "ஆகஸ்ட்" },
-  8: { en: "Sep", kn: "ಸೆಪ್ಟೆಂಬರ್", hi: "सितंबर", te: "సెప్టెంబర్", ta: "செப்டம்பர்" },
-  9: { en: "Oct", kn: "ಅಕ್ಟೋಬರ್", hi: "अक्टूबर", te: "అక్టోబర్", ta: "அக்டோபர்" },
-  10: { en: "Nov", kn: "ನವೆಂಬರ್", hi: "नवंबर", te: "నవంబర్", ta: "நவம்பர்" },
-  11: { en: "Dec", kn: "ಡಿಸೆಂಬರ್", hi: "दिसंबर", te: "డిసెంబర్", ta: "டிசம்பர்" },
+const MONTH_NAMES_7L: Record<number, Record<SevenLang, string>> = {
+  0: { en: "Jan", kn: "ಜನವರಿ", hi: "जनवरी", mr: "जानेवारी", te: "జనవరి", ta: "ஜனவரி", ml: "ജനു" },
+  1: { en: "Feb", kn: "ಫೆಬ್ರವರಿ", hi: "फरवरी", mr: "फेब्रुवारी", te: "ఫిబ్రవరి", ta: "பிப்ரவரி", ml: "ഫെബ്രു" },
+  2: { en: "Mar", kn: "ಮಾರ್ಚ್", hi: "मार्च", mr: "मार्च", te: "మార్చి", ta: "மார்ச்", ml: "മാർച്ച്" },
+  3: { en: "Apr", kn: "ಏಪ್ರಿಲ್", hi: "अप्रैल", mr: "एप्रिल", te: "ఏప్రిల్", ta: "ஏப்ரல்", ml: "ഏപ്രിൽ" },
+  4: { en: "May", kn: "ಮೇ", hi: "मई", mr: "मे", te: "మే", ta: "மே", ml: "മേയ്" },
+  5: { en: "Jun", kn: "ಜೂನ್", hi: "जून", mr: "जून", te: "జూన్", ta: "ஜூன்", ml: "ജൂൺ" },
+  6: { en: "Jul", kn: "ಜುಲೈ", hi: "जुलाई", mr: "जुलै", te: "జూలై", ta: "ஜூலை", ml: "ജൂലൈ" },
+  7: { en: "Aug", kn: "ಆಗಸ್ಟ್", hi: "अगस्त", mr: "ऑगस्ट", te: "ఆగస్టు", ta: "ஆகஸ்ட்", ml: "ഓഗസ്റ്റ്" },
+  8: { en: "Sep", kn: "ಸೆಪ್ಟೆಂಬರ್", hi: "सितंबर", mr: "सप्टेंबर", te: "సెప్టెంబర్", ta: "செப்டம்பர்", ml: "സെപ്റ്റം" },
+  9: { en: "Oct", kn: "ಅಕ್ಟೋಬರ್", hi: "अक्टूबर", mr: "ऑक्टोबर", te: "అక్టోబర్", ta: "அக்டோபர்", ml: "ഒക്ടോ" },
+  10: { en: "Nov", kn: "ನವೆಂಬರ್", hi: "नवंबर", mr: "नोव्हेंबर", te: "నవంబర్", ta: "நவம்பர்", ml: "നവം" },
+  11: { en: "Dec", kn: "ಡಿಸೆಂಬರ್", hi: "दिसंबर", mr: "डिसेंबर", te: "డిసెంబర్", ta: "டிசம்பர்", ml: "ഡിസം" },
 };
 
-function formatDateFromAge(birthDateStr: string, ageInYears: number, langKey: LangCode = "kn"): string {
+const DASHA_I18N_MR_ML: Record<"mr" | "ml", {
+  shlokaLeft1: string;
+  shlokaLeft2: string;
+  shlokaLeft3: string;
+  shlokaRight1: string;
+  shlokaRight2: string;
+  shlokaRight3: string;
+  om: string;
+  title: string;
+  nameLabel: string;
+  dobLabel: string;
+  lagnaLabel: string;
+  rashiLabel: string;
+  mahadasha: string;
+  bhukti: string;
+  shubhamastu: string;
+  footerAuthor: string;
+}> = {
+  mr: {
+    shlokaLeft1: "|| श्री ||",
+    shlokaLeft2: "जननी जन्म सौख्यानां",
+    shlokaLeft3: "वर्धनी कुल संपदाम्",
+    shlokaRight1: "|| श्री ||",
+    shlokaRight2: "पदवी पूर्व पुण्यानां",
+    shlokaRight3: "लिख्यते जन्म पत्रिका",
+    om: "ॐ",
+    title: "विंशोत्तरी दशा अंतर्दशा",
+    nameLabel: "नाव:",
+    dobLabel: "जन्म दिनांक:",
+    lagnaLabel: "लग्न:",
+    rashiLabel: "राशी:",
+    mahadasha: "महादशा",
+    bhukti: "अंतर्दशा",
+    shubhamastu: "॥ शुभमस्तु ॥",
+    footerAuthor: "बग्गोण पंचांग कर्ते",
+  },
+  ml: {
+    shlokaLeft1: "|| ശ്രീ ||",
+    shlokaLeft2: "ജനനീ ജന്മ സൗഖ്യാനാം",
+    shlokaLeft3: "വർദ്ധനീ കുല സമ്പദാം",
+    shlokaRight1: "|| ശ്രീ ||",
+    shlokaRight2: "പദവീ പൂർവ്വ പുണ്യാനാം",
+    shlokaRight3: "ലിഖ്യതേ ജന്മ പത്രികാ",
+    om: "ഓം",
+    title: "വിംശോത്തരി ദശാ അപഹാരം",
+    nameLabel: "പേര്:",
+    dobLabel: "ജനന തീയതി:",
+    lagnaLabel: "ലഗ്നം:",
+    rashiLabel: "രാശി:",
+    mahadasha: "മഹാദശ",
+    bhukti: "അപഹാരം",
+    shubhamastu: "॥ ശുഭമസ്തു ॥",
+    footerAuthor: "ബഗ്ഗോണ പഞ്ചാംഗം",
+  }
+};
+
+function formatDateFromAge(birthDateStr: string, ageInYears: number, langKey: SevenLang = "kn"): string {
   try {
     const dob = parseISO(birthDateStr);
     const daysToAdd = Math.round(ageInYears * 365.2425);
@@ -160,41 +223,55 @@ function formatDateFromAge(birthDateStr: string, ageInYears: number, langKey: La
       return format(targetDate, "dd MMM yyyy");
     }
     const day = targetDate.getDate();
-    const month = MONTH_NAMES_L5[targetDate.getMonth()]?.[langKey] || format(targetDate, "MMM");
+    const month = MONTH_NAMES_7L[targetDate.getMonth()]?.[langKey] || format(targetDate, "MMM");
     const year = targetDate.getFullYear();
-    const formattedDay = formatChartHouseNumber(day, langKey);
-    const formattedYear = formatChartHouseNumber(year, langKey);
+    const formattedDay = toNativeDigits7L(day, langKey);
+    const formattedYear = toNativeDigits7L(year, langKey);
     return `${formattedDay} ${month} ${formattedYear}`;
   } catch {
-    return `${formatChartHouseNumber(Math.round(ageInYears), langKey)} Yrs`;
+    return `${toNativeDigits7L(Math.round(ageInYears), langKey)} Yrs`;
   }
 }
 
 export const DashaPdfTemplate = forwardRef<HTMLDivElement, Props>(({ session, maxAge = 120, pdfLanguage = "kn" }, ref) => {
-  const langKey: LangCode = (pdfLanguage || "kn").split("-")[0] as LangCode;
-  const validLang: LangCode = ["kn", "en", "te", "ta", "hi"].includes(langKey) ? langKey : "kn";
+  const validLang: SevenLang = normalizeSevenLang(pdfLanguage);
+  const base5Lang: LangCode = (validLang === "mr" ? "hi" : validLang === "ml" ? "en" : validLang) as LangCode;
 
-  const labels = DASHA_PDF_I18N[validLang];
+  const labels = validLang === "mr" || validLang === "ml" ? DASHA_I18N_MR_ML[validLang] : DASHA_PDF_I18N[base5Lang];
 
-  const lagnaName = session.result.lagnaRashi ? pick(RASHI_L5[session.result.lagnaRashi.index], validLang) : "";
-  const moonSignName = session.result.moonSign ? pick(RASHI_L5[session.result.moonSign.index], validLang) : "";
+  const lagnaName = session.result.lagnaRashi ? (RASHI_7L[session.result.lagnaRashi.index]?.[validLang] || "") : "";
+  const moonSignName = session.result.moonSign ? (RASHI_7L[session.result.moonSign.index]?.[validLang] || "") : "";
 
   const getPlanetName = (p: PlanetName): string => {
-    return PLANET_NAMES_L5[p]?.[validLang] || p;
+    return GRAHA_7L[String(p)]?.[validLang] || PLANET_NAMES_L5[p]?.[base5Lang] || String(p);
   };
 
   const timeline = generateDashaTimeline(session.result, maxAge);
   const birthDateStr = session.input.birthDate;
+  const birthTimeStr = session.input.birthTime || "12:00";
+  const lat = session.input.latitude ?? 14.5479;
+  const lng = session.input.longitude ?? 74.3188;
 
-  // Calculate current age
+  // Canonical exact decimal age matching Sampoorna 25, Dosha, Five-Year & Remedy engines
   const today = new Date();
-  const dob = parseISO(birthDateStr);
-  const currentAgeInYears = differenceInDays(today, dob) / 365.2425;
+  const currentAgeInYears = ageDecimalYearsAt(birthDateStr, birthTimeStr, lat, lng, today);
+  const activeBhuktiData = findBhuktiAtAge(session.result, currentAgeInYears);
+  const displayDevoteeName = resolveDevoteeDisplayName(session.input.name, validLang);
+
+  const runningBannerLabel: Record<SevenLang, string> = {
+    kn: "ಪ್ರಸ್ತುತ ದಶಾ–ಭುಕ್ತಿ:",
+    hi: "वर्तमान दशा–भुक्ति:",
+    mr: "सध्याची दशा–अंतर्दशा:",
+    te: "ప్రస్తుత దశ–భుక్తి:",
+    ta: "நடப்பு தசை–புக்தி:",
+    ml: "നിലവിലെ ദശ–അപഹാരം:",
+    en: "Current Running Dasha–Bhukti:"
+  };
 
   // Filter timeline: keep only Mahadashas that end after current age
   const futureTimeline = timeline.filter(maha => maha.endAge > currentAgeInYears);
 
-  const getFontFamily = (langCode: LangCode): string => {
+  const getFontFamily = (langCode: SevenLang): string => {
     switch (langCode) {
       case "kn":
         return `'Tiro Kannada', 'Noto Serif Kannada', 'Noto Sans Kannada', serif, sans-serif`;
@@ -203,7 +280,10 @@ export const DashaPdfTemplate = forwardRef<HTMLDivElement, Props>(({ session, ma
       case "ta":
         return `'Noto Sans Tamil', serif, sans-serif`;
       case "hi":
+      case "mr":
         return `'Noto Sans Devanagari', serif, sans-serif`;
+      case "ml":
+        return `'Noto Sans Malayalam', serif, sans-serif`;
       case "en":
       default:
         return `'Outfit', 'Cinzel', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
@@ -286,19 +366,37 @@ export const DashaPdfTemplate = forwardRef<HTMLDivElement, Props>(({ session, ma
               {/* Basic Info Block (Page 1 only) */}
               {isFirstPage && (
                 <div style={{
-                  display: "flex",
-                  justifyContent: "space-between",
                   borderTop: "2px solid #000",
                   borderBottom: "2px solid #000",
-                  padding: "8px 15px",
-                  marginBottom: "15px",
-                  fontSize: "15px",
-                  fontWeight: "bold"
+                  padding: "6px 12px",
+                  marginBottom: "10px",
+                  fontSize: "14px",
+                  fontWeight: "bold",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "4px"
                 }}>
-                  <div>{labels.nameLabel} {session.input.name}</div>
-                  <div>{labels.dobLabel} {formatDateFromAge(birthDateStr, 0, validLang)}</div>
-                  <div>{labels.lagnaLabel} {lagnaName}</div>
-                  <div>{labels.rashiLabel} {moonSignName}</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
+                    <div>{labels.nameLabel} {displayDevoteeName}</div>
+                    <div>{labels.dobLabel} {formatDateFromAge(birthDateStr, 0, validLang)}</div>
+                    <div>{labels.lagnaLabel} {lagnaName}</div>
+                    <div>{labels.rashiLabel} {moonSignName}</div>
+                  </div>
+                  {activeBhuktiData && (
+                    <div style={{
+                      backgroundColor: "#fffbeb",
+                      border: "1px solid #d97706",
+                      borderRadius: "6px",
+                      padding: "3px 10px",
+                      fontSize: "13px",
+                      color: "#92400e",
+                      textAlign: "center"
+                    }}>
+                      ⏳ {runningBannerLabel[validLang]}{" "}
+                      {getPlanetName(activeBhuktiData.maha.planet)} {labels.mahadasha} – {getPlanetName(activeBhuktiData.bhukti)} {labels.bhukti}
+                      {" "}({formatDateFromAge(birthDateStr, activeBhuktiData.bhuktiStartAge, validLang)} – {formatDateFromAge(birthDateStr, activeBhuktiData.bhuktiEndAge, validLang)})
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -350,6 +448,8 @@ export const DashaPdfTemplate = forwardRef<HTMLDivElement, Props>(({ session, ma
                       }}>
                         {futureBhuktis.map((bhukti, i) => {
                           const { bStart, bEnd } = bhukti;
+                          const isCurrentBhukti =
+                            bStart <= currentAgeInYears + 1e-6 && currentAgeInYears < bEnd - 1e-6;
 
                           return (
                             <div 
@@ -358,6 +458,10 @@ export const DashaPdfTemplate = forwardRef<HTMLDivElement, Props>(({ session, ma
                                 display: "flex",
                                 justifyContent: "space-between",
                                 borderBottom: "1px solid #eee",
+                                borderLeft: isCurrentBhukti ? "3px solid #b45309" : undefined,
+                                backgroundColor: isCurrentBhukti ? "#fef3c7" : undefined,
+                                paddingLeft: isCurrentBhukti ? "6px" : undefined,
+                                paddingRight: isCurrentBhukti ? "6px" : undefined,
                                 paddingBottom: "2px"
                               }}
                             >

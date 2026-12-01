@@ -37,6 +37,14 @@ import {
   captureFiveYearPredictionPdf
 } from "../features/fiveYearPrediction/fiveYearPredictionService";
 import type { FiveYearPredictionPayload } from "../features/fiveYearPrediction/fiveYearPredictionEngine";
+import { BalaBhavishyaPdfTemplate } from "../components/balaBhavishya/BalaBhavishyaPdfTemplate";
+import {
+  prepareBalaBhavishyaData,
+  captureBalaBhavishyaPdf,
+  type PreparedBalaPdfBundle
+} from "../features/balaBhavishya/balaBhavishyaService";
+import { buildBalaQuestPortalUrl } from "../features/balaBhavishya/balaBhavishyaEngine";
+import { BALA_CHARACTER_LABELS, normalizeBalaLang } from "../features/balaBhavishya/balaBhavishyaLocale";
 import { ageDecimalYearsAt } from "../core/birthTime";
 import { findBhuktiAtAge } from "../core/DashaBhuktiEngine";
 import {
@@ -131,7 +139,8 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
     item5_currentLife: true,
     item6_qrCodes: true,
     item7_qna: true,
-    item8_fiveYear: true
+    item8_fiveYear: true,
+    item9_childFuture: true
   });
 
   // 6. QR Code Data URLs (30, 90, 120 Days)
@@ -155,6 +164,11 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
   // 5-Year Prediction payload state for container rendering
   const [fiveYearPayload, setFiveYearPayload] = useState<FiveYearPredictionPayload | null>(null);
   const fiveYearPdfRef = useRef<HTMLDivElement>(null);
+
+  // Child & Youth Future (1m-20y) payload state for container rendering
+  const [balaBundle, setBalaBundle] = useState<PreparedBalaPdfBundle | null>(null);
+  const balaPdfRef = useRef<HTMLDivElement>(null);
+  const [balaLinkCopiedPkg, setBalaLinkCopiedPkg] = useState<boolean>(false);
 
   // Synchronize question sample when language changes
   useEffect(() => {
@@ -649,6 +663,81 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
     }
   };
 
+  // Child & Youth Future + 100-Day Quest (Ages 1m-20y) Generator (always fresh for edited DOB/Lang)
+  const balaExternalShareUrl = useMemo(() => {
+    return buildBalaQuestPortalUrl({
+      n: devoteeName || "Child",
+      d: birthDate,
+      t: birthTime,
+      g: gender === "female" ? "F" : "M",
+      l: normalizeBalaLang(selectedLang),
+      lt: latitude,
+      lg: longitude,
+      p: placeLabel || "Gokarna",
+      pr: priestName || "Shreeram Pandit",
+      pp: priestPhone || "9972339362",
+      sd: new Date().toISOString().slice(0, 10)
+    });
+  }, [devoteeName, birthDate, birthTime, gender, selectedLang, latitude, longitude, placeLabel, priestName, priestPhone]);
+
+  const handleCopyBalaLinkPkg = async () => {
+    try {
+      await navigator.clipboard.writeText(balaExternalShareUrl);
+      setBalaLinkCopiedPkg(true);
+      setTimeout(() => setBalaLinkCopiedPkg(false), 3000);
+    } catch {
+      window.prompt("Copy Locked 100-Day Child Quest Link:", balaExternalShareUrl);
+    }
+  };
+
+  const getOrPrepareBalaBundle = async (): Promise<PreparedBalaPdfBundle> => {
+    const prepared = await prepareBalaBhavishyaData({
+      kundli: kundliResult,
+      input: {
+        name: devoteeName,
+        birthDate,
+        birthTime,
+        latitude,
+        longitude,
+        gender: gender === "female" ? "Female" : "Male"
+      },
+      lang: selectedLang,
+      placeLabel,
+      panditName: priestName || "Shreeram Pandit",
+      panditPhone: priestPhone || "9972339362"
+    });
+    setBalaBundle(prepared);
+    return prepared;
+  };
+
+  // Individual Child & Youth Future PDF Download
+  const handleDownloadBalaPdf = async () => {
+    try {
+      setSingleDownloadingId("pkg-child-future-container");
+      const safeDevotee = devoteeName.replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") || "Child";
+      const fullFileName = `${safeDevotee}_Baggona_Child_Future_100Day_Quest_${selectedLang}.pdf`;
+
+      await getOrPrepareBalaBundle();
+      await new Promise((r) => setTimeout(r, 550));
+
+      if (balaPdfRef.current) {
+        const pdf = await captureBalaBhavishyaPdf(balaPdfRef.current, fullFileName, true);
+        void notifyPremiumPdfDownloaded({
+          clientName: devoteeName || safeDevotee,
+          pdfType: "Package Download: Child Future + 100-Day Quest",
+          language: selectedLang,
+          pageCount: pdf ? pdf.getNumberOfPages() : 1,
+          priestName: priestName || "Shreeram Pandit"
+        });
+      }
+    } catch (err: any) {
+      console.error("Child Future PDF download failed:", err);
+      alert(`Child Future PDF download failed: ${err?.message || "Error"}`);
+    } finally {
+      setSingleDownloadingId(null);
+    }
+  };
+
   // Download QR PNG images as a direct download or zip
   const handleDownloadQrPngs = () => {
     const downloadDataUrl = (url: string, name: string) => {
@@ -834,6 +923,27 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
             false
           );
           zip.file(`08_Next_5_Years_Prediction_${safeDevotee}.pdf`, pdf8.output("blob"));
+        }
+      }
+
+      // 8b. Child & Youth Future + 100-Day Quest (Ages 1m-20y)
+      if (selectedItems.item9_childFuture) {
+        setZipProgress(96);
+        setZipStageText("೯/೯ ಬಾಲ ಭವಿಷ್ಯ ಮತ್ತು ೧೦೦ ದಿನಗಳ ಸಂಸ್ಕಾರ ಕ್ವೆಸ್ಟ್ ಸಿದ್ಧವಾಗುತ್ತಿದೆ (9/9 Child Future)...");
+        await getOrPrepareBalaBundle();
+        await new Promise((r) => setTimeout(r, 600));
+
+        if (balaPdfRef.current) {
+          const pdf9 = await captureBalaBhavishyaPdf(
+            balaPdfRef.current,
+            "09_Child_Future_100Day_Quest.pdf",
+            false
+          );
+          zip.file(`09_Child_Future_100Day_Quest_${safeDevotee}.pdf`, pdf9.output("blob"));
+          zip.file(
+            `09_Child_100Day_Locked_Link_${safeDevotee}.txt`,
+            `Baggona 100-Day Interactive Child Quest Link (Locked to ${devoteeName}):\n${balaExternalShareUrl}\n\nRecipients using this link are restricted exclusively to this child's 100-Day Quest & Daily Audio Mantra portal without access to any other pages unless authenticated.\n`
+          );
         }
       }
 
@@ -1875,6 +1985,48 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
               {singleDownloadingId === "pkg-five-year-container" ? "ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ..." : dict.downloadSinglePdfBtn}
             </button>
           </div>
+
+          {/* Item 9: Child & Youth Future + 100-Day Quest (Ages 1m - 20y) */}
+          <div className="p-4 rounded-2xl border-2 border-emerald-300 dark:border-emerald-700 bg-gradient-to-b from-white to-emerald-50/50 dark:from-slate-900 dark:to-emerald-950/30 shadow-xs flex flex-col justify-between">
+            <div>
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={selectedItems.item9_childFuture}
+                    onChange={() => toggleItem("item9_childFuture")}
+                    className="w-4 h-4 text-emerald-600 rounded"
+                  />
+                  <span className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
+                    {dict.item9Title}
+                  </span>
+                </label>
+                <span className="text-base">🌱</span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-4">
+                {dict.item9Desc}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={singleDownloadingId === "pkg-child-future-container"}
+                onClick={handleDownloadBalaPdf}
+                className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold border border-emerald-500 transition-all flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                {singleDownloadingId === "pkg-child-future-container" ? "ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ..." : dict.downloadSinglePdfBtn}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyBalaLinkPkg}
+                className="w-full py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200 text-[11px] font-bold border border-emerald-400/50 transition-all flex items-center justify-center gap-1"
+              >
+                {balaLinkCopiedPkg
+                  ? BALA_CHARACTER_LABELS[normalizeBalaLang(selectedLang)].copiedToast
+                  : BALA_CHARACTER_LABELS[normalizeBalaLang(selectedLang)].copyLinkBtn}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Product D: Checkout Order Bump (Name & Mobile Yogi Frequency Audit) */}
@@ -2110,6 +2262,32 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
             }}
           >
             <FiveYearPredictionPdfTemplate data={fiveYearPayload} />
+          </div>
+        )}
+
+        {/* 9. Child & Youth Future (1m-20y) + 100-Day Quest Container */}
+        {balaBundle && (
+          <div
+            ref={balaPdfRef}
+            id="pkg-child-future-container"
+            style={{
+              position: "fixed",
+              left: 0,
+              top: 0,
+              width: 900,
+              opacity: 0,
+              pointerEvents: "none",
+              zIndex: -1,
+              overflow: "hidden",
+              height: 0,
+              background: "#FFF7ED"
+            }}
+          >
+            <BalaBhavishyaPdfTemplate
+              data={balaBundle.payload}
+              portalQrDataUrl={balaBundle.portalQrDataUrl}
+              calendarQrDataUrl={balaBundle.calendarQrDataUrl}
+            />
           </div>
         )}
       </div>

@@ -647,12 +647,12 @@ export function buildChapterUniqueHook(
         en: `Compare what pulls close versus what fades today, ${devoteeName}: ${savByHouse[1]} Lagna bindus in ${lagnaRashiName} alongside ${heroPlanetName} meet '${extendedPrecision.taraLabelLocalized}' right at this doorway.`
       },
       3: {
-        kn: `ಹರಿವ ನದಿಯ ಮೇಲ್ಮೈ ನಿಶ್ಚಲವಾಗಿ ಕಂಡರೂ ಆಳದಲ್ಲಿ ಪ್ರವಾಹ ಇರುವಂತೆ, ${devoteeName}, ನಿಮ್ಮ ${heroPlanetName} (${heroPlanetRashi}) ಪ್ರಭಾವವು ಈ ಗಂಟೆಯ ನಿಜವಾದ ತಿರುವನ್ನು ತೋರಿಸುತ್ತಿದೆ.`,
-        mr: `संथ वाहणाऱ्या नदीखाली खोल प्रवाह असावा, तसे ${devoteeName}, तुमच्या पत्रिकेतील ${heroPlanetName} (${heroPlanetRashi}) चा प्रभाव या क्षणाचे खरे वळण दाखवत आहे.`,
-        hi: `शांत बहती नदी के भीतर चलती गहरी धारा की भांति, ${devoteeName}, आपकी कुंडली के ${heroPlanetName} (${heroPlanetRashi}) इस घड़ी का वास्तविक संकेत दे रहे हैं।`,
-        te: `నిశ్శబ్దంగా పారే నది లోతుల్లో బలమైన ప్రవాహం ఉన్నట్లుగా, ${devoteeName}, మీ జాతకంలోని ${heroPlanetName} (${heroPlanetRashi}) ఈ క్షణపు అసలైన మలుపును చూపుతోంది.`,
-        ta: `அமைதியாக ஓடும் ஆற்றின் அடியில் ஆழமான நீரோட்டம் இருப்பது போல், ${devoteeName}, உங்கள் ${heroPlanetName} (${heroPlanetRashi}) இந்த நொடியின் உண்மையான திருப்பத்தைக் காட்டுகிறது.`,
-        en: `Like a quiet river hiding a brisk undercurrent, ${devoteeName}, ${heroPlanetName} inside ${heroPlanetRashi} reveals why today's hesitation is actually a turning hinge.`
+        kn: `ಹೊರಗೆ ಎಲ್ಲವೂ ಸರಿಯಿದೆ ಎಂದು ತೋರಿಸಿದರೂ ಒಳಗೆ ಒಂದೇ ಬಾಕಿ ನಿರ್ಧಾರ ನಿದ್ದೆ ಕದಡುತ್ತಿದ್ದರೆ, ${devoteeName}, ನಿಮ್ಮ ${heroPlanetName} (${heroPlanetRashi}) ಪ್ರಭಾವವು ಈ ಗಂಟೆಯಲ್ಲಿ ನಿಖರ ಉತ್ತರ ನೀಡುತ್ತದೆ.`,
+        mr: `बाहेरून सगळे सुरळीत वाटत असले तरी मनात एखादा अपूर्ण निर्णय घोळत असेल तर ${devoteeName}, तुमच्या ${heroPlanetName} (${heroPlanetRashi}) ची स्थिती आत्ता स्पष्ट उत्तर देत आहे.`,
+        hi: `बाहर से सब सामान्य दिखने पर भी यदि कोई अनिर्णीत बात मन को उलझाए है, तो ${devoteeName}, आपकी कुंडली के ${heroPlanetName} (${heroPlanetRashi}) इस घड़ी स्पष्ट उत्तर दे रहे हैं।`,
+        te: `బయటకు అంతా బాగానే ఉన్నట్లు కనిపించినా లోపల ఒక ముఖ్య నిర్ణయం గురించి ఆలోచిస్తుంటే, ${devoteeName}, మీ ${heroPlanetName} (${heroPlanetRashi}) ఈ సమయంలో స్పష్టమైన మార్గం చూపుతోంది.`,
+        ta: `வெளியில் எல்லாம் சாதாரணமாகத் தெரிந்தாலும் மனதில் ஒரு முடிவு தாமதமாகிக் கொண்டிருந்தால், ${devoteeName}, உங்கள் ${heroPlanetName} (${heroPlanetRashi}) இப்போது தெளிவான பதிலைத் தருகிறது.`,
+        en: `Whenever one pending work or family decision lingers silently despite a calm day, ${devoteeName}, ${heroPlanetName} inside ${heroPlanetRashi} gives a clear answer right now.`
       }
     },
     2: {
@@ -681,12 +681,12 @@ export function buildChapterUniqueHook(
         en: `Measuring your unseen deposits: 9th fortune lord ${extendedPrecision.house9Info.lordName} in ${extendedPrecision.house9Info.placedRashi} keeps strict account of every favor people forgot to repay.`
       },
       3: {
-        kn: `ಮನೆಯ ಮುಖ್ಯ ಕಂಬ ನೆಲದೊಳಗೆ ಆಳವಾಗಿ ಹೂತು ಭಾರ ಹೊರುವಂತೆ, ${lagnaRashiName} ಸ್ವಭಾವದವರು ಕೀರ್ತಿ ಬಯಸದೆ ಇಡೀ ವ್ಯವಸ್ಥೆಯನ್ನು ನಿಲ್ಲಿಸುತ್ತಾರೆ.`,
-        mr: `इमारतीचा मुख्य खांब जमिनीत खोल राहून सर्व भार पेलतो, तसेच ${lagnaRashiName} स्वभावाची माणसे गाजावाजा न करता सर्व व्यवस्था टिकवून ठेवतात.`,
-        hi: `भवन की नींव जैसे दिखाई दिए बिना पूरा भार उठाती है, वैसे ही आपका ${lagnaRashiName} स्वभाव बिना श्रेय मांगे सबको संभाल लेता है।`,
-        te: `ఇంటి ప్రధాన స్తంభం పైకి కనిపించకుండా బరువు మోసినట్లుగా, ${lagnaRashiName} స్వభావం గల మీరు ప్రచారం లేకుండా అందరినీ నిలబెడతారు.`,
-        ta: `மாளிகையின் அடித்தளத் தூண் வெளியே தெரியாமல் சுமை தாங்குவது போல், உங்கள் ${lagnaRashiName} இயல்பு ஆரவாரமின்றி அனைவரையும் தாங்குகிறது.`,
-        en: `Like a foundation pillar buried beneath stone floors, your ${lagnaRashiName} temperament holds heavy weight without applause—until today.`
+        kn: `ಮನೆಯ ಎಲ್ಲಾ ಜವಾಬ್ದಾರಿ, ಹಣಕಾಸಿನ ಒತ್ತಡ ಮತ್ತು ಬೇರೆಯವರ ಕೆಲಸಗಳನ್ನೂ ತಾವೇ ಹೊತ್ತುಕೊಂಡರೂ ಕೃತಜ್ಞತೆ ಸಿಗದಿರುವ ಆ ಸತ್ಯಕ್ಕೆ ${lagnaRashiName} ಲಗ್ನದ ನಿಷ್ಠೆಯೇ ಕಾರಣ.`,
+        mr: `घराची सर्व जबाबदारी, खर्च आणि इतरांचे प्रश्नही स्वतः अंगावर घेऊन वर शांत राहण्याचा हा स्वभाव तुमच्या ${lagnaRashiName} लग्नाच्या निष्ठेतून येतो.`,
+        hi: `परिवार की हर जिम्मेदारी, समय और दूसरों के काम भी चुपचाप संभाल लेने के बावजूद श्रेय न मिलने की असली वजह आपका ${lagnaRashiName} स्वभाव है।`,
+        te: `ఇంట్లో ప్రతి బాధ్యతను, ఇతరుల పనులను సైతం మీరే మౌనంగా మోస్తున్నా తగిన గుర్తింపు దక్కకపోవడానికి మీ ${lagnaRashiName} నిబద్ధతే కారణం.`,
+        ta: `குடும்பத்தின் எல்லாப் பொறுப்புகளையும் பிறர் வேலைகளையும் நீங்களே அமைதியாகச் சுமந்தாலும் பாராட்டு வராததற்கு உங்கள் ${lagnaRashiName} நேர்மையே காரணம்.`,
+        en: `Always stepping in to settle family expenses, urgent favors, and awkward situations while expecting nothing back defines your ${lagnaRashiName} loyalty.`
       }
     },
     3: {
@@ -715,12 +715,12 @@ export function buildChapterUniqueHook(
         en: `Pairing ${ctx.shaniHouseFromMoon}th-from-Moon Saturn against House ${maandiHouse} Maandi separates temporary setbacks from the permanent clarity you now carry.`
       },
       3: {
-        kn: `ಚಿನ್ನವನ್ನು ಬೆಂಕಿಯಲ್ಲಿ ಕಾಯಿಸಿದಾಗಲೇ ಅದರ ಶುದ್ಧತೆ ತಿಳಿಯುವಂತೆ, ${moonRashiName} ರಾಶಿಯವರಿಗೆ ${n(ctx.shaniHouseFromMoon)}ನೇ ಸ್ಥಾನದ ಕಳೆದ ೨೪ ತಿಂಗಳು ನಿಮ್ಮ ನಿಜವಾದ ಬೆಲೆಯನ್ನು ತೋರಿಸಿವೆ.`,
-        mr: `सोन्याची शुद्धता अग्नीत तावल्यावरच कळते, तशी ${moonRashiName} राशीपासून ${n(ctx.shaniHouseFromMoon)}व्या भावातील गेल्या २४ महिन्यांनी तुमची खरी ताकद सिद्ध केली.`,
-        hi: `अग्नि में तपकर जैसे स्वर्ण अपनी खरापन दिखाता है, वैसे ही ${moonRashiName} से ${n(ctx.shaniHouseFromMoon)}वें भाव के बीते २४ महीनों ने आपकी वास्तविक शक्ति सिद्ध की।`,
-        te: `అగ్నిలో కాలినప్పుడే బంగారం విలువ తెలిసినట్లు, ${moonRashiName} రాశికి ${n(ctx.shaniHouseFromMoon)}వ స్థానంలోని గత 24 నెలలు మీ అసలైన బలాన్ని నిరూపించాయి.`,
-        ta: `தீயில் சுடும்போது தங்கத்தின் தரம் தெரிவது போல், ${moonRashiName} ராசிக்கு ${n(ctx.shaniHouseFromMoon)}-ம் இடத்தின் கடந்த 24 மாதங்கள் உங்கள் உண்மையான வலிமையைக் காட்டின.`,
-        en: `Gold proves purity under heat rather than in display cases—your recent 24-month passage under House ${ctx.shaniHouseFromMoon} from ${moonRashiName} Moon forged real composure.`
+        kn: `ನಂಬಿದ ಆಪ್ತರ ಮಾತು ತಪ್ಪಿದಾಗ ಅಥವಾ ಶ್ರಮಕ್ಕೆ ತಕ್ಕ ಬೆಲೆ ಸಿಗದಾಗ ಆದ ನೋವುಗಳೇ, ${moonRashiName} ರಾಶಿಯವರಿಗೆ ಕಳೆದ ೨೪ ತಿಂಗಳಲ್ಲಿ ಯಾರನ್ನು ನಂಬಬೇಕು ಎಂಬ ಖಚಿತ ಪಾಠ ಕಲಿಸಿವೆ.`,
+        mr: `जवळच्यांनी दिलेला शब्द पाळला नाही किंवा कष्टाचे मोल झाले नाही, याच प्रसंगांनी ${moonRashiName} राशीला गेल्या २४ महिन्यांत नेमकी पारख शिकवली.`,
+        hi: `जब करीबी लोगों ने वादा निभाने में देरी की या मेहनत का सही श्रेय नहीं मिला, उन्हीं अनुभवों ने ${moonRashiName} राशि को बीते २४ महीनों में स्पष्ट परख सिखाई।`,
+        te: `నమ్మిన వారు మాట తప్పినా లేదా మీ శ్రమకు తగిన గుర్తింపు ఆలస్యమైనా, ${moonRashiName} రాశి వారికి గత 24 నెలల అనుభవాలే ఖచ్చితమైన నిర్ణయ శక్తిని ఇచ్చాయి.`,
+        ta: `நம்பியவர்கள் சொல் தவறிய தருணங்களும் உழைப்புக்கு அங்கீகாரம் தாமதமான நிகழ்வுகளுமே ${moonRashiName} ராசிக்குக் கடந்த 24 மாதங்களில் தெளிவான பாடமாக அமைந்தன.`,
+        en: `Broken promises, uncredited hard work, and silent budget stress over the past 24 months taught your ${moonRashiName} Moon exactly who can be trusted.`
       }
     },
     4: {
@@ -749,12 +749,12 @@ export function buildChapterUniqueHook(
         en: `Zooming straight into ${ctx.maandiDomainAffected}: why 99% effort lands fast yet the last 1% lock asks for extra verification.`
       },
       3: {
-        kn: `ಭದ್ರವಾದ ತಿಜೋರಿಯ ಕೊನೆಯ ಸಂಖ್ಯೆಯನ್ನು ತಪ್ಪದೆ ಜೋಡಿಸಿದಾಗಲೇ ಬೀಗ ತೆರೆಯುವಂತೆ, ${n(maandiHouse)}ನೇ ಭಾವದ ೯೯% ಗಂಟು ಕೂಡ ಒಂದು ಸಣ್ಣ ಜಾಗ್ರತೆಯಿಂದ ಕರಗುತ್ತದೆ.`,
-        mr: `तिजोरीचा शेवटचा आकडा बरोबर जुळताच कुलूप उघडावे, तशी ${n(maandiHouse)}व्या भावातील ९९% अडकणारी गाठ एका छोट्या सावधगिरीने सुटते.`,
-        hi: `मजबूत तिजोरी की अंतिम संख्या सही बैठते ही ताला खुलने की भांति, ${n(maandiHouse)}वें भाव की ९९% वाली यह ग्रंथि एक सूक्ष्म सुधार से खुल जाती है।`,
-        te: `బలమైన లాకర్ చివరి అంకె సరిపోగానే తలుపు తెరుచుకున్నట్లుగా, ${n(maandiHouse)}వ స్థానంలోని 99% ముడి చిన్న జాగ్రత్తతో వీడిపోతుంది.`,
-        ta: `பாதுகாப்புப் பெட்டகத்தின் கடைசி எண் பொருந்தியவுடன் பூட்டு திறப்பது போல், ${n(maandiHouse)}-ம் இடத்தின் 99% தடை ஒரு சிறிய கவனத்தால் விலகும்.`,
-        en: `A heavy brass safe opens only on its final click—your ninety-nine percent pause inside House ${maandiHouse} behaves the exact same way.`
+        kn: `ದಾಖಲೆ ಸಹಿ, ಉದ್ಯೋಗ ಅನುಮತಿ ಅಥವಾ ಮನೆ ಒಪ್ಪಂದದಲ್ಲಿ ಎಲ್ಲಾ ತಯಾರಿ ಮುಗಿದು ಕೊನೆಯ ೧% ಹಂತದಲ್ಲಿ ತಡೆ ಬರುವ ಆ ಪ್ಯಾಟರ್ನ್‌ಗೆ ${n(maandiHouse)}ನೇ ಭಾವದ ೯೯% ಮಾಂದಿ ಸ್ಥಿತಿಯೇ ಕಾರಣ.`,
+        mr: `कागदपत्रांवर सही, नोकरीचा निर्णय किंवा घराचा करार पूर्ण होऊन शेवटच्या १% टप्प्यावर काम अडकण्यामागे तुमच्या ${n(maandiHouse)}व्या भावातील ९९% मांदी बिंदू कारणीभूत आहे.`,
+        hi: `दस्तावेज़, नौकरी की स्वीकृति या संपत्ति के सौदे में सारी तैयारी के बाद अंतिम १% चरण में देरी आने के पीछे आपके ${n(maandiHouse)}वें भाव की ९९% मांदी स्थिति सक्रिय रहती है।`,
+        te: `సంతకాలు, ఉద్యోగ అనుమతి లేదా ఇంటి వ్యవహారాల్లో అంతా సిద్ధమైనా చివరి 1% దగ్గర ఆలస్యమయ్యే ధోరణికి మీ ${n(maandiHouse)}వ స్థాన 99% మాంది బలమే కారణం.`,
+        ta: `ஆவணக் கையொப்பம், வேலை ஒப்புதல் அல்லது சொத்துப் பேச்சுவார்த்தையில் எல்லாம் முடிந்தும் கடைசி 1% கட்டத்தில் தாமதம் வருவதற்கு ${n(maandiHouse)}-ம் இட 99% மாந்தியே காரணம்.`,
+        en: `When approvals, signatures, or family plans stay nearly finished yet stall over one small missing check at ninety-nine percent, House ${maandiHouse} explains why.`
       }
     },
     5: {
@@ -793,12 +793,12 @@ export function buildChapterUniqueHook(
     },
     6: {
       0: {
-        kn: `ಸಮುದ್ರಯಾನದಲ್ಲಿ ಗಾಳಿಯ ದಿಕ್ಕು ತಿಳಿದ ನಾವಿಕ ಅರ್ಧ ಶ್ರಮದಲ್ಲಿ ತೀರ ಸೇರುತ್ತಾನೆ; ನಿಮ್ಮ ${lagnaRashiName} ಲಗ್ನ ಮತ್ತು ${nakshatraName} ಚಾರ್ಟಿನಲ್ಲಿ ಆ ಅನುಕೂಲಕರ ಗಾಳಿಯೇ ಯೋಗಿ '${yogiPlanetName}'.`,
-        mr: `वाऱ्याची अनुकूल दिशा ओळखणारा नाविक निम्म्या श्रमात किनारा गाठतो; तुमच्या ${lagnaRashiName} लग्न व ${nakshatraName} पत्रिकेत तोच मदतीचा प्रवाह योगी '${yogiPlanetName}' कडून येतो.`,
-        hi: `अनुकूल हवा पहचानने वाला नाविक आधे परिश्रम में तट तक पहुंचता है; आपकी ${lagnaRashiName} लग्न एवं ${nakshatraName} पत्रिका में वही सहायक धारा योगी '${yogiPlanetName}' से बहती है।`,
-        te: `గాలి దిశను పసిగట్టిన నావికుడు సగం శ్రమతోనే తీరం చేరతాడు; మీ ${lagnaRashiName} లగ్నం మరియు ${nakshatraName} జాతకంలో ఆ సహాయ ప్రవాహం యోగి '${yogiPlanetName}' నుండి వస్తుంది.`,
-        ta: `காற்றின் போக்கை அறிந்த மாலுமி பாதி முயற்சியில் கரை சேர்வான்; உங்கள் ${lagnaRashiName} லக்னம் மற்றும் ${nakshatraName} ஜாதகத்தில் அந்தச் சாதக நீரோட்டம் யோகி '${yogiPlanetName}' ஆகும்.`,
-        en: `A seasoned sailor wastes zero oar strength against tide—across your ${lagnaRashiName} Ascendant and ${nakshatraName} sky, natural tailwinds gather wherever Yogi ${yogiPlanetName} leads.`
+        kn: `ಕೆಲವು ದಿನಗಳಲ್ಲಿ ಕಡಿಮೆ ಪ್ರಯತ್ನದಲ್ಲೇ ಮುಖ್ಯ ಕೆಲಸಗಳು ಸರಾಗವಾಗಿ ಕೈಗೂಡಿದರೆ, ಮತ್ತೆ ಕೆಲವು ದಿನ ಅನಗತ್ಯ ಅಡ್ಡಿ ಎದುರಾಗುವುದಕ್ಕೆ ನಿಮ್ಮ ${lagnaRashiName} ಲಗ್ನದ ಯೋಗಿ '${yogiPlanetName}' ಪ್ರಭಾವವೇ ನೇರ ಕಾರಣ.`,
+        mr: `काही दिवशी कमी श्रमात महत्त्वाची कामे सहज मार्गी लागतात तर काही दिवशी अडथळे येतात — यामागे तुमच्या ${lagnaRashiName} लग्नाचा योगी '${yogiPlanetName}' सक्रिय असतो.`,
+        hi: `कुछ दिनों में कम प्रयास में ही प्रमुख कार्य सध जाते हैं जबकि अन्य दिनों में अनावश्यक देरी होती है — इसका कारण आपकी ${lagnaRashiName} कुंडली के योगी '${yogiPlanetName}' हैं।`,
+        te: `కొన్ని రోజుల్లో తక్కువ శ్రమతోనే ముఖ్య పనులు సులభంగా పూర్తికావడానికి, మరికొన్ని రోజుల్లో ఆలస్యమవడానికి మీ ${lagnaRashiName} లగ్న యోగి '${yogiPlanetName}' బలమే కారణం.`,
+        ta: `சில நாட்களில் குறைந்த முயற்சியில் பெரிய வேலைகள் எளிதாக முடிவதற்கும், சில நாட்களில் தடை ஏற்படுவதற்கும் உங்கள் ${lagnaRashiName} லக்ன யோகி '${yogiPlanetName}' நேரடிக் காரணமாகிறது.`,
+        en: `Notices how important calls, savings decisions, and approvals move smoothly on specific days for your ${lagnaRashiName} Ascendant—Yogi ${yogiPlanetName} governs that timing directly.`
       },
       1: {
         kn: `ನಿಮ್ಮ ಜನ್ಮ ನಕ್ಷತ್ರ ${nakshatraName} ಹಾಗೂ ಧನ-ಲಾಭ ಸ್ಥಾನಗಳ (${n(savByHouse[2])}/${n(savByHouse[11])} ಬಿಂದು) ನೇರ ಮಿತ್ರನಾದ '${yogiPlanetName}' ದಿನವನ್ನು ಹೇಗೆ ಬಳಸಬೇಕು ತಿಳಿಯಿರಿ.`,
@@ -817,12 +817,12 @@ export function buildChapterUniqueHook(
         en: `Inside your ${moonRashiName} horizon, ${ctx.localizedYogiDay} (${ctx.localizedYogiDirection}) opens clean shortcuts while ${avayogiPlanetName} energy punishes rushed promises.`
       },
       3: {
-        kn: `ಬೀಗದ ಗೊಂಚಲಿನಲ್ಲಿ ನೂರು ಕೀಲಿಗಳಿದ್ದರೂ ಒಂದೇ ಚಿನ್ನದ ಕೀಲಿ ಬಾಗಿಲು ತೆರೆಯುವಂತೆ, ${lagnaRashiName}–${moonRashiName} ಜಾತಕದ ಆ ಕೀಲಿ '${yogiPlanetName}' ಆಗಿದೆ.`,
-        mr: `किल्ल्यांच्या जुडग्यात दार उघडणारी एकच नेमकी किल्ली असते — तुमच्या ${lagnaRashiName}–${moonRashiName} कुंडलीत ती किल्ली म्हणजे योगी '${yogiPlanetName}'.`,
-        hi: `चाबियों के गुच्छे में केवल एक सटीक चाबी तिजोरी खोलती है — आपकी ${lagnaRashiName}–${moonRashiName} कुंडली की वही अचूक चाबी योगी '${yogiPlanetName}' है।`,
-        te: `వంద తాళపు చెవుల్లో ఒక్క సరైన తాళం తలుపు తెరిచినట్లుగా, మీ ${lagnaRashiName}–${moonRashiName} జాతకానికి ఆ కీలక తాళం యోగి '${yogiPlanetName}'.`,
-        ta: `கொத்தாகச் சாவிகள் இருந்தாலும் சரியான ஒரு சாவியே கதவைத் திறப்பது போல், உங்கள் ${lagnaRashiName}–${moonRashiName} ஜாதகத் திறவுகோல் யோகி '${yogiPlanetName}'.`,
-        en: `One brass key opens a locked gate better than forcing ten hinges—inside ${lagnaRashiName}–${moonRashiName}, ${yogiPlanetName} is that quiet precision lever.`
+        kn: `ಹಣಕಾಸು, ಉದ್ಯೋಗ ಮಾತುಕತೆ ಅಥವಾ ದೊಡ್ಡ ನಿರ್ಧಾರಕ್ಕೆ ಸರಿಹೊಂದುವ ಸಮಯ ಯಾವುದೆಂದು ಕೇಳಿದರೆ, ${lagnaRashiName}–${moonRashiName} ಜಾತಕಕ್ಕೆ ಖಚಿತವಾಗಿ ಯೋಗಿ '${yogiPlanetName}' ದಿಕ್ಕೇ ವಿಜಯ ಕೊಡುತ್ತದೆ.`,
+        mr: `नोकरीचा निर्णय, पैशाचा व्यवहार किंवा महत्त्वाची बैठक केव्हा घ्यावी याचे अचूक उत्तर तुमच्या ${lagnaRashiName}–${moonRashiName} पत्रिकेत योगी '${yogiPlanetName}' ठरवतो.`,
+        hi: `निवेश, नौकरी संबंधी चर्चा या बड़ा पारिवारिक निर्णय कब लेना उचित है, इसका सटीक उत्तर आपकी ${lagnaRashiName}–${moonRashiName} कुंडली में योगी '${yogiPlanetName}' से मिलता है।`,
+        te: `ఆర్థిక నిర్ణయాలు, ఉద్యోగ చర్చలు లేదా ముఖ్య పనులు ఎప్పుడు చేపట్టాలనే దానికి మీ ${lagnaRashiName}–${moonRashiName} జాతకంలో యోగి '${yogiPlanetName}' ఖచ్చితమైన మార్గం చూపుతోంది.`,
+        ta: `பண முடிவுகள், வேலைப் பேச்சுவார்த்தைகள் மற்றும் முக்கிய சந்திப்புகளை எப்போது நடத்த வேண்டும் என்பதை உங்கள் ${lagnaRashiName}–${moonRashiName} ஜாதகத்தில் யோகி '${yogiPlanetName}' உறுதியாகத் தீர்மானிக்கிறது.`,
+        en: `When deciding the right day for salary talks, school admissions, or property papers, your ${lagnaRashiName}–${moonRashiName} chart proves Yogi ${yogiPlanetName} is your clearest advantage.`
       }
     },
     7: {
@@ -851,12 +851,12 @@ export function buildChapterUniqueHook(
         en: `Look at what ends versus what accelerates through ${bhuktiEndDate}: ${currentMahadasha} sets the broad horizon while ${currentBhuktiLord} delivers daily catalysts.`
       },
       3: {
-        kn: `ನಾಟಕದ ಒಂದು ದೃಶ್ಯ ಮುಗಿದು ಹೊಸ ದೀಪಗಳು ಬೆಳಗುವಂತೆ, ${n(bhuktiEndDate)}ರವರೆಗಿನ ${currentMahadasha}–${currentBhuktiLord} ಅವಧಿ ಹೊಸ ಪಾತ್ರವನ್ನು ಕೊಡುತ್ತಿದೆ.`,
-        mr: `रंगमंचावरील एक प्रवेश संपून नवा प्रकाश पडावा, तसा ${n(bhuktiEndDate)} पर्यंतचा ${currentMahadasha}–${currentBhuktiLord} काळ तुम्हाला नवी भूमिका देत आहे.`,
-        hi: `मंच का एक दृश्य समाप्त होकर नया आलोक फैलने की भांति, ${n(bhuktiEndDate)} तक की ${currentMahadasha}–${currentBhuktiLord} अवधि नई भूमिका रच रही है।`,
-        te: `నాటకంలో ఒక అంకం ముగిసి కొత్త వెలుగు వచ్చినట్లు, ${n(bhuktiEndDate)} వరకు సాగే ${currentMahadasha}–${currentBhuktiLord} కాలం మీకు కొత్త బాధ్యతను ఇస్తోంది.`,
-        ta: `நாடகத்தின் ஒரு காட்சி முடிந்து புதிய வெளிச்சம் பாய்வது போல், ${n(bhuktiEndDate)} வரையிலான ${currentMahadasha}–${currentBhuktiLord} காலம் புதிய பொறுப்பை வழங்குகிறது.`,
-        en: `When stage lights change between acts, actors switch tempo—${currentMahadasha}–${currentBhuktiLord} marks that exact scene shift through ${bhuktiEndDate}.`
+        kn: `${n(bhuktiEndDate)}ರವರೆಗೆ ನಡೆಯುವ ${currentMahadasha}–${currentBhuktiLord} ಅವಧಿಯು ಹಳೆಯ ಅನಿಶ್ಚಿತತೆಯನ್ನು ಕೊನೆಗೊಳಿಸಿ, ಜವಾಬ್ದಾರಿ ಮತ್ತು ಆದಾಯದಲ್ಲಿ ಸ್ಪಷ್ಟ ತೀರ್ಮಾನ ನೀಡಲಿದೆ.`,
+        mr: `${n(bhuktiEndDate)} पर्यंत चालणारी ही ${currentMahadasha}–${currentBhuktiLord} दशा जुनी अनिश्चितता संपवून काम आणि आर्थिक नियोजनात स्पष्ट दिशा देते.`,
+        hi: `${n(bhuktiEndDate)} तक चलने वाली यह ${currentMahadasha}–${currentBhuktiLord} अवधि पुरानी दुविधा समाप्त कर कार्य एवं आर्थिक स्थिति में स्पष्ट निर्णय दिलाती है।`,
+        te: `${n(bhuktiEndDate)} వరకు సాగే ఈ ${currentMahadasha}–${currentBhuktiLord} కాలం పాత అనిశ్చితిని తొలగించి, పని మరియు ఆర్థిక విషయాల్లో స్పష్టమైన ఫలితాన్ని ఇస్తుంది.`,
+        ta: `${n(bhuktiEndDate)} வரை நீடிக்கும் ${currentMahadasha}–${currentBhuktiLord} காலம் பழைய குழப்பங்களை முடிவுக்குக் கொண்டுவந்து, பணி மற்றும் நிதியில் உறுதியான மாற்றத்தைத் தரும்.`,
+        en: `Running precisely through ${bhuktiEndDate}, this ${currentMahadasha}–${currentBhuktiLord} phase closes indecisive waiting and locks in concrete routine stability.`
       }
     },
     8: {
@@ -885,12 +885,12 @@ export function buildChapterUniqueHook(
         en: `Under Saturn moving across House ${ctx.shaniHouseFromMoon} (${shaniTransitRashi}) from your ${moonRashiName} Moon, fair-weather hype exits while 10-year credibility locks in.`
       },
       3: {
-        kn: `ಕಮ್ಮಾರನ ಕುಲುಮೆಯಲ್ಲಿ ಕಬ್ಬಿಣ ಬಿಸಿ ತಟ್ಟಿದಂತೆ, ${n(ctx.shaniHouseFromMoon)}ನೇ ಮನೆಯ ಶನಿ ಸಂಚಾರವು ನಿಮ್ಮೊಳಗಿನ ಅಸ್ಥಿರತೆಯನ್ನು ಕರಗಿಸಿ ಉಕ್ಕಿನ ಧೈರ್ಯ ಕಟ್ಟುತ್ತಿದೆ.`,
-        mr: `लोहाराच्या भट्टीत तावून लोखंडाचे पोलाद व्हावे, तसा ${n(ctx.shaniHouseFromMoon)}व्या स्थानाचा शनी तुमच्यातील अस्थिरता जाळून पोलादी धैर्य घडवत आहे.`,
-        hi: `भट्ठी में तपकर जैसे लोहा इस्पात बनता है, वैसे ही ${n(ctx.shaniHouseFromMoon)}वें स्थान का शनि अस्थिर आदतों को गलाकर अटूट दृढ़ता गढ़ रहा है।`,
-        te: `కొలిమిలో కాలిన ఇనుము ఉక్కుగా మారినట్లుగా, ${n(ctx.shaniHouseFromMoon)}వ స్థాన శని మీలో కదిలించలేని స్థిరత్వాన్ని కడుతోంది.`,
-        ta: `உலையில் வெந்த இரும்பு உறுதியான எஃகாக மாறுவது போல், ${n(ctx.shaniHouseFromMoon)}-ம் இட சனி உங்கள் மன உறுதியை வார்த்தெடுக்கிறது.`,
-        en: `Iron discovers its backbone only on the anvil—Saturn in House ${ctx.shaniHouseFromMoon} burns away distraction so lasting craft stands tall.`
+        kn: `ಅರೆಬರೆ ಕೆಲಸ ಅಥವಾ ಆತುರದ ಭರವಸೆಗಳನ್ನು ನಿಲ್ಲಿಸಿ ನಿಯಮಿತ ಸಮಯ ಪಾಲಿಸಿದರೆ, ${n(ctx.shaniHouseFromMoon)}ನೇ ಮನೆಯ ಶನಿ ಖಚಿತವಾಗಿ ದೀರ್ಘಕಾಲದ ಭದ್ರತೆ ಮತ್ತು ಗೌರವ ಕೊಡುತ್ತದೆ.`,
+        mr: `अर्धवट कामे आणि घाईचे निर्णय टाळून रोजची नियमित शिस्त पाळल्यास ${n(ctx.shaniHouseFromMoon)}व्या भावातील शनी निश्चितपणे दीर्घकालीन स्थैर्य व मान मिळवून देतो.`,
+        hi: `अधूरे कार्य और जल्दबाजी के वादे छोड़कर नियमित अनुशासन अपनाने पर ${n(ctx.shaniHouseFromMoon)}वें स्थान का शनि निश्चित रूप से दीर्घकालिक सुरक्षा एवं प्रतिष्ठा दिलाता है।`,
+        te: `అసంపూర్ణ పనులు, తొందరపాటు నిర్ణయాలు మాని క్రమశిక్షణ పాటిస్తే, ${n(ctx.shaniHouseFromMoon)}వ స్థాన శని ఖచ్చితంగా దీర్ఘకాలిక ఆర్థిక భద్రత మరియు గౌరవాన్ని ఇస్తుంది.`,
+        ta: `அவசர முடிவுகளைத் தவிர்த்து அன்றாட ஒழுங்கைக் கடைப்பிடித்தால், ${n(ctx.shaniHouseFromMoon)}-ம் இட சனி உறுதியாக நீண்டகாலப் பாதுகாப்பையும் நன்மதிப்பையும் வழங்கும்.`,
+        en: `Cut half-hearted promises and stick cleanly to written routines: Saturn in House ${ctx.shaniHouseFromMoon} guarantees steady long-term security and respect.`
       }
     },
     9: {
@@ -919,12 +919,12 @@ export function buildChapterUniqueHook(
         en: `Balancing ${ctx.guruTransitSav} transit bindus against House 5's ${savByHouse[5]} bindus shows exactly where relief replaces quiet self-doubt.`
       },
       3: {
-        kn: `ಗಾಢ ಮಂಜಿನ ನಡುವೆ ಮುಂಜಾನೆಯ ಬಿಸಿಲಿನ ಕಿರಣ ದಾರಿ ತೋರಿದಂತೆ, ${guruTransitRashi} ಗುರುವು (${n(ctx.guruHouseFromMoon)}ನೇ ಸ್ಥಾನ) ಭಾಗ್ಯಾಧಿಪತಿ ${extendedPrecision.house9Info.lordName} ಮೂಲಕ ಒಂದೇ ಸರಿಯಾದ ಸಲಹೆಯಿಂದ ಅಲೆದಾಟ ತಪ್ಪಿಸುತ್ತಾನೆ.`,
-        mr: `दाट धुक्यातून सकाळचे किरण वाट दाखवावेत, तसा ${guruTransitRashi} मधील गुरू (${n(ctx.guruHouseFromMoon)}वे स्थान) भाग्येश ${extendedPrecision.house9Info.lordName} सह एका योग्य मार्गदर्शनातून धडपड वाचवतो.`,
-        hi: `घने कोहरे में प्रातः की पहली किरण जैसे पथ दिखाती है, वैसे ही ${guruTransitRashi} स्थित गुरु (${n(ctx.guruHouseFromMoon)}वां स्थान) भाग्येश ${extendedPrecision.house9Info.lordName} के साथ एक सटीक परामर्श से भटकन मिटाते हैं।`,
-        te: `దట్టమైన పొగమంచులో ఉదయపు వెలుగులా, ${guruTransitRashi} గురువు (${n(ctx.guruHouseFromMoon)}వ స్థానం) భాగ్యాధిపతి ${extendedPrecision.house9Info.lordName} తోడుతో ఒక్క సరైన మాటతో శ్రమను తగ్గిస్తాడు.`,
-        ta: `அடர்ந்த பனியில் காலைக் கதிரவன் வழி காட்டுவது போல், ${guruTransitRashi} குரு (${n(ctx.guruHouseFromMoon)}-ம் இடம்) பாக்கியாதிபதி ${extendedPrecision.house9Info.lordName} அருளால் பல மாதத் தேடலை எளிதாக்குவார்.`,
-        en: `Just as clean dawn sunlight parts valley fog, Jupiter in ${guruTransitRashi} (House ${ctx.guruHouseFromMoon}) awakens 9th lord ${extendedPrecision.house9Info.lordName} through one timely conversation.`
+        kn: `ಎಷ್ಟೇ ಗೊಂದಲವಿದ್ದರೂ ${guruTransitRashi} ಗುರುವು (${n(ctx.guruHouseFromMoon)}ನೇ ಸ್ಥಾನ) ಭಾಗ್ಯಾಧಿಪತಿ ${extendedPrecision.house9Info.lordName} ಮೂಲಕ ಒಬ್ಬ ನಂಬಿಕಸ್ಥ ಹಿರಿಯರ ಸರಿಯಾದ ಮಾರ್ಗದರ್ಶನವನ್ನು ಖಚಿತವಾಗಿ ಒದಗಿಸುತ್ತದೆ.`,
+        mr: `गोंधळाच्या प्रसंगीही ${guruTransitRashi} मधील गुरू (${n(ctx.guruHouseFromMoon)}वे स्थान) भाग्येश ${extendedPrecision.house9Info.lordName} द्वारे अनुभवी व्यक्तीच्या एका अचूक सल्ल्यातून मार्ग मोकळा करतात.`,
+        hi: `अनिश्चितता के क्षणों में भी ${guruTransitRashi} स्थित गुरु (${n(ctx.guruHouseFromMoon)}वां स्थान) भाग्येश ${extendedPrecision.house9Info.lordName} के बल से किसी विश्वसनीय वरिष्ठ के सटीक परामर्श द्वारा स्पष्ट रास्ता दिलाते हैं।`,
+        te: `ఎంత గందరగోళం ఉన్నా ${guruTransitRashi} లోని గురువు (${n(ctx.guruHouseFromMoon)}వ స్థానం) భాగ్యాధిపతి ${extendedPrecision.house9Info.lordName} తోడుతో అనుభవజ్ఞుడైన ఒక ఆప్తుని సలహా ద్వారా సరైన దారి చూపుతారు.`,
+        ta: `எவ்வளவு குழப்பம் இருந்தாலும் ${guruTransitRashi} குரு (${n(ctx.guruHouseFromMoon)}-ம் இடம்) பாக்கியாதிபதி ${extendedPrecision.house9Info.lordName} அருளால் நம்பிக்கையான ஒரு பெரியவரின் ஆலோசனை மூலம் தெளிவான வழியைத் திறப்பார்.`,
+        en: `Whenever decisions stall under stress, Jupiter in ${guruTransitRashi} (House ${ctx.guruHouseFromMoon}) connects 9th lord ${extendedPrecision.house9Info.lordName} with one trustworthy mentor's practical solution.`
       }
     },
     10: {
@@ -953,12 +953,12 @@ export function buildChapterUniqueHook(
         en: `Comparing shadow rumor against concrete evidence via ${extendedPrecision.rahuDispositorName} (House ${extendedPrecision.rahuDispositorHouse}) turns nervous haste back into calm leverage.`
       },
       3: {
-        kn: `ಮರುಭೂಮಿಯ ಮರೀಚಿಕೆ ಹಾಗೂ ದಿಕ್ಸೂಚಿಯ ಅಚಲ ಮುಳ್ಳಿನ ನಡುವಿನ ವ್ಯತ್ಯಾಸ ತಿಳಿದ ಕ್ಷಣದಲ್ಲೇ, ಚಂದ್ರನಿಂದ ${n(ctx.rahuHouseFromMoon)}ನೇ ರಾಹು ನಾಯಕ ${extendedPrecision.rahuDispositorName} ದಾರಿ ನಿಚ್ಚಳಗೊಳಿಸುತ್ತದೆ.`,
-        mr: `वाळवंटातील मृगजळ आणि अचूक होकायंत्र यांतील फरक ओळखताच चंद्रापासून ${n(ctx.rahuHouseFromMoon)}व्या राहुचा अधिपती ${extendedPrecision.rahuDispositorName} रस्ता स्वच्छ दाखवतो.`,
-        hi: `मरुस्थल की मृगतृष्णा और दिशासूचक की अटल सुई के बीच का अंतर समझते ही चंद्र से ${n(ctx.rahuHouseFromMoon)}वें राहु के स्वामी ${extendedPrecision.rahuDispositorName} भ्रम छांट देते हैं।`,
-        te: `ఎడారి ఎండమావికి, నిజమైన దిక్సూచికి మధ్య తేడా తెలిసిన వెంటనే చంద్రుని నుండి ${n(ctx.rahuHouseFromMoon)}వ రాహు అధిపతి ${extendedPrecision.rahuDispositorName} దారి చూపుతారు.`,
-        ta: `பாலைவனக் கானல்நீருக்கும் திசைக்காட்டி முள்ளுக்கும் உள்ள வேறுபாட்டை உணர்ந்த நொடியில், ${n(ctx.rahuHouseFromMoon)}-ம் இட ராகு அதிபதி ${extendedPrecision.rahuDispositorName} பாதையைத் தெளிவாக்குகிறார்.`,
-        en: `Between a desert mirage and a brass compass stands one rule from House ${ctx.rahuHouseFromMoon} Rahu dispositor ${extendedPrecision.rahuDispositorName}: verify proof before haste.`
+        kn: `ದಿಢೀರ್ ಲಾಭದ ಆಸೆ ಅಥವಾ ಊಹಾಪೋಹದ ಸಲಹೆಗೆ ತಲೆಬಾಗದೆ, ಕಾಗದದ ದಾಖಲೆಗಳನ್ನು ತಾವೇ ಪರಿಶೀಲಿಸಿದರೆ ರಾಹು ಅಧಿಪತಿ ${extendedPrecision.rahuDispositorName} (${n(ctx.rahuHouseFromMoon)}ನೇ ಸ್ಥಾನ) ನಿಚ್ಚಳ ಗೆಲುವು ತರುತ್ತದೆ.`,
+        mr: `झटपट फायद्याची आमिषे किंवा ऐकीव सल्ल्यांवर विश्वास न ठेवता कागदपत्रे स्वतः तपासल्यास ${n(ctx.rahuHouseFromMoon)}व्या राहुचा स्वामी ${extendedPrecision.rahuDispositorName} तुम्हाला अचूक निर्णय देतो.`,
+        hi: `शीघ्र लाभ के लालच या सुनी-सुनाई सलाह से बचकर वास्तविक कागज़ी जांच करने पर चंद्र से ${n(ctx.rahuHouseFromMoon)}वें राहु के स्वामी ${extendedPrecision.rahuDispositorName} आपका निर्णय पूरी तरह सुरक्षित रखते हैं।`,
+        te: `అకస్మాత్తుగా పెద్ద లాభాలనే ఆశలకు, పుకార్లకు లోనవకుండా స్వయంగా వివరాలు తనిఖీ చేస్తే ${n(ctx.rahuHouseFromMoon)}వ రాహు అధిపతి ${extendedPrecision.rahuDispositorName} ఖచ్చితమైన విజయాన్ని ఇస్తారు.`,
+        ta: `திடீர் இலாப ஆசைக்கோ ஊகங்களுக்கோ மயங்காமல் ஆவணங்களை நேரில் சரிபார்த்தால் ${n(ctx.rahuHouseFromMoon)}-ம் இட ராகு அதிபதி ${extendedPrecision.rahuDispositorName} உறுதியான வெற்றியைத் தருவார்.`,
+        en: `Ignoring rushed promises and verifying written paperwork directly turns House ${ctx.rahuHouseFromMoon} Rahu dispositor ${extendedPrecision.rahuDispositorName} into steady, certain advantage.`
       }
     },
     11: {
@@ -979,20 +979,20 @@ export function buildChapterUniqueHook(
         en: `Pairing ${ctx.lagnaLordName} with ${moonRashiName} composure ensures setbacks never keep you down—each rebound leaves you sharper.`
       },
       2: {
-        kn: `ಬೂದಿಯ ಕೆಳಗೆ ಹುದುಗಿದ್ದ ಕೆಂಡವು ಸರಿಯಾದ ಗಾಳಿ ಸಿಕ್ಕ ಕ್ಷಣ ಜ್ವಾಲೆಯಾಗುವಂತೆ, '${extendedPrecision.precisionProfileSummary.dignifiedSummary}' ಬಲವು ಈಗ ಪ್ರಕಾಶಿಸುತ್ತಿದೆ.`,
-        mr: `राखेखाली दडलेली ठिणगी वाऱ्याची झुळूक मिळताच लखलखते, तशी '${extendedPrecision.precisionProfileSummary.dignifiedSummary}' ही तुमची ताकद आता चमकू लागली आहे.`,
-        hi: `राख के नीचे दबी चिंगारी जैसे सही हवा पाते ही दमक उठती है, वैसे ही '${extendedPrecision.precisionProfileSummary.dignifiedSummary}' की आपकी शक्ति अब निखर रही है।`,
-        te: `బూడిద కింద దాగిన నిప్పుకణిక గాలి తగలగానే వెలిగినట్లుగా, '${extendedPrecision.precisionProfileSummary.dignifiedSummary}' బలం ఇప్పుడు ప్రకాశిస్తోంది.`,
-        ta: `சாம்பலுக்குள் மறைந்த தீப்பொறி காற்றில் சுடர்விடுவது போல், '${extendedPrecision.precisionProfileSummary.dignifiedSummary}' என்ற உங்கள் பலம் இப்போது ஒளிர்கிறது.`,
-        en: `Notice how '${extendedPrecision.precisionProfileSummary.dignifiedSummary}' contrasts with quiet early struggles—your gifts were aging cleanly for visible impact.`
+        kn: `'${extendedPrecision.precisionProfileSummary.dignifiedSummary}' ಬಲವು ಕಷ್ಟದಲ್ಲೂ ಕುಗ್ಗದೆ ಮತ್ತೆ ಮೇಲೇಳುವ ನಿಮ್ಮ ಸಾಮರ್ಥ್ಯವನ್ನು ಖಚಿತಪಡಿಸುತ್ತದೆ — ಆರಂಭದ ತಡೆಗಳು ಈಗ ಗಟ್ಟಿ ಗೌರವವಾಗಿ ಬದಲಾಗುತ್ತಿವೆ.`,
+        mr: `'${extendedPrecision.precisionProfileSummary.dignifiedSummary}' ही ताकद सिद्ध करते की सुरुवातीच्या संघर्षानंतर आता तुमचा सन्मान व आत्मविश्वास निश्चितपणे उंचावत आहे.`,
+        hi: `'${extendedPrecision.precisionProfileSummary.dignifiedSummary}' का यह प्रबल योग प्रमाणित करता है कि प्रारंभिक संघर्ष के बाद अब आपका सम्मान और प्रभाव स्पष्ट रूप से उभर रहा है।`,
+        te: `'${extendedPrecision.precisionProfileSummary.dignifiedSummary}' యోగం ప్రారంభ కష్టాల తర్వాత మీ ప్రతిభకు మరియు గౌరవానికి తిరుగులేని స్థానాన్ని ఖాయం చేస్తోంది.`,
+        ta: `'${extendedPrecision.precisionProfileSummary.dignifiedSummary}' என்ற கிரக பலம் ஆரம்ப சோதனைகளுக்குப் பிறகு இப்போது உங்கள் மதிப்பும் செல்வாக்கும் உயரும் என்பதை உறுதிப்படுத்துகிறது.`,
+        en: `Highlighted by '${extendedPrecision.precisionProfileSummary.dignifiedSummary}', your early tests built real credibility that now converts clearly into recognition.`
       },
       3: {
-        kn: `ಭೂಮಿಯ ಆಳದಲ್ಲಿ ದೀರ್ಘ ಒತ್ತಡ ತಾಳಿಕೊಂಡ ಕಲ್ಲೇ ವಜ್ರವಾಗಿ ಹೊಳೆಯುವಂತೆ, ನಿಮ್ಮ ${lagnaRashiName} ಜಾತಕದ '${heroPlanetName}' ಹಾಗೂ ರಾಜಯೋಗಗಳು ಸ್ವಂತ ಶ್ರಮದ ನಂತರವೇ ಕಿರೀಟ ತೊಡಿಸುತ್ತವೆ.`,
-        mr: `खाणीत मोठा दाब सहन केल्यावरच हिरा तेजस्वी होतो, तसेच तुमच्या ${lagnaRashiName} कुंडलीतील '${heroPlanetName}' व राजयोग स्वकर्तृत्वाच्या कसोट्यानंतरच फळ देतात.`,
-        hi: `धरती की गहराई में दबाव सहकर जैसे हीरा तराशा जाता है, वैसे ही आपकी ${lagnaRashiName} कुंडली के '${heroPlanetName}' एवं राजयोग अनुभव के बाद ही सच्चा मुकुट पहनाते हैं।`,
-        te: `భూమి లోపల ఒత్తిడిని తట్టుకున్నాకే వజ్రం మెరిసినట్లు, మీ ${lagnaRashiName} జాతకంలోని '${heroPlanetName}' మరియు రాజయోగాలు స్వశ్రమ తర్వాతే కీర్తినిస్తాయి.`,
-        ta: `ஆழத்தில் அழுத்தத்தைத் தாங்கிய பிறகே வைரம் ஒளிர்வது போல், உங்கள் ${lagnaRashiName} ஜாதகத்தின் '${heroPlanetName}' மற்றும் ராஜயோகங்கள் சுய உழைப்புக்குப் பிறகே மகுடம் சூட்டுகின்றன.`,
-        en: `Rough stones become diamonds only under real pressure—for ${lagnaRashiName} Lagna, your ${heroPlanetName}-anchored royal combinations build lasting respect.`
+        kn: `${lagnaRashiName} ಲಗ್ನದ '${heroPlanetName}' ಮತ್ತು ಜಾತಕದ ರಾಜಯೋಗಗಳು ಇತರರ ಶಿಫಾರಸಿಲ್ಲದೆ ನಿಮ್ಮ ಸ್ವಂತ ಸಾಮರ್ಥ್ಯದಿಂದಲೇ ಗೌರವಯುತ ಸ್ಥಾನ ತಂದುಕೊಡುತ್ತವೆ.`,
+        mr: `${lagnaRashiName} लग्नातील '${heroPlanetName}' व राजयोग कोणाच्याही मेहेरबानीशिवाय तुमच्या स्वतःच्या कर्तृत्वाने मानाचे स्थान नक्की मिळवून देतात.`,
+        hi: `${lagnaRashiName} लग्न के '${heroPlanetName}' और राजयोग बिना किसी की कृपा के आपके स्वयं के परिश्रम से स्थायी पद व प्रतिष्ठा सुनिश्चित करते हैं।`,
+        te: `${lagnaRashiName} లగ్నంలోని '${heroPlanetName}' మరియు రాజయోగాలు ఇతరుల దయతో కాకుండా మీ స్వశక్తితోనే ఉన్నత స్థానాన్ని ఖచ్చితంగా తెచ్చిపెడతాయి.`,
+        ta: `${lagnaRashiName} லக்னத்தின் '${heroPlanetName}' மற்றும் ராஜயோகங்கள் பிறர் தயவால் அல்ல, உங்கள் சுய உழைப்பால் உயர்ந்த நிலையை நிச்சயம் தரும்.`,
+        en: `Guided cleanly by ${heroPlanetName} inside ${lagnaRashiName} Lagna, earned competence—never borrowed favors—delivers your durable rise.`
       }
     },
     12: {
@@ -1021,12 +1021,12 @@ export function buildChapterUniqueHook(
         en: `Weighing House 10 (${savByHouse[10]} bindus) alongside House 11 gains (${savByHouse[11]} bindus) shows where uncredited work converts into real leverage.`
       },
       3: {
-        kn: `ಎರಡು ಕೈಗಳಲ್ಲಿ ಭಾರ ಹೊತ್ತು ನಡೆಯುವವರಿಗಿಂತ, ಚಕ್ರ ಕಟ್ಟಿ ಗಾಡಿ ಓಡಿಸುವ ಜಾಣ್ಮೆಯೇ ನಿಮ್ಮ ${lagnaRashiName} ವೃತ್ತಿ ಅಧಿಪತಿ ${house10Info.lordName} (${n(house10Info.placedHouse)}ನೇ ಮನೆ) ಕೊಟ್ಟಿರುವ ವರವಾಗಿದೆ.`,
-        mr: `फक्त हाताने ओझे उचलण्यापेक्षा चाकांची गाडी चालवण्याची चाणाक्ष युक्ती तुमच्या ${lagnaRashiName} कर्मेश ${house10Info.lordName} (${n(house10Info.placedHouse)}वे स्थान) मध्ये दडलेली आहे.`,
-        hi: `केवल बोझ ढोने वाले श्रमिक के बजाय व्यवस्था बनाने वाले शिल्पी की प्रतिभा आपकी ${lagnaRashiName} कुंडली के दशमेश ${house10Info.lordName} (${n(house10Info.placedHouse)}वां भाव) में बसती है।`,
-        te: `చేతులతో బరువు మోయడం కంటే చక్రాలతో బండిని నడిపే చాకచక్యం మీ ${lagnaRashiName} దశమాధిపతి ${house10Info.lordName} (${n(house10Info.placedHouse)}వ స్థానం)లో ఉంది.`,
-        ta: `வெறும் சுமை தாங்குவதை விடச் சக்கரங்களை அமைத்து வண்டியை ஓட்டும் திறனே உங்கள் ${lagnaRashiName} கர்மாதிபதி ${house10Info.lordName} (${n(house10Info.placedHouse)}-ம் வீடு) தரும் வரமாகும்.`,
-        en: `Carrying boxes by hand exhausts anyone; building the cart multiplies every step—${lagnaRashiName}'s 10th lord ${house10Info.lordName} rewards leverage over sheer hours.`
+        kn: `ಇತರರ ಕೆಲಸಗಳನ್ನೂ ಮೌನವಾಗಿ ಮಾಡಿ ದಣಿಯುವ ಬದಲು ಸ್ಪಷ್ಟ ಜವಾಬ್ದಾರಿ ಮತ್ತು ವೇತನ-ಗೌರವ ಕೇಳಿದರೆ, ${lagnaRashiName} ಕರ್ಮ ಅಧಿಪತಿ ${house10Info.lordName} (${n(house10Info.placedHouse)}ನೇ ಮನೆ) ಖಚಿತ ಬಡ್ತಿ ತರುತ್ತದೆ.`,
+        mr: `दुसऱ्यांची कामे गप्प राहून करत बसण्यापेक्षा स्वतःच्या कामाचे स्पष्ट श्रेय आणि अधिकार मागितल्यास तुमच्या ${lagnaRashiName} कर्मेश ${house10Info.lordName} (${n(house10Info.placedHouse)}वे स्थान) निश्चित पदोन्नती देतो.`,
+        hi: `दूसरों का अतिरिक्त बोझ चुपचाप उठाने के बजाय अपने काम का स्पष्ट श्रेय और ज़िम्मेदारी मांगने पर ${lagnaRashiName} दशमेश ${house10Info.lordName} (${n(house10Info.placedHouse)}वां भाव) निश्चित पदोन्नति दिलाते हैं।`,
+        te: `ఇతరుల భారాన్ని కూడా మౌనంగా మోయడం ఆపి, మీ పనికి తగిన హోదాను అడిగినప్పుడే ${lagnaRashiName} దశమాధిపతి ${house10Info.lordName} (${n(house10Info.placedHouse)}వ స్థానం) ఖచ్చితమైన ఎదుగుదలను ఇస్తారు.`,
+        ta: `பிறர் வேலைகளையும் அமைதியாகச் சுமப்பதை நிறுத்தி, உங்கள் உழைப்புக்கான அங்கீகாரத்தைக் கேட்கும்போது ${lagnaRashiName} கர்மாதிபதி ${house10Info.lordName} (${n(house10Info.placedHouse)}-ம் வீடு) உறுதியான உயர்வைத் தருவார்.`,
+        en: `Instead of doing quiet extra chores for everyone, claim visible ownership of core outcomes—${lagnaRashiName}'s 10th lord ${house10Info.lordName} rewards direct responsibility.`
       }
     },
     13: {
@@ -1039,12 +1039,12 @@ export function buildChapterUniqueHook(
         en: `Looking straight at House 2 (${house2Info.lordName}, ${savByHouse[2]} bindus) and House 11 (${house11Info.lordName}, ${savByHouse[11]} bindus) explains how cash enters versus slips.`
       },
       1: {
-        kn: `ನೀರು ಹರಿಯುವ ಕಾಲುವೆಯಲ್ಲಿ ಸಣ್ಣ ಬಿರುಕುಗಳಿದ್ದರೆ ಕೆರೆ ತುಂಬದಂತೆ, ವ್ಯಯಾಧಿಪತಿ ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}ನೇ ಮನೆ) ಸೋರಿಕೆಯನ್ನು ತೋರುತ್ತಿದೆ.`,
-        mr: `पाण्याच्या कालव्यातील छोटी गळती न रोखल्यास तलाव भरत नाही; व्ययेश ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}वे स्थान) तीच आर्थिक गळती दाखवतो.`,
-        hi: `तालाब की दीवार में सूक्ष्म रिसाव रहने पर कितना भी जल आए, वह टिकता नहीं; द्वादशेश ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}वां भाव) वही रिसाव दिखाते हैं।`,
-        te: `చెరువు కట్టకు చిన్న రంధ్రం ఉంటే నీరు నిలవనట్లుగా, వ్యయాధిపతి ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}వ ఇల్లు) ఖర్చు లీక్ ఎక్కడుందో చూపుతోంది.`,
-        ta: `குளத்தில் சிறு கசிவு இருந்தால் நீர் தங்காது; விரயாதிபதி ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}-ம் வீடு) அந்தச் செலவுக் கசிவைக் காட்டுகிறார்.`,
-        en: `Checking 12th expense lord ${extendedPrecision.house12Info.lordName} (House ${extendedPrecision.house12Info.placedHouse}) against your ${savByHouse[2]}-bindu treasury reveals why earning outpaces retaining.`
+        kn: `ಸಂಬಳ ಬಂದ ದಿನವೇ ಹಣಕಾಸು ಉಳಿತಾಯ ತೆಗೆದಿಡದಿದ್ದರೆ ತಿಂಗಳ ಕೊನೆಯಲ್ಲಿ ಉಳಿಕೆ ಕಡಿಮೆಯಾಗುವ ಆ ಸಣ್ಣ ಸೋರಿಕೆಯನ್ನು ೧೨ನೇ ವ್ಯಯಾಧಿಪತಿ ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}ನೇ ಮನೆ) ತೋರುತ್ತಿದೆ.`,
+        mr: `पगार येताच पहिल्या दिवशी बचत वेगळी न काढल्यामुळे महिन्याखेरीस रक्कम शिल्लक राहत नाही; व्ययेश ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}वे स्थान) नेमकी हीच गळती दाखवतो.`,
+        hi: `वेतन या आय आते ही पहले दिन बचत अलग न रखने से माह के अंत में जो कमी महसूस होती है, द्वादशेश ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}वां भाव) वही खर्च-रिसाव दिखाते हैं।`,
+        te: `ఆదాయం వచ్చిన రోజే పొదుపు పక్కన పెట్టకపోవడం వల్ల నెల చివర డబ్బు ఆగకపోవడానికి గల కారణాన్ని వ్యయాధిపతి ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}వ స్థానం) చూపుతోంది.`,
+        ta: `வருமானம் வந்த முதல் நாளே சேமிப்பைப் பிரிக்காததால் மாதக் கடைசியில் ஏற்படும் பணக் கசிவை விரயாதிபதி ${extendedPrecision.house12Info.lordName} (${n(extendedPrecision.house12Info.placedHouse)}-ம் வீடு) சுட்டிக்காட்டுகிறார்.`,
+        en: `Checking 12th expense lord ${extendedPrecision.house12Info.lordName} (House ${extendedPrecision.house12Info.placedHouse}) against your ${savByHouse[2]}-bindu treasury shows why payday bills drain savings before investing.`
       },
       2: {
         kn: `ಮೊಹಮಾಟದ ಖರ್ಚುಗಳನ್ನು ತಡೆದು '${yogiPlanetName}' ಯೋಗಿ ಬಲದ ಕಡೆಗೆ ಉಳಿತಾಯ ತಿರುಗಿಸುವುದೇ ನಿಮ್ಮ ಸಂಪತ್ತು ರಕ್ಷಣೆಯ ರಹಸ್ಯವಾಗಿದೆ.`,
@@ -1052,15 +1052,15 @@ export function buildChapterUniqueHook(
         hi: `संकोच में होने वाले अनियोजित व्यय को रोककर योगी '${yogiPlanetName}' के अनुरूप ठोस बचत बनाना ही स्थायी समृद्धि का रहस्य है।`,
         te: `మొహమాటపు ఖర్చులను తగ్గించి, యోగి '${yogiPlanetName}' బలానికి అనుగుణంగా పొదుపు చేయడమే మీ ఐశ్వర్య రహస్యం.`,
         ta: `உணர்ச்சிவசப்பட்ட செலவுகளை நிறுத்தி, யோகி '${yogiPlanetName}' பலத்துடன் சேமிப்பை இணைப்பதே உங்கள் செல்வப் பாதுகாப்பின் ரகசியம்.`,
-        en: `Compare unplanned generosity leaks against steady compounding aligned with Yogi ${yogiPlanetName}—your balance changes inside two quarters.`
+        en: `Compare unplanned generosity leaks against steady compounding aligned with Yogi ${yogiPlanetName}—your balance rises measurably inside two quarters.`
       },
       3: {
-        kn: `ಬೀಸುವ ಗಾಳಿಯಲ್ಲಿ ದೀಪ ಹಚ್ಚುವ ಬದಲು ಗಾಜಿನ ಕವಚ ಇಟ್ಟರೆ ರಾತ್ರಿಯೆಲ್ಲಾ ಬೆಳಗುವಂತೆ, ನಿಮ್ಮ ಧನಾಧಿಪತಿ ${house2Info.lordName} ಹಾಗೂ ಲಾಭಾಧಿಪತಿ ${house11Info.lordName} ಒಳಹರಿವಿಗೆ ಉಳಿತಾಯದ ಕವಚ ಅಗತ್ಯ.`,
-        mr: `वाऱ्यात दिवा लावताना काचेचे आवरण ठेवल्यास तो अखंड तेवतो, तसेच द्वितीयेश ${house2Info.lordName} व लाभेश ${house11Info.lordName} उत्पन्नाभोवती बचतीचे कुंपण आवश्यक आहे.`,
-        hi: `खुली हवा में दीपक को कांच के आवरण से सुरक्षित करने की भांति, द्वितीयेश ${house2Info.lordName} और लाभेश ${house11Info.lordName} की आय को प्रथम-दिवस बचत का कवच चाहिए।`,
-        te: `గాలిలో దీపానికి గాజు కవచం పెడితే వెలుగు నిలిచినట్లు, మీ ధనాధిపతి ${house2Info.lordName} మరియు లాభాధిపతి ${house11Info.lordName} సంపాదనకు పొదుపు రక్షణ అవసరం.`,
-        ta: `காற்றில் எரியும் தீபத்திற்குக் கண்ணாடிக் கூண்டு பாதுகாப்பு தருவது போல், தனாதிபதி ${house2Info.lordName}–லாபாதிபதி ${house11Info.lordName} வருமானத்திற்கு முதல் நாள் சேமிப்பு அவசியம்.`,
-        en: `A bright lamp in an open breeze needs a glass shield first—paying House 2 lord ${house2Info.lordName} and House 11 lord ${house11Info.lordName} on day one stabilizes wealth.`
+        kn: `ಬೇರೆಯವರ ತುರ್ತಿಗೆ ಹಣ ಕೊಟ್ಟು ಕೊರಗುವ ಬದಲು, ಸಂಬಳ-ಆದಾಯ ಬಂದ ಮೊದಲ ದಿನವೇ ${house2Info.lordName} ಹಾಗೂ ${house11Info.lordName} ಬಲದಂತೆ ನಿಶ್ಚಿತ ಉಳಿತಾಯ ಪ್ರತ್ಯೇಕಿಸಿ — ಆರ್ಥಿಕ ನೆಮ್ಮದಿ ಖಚಿತ.`,
+        mr: `इतरांच्या मागणीनुसार पैसे देण्याआधी पगार आल्यावर पहिल्याच दिवशी द्वितीयेश ${house2Info.lordName} व लाभेश ${house11Info.lordName} च्या बळानुसार बचत वेगळी करा — आर्थिक स्थैर्य नक्की राहील.`,
+        hi: `बिना सोचे दूसरों को धन देने या अनियोजित खर्च करने के बजाय, आय के पहले दिन ही द्वितीयेश ${house2Info.lordName} और लाभेश ${house11Info.lordName} के बल से बचत अलग करें — आर्थिक सुरक्षा निश्चित है।`,
+        te: `మొహమాటంతో ఇతరులకు డబ్బు ఇవ్వడం లేదా అనవసర ఖర్చులు చేయడం ఆపి, ఆదాయం వచ్చిన మొదటి రోజే ${house2Info.lordName} మరియు ${house11Info.lordName} బలంతో పొదుపు తీస్తే ఆర్థిక స్థిరత్వం తథ్యం.`,
+        ta: `மற்றவர்களுக்குத் தயங்கிப் பணம் கொடுப்பதற்கு முன்பு, வருமானத்தின் முதல் நாளே தனாதிபதி ${house2Info.lordName}–லாபாதிபதி ${house11Info.lordName} பலப்படி சேமிப்பைப் பிரித்தால் நிதி அமைதி உறுதி.`,
+        en: `Before saying yes to casual loans or impulse household spending, move savings out on payday first—2nd lord ${house2Info.lordName} and 11th lord ${house11Info.lordName} guarantee rising net worth.`
       }
     },
     14: {
@@ -1089,12 +1089,12 @@ export function buildChapterUniqueHook(
         en: `Seen through ${lagnaRashiName}'s 7th lord ${house7Info.lordName} (${savByHouse[7]} bindus), five calm minutes of listening without fixing dissolve quiet distance.`
       },
       3: {
-        kn: `ಬಾಗಿಲಿನ ಬೀಗ ಒಳಗಿನಿಂದ ಜೋರಾಗಿ ತಿರುಗಿದಂತೆ, ${moonRashiName}–${nakshatraName} ಹೃದಯದ ಮುನಿಸು ಕೂಡ ಹೊರಗಿನವರಿಗಿಂತ ಒಳಗಿನ ಪ್ರೀತಿಯ ಒಂದು ಮೃದು ಸ್ಪರ್ಶದಿಂದಲೇ ಕರಗುತ್ತದೆ.`,
-        mr: `दार आतून उघडावे, तसे ${moonRashiName}–${nakshatraName} स्वभावातील अढी बाहेरच्या सल्ल्यापेक्षा घरच्यांच्या एका प्रेमळ शब्दाने क्षणात विरघळते.`,
-        hi: `जैसे कमरा भीतर की चाबी से ही खुलता है, वैसे ही ${moonRashiName}–${nakshatraName} हृदय का संकोच एक कोमल आत्मीय संवाद से पल में पिघल जाता है।`,
-        te: `తలుపు లోపలి నుండే తెరుచుకున్నట్లుగా, ${moonRashiName}–${nakshatraName} మనసులోని చిన్న అపార్థం ఒక ప్రేమపూర్వక మాటతో కరిగిపోతుంది.`,
-        ta: `கதவு உள்ளிருந்து திறப்பது போல், ${moonRashiName}–${nakshatraName} மனக்கசப்பு அன்பான ஒரு வார்த்தையால் நொடியில் கரையும்.`,
-        en: `Two people waiting for the other to speak first stay outside one unlocked door—one warm check-in shifts your ${moonRashiName}–${nakshatraName} tie.`
+        kn: `ಪ್ರೀತಿ ಇದ್ದರೂ ಮನೆಯವರೊಂದಿಗೆ ಊಟದ ಸಮಯದಲ್ಲಿ ಮುಕ್ತವಾಗಿ ಮಾತನಾಡದ ಮೌನವೇ ಸಣ್ಣ ಮನಸ್ತಾಪ ಬೆಳೆಸುತ್ತದೆ — ${moonRashiName}–${nakshatraName} ಹೃದಯಕ್ಕೆ ೫ ನಿಮಿಷದ ಶಾಂತ ಸಂವಾದವೇ ಖಚಿತ ಪರಿಹಾರ.`,
+        mr: `प्रेम असूनही घरातील संवाद कमी पडल्याने गैरसमज वाढतात — ${moonRashiName}–${nakshatraName} स्वभावासाठी ५ मिनिटांचे मोकळे बोलणे हाच खात्रीशीर उपाय आहे.`,
+        hi: `मन में प्रेम होते हुए भी आपसी संवाद कम रहने से छोटी दूरी बढ़ जाती है — आपकी ${moonRashiName}–${nakshatraName} राशि के लिए ५ मिनट की शांत बातचीत पक्का समाधान है।`,
+        te: `ప్రేమ ఉన్నా ఇంటిలో మనసు విప్పి మాట్లాడకపోవడమే చిన్న దూరాన్ని పెంచుతుంది — ${moonRashiName}–${nakshatraName} స్వభావానికి 5 నిమిషాల ఆత్మీయ మాట ఖచ్చితమైన పరిష్కారం.`,
+        ta: `அன்பு இருந்தாலும் வீட்டில் மனம் விட்டுப் பேசாததே சிறு இடைவெளியை வளர்க்கிறது — ${moonRashiName}–${nakshatraName} இயல்புக்கு 5 நிமிட அமைதியான உரையாடலே உறுதியான தீர்வு.`,
+        en: `Even loving households grow distant when both people stay quiet after a tiring day—one unhurried five-minute check-in immediately restores warmth in your ${moonRashiName}–${nakshatraName} home.`
       }
     },
     15: {
@@ -1123,12 +1123,12 @@ export function buildChapterUniqueHook(
         en: `Trading joyless routines for genuine creativity under 5th lord ${house5Info.lordName} (${savByHouse[5]} bindus) unlocks fresh vitality.`
       },
       3: {
-        kn: `ದೀಪಕ್ಕೆ ಎಣ್ಣೆ ಇದ್ದರೂ ಬತ್ತಿ ಸರಿಪಡಿಸದಿದ್ದರೆ ಬೆಳಕು ಕಡಿಮೆಯಾದಂತೆ, ${nakshatraName}–${lagnaRashiName} ಬದುಕಿನಲ್ಲಿ ಸೃಜನಶೀಲ ಹವ್ಯಾಸವೇ ಉತ್ಸಾಹದ ಬತ್ತಿಯಾಗಿದೆ.`,
-        mr: `दिव्यात तेल असूनही वात नीट नसेल तर प्रकाश कमी पडतो; ${nakshatraName}–${lagnaRashiName} आयुष्यात सृजनशील छंद हीच उत्साहाची वात आहे.`,
-        hi: `दीपक में तेल होने पर भी बाती संवारने से लौ खिलती है; ${nakshatraName}–${lagnaRashiName} कुंडली में रचनात्मक आनंद वही प्रज्वलित बाती है।`,
-        te: `దీపంలో నూనె ఉన్నా వత్తి సరిచేస్తేనే వెలుగు పెరిగినట్లుగా, ${nakshatraName}–${lagnaRashiName} జాతకంలో సృజనాత్మక అభిరుచే ఉత్సాహాన్ని వెలిగిస్తుంది.`,
-        ta: `விளக்கில் எண்ணெய் இருந்தாலும் திரியைத் தூண்டினால்தான் ஒளி பெருகும்; ${nakshatraName}–${lagnaRashiName} வாழ்வில் படைப்பு ஆர்வமே அந்தத் திரியாகும்.`,
-        en: `A full lamp still needs its wick trimmed to glow brightly—protecting creative joy keeps your ${lagnaRashiName}–${nakshatraName} spirit buoyant.`
+        kn: `ಕೆಲಸ ಮತ್ತು ಕುಟುಂಬದ ಜವಾಬ್ದಾರಿಗಳ ನಡುವೆಯೇ ಬತ್ತಿಹೋದ ಉತ್ಸಾಹವನ್ನು ಮರಳಿ ತರಲು, ${nakshatraName}–${lagnaRashiName} ಜಾತಕಕ್ಕೆ ವಾರದಲ್ಲಿ ಒಮ್ಮೆ ನಿಮಗಿಷ್ಟದ ಸೃಜನಾತ್ಮಕ ಅಭ್ಯಾಸವೇ ನೇರ ಮಾರ್ಗ.`,
+        mr: `कामाच्या गडबडीत हरवलेला उत्साह परत मिळवण्यासाठी तुमच्या ${nakshatraName}–${lagnaRashiName} पत्रिकेला आवडता छंद किंवा नवीन शिक्षण पुन्हा सुरू करणे हाच अचूक मार्ग आहे.`,
+        hi: `दैनिक भागदौड़ में दबी ऊर्जा को पुनः जगाने के लिए आपकी ${nakshatraName}–${lagnaRashiName} कुंडली में अपनी रुचि का कोई रचनात्मक कार्य शुरू करना ही पक्का मार्ग है।`,
+        te: `బాధ్యతల మధ్య తగ్గిన ఉత్సాహాన్ని మళ్ళీ పొందడానికి మీ ${nakshatraName}–${lagnaRashiName} జాతకంలో మీకు నచ్చిన సృజనాత్మక వ్యాపకాన్ని తిరిగి చేపట్టడం ఖచ్చితమైన మార్గం.`,
+        ta: `வேலைச் சுமைக்கிடையே குறைந்த உற்சாகத்தை மீண்டும் பெற, உங்கள் ${nakshatraName}–${lagnaRashiName} ஜாதகத்திற்குப் பிடித்த கலை அல்லது கற்றலைத் தொடங்குவதே உறுதியான வழி.`,
+        en: `Reclaiming thirty guilt-free minutes each week for your favorite creative skill or family joy immediately recharges your ${lagnaRashiName}–${nakshatraName} spark.`
       }
     },
     16: {
@@ -1157,12 +1157,12 @@ export function buildChapterUniqueHook(
         en: `For ${lagnaRashiName} Ascendant (${savByHouse[1]} Lagna bindus), replacing late-night screen strain with thirty quiet wind-down minutes restores stamina inside a week.`
       },
       3: {
-        kn: `ವಾಹನದ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಮೇಲೆ ಸಣ್ಣ ಹಳದಿ ದೀಪ ಮಿಂಚಿದಂತೆ, ದೇಹದ ${house6Info.lordName} ಸಂಕೇತವು ದೊಡ್ಡ ಆಯಾಸದ ಮೊದಲೇ ಸೌಮ್ಯ ಎಚ್ಚರಿಕೆ ನೀಡುತ್ತದೆ.`,
-        mr: `गाडीच्या डॅशबोर्डवर छोटा पिवळा दिवा लागावा, तशी शरीरातील ${house6Info.lordName} शक्ती मोठ्या थकव्यापूर्वीच सूक्ष्म इशारा देते.`,
-        hi: `बड़ी खराबी से पहले जैसे वाहन के डैशबोर्ड पर हल्की चेतावनी चमकती है, वैसे ही षष्ठेश ${house6Info.lordName} थकान से पूर्व संकेत देते हैं।`,
-        te: `పెద్ద సమస్య రాకముందే డ్యాష్‌బోర్డుపై చిన్న లైటు వెలిగినట్లుగా, ${house6Info.lordName} శక్తి మీ శరీర అలసటను ముందే హెచ్చరిస్తోంది.`,
-        ta: `பெரிய பழுதுக்கு முன்பே சிறிய எச்சரிக்கை விளக்கு எரிவது போல், ${house6Info.lordName} உடல் சோர்வை முன்கூட்டியே சுட்டிக்காட்டுகிறது.`,
-        en: `Dashboard lights flicker quietly long before an engine stalls—your ${house6Info.lordName} rhythm whispers early whenever rest needs guarding.`
+        kn: `ರಾತ್ರಿ ತಡವಾಗಿ ಮೊಬೈಲ್ ನೋಡುವುದು, ಅಜೀರ್ಣ ಅಥವಾ ಭುಜದ ನೋವು ಆರಂಭವಾದ ತಕ್ಷಣ ನಿದ್ದೆ ಮತ್ತು ಊಟದ ವೇಳೆ ಸರಿಪಡಿಸಿದರೆ, ೬ನೇ ಅಧಿಪತಿ ${house6Info.lordName} ಖಚಿತ ಆರೋಗ್ಯ ರಕ್ಷಣೆ ನೀಡುತ್ತದೆ.`,
+        mr: `रात्री उशिरापर्यंत जागणे, अपचन किंवा मान-खांदे दुखणे सुरू होताच झोपेची व जेवणाची वेळ सांभाळल्यास षष्ठेश ${house6Info.lordName} निश्चित आरोग्यरक्षण देतो.`,
+        hi: `देर रात तक जागना, पाचन की गड़बड़ी या कंधों के तनाव का संकेत मिलते ही नींद और भोजन नियमित करने पर षष्ठेश ${house6Info.lordName} निश्चित स्वास्थ्य रक्षा करते हैं।`,
+        te: `రాత్రి ఆలస్యంగా నిద్రపోవడం, అజీర్ణం లేదా భుజాల నొప్పి మొదలవగానే నిద్ర-ఆహార సమయాలు సరిచేస్తే 6వ అధిపతి ${house6Info.lordName} ఖచ్చితమైన ఆరోగ్య రక్షణ ఇస్తారు.`,
+        ta: `இரவு தாமதமாகத் தூங்குவது, செரிமானக் கோளாறு அல்லது தோள்வலி தொடங்கியவுடனே உறக்க நேரத்தைச் சீராக்கினால் 6-ம் அதிபதி ${house6Info.lordName} உறுதியான ஆரோக்கியம் தருவார்.`,
+        en: `When late-night phone scrolling, skipped meals, or neck stiffness appear, fix sleep and dinner timing immediately—6th lord ${house6Info.lordName} restores health cleanly.`
       }
     },
     17: {
@@ -1191,12 +1191,12 @@ export function buildChapterUniqueHook(
         en: `Under ${currentMahadasha}–${currentBhuktiLord}, waiting loops recede while fresh responsiveness wakes up inside Month 1 and Month 2.`
       },
       3: {
-        kn: `ವಿರಾಮದ ನಂತರ ಮತ್ತೆ ಶುರುವಾಗುವ ಸಂಗೀತ ಕಚೇರಿಯ ಮೊದಲ ಸ್ವರದಂತೆ, ${lagnaRashiName}–${moonRashiName} ಜಾತಕಕ್ಕೆ ಮುಂಬರುವ ೯೦ ದಿನಗಳು ತಾಜಾ ಲಯ ಕೊಡುತ್ತಿವೆ.`,
-        mr: `विश्रांतीनंतर वाद्यवृंद पुन्हा सूर धरतो, तसा हा ९० दिवसांचा टप्पा ${lagnaRashiName}–${moonRashiName} कुंडलीत थांबलेल्या कामांना गती देत आहे.`,
-        hi: `ठहराव के बाद जैसे संगीत सभा का पहला सुर गूंजता है, वैसे ही ${lagnaRashiName}–${moonRashiName} कुंडली में आने वाले ९० दिन ताज़ी गति ला रहे हैं।`,
-        te: `చిన్న విరామం తర్వాత సంగీతం మళ్ళీ ఊపందుకున్నట్లుగా, ${lagnaRashiName}–${moonRashiName} జాతకానికి రాబోయే 90 రోజులు తాజా వేగాన్ని ఇవ్వబోతున్నాయి.`,
-        ta: `இடைவேளைக்குப் பிறகு இசைக்குழு சுருதி சேர்ப்பது போல், ${lagnaRashiName}–${moonRashiName} ஜாதகத்திற்கு அடுத்த 90 நாட்கள் புதிய வேகம் தருகின்றன.`,
-        en: `Like musicians lifting instruments right after intermission, the coming ninety days restart clean rhythm for your ${lagnaRashiName}–${moonRashiName} chart.`
+        kn: `ಮುಂಬರುವ ೯೦ ದಿನಗಳಲ್ಲಿ ನಿಮ್ಮ ${lagnaRashiName}–${moonRashiName} ಜಾತಕಕ್ಕೆ ಬಾಕಿ ಇದ್ದ ಮುಖ್ಯ ಕರೆಗಳು, ಕಡತ ಅನುಮತಿಗಳು ಹಾಗೂ ಆರ್ಥಿಕ ನಿರ್ಧಾರಗಳು ಖಚಿತವಾಗಿ ಮುನ್ನಡೆಯಲಿವೆ.`,
+        mr: `पुढील ९० दिवसांत तुमच्या ${lagnaRashiName}–${moonRashiName} कुंडलीसाठी प्रलंबित कामे, मंजुरी आणि महत्त्वाचे आर्थिक निर्णय निश्चितपणे पुढे सरकतील.`,
+        hi: `आगामी ९० दिनों में आपकी ${lagnaRashiName}–${moonRashiName} कुंडली के अंतर्गत रुके हुए संवाद, स्वीकृतियां और वित्तीय निर्णय स्पष्ट रूप से आगे बढ़ेंगे।`,
+        te: `రాబోయే 90 రోజుల్లో మీ ${lagnaRashiName}–${moonRashiName} జాతకంలో పెండింగ్‌లో ఉన్న ముఖ్య పనులు, అనుమతులు మరియు ఆర్థిక నిర్ణయాలు ఖచ్చితంగా ముందుకు సాగుతాయి.`,
+        ta: `வரும் 90 நாட்களில் உங்கள் ${lagnaRashiName}–${moonRashiName} ஜாதகத்தில் நிலுவையில் இருந்த முக்கியப் பேச்சுவார்த்தைகள், ஒப்புதல்கள் மற்றும் பண முடிவுகள் உறுதியாக முன்னேறும்.`,
+        en: `Across the next ninety days, pending approvals, delayed replies, and stalled work threads inside your ${lagnaRashiName}–${moonRashiName} chart move decisively forward.`
       }
     },
     18: {
@@ -1225,12 +1225,12 @@ export function buildChapterUniqueHook(
         en: `When Months 4–6 transits touch ${bhriguBinduRashiName}, your House 10 (${savByHouse[10]} SAV) and House 11 (${savByHouse[11]} SAV) engines lock into gear.`
       },
       3: {
-        kn: `ಎರಡು ಪ್ರತ್ಯೇಕ ನದಿಗಳು ಸಂಗಮವಾಗುವ ಪವಿತ್ರ ಸ್ಥಳದಂತೆ, ಬೃಗು ಬಿಂದು (${bhriguBinduRashiName}) ಚದುರಿದ ಪ್ರಯತ್ನಗಳನ್ನು ಒಂದೇ ಫಲದತ್ತ ತಿರುಗಿಸುತ್ತದೆ.`,
-        mr: `दोन वेगवेगळ्या प्रवाहांचा संगम व्हावा, तसा भृगु बिंदू (${bhriguBinduRashiName}) विखुरलेल्या प्रयत्नांना एकाच ठोस फळाकडे वळवतो.`,
-        hi: `दो अलग धाराओं के संगम की तरह, भृगु बिंदु (${bhriguBinduRashiName}) बिखरे प्रयासों को एक सार्थक परिणाम की ओर मोड़ता है।`,
-        te: `రెండు నదులు కలిసే పవిత్ర సంగమంలా, భృగు బిందువు (${bhriguBinduRashiName}) చెదిరిన ప్రయత్నాలను ఒకే శుభ ఫలితం వైపు నడిపిస్తోంది.`,
-        ta: `இரு நதிகள் இணையும் சங்கமம் போல், பிருகு பிந்து (${bhriguBinduRashiName}) சிதறிய முயற்சிகளை ஒரே வெற்றியாக இணைக்கிறது.`,
-        en: `Where lunar feeling meets solar direction sits ${bhriguBinduRashiName}—the quiet crossroads turning scattered efforts into concrete momentum.`
+        kn: `ಇಷ್ಟು ದಿನ ಕಾಯ್ದಿದ್ದ ಪ್ರಮುಖ ಕೆಲಸ ಮತ್ತು ಕುಟುಂಬದ ಆಶಯಕ್ಕೆ ${bhriguBinduRashiName} ಬೃಗು ಬಿಂದು ಖಚಿತ ಸ್ಪಂದನೆ ಮತ್ತು ಸಕಾರಾತ್ಮಕ ತಿರುವು ನೀಡುತ್ತದೆ.`,
+        mr: `इतके दिवस प्रलंबित राहिलेल्या कामांना आणि घरच्या इच्छेला ${bhriguBinduRashiName} मधील भृगु बिंदू निश्चितपणे सकारात्मक गती देतो.`,
+        hi: `लंबे समय से प्रतीक्षित प्रमुख कार्य और पारिवारिक संकल्प को ${bhriguBinduRashiName} स्थित भृगु बिंदु निश्चित रूप से सकारात्मक गति प्रदान करता है।`,
+        te: `ఇన్నాళ్లుగా ఎదురుచూస్తున్న ముఖ్య పని మరియు కుటుంబ ఆశయానికి ${bhriguBinduRashiName} భృగు బిందువు ఖచ్చితమైన అనుకూల ఫలితాన్ని ఇస్తోంది.`,
+        ta: `நீண்ட நாள் எதிர்பார்த்த முக்கியப் பணிக்கும் குடும்ப விருப்பத்திற்கும் ${bhriguBinduRashiName} பிருகு பிந்து உறுதியான நல்ல திருப்பத்தைத் தருகிறது.`,
+        en: `Waiting breaks clearly during Months 4–6: ${bhriguBinduRashiName} turns long-pending discussions and family priorities into concrete progress.`
       }
     },
     19: {
@@ -1259,12 +1259,12 @@ export function buildChapterUniqueHook(
         en: `Tightening loose ends around ${arch.weakestDomainLabel} (House ${arch.weakestHouseNum}) buys back critical calm across ${nowYear}.`
       },
       3: {
-        kn: `ಹೊಸ ಮನೆ ಕಟ್ಟುವ ಮುನ್ನ ಸುತ್ತಲಿನ ಕಸ ತೆರವುಗೊಳಿಸುವಂತೆ, ${n(nowYear)} ನಿಮ್ಮ ${lagnaRashiName} ವೇಳಾಪಟ್ಟಿಯ ಭಾರವನ್ನು ಹಗುರಗೊಳಿಸುತ್ತದೆ.`,
-        mr: `नवी इमारत उभारण्यापूर्वी पसारा आवरावा, तसे ${n(nowYear)} हे वर्ष तुमच्या ${lagnaRashiName} वेळापत्रकावरील ओझे हलके करते.`,
-        hi: `नई नींव रखने से पहले जैसे मेज़ की अव्यवस्था समेटी जाती है, वर्ष ${n(nowYear)} आपके ${lagnaRashiName} समय-चक्र से व्यर्थ भार हटाता है।`,
-        te: `కొత్త కట్టడం ముందు స్థలాన్ని శుభ్రం చేసినట్లుగా, ${n(nowYear)} మీ ${lagnaRashiName} జీవితంలోని అనవసర భారాన్ని తగ్గిస్తుంది.`,
-        ta: `புதிய கட்டுமானத்திற்கு முன் இடத்தைச் சுத்தம் செய்வது போல், ${n(nowYear)} உங்கள் ${lagnaRashiName} அட்டவணையில் உள்ள சுமையைக் குறைக்கிறது.`,
-        en: `Before building taller walls, clear the workbench: ${nowYear} trims draining commitments out of your ${lagnaRashiName} rhythm.`
+        kn: `ಹೊಸ ಜವಾಬ್ದಾರಿ ಒಪ್ಪುವ ಮೊದಲು ಹಳೆಯ ಸಾಲ, ಬಾಕಿ ಕಡತ ಹಾಗೂ ಸಮಯ ವ್ಯರ್ಥ ಮಾಡುವ ಕೆಲಸಗಳನ್ನು ತೆರವುಗೊಳಿಸಿದರೆ ${n(nowYear)} ನಿಮ್ಮ ${lagnaRashiName} ಜಾತಕಕ್ಕೆ ಸ್ಪಷ್ಟ ನಿಯಂತ್ರಣ ತರುತ್ತದೆ.`,
+        mr: `नवी कामे अंगावर घेण्यापूर्वी जुनी प्रलंबित कामे, कर्ज व अनावश्यक व्यय आटोक्यात आणल्यास ${n(nowYear)} हे वर्ष तुमच्या ${lagnaRashiName} पत्रिकेला पक्के स्थैर्य देईल.`,
+        hi: `नई जिम्मेदारियां बढ़ाने से पहले पुराने अधूरे काम, बकाया भुगतान और अनावश्यक बोझ समेट लेने से वर्ष ${n(nowYear)} आपकी ${lagnaRashiName} कुंडली में स्पष्ट नियंत्रण लाता है।`,
+        te: `కొత్త బాధ్యతలు తీసుకునే ముందు పాత పెండింగ్ పనులు, బకాయిలు మరియు సమయం వృథా చేసే విషయాలను చక్కదిద్దితే ${n(nowYear)} మీ ${lagnaRashiName} జాతకానికి బలమైన నియంత్రణ ఇస్తుంది.`,
+        ta: `புதிய பொறுப்புகளை ஏற்கும் முன் பழைய நிலுவைப் பணிகள், கடன் சுமை மற்றும் நேர விரயத்தைச் சீரமைத்தால் ${n(nowYear)} உங்கள் ${lagnaRashiName} ஜாதகத்திற்குத் தெளிவான கட்டுப்பாடு தரும்.`,
+        en: `Before adding fresh commitments, clear pending tasks, messy bills, and draining obligations—${nowYear} gives your ${lagnaRashiName} schedule firm control.`
       }
     },
     20: {
@@ -1293,12 +1293,12 @@ export function buildChapterUniqueHook(
         en: `Leaving narrow safety zones behind, ${nowYear + 1} bridges ${house10Info.lordName} effort straight into ${house11Info.lordName} rewards.`
       },
       3: {
-        kn: `ಬಂದರು ಬಿಟ್ಟು ಆಳ ಸಮುದ್ರದ ಮುಕ್ತ ಗಾಳಿಯನ್ನು ಹಿಡಿಯುವ ಹಡಗಿನಂತೆ, ${n(nowYear + 1)} ನಿಮ್ಮ ಕೌಶಲ್ಯಕ್ಕೆ ವಿಶಾಲ ವೇದಿಕೆ ತೆರೆಯುತ್ತದೆ.`,
-        mr: `बंदर सोडून खुल्या समुद्राची अनुकूल हवा पकडणाऱ्या जहाजाप्रमाणे, ${n(nowYear + 1)} तुमच्या कौशल्याला मोठे व्यासपीठ देते.`,
-        hi: `बंदरगाह छोड़कर खुले सागर की अनुकूल हवा पकड़ने वाले जलयान की तरह, वर्ष ${n(nowYear + 1)} आपकी योग्यता को विशाल मंच देगा।`,
-        te: `రేవును విడిచి విశాల సముద్రంలో వేగంగా సాగే నౌకలా, ${n(nowYear + 1)} మీ ప్రతిభకు పెద్ద వేదికను అందిస్తుంది.`,
-        ta: `துறைமுகத்தைத் தாண்டி ஆழ்கடலின் காற்றைப் பிடிக்கும் கப்பல் போல், ${n(nowYear + 1)} உங்கள் திறமைக்குப் பெரிய மேடையைத் திறக்கிறது.`,
-        en: `Sailing out beyond shallow harbor markers, ${nowYear + 1} catches clean open-water wind across ${arch.peakDomainLabel}.`
+        kn: `ಸಂಶಯ ಬಿಟ್ಟು ಹೊಸ ಹುದ್ದೆ, ದೊಡ್ಡ ಗ್ರಾಹಕರು ಅಥವಾ ವ್ಯಾಪಾರ ವಿಸ್ತರಣೆಗೆ ಮುಂದಾದರೆ ${n(nowYear + 1)} ಖಚಿತವಾಗಿ ನಿಮ್ಮ ಕೌಶಲ್ಯಕ್ಕೆ ವಿಶಾಲ ವೇದಿಕೆ ತೆರೆಯುತ್ತದೆ.`,
+        mr: `संकोच सोडून मोठी जबाबदारी, नवे संपर्क किंवा व्यवसाय विस्ताराकडे पाऊल टाकल्यास ${n(nowYear + 1)} मध्ये तुम्हाला निश्चितपणे मोठे व्यासपीठ मिळेल.`,
+        hi: `हिचक छोड़कर नए संपर्क, बड़े अवसर और कार्य-विस्तार की ओर बढ़ने पर वर्ष ${n(nowYear + 1)} निश्चित रूप से आपकी योग्यता को बड़ा मंच देगा।`,
+        te: `సంశయం వీడి కొత్త అవకాశాలు, పెద్ద బాధ్యతలు లేదా వ్యాపార విస్తరణ వైపు అడుగు వేస్తే ${n(nowYear + 1)} మీ ప్రతిభకు ఖచ్చితంగా ఉన్నత వేదిక ఇస్తుంది.`,
+        ta: `தயக்கத்தை விட்டுப் புதிய வாய்ப்புகள், பெரிய பொறுப்புகள் மற்றும் தொழில் விரிவாக்கத்தில் இறங்கினால் ${n(nowYear + 1)} உங்கள் திறமைக்கு உயர்ந்த மேடையைத் தரும்.`,
+        en: `Step out of familiar routines into higher-visibility responsibilities—${nowYear + 1} rewards bold, steady expansion in ${arch.peakDomainLabel}.`
       }
     },
     21: {
@@ -1327,12 +1327,12 @@ export function buildChapterUniqueHook(
         en: `Compare old funding worries against ${nowYear + 2}–${nowYear + 3}: reserves (H2: ${savByHouse[2]}) and harmony (H7: ${savByHouse[7]}) align smoothly.`
       },
       3: {
-        kn: `ಕಾಗದದ ಮೇಲಿದ್ದ ನಕ್ಷೆ ಕಲ್ಲು-ಮಣ್ಣಿನ ಭವ್ಯ ಕಟ್ಟಡವಾಗಿ ನಿಲ್ಲುವ ಘಳಿಗೆ ${n(nowYear + 2)}–${n(nowYear + 3)}ರಲ್ಲಿ ಕೂಡಿಬಂದಿದೆ.`,
-        mr: `कागदावरील आराखडा प्रत्यक्ष विटा-मातीच्या सुंदर वास्तूत उतरण्याचा हा ${n(nowYear + 2)}–${n(nowYear + 3)} चा सुवर्ण काळ आहे.`,
-        hi: `कागज़ पर बना नक़्शा अब ठोस ईंट-पत्थर के भव्य भवन में ढलने का यह ${n(nowYear + 2)}–${n(nowYear + 3)} का स्वर्णिम चरण है।`,
-        te: `కాగితంపై ఉన్న ప్రణాళిక నిజమైన సౌధంగా నిలబడే ఘట్టం ${n(nowYear + 2)}–${n(nowYear + 3)}లో సిద్ధమైంది.`,
-        ta: `காகிதத்தில் இருந்த வரைபடம் நிஜமான மாளிகையாக உயர்ந்து நிற்கும் தருணம் ${n(nowYear + 2)}–${n(nowYear + 3)}-ல் அமைகிறது.`,
-        en: `Blueprints finally harden into keys, bricks, and shared laughter across ${nowYear + 2}–${nowYear + 3}—your patience bears solid fruit.`
+        kn: `ಇಷ್ಟು ವರ್ಷಗಳ ಯೋಜನೆಗಳು ಕಾಗದದ ಮೇಲೆಯೇ ಉಳಿಯದೆ ಮನೆ, ಆಸ್ತಿ ಹಾಗೂ ಕುಟುಂಬ ಸಂಭ್ರಮದ ರೂಪದಲ್ಲಿ ಪ್ರತ್ಯಕ್ಷ ಕೈಸೇರುವ ಘಳಿಗೆ ${n(nowYear + 2)}–${n(nowYear + 3)}ರಲ್ಲಿ ಖಚಿತವಾಗಿದೆ.`,
+        mr: `वर्षानुवर्षांचे नियोजन आता प्रत्यक्ष घर, संपत्ती आणि कौटुंबिक आनंदाच्या स्वरूपात साकार होण्याचा हा ${n(nowYear + 2)}–${n(nowYear + 3)} चा पक्का सुवर्ण काळ आहे.`,
+        hi: `वर्षों की योजनाएं अब कागज़ से निकलकर वास्तविक संपत्ति, सुख-सुविधा और पारिवारिक उत्सव में बदलने का यह ${n(nowYear + 2)}–${n(nowYear + 3)} का निश्चित स्वर्णिम चरण है।`,
+        te: `ఇన్నాళ్ల ప్రణాళికలు కేవలం మాటల్లో కాకుండా ఇల్లు, ఆస్తి మరియు కుటుంబ వేడుకల రూపంలో నిజమయ్యే ఘట్టం ${n(nowYear + 2)}–${n(nowYear + 3)}లో ఖాయమైంది.`,
+        ta: `பல ஆண்டுத் திட்டங்கள் இனி வீடு, சொத்து மற்றும் குடும்ப சுப நிகழ்வுகளாக நேரடி பலன் தரும் காலம் ${n(nowYear + 2)}–${n(nowYear + 3)}-ல் உறுதியாகியுள்ளது.`,
+        en: `Years of careful planning convert directly into property, security, and shared family milestones across ${nowYear + 2}–${nowYear + 3}.`
       }
     },
     22: {
@@ -1361,12 +1361,12 @@ export function buildChapterUniqueHook(
         en: `Compare crisis-scrambling behind you against Year 5 (${nowYear + 4}): clean time freedom, steady reserves, and peace.`
       },
       3: {
-        kn: `ಎತ್ತರದ ಬೆಟ್ಟದ ತುದಿ ತಲುಪಿ ಹಿಂದೆ ನಡೆದು ಬಂದ ಹಾದಿಯನ್ನು ನೋಡುವಾಗ ಮೂಡುವ ಆಳವಾದ ತೃಪ್ತಿಯೇ ${n(nowYear + 4)}ರ ಕೊಡುಗೆ.`,
-        mr: `उंच शिखरावर पोहोचून मागे वळून पाहताना जो शांत अभिमान वाटतो, तोच ${n(nowYear + 4)} चा खरा आनंद आहे.`,
-        hi: `ऊंचे शिखर पर पहुंचकर पीछे छूटे पथ को देखने पर जो गहन संतोष मिलता है, वही वर्ष ${n(nowYear + 4)} का अमूल्य उपहार है।`,
-        te: `ఎత్తైన శిఖరం చేరుకుని వెనక్కి చూసుకున్నప్పుడు కలిగే నిశ్శబ్ద తృప్తే ${n(nowYear + 4)}వ ఏడాది ఇచ్చే గొప్ప బహుమతి.`,
-        ta: `உயர்ந்த மலை உச்சியை அடைந்து கடந்து வந்த பாதையைத் திரும்பிப் பார்க்கும்போது தோன்றும் நிறைவே ${n(nowYear + 4)}-ன் பரிசு.`,
-        en: `Standing on a high ridge looking down at crooked valleys explains everything—${nowYear + 4} makes every past detour make complete sense.`
+        kn: `ಹಿಂದಿನ ಎಲ್ಲಾ ಶ್ರಮ, ವಿಳಂಬ ಮತ್ತು ತಾಳ್ಮೆಗೆ ತಕ್ಕ ಆರ್ಥಿಕ ನೆಮ್ಮದಿ ಹಾಗೂ ಗೌರವ ಕೈಸೇರಿ ಸಂಪೂರ್ಣ ನಿಶ್ಚಿಂತತೆ ಮೂಡುವ ವರ್ಷವೇ ${n(nowYear + 4)}.`,
+        mr: `मागील सर्व कष्ट, संयम आणि अनुभवाचे फळ आर्थिक निश्चिंतता व मानसन्मानाच्या रूपात हाती येण्याचा हा ${n(nowYear + 4)} चा निश्चित टप्पा आहे.`,
+        hi: `पिछले वर्षों के परिश्रम और धैर्य का सार्थक परिणाम आर्थिक निश्चिंतता एवं पारिवारिक गौरव के रूप में वर्ष ${n(nowYear + 4)} में निश्चित प्राप्त होता है।`,
+        te: `గతంలోని శ్రమకు, ఓర్పుకు తగిన ఆర్థిక భరోసా మరియు కుటుంబ గౌరవం చేతికంది పూర్తి నిశ్చింత కలిగే సంవత్సరమే ${n(nowYear + 4)}.`,
+        ta: `கடந்த கால உழைப்பும் பொறுமையும் நிதி நிம்மதியாகவும் குடும்பப் பெருமையாகவும் கைகூடும் உறுதியான நிறைவு ஆண்டு ${n(nowYear + 4)}.`,
+        en: `By ${nowYear + 4}, every hard-earned lesson turns into dependable income, lighter responsibilities, and clear peace of mind.`
       }
     },
     23: {
@@ -1429,12 +1429,12 @@ export function buildChapterUniqueHook(
         en: `Aligning ${ctx.localizedYogiDay}, ${ctx.localizedYogiDirection}, and ${ctx.localizedYogiColor} turns scattered effort into quiet daily poise.`
       },
       3: {
-        kn: `ದೊಡ್ಡ ದೋಣಿಯನ್ನು ಪುಟ್ಟ ಚುಕ್ಕಾಣಿ ತಿರುಗಿಸುವಂತೆ, ನಿಮ್ಮ ${nakshatraName} ಹಾಗೂ ${weekdayName} ಲಯವನ್ನು ಪ್ರತಿದಿನ ಬೆಳಗ್ಗೆ ೫ ನಿಮಿಷದ ಶಾಂತ ನಿಯಮ ಬಲಪಡಿಸುತ್ತದೆ.`,
-        mr: `मोठे जहाज एका छोट्या सुकाणूने वळते, तसेच ${nakshatraName} व ${weekdayName} प्रकृतीला दिवसाची सुरुवातीची ५ शांत मिनिटे नवसंजीवनी देतात.`,
-        hi: `विशाल नौका को जैसे एक छोटी पतवार सही दिशा देती है, वैसे ही प्रातः के ५ शांत मिनट आपके ${nakshatraName} एवं ${weekdayName} संतुलन को दृढ़ रखते हैं।`,
-        te: `పెద్ద నౌకను ఒక చిన్న చుక్కాని సరైన దారికి తెచ్చినట్లుగా, ఉదయం 5 నిమిషాల ప్రశాంతత మీ ${nakshatraName} మరియు ${weekdayName} బలాన్ని పెంచుతుంది.`,
-        ta: `பெரிய கப்பலை ஒரு சிறிய சுக்கான் வழிநடத்துவது போல், காலையின் 5 நிமிட அமைதி உங்கள் ${nakshatraName}–${weekdayName} ஆற்றலைச் சீராக்கும்.`,
-        en: `A small rudder steers an ocean liner smoothly—five quiet dawn minutes tune your ${nakshatraName} star and ${weekdayName} energy cleanly.`
+        kn: `ಪ್ರತಿದಿನ ಬೆಳಗ್ಗೆ ಕೇವಲ ೫ ನಿಮಿಷ ಶಾಂತವಾಗಿ ಕುಳಿತು ನಿಮ್ಮ ${nakshatraName} ಹಾಗೂ ${weekdayName} ಗುರಿಯಂತೆ ದಿನದ ಪ್ರಮುಖ ೨ ಕೆಲಸಗಳನ್ನು ಪಕ್ಕಾ ಮಾಡುವುದೇ ನಿಜವಾದ ವಿಜಯ ಸೂತ್ರ.`,
+        mr: `दररोज सकाळी केवळ ५ मिनिटे शांत बसून तुमच्या ${nakshatraName} व ${weekdayName} लयीनुसार दिवसाची २ मुख्य कामे ठरवणे हाच प्रगतीचा खात्रीचा मार्ग आहे.`,
+        hi: `प्रतिदिन प्रातः केवल ५ मिनट शांत बैठकर अपने ${nakshatraName} एवं ${weekdayName} स्वभाव के अनुसार दिन के २ प्रमुख कार्य तय करना निश्चित सफलता का सूत्र है।`,
+        te: `ప్రతిరోజూ ఉదయం కేవలం 5 నిమిషాలు ప్రశాంతంగా కూర్చుని మీ ${nakshatraName} మరియు ${weekdayName} బలం ప్రకారం రోజువారీ 2 ముఖ్య పనులు నిర్ణయించుకోవడం ఖచ్చితమైన విజయ సూత్రం.`,
+        ta: `தினமும் காலை 5 நிமிடங்கள் அமைதியாக அமர்ந்து உங்கள் ${nakshatraName} மற்றும் ${weekdayName} இயல்புக்கேற்ப அன்றைய 2 முக்கியப் பணிகளைத் திட்டமிடுவது உறுதியான வெற்றி வழியாகும்.`,
+        en: `Five quiet morning minutes choosing two clear daily priorities locks your ${nakshatraName} focus and ${weekdayName} momentum cleanly into place.`
       }
     },
     25: {
@@ -2002,12 +2002,12 @@ export function buildChartGroundedSupplement(
         en: `${vedhaLine} That exact seasoning prepares your chart cleanly for its ${arch.yearScores[2]}–${arch.yearScores[4]}% crest ahead.`
       },
       3: {
-        kn: `ಮಳೆಗಾಲದ ನಂತರ ಭೂಮಿ ಹಸಿರಾಗುವಂತೆ, ${n(ctx.maandiHouse)}ನೇ ಭಾವದ ಮಾಂದಿ ಮತ್ತು ${ctx.shaniTransitRashi} ಪಾಠಗಳು ನಿಮ್ಮಿಂದ ಅಪ್ರಯೋಜಕ ಬಾಂಧವ್ಯಗಳನ್ನು ದೂರ ಸರಿಸಿವೆ.`,
-        mr: `पावसाळ्यानंतर धरती बहरावी, तसे ${n(ctx.maandiHouse)}व्या भावातील मांदी आणि ${ctx.shaniTransitRashi}च्या अनुभवांनी व्यर्थ ओझी दूर सारली आहेत.`,
-        hi: `वर्षा के बाद जैसे धरा निखर उठती है, वैसे ही ${n(ctx.maandiHouse)}वें भाव की मांदी और ${ctx.shaniTransitRashi} की परख ने व्यर्थ बोझ हटाकर मार्ग साफ़ किया है।`,
-        te: `వర్షం తర్వాత భూమి పచ్చగా మెరిసినట్లు, ${n(ctx.maandiHouse)}వ స్థాన మాంది మరియు ${ctx.shaniTransitRashi} అనుభవాలు అనవసర భారాలను తొలగించాయి.`,
-        ta: `மழைக்காலத்திற்குப் பிறகு பூமி பசுமையாவது போல், ${n(ctx.maandiHouse)}-ம் இட மாந்தியும் ${ctx.shaniTransitRashi} அனுபவங்களும் வீண் சுமைகளைக் கரைத்துவிட்டன.`,
-        en: `Just as heavy rain clears thick dust from mountain air, those strenuous months in ${ctx.shaniTransitRashi} rinsed out obligations that never deserved you.`
+        kn: `ಗೊಂದಲದ ನಡುವೆ ದಾರಿ ತೋರದೆ ಅಲೆಯುವ ಪರಿಸ್ಥಿತಿ ಮುಗಿದಿದೆ — ಕಳೆದ ೨೪ ತಿಂಗಳು ನಿಮ್ಮಿಂದ ಅನಗತ್ಯ ಹೊರೆ ಹಾಗೂ ತಪ್ಪು ಬಾಂಧವ್ಯಗಳನ್ನು ಖಚಿತವಾಗಿ ದೂರ ಸರಿಸಿದೆ.`,
+        mr: `मागील २४ महिन्यांत अनुभवलेल्या ताणाने तुमचे अनावश्यक ओझे व चुकीचे संबंध निश्चितपणे बाजूला सारून पुढचा रस्ता स्वच्छ केला आहे.`,
+        hi: `बीते २४ महीनों की कठिन कसौटी ने आपके जीवन से व्यर्थ बोझ और अस्थिर संबंधों को निश्चित रूप से हटाकर आगे का मार्ग स्पष्ट कर दिया है।`,
+        te: `గత 24 నెలల అనుభవాలు మీపై ఉన్న అనవసర భారాన్ని మరియు తప్పుడు బంధాలను ఖచ్చితంగా తొలగించి, స్పష్టమైన దారిని ఏర్పరిచాయి.`,
+        ta: `கடந்த 24 மாத அனுபவங்கள் உங்கள் மீதிருந்த வீண் சுமைகளையும் தேவையற்ற தொடர்புகளையும் உறுதியாக விலக்கித் தெளிவான பாதையை அமைத்துள்ளன.`,
+        en: `The ambiguity of the last 24 months is over—those tough months inside ${ctx.shaniTransitRashi} permanently removed obligations and delays that did not deserve your energy.`
       }
     };
 

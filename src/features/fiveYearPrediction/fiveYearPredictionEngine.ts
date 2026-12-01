@@ -5316,9 +5316,17 @@ export function compute5YearMasterPrediction(
   const pincode = personalization?.pincode ?? "581326";
   const ayanamsa: AyanamsaModel = personalization?.ayanamsa ?? "lahiri";
 
-  // Mid-April (Chaitra) of baseYear aligns with the inception of the 5-year cycle
-  const baseDate = new Date(baseYear, 3, 15);
+  // Today's exact decimal age keeps cover/summary age synchronized with all other reports,
+  // while cycleBaseAgeYears anchors the Chaitra (Apr 15) Samvatsara 5-year progression loop.
   const currentAgeYears = ageDecimalYearsAt(
+    birthDateYmd,
+    birthTimeHm,
+    lat,
+    lng,
+    new Date()
+  );
+  const baseDate = new Date(baseYear, 3, 15);
+  const cycleBaseAgeYears = ageDecimalYearsAt(
     birthDateYmd,
     birthTimeHm,
     lat,
@@ -5625,7 +5633,7 @@ export function compute5YearMasterPrediction(
 
     // Midpoint date for this year
     const midDate = new Date(startY, 9, 15);
-    const ageAtMid = currentAgeYears + i + 0.5;
+    const ageAtMid = cycleBaseAgeYears + i + 0.5;
 
     // Find active Dasha and Bhukti
     const bhuktiInfo = findBhuktiAtAge(kundli, ageAtMid);

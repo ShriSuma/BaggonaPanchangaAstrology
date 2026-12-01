@@ -295,11 +295,308 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
 
         <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-bold text-amber-900">
           <span className="bg-amber-100/90 px-4 py-1.5 rounded-full border border-amber-700/30 shadow-xs break-words">
-            🗓️ {formatNumber6L(data.startYear, lang)} – {formatNumber6L(data.endYear, lang)} ({formatNumber6L(5, lang)} {isKn ? "ವರ್ಷಗಳ ಮಹಾ ಭವಿಷ್ಯ ನಕ್ಷೆ" : isMr ? "वर्षांचा महा भविष्य आराखडा" : isHi ? "वर्षीय महा भविष्य खाका" : "Years Sovereign Roadmap"})
+            🗓️ {formatNumber6L(data.startYear, lang)} – {formatNumber6L(data.endYear, lang)} ({formatNumber6L(5, lang)} {isKn ? "ವರ್ಷಗಳ ಮಹಾ ಭವಿಷ್ಯ ನಕ್ಷೆ" : isMr ? "वर्षांचा महा भविष्य आराखडा" : isHi ? "वर्षीय महा भविष्य खाका" : isTe ? "సంవత్సరాల మహా భవిష్య ప్రణాళిక" : isTa ? "ஆண்டுகளின் மகா எதிர்கால வழிகாட்டி" : "Years Sovereign Roadmap"})
           </span>
           <span className="bg-amber-100/90 px-4 py-1.5 rounded-full border border-amber-700/30 shadow-xs break-words">
             🏛️ {isKn ? "ಅಧಿಕೃತ ಜ್ಯೋತಿಷ್ಯ ಮುದ್ರಣ ಪ್ರಕಾಶನ • ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ" : isMr ? "अधिकृत ज्योतिष मुद्रण आवृत्ती • श्री क्षेत्र गोकर्ण" : isHi ? "आधिकारिक ज्योतिष मुद्रण संस्करण • श्री क्षेत्र गोकर्ण" : isTe ? "అధికారిక జ్యోతిష్య ముద్రణ ప్రచురణ • శ్రీ క్షేత్ర గోకర్ణ" : isTa ? "அதிகாரப்பூர்வ ஜோதிட வெளியீடு • ஸ்ரீ கோகர்ண க்ஷேத்திரம்" : "Official Consecrated Publication • Sri Kshetra Gokarna"}
           </span>
+        </div>
+      </div>
+
+      {/* ── USER DETAILS BOX (Royal Gold Parchment Profile & 9-Graha Matrix) ── */}
+      <div data-section="user-details" className="pdf-section w-full px-12 mb-5 relative z-10">
+        <div className="relative rounded-xl border-2 border-amber-600/60 bg-amber-100/50 p-6 shadow-md overflow-hidden">
+          <div className="absolute inset-2 border border-amber-700/30 rounded-lg pointer-events-none" />
+          <div className="absolute inset-3 border border-dashed border-amber-700/20 rounded-lg pointer-events-none" />
+          <div className="absolute top-4 left-4 text-sm text-amber-800/50 font-serif">❖</div>
+          <div className="absolute top-4 right-4 text-sm text-amber-800/50 font-serif">❖</div>
+          <div className="absolute bottom-4 left-4 text-sm text-amber-800/50 font-serif">❖</div>
+          <div className="absolute bottom-4 right-4 text-sm text-amber-800/50 font-serif">❖</div>
+
+          <div className="grid grid-cols-2 gap-y-6 gap-x-10 relative z-10 px-4 py-2">
+            {/* Devotee Name & Age */}
+            <div className="flex flex-col border-b border-amber-800/20 pb-3">
+              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
+                {isKn ? "ಜಾತಕರ ಹೆಸರು" : isMr ? "नाव" : isHi ? "नाम" : isTe ? "పేరు" : isTa ? "பெயர்" : "Devotee Name"}
+              </span>
+              <span className="text-2xl font-black text-amber-950 font-serif tracking-normal leading-relaxed">
+                {data.devoteeName}
+              </span>
+            </div>
+
+            <div className="flex flex-col border-b border-amber-800/20 pb-3">
+              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
+                {isKn ? "ವಯಸ್ಸು & ಜನ್ಮ ವಿವರ" : isMr ? "वय व जन्म तपशील" : isHi ? "आयु एवं जन्म विवरण" : isTe ? "వయస్సు & జన్మ వివరాలు" : isTa ? "வயது & பிறப்பு விவரம்" : "Age & Birth Window"}
+              </span>
+              <span className="text-2xl font-bold text-amber-950 font-serif tracking-normal leading-relaxed">
+                {formatNumber6L(Math.round(data.ageYears), lang)} {isKn ? "ವರ್ಷ" : isMr ? "वर्षे" : isHi ? "वर्ष" : isTe ? "సం" : isTa ? "வயது" : "Yrs"} ({data.birthDateFormatted} • {data.birthTimeFormatted})
+              </span>
+            </div>
+
+            {/* Janma Lagna & Moon Sign */}
+            <div className="flex flex-col border-b border-amber-800/20 pb-3">
+              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
+                {isKn ? "ಜನ್ಮ ಲಗ್ನ" : isMr ? "जन्म लग्न" : isHi ? "जन्म लग्न" : isTe ? "జన్మ లగ్నం" : isTa ? "ஜென்ம லக்னம்" : "Natal Lagna"}
+              </span>
+              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
+                {data.lagnaRashi} ({isKn ? "ಲಗ್ನಾಧಿಪತಿ" : isMr ? "लग्नेश" : isHi ? "लग्नेश" : isTe ? "లగ్నాధిపతి" : isTa ? "லக்னாதிபதி" : "Lagna Lord"}: {data.lagnaLord})
+              </span>
+            </div>
+
+            <div className="flex flex-col border-b border-amber-800/20 pb-3">
+              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
+                {isKn ? "ಚಂದ್ರ ರಾಶಿ" : isMr ? "चंद्र राशी" : isHi ? "चन्द्र राशि" : isTe ? "చంద్ర రాశి" : isTa ? "சந்திர ராசி" : "Moon Sign (Rashi)"}
+              </span>
+              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
+                {data.moonRashi} ({isKn ? "ರಾಶ್ಯಾಧಿಪತಿ" : isMr ? "राशीश" : isHi ? "राशीश" : isTe ? "రాశ్యాధిపతి" : isTa ? "ராசியாதிபதி" : "Rashi Lord"}: {data.moonLord})
+              </span>
+            </div>
+
+            {/* Janma Nakshatra & Pada */}
+            <div className="flex flex-col border-b border-amber-800/20 pb-3">
+              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
+                {isKn ? "ಜನ್ಮ ನಕ್ಷತ್ರ & ಪಾದ" : isMr ? "जन्म नक्षत्र व चरण" : isHi ? "जन्म नक्षत्र एवं चरण" : isTe ? "జన్మ నక్షత్రం & పాదం" : isTa ? "ஜென்ம நட்சத்திரம் & பாதம்" : "Nakshatra & Pada"}
+              </span>
+              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
+                {data.nakshatra} ({data.padaWord || (isKn ? "ಪಾದ" : isMr ? "चरण" : isHi ? "पाद" : isTe ? "పాదం" : isTa ? "பாதம்" : "Pada")} {data.nakshatraPada})
+              </span>
+            </div>
+
+            {/* Janana Tithi & Vaara */}
+            <div className="flex flex-col border-b border-amber-800/20 pb-3">
+              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
+                {isKn ? "ಜನ್ಮ ತಿಥಿ & ವಾರ" : isMr ? "जन्म तिथी व वार" : isHi ? "जन्म तिथि एवं वार" : isTe ? "జన్మ తిథి & వారం" : isTa ? "ஜென்ம திதி & வாரம்" : "Birth Tithi & Weekday"}
+              </span>
+              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
+                {[data.jananaPanchanga?.tithi, data.birthWeekday].filter(Boolean).join(" • ") || "—"}
+              </span>
+            </div>
+
+            {/* Nitya Yoga & Karana */}
+            <div className="flex flex-col border-b border-amber-800/20 pb-3">
+              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
+                {isKn ? "ನಿತ್ಯ ಯೋಗ & ಕರಣ" : isMr ? "नित्य योग व करण" : isHi ? "नित्य योग एवं करण" : isTe ? "నిత్య యోగం & కరణం" : isTa ? "நித்ய யோகம் & கரணம்" : "Nitya Yoga & Karana"}
+              </span>
+              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
+                {[data.jananaPanchanga?.yoga, data.jananaPanchanga?.karana].filter(Boolean).join(" • ") || "—"}
+              </span>
+            </div>
+
+            {/* Janma Hora & Ayanamsha */}
+            <div className="flex flex-col border-b border-amber-800/20 pb-3">
+              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
+                {isKn ? "ಜನ್ಮ ಹೋರೆ & ಅಯನಾಂಶ" : isMr ? "जन्म होरा व अयनांश" : isHi ? "जन्म होरा एवं अयनांश" : isTe ? "జన్మ హోర & అయనాంశ" : isTa ? "ஜென்ம ஓரை & அயனாம்சம்" : "Birth Hora & Ayanamsa"}
+              </span>
+              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
+                {[data.janmaHora, data.jananaPanchanga?.ayanamsha].filter(Boolean).join(" • ") || "—"}
+              </span>
+            </div>
+          </div>
+
+          {/* 9-Graha Sphuta & Bhava Calculation Matrix */}
+          {data.planetaryCalculations && data.planetaryCalculations.length > 0 && (
+            <div className="mt-6 pt-5 border-t-2 border-amber-800/30 relative z-10 px-4">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg text-amber-800">🪐</span>
+                  <h3 className="text-lg font-black text-amber-950 font-serif tracking-normal">
+                    {isKn ? "ಜನ್ಮ ಕುಂಡಲಿ ನವಗ್ರಹ ಸ್ಪಷ್ಟ ಗಣಿತ & ಭಾವ ಲೆಕ್ಕಾಚಾರಗಳು"
+                      : isMr ? "जन्म कुंडली नवग्रह स्पष्ट गणित व भाव हिशोब"
+                        : isHi ? "जन्म कुंडली नवग्रह स्पष्ट गणित एवं भाव गणना"
+                          : isTe ? "జన్మ కుండలి నవగ్రహ స్పష్ట గణితం & భావ లెక్కింపు"
+                            : isTa ? "ஜென்ம ஜாதக நவகிரக ஸ்பஷ்ட கணிதம் & பாவக் கணக்கீடு"
+                              : "Natal 9-Graha Sphuta & Bhava Calculations Matrix"}
+                  </h3>
+                </div>
+                <span className="text-xs font-bold text-amber-900/80 bg-amber-200/60 px-2.5 py-0.5 rounded-md border border-amber-700/30">
+                  {data.jananaPanchanga?.ayanamsha || "Lahiri Ayanamsa"}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                <div className="rounded-xl border border-amber-700/30 bg-amber-100/40 p-4 shadow-2xs">
+                  <div className="flex items-center gap-2 mb-1.5 text-amber-900 font-bold text-sm">
+                    <span className="text-amber-800">❖</span>
+                    <span>
+                      {isKn ? "ಪ್ರಶ್ನೆ: ಜನ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ ನವಗ್ರಹಗಳ ಸ್ಥಿತಿ, ರಾಶಿ ಮತ್ತು ಭಾವ ಬಲ ಹೇಗಿದೆ?"
+                        : isMr ? "प्रश्न: जन्म कुंडलीतील नवग्रहांची स्थिती, राशी व भाव बल कसे आहे?"
+                        : isHi ? "प्रश्न: जन्म कुंडली में नवग्रहों की स्थिति, राशि एवं भाव बल कैसा है?"
+                        : isTe ? "ప్రశ్న: జన్మ కుండలిలో నవగ్రహాల స్థితి, రాశి & భావ బలం ఎలా ఉంది?"
+                        : isTa ? "கேள்வி: ஜாதகத்தில் நவகிரகங்களின் நிலை, ராசி மற்றும் பாவ பலம் எவ்வாறு உள்ளது?"
+                        : "Question: What is the dignitary placement and house strength of natal planets?"}
+                    </span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-amber-950 font-serif">
+                    {isKn ? "ಜಾತಕರ ಜನ್ಮ ಕುಂಡಲಿಯ ನವಗ್ರಹಗಳು ವಿಶಿಷ್ಟ ನಕ್ಷತ್ರ ಮತ್ತು ರಾಶಿಗಳಲ್ಲಿ ಸ್ಥಿತವಾಗಿದ್ದು, ಜೀವನದ ಕರ್ಮ ಪ್ರಭಾವವನ್ನು ನಿರ್ಣಯಿಸುತ್ತವೆ. ಪ್ರತಿಯೊಂದು ಗ್ರಹದ ಸ್ಪಷ್ಟಾಂಶ, ಸ್ಥಾನ ಮತ್ತು ಅವಸ್ಥೆಯ ವಿವರ ಇಲ್ಲಿದೆ:"
+                      : isMr ? "जातकाच्या जन्म पत्रिकेतील नवग्रह विशिष्ट नक्षत्र व राशीत स्थित असून, कर्माचे फळ निर्देशित करतात. ग्रहांची स्थिती खालीलप्रमाणे आहे:"
+                      : isHi ? "जातक की जन्म कुंडली में नवग्रह विशिष्ट नक्षत्र एवं राशियों में स्थित होकर प्रारब्ध फल का निर्धारण करते हैं। ग्रहों का विवरण इस प्रकार है:"
+                      : isTe ? "జాతకంలో నవగ్రహాలు విశిష్ట నక్షత్రాలు మరియు రాశులలో ఉండి జీవిత ఫలితాలను నిర్దేశిస్తాయి. గ్రహాల వివరాలు ఇక్కడ ఉన్నాయి:"
+                      : isTa ? "ஜாதகத்தில் நவகிரகங்கள் குறிப்பிட்ட நட்சத்திரம் மற்றும் ராசியில் அமைந்து பலன்களைத் தருகின்றன. கிரக நிலைகள் பின்வருமாறு:"
+                      : "The natal planetary positions determine the karmic contours of life. Here is the dignitary status and placement of each graha:"}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3 pt-1">
+                  {data.planetaryCalculations.map((p, pIdx) => (
+                    <div key={p.planetName || pIdx} className="rounded-xl border border-amber-700/30 bg-white/70 p-3 shadow-2xs space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-amber-700/20 pb-1">
+                        <span className="font-black text-amber-950 text-sm flex items-center gap-1 min-w-0 break-words">
+                          <span className="text-amber-700 shrink-0">✦</span>
+                          <span className="break-words">{p.localizedName}</span>
+                        </span>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+                          {p.dignity}
+                        </span>
+                      </div>
+                      <div className="text-xs text-amber-900 font-serif space-y-0.5 break-words">
+                        <p className="font-semibold text-amber-950 break-words">
+                          {p.localizedRashi} ({p.degreeFormatted}) • {formatNumber6L(p.house, lang)} {isKn ? "ನೇ ಭಾವ" : isMr ? "वे भाव" : isHi ? "वें भाव" : isTe ? "వ భావం" : isTa ? "-ம் பாவம்" : "H"}
+                        </p>
+                        <p className="text-amber-800/80 break-words">
+                          {isKn ? "ನಕ್ಷತ್ರ" : isMr ? "नक्षत्र" : isHi ? "नक्षत्र" : isTe ? "నక్షత్రం" : isTa ? "நட்சத்திரம்" : "Nakshatra"}: {p.nakshatra}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── EXECUTIVE GOLDEN HERO BOX: 5-YEAR DESTINY AT A GLANCE + TRAJECTORY SVG ── */}
+      <div data-section="executive-glance" className="pdf-section w-full px-12 mb-6 relative z-10">
+        <div className="relative rounded-2xl border-2 border-amber-600/80 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-amber-100/95 p-6 shadow-md overflow-hidden">
+          <div className="absolute inset-2 border border-amber-700/30 rounded-xl pointer-events-none" />
+          <div className="absolute inset-3 border border-dashed border-amber-700/20 rounded-xl pointer-events-none" />
+
+          <div className="relative z-10 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-700/30 pb-3">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 bg-amber-800/15 border border-amber-800/30 rounded-full text-xs font-black text-amber-950 uppercase tracking-normal" style={{ letterSpacing: 'normal' }}>
+                <span>✨</span>
+                <span>
+                  {isKn ? "೫ ವರ್ಷಗಳ ಜೀವಮಾನದ ಸುವರ್ಣ ತಿರುವು • ತ್ವರಿತ ದರ್ಶನ"
+                    : isMr ? "५ वर्षांचे सुवर्ण वळण • संक्षिप्त दृष्टीक्षेप"
+                      : isHi ? "५ वर्षों का स्वर्णिम मोड़ • त्वरित दर्शन"
+                        : isTe ? "5 సంవత్సరాల సువర్ణ మలుపు • సంక్షిప్త దర్శనం"
+                          : isTa ? "5 ஆண்டுகளின் பொற்கால திருப்புமுனை • விரைவுப் பார்வை"
+                            : "5-Year Sovereign Turnaround • At A Glance"}
+                </span>
+              </div>
+              <span className="text-xs font-bold text-amber-900 font-serif italic">
+                {data.devoteeName} • {formatNumber6L(data.startYear, lang)}–{formatNumber6L(data.endYear, lang)}
+              </span>
+            </div>
+
+            {/* 5-Year Vitality Trajectory SVG Curve (At-A-Glance Chart) */}
+            {data.years && data.years.length > 0 && (() => {
+              const pts = data.years.slice(0, 5);
+              const scores = pts.map((y) => Math.max(40, Math.min(99, Math.round(y.vitalityScore || 75))));
+              const peakScore = Math.max(...scores);
+              const peakIdx = scores.indexOf(peakScore);
+              const xs = pts.length === 1 ? [390] : pts.map((_, idx) => 78 + idx * (624 / Math.max(1, pts.length - 1)));
+              const ys = scores.map((s) => 124 - Math.round(((s - 35) / 65) * 82));
+              const polyPts = xs.map((x, i) => `${x},${ys[i]}`).join(" ");
+              const areaPts = `${xs[0]},132 ${polyPts} ${xs[xs.length - 1]},132`;
+
+              return (
+                <div className="rounded-xl border border-amber-700/30 bg-white/85 p-3 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 px-1">
+                    <span className="text-xs font-black text-amber-900">
+                      📈 {isKn ? "೫ ವರ್ಷಗಳ ಭಾಗ್ಯೋದಯ ವೇಗ ರೇಖೆ (ಹಸಿರು ನಕ್ಷತ್ರ = ಸುವರ್ಣ ಶಿಖರ ವರ್ಷ)"
+                        : isMr ? "५ वर्षांचा भाग्योदय प्रगती आलेख (हिरवा तारा = सुवर्ण शिखर वर्ष)"
+                        : isHi ? "५-वर्षीय भाग्योदय प्रगति ग्राफ (हरा सितारा = स्वर्णिम शिखर वर्ष)"
+                        : isTe ? "5 సంవత్సరాల భాగ్యోదయ వేగ రేఖ (ఆకుపచ్చ చుక్క = సువర్ణ సంవత్సరం)"
+                        : isTa ? "5 ஆண்டு பாக்யோதய வளர்ச்சி வரைபடம் (பச்சை = பொற்கால உச்ச ஆண்டு)"
+                        : "5-Year Fortune Velocity Curve (Emerald Star = Peak Golden Year)"}
+                    </span>
+                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2.5 py-0.5 rounded-full">
+                      ★ {pts[peakIdx]?.gregorianRange} ({formatNumber6L(peakScore, lang)}%)
+                    </span>
+                  </div>
+                  <svg width="780" height="158" viewBox="0 0 780 158" style={{ display: "block", width: "100%", height: "auto", fontFamily: activeFontFamily }}>
+                    <line x1="50" y1="42" x2="730" y2="42" stroke="#fde68a" strokeDasharray="4 4" strokeWidth="1" />
+                    <line x1="50" y1="86" x2="730" y2="86" stroke="#fde68a" strokeDasharray="4 4" strokeWidth="1" />
+                    <line x1="50" y1="132" x2="730" y2="132" stroke="#e5c17d" strokeWidth="1.2" />
+                    <polygon points={areaPts} fill="rgba(217, 119, 6, 0.13)" />
+                    <polyline points={polyPts} fill="none" stroke="#b45309" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                    {pts.map((yItem, idx) => {
+                      const cx = xs[idx];
+                      const cy = ys[idx];
+                      const isPeak = idx === peakIdx;
+                      return (
+                        <g key={yItem.yearIndex ?? idx}>
+                          <circle cx={cx} cy={cy} r={isPeak ? 9 : 6.5} fill={isPeak ? "#15803d" : "#d97706"} stroke="#ffffff" strokeWidth="2.5" />
+                          {isPeak && (
+                            <text x={cx} y={Math.max(15, cy - 16)} textAnchor="middle" fill="#15803d" fontSize="13" fontWeight="800">
+                              ★
+                            </text>
+                          )}
+                          <text x={cx} y={cy - 12} textAnchor="middle" fill={isPeak ? "#14532d" : "#78350f"} fontSize="12" fontWeight="800">
+                            {`${formatNumber6L(scores[idx], lang)}%`}
+                          </text>
+                          <text x={cx} y={149} textAnchor="middle" fill={isPeak ? "#15803d" : "#78350f"} fontSize="11.5" fontWeight="800">
+                            {yItem.gregorianRange}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+              );
+            })()}
+
+            {/* Highlight Summary Metric Cards (2x2 Grid for Clarity) */}
+            <div className="grid grid-cols-2 gap-3 text-xs font-serif">
+              <div className="rounded-xl border border-amber-700/30 bg-white/85 p-3.5 shadow-2xs">
+                <span className="text-[11px] font-black text-amber-900 block mb-1">
+                  🌟 {isKn ? "ಸುವರ್ಣ ಭಾಗ್ಯೋದಯ:" : isMr ? "सुवर्ण भाग्योदय:" : isHi ? "स्वर्णिम भाग्योदय:" : isTe ? "సువర్ణ భాగ్యోదయం:" : isTa ? "பொற்கால தொடக்கம்:" : "Peak Opportunity:"}
+                </span>
+                <p className="text-sm font-black text-amber-950 font-sans">
+                  {data.macroSummary.peakGoldenYear}
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-700/30 bg-emerald-50/80 p-3.5 shadow-2xs">
+                <span className="text-[11px] font-black text-emerald-900 block mb-1">
+                  ⚡ {isKn ? "ಪ್ರಾಣಶಕ್ತಿ ಸ್ಕೋರ್:" : isMr ? "प्राणशक्ती गुणांक:" : isHi ? "प्राणशक्ति गुणांक:" : isTe ? "ప్రాణశక్తి స్కోరు:" : isTa ? "பிராணசக்தி மதிப்பெண்:" : "Vitality Score:"}
+                </span>
+                <p className="text-sm font-black text-emerald-950 font-sans">
+                  {data.currentLifeStatus ? `${formatNumber6L(data.currentLifeStatus.energyScore, lang)}%` : "೮೮%"} {data.currentLifeStatus?.energyMeterLabel ? `• ${data.currentLifeStatus.energyMeterLabel}` : ""}
+                </p>
+              </div>
+              <div className="rounded-xl border border-amber-700/30 bg-white/85 p-3.5 shadow-2xs">
+                <span className="text-[11px] font-black text-amber-900 block mb-1">
+                  🛡️ {isKn ? "ದೈವಿಕ ರಕ್ಷಾ ಕವಚ:" : isMr ? "दैवी रक्षा कवच:" : isHi ? "दैवीय रक्षा कवच:" : isTe ? "రక్షా కవచం:" : isTa ? "ரக்ஷா கவசம்:" : "Sacred Shield:"}
+                </span>
+                <p className="text-xs font-bold text-amber-950 font-sans leading-relaxed">
+                  {data.remedies.gemstoneRecommendation}
+                </p>
+              </div>
+              <div className="rounded-xl border border-amber-700/30 bg-white/85 p-3.5 shadow-2xs">
+                <span className="text-[11px] font-black text-amber-900 block mb-1">
+                  🛕 {isKn ? "ಮುಖ್ಯ ಪರಿಹಾರ:" : isMr ? "मुख्य उपाय:" : isHi ? "मुख्य परिहार:" : isTe ? "ముఖ్య పరిహారం:" : isTa ? "முக்கிய பரிகாரம்:" : "Immediate Seva:"}
+                </span>
+                <p className="text-xs font-bold text-amber-950 font-sans leading-relaxed">
+                  {data.currentLifeStatus?.prescribedSevaText || data.remedies.gokarnaParihara}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border-l-4 border-amber-700 bg-amber-50/90 px-4 py-3">
+              <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
+                {isKn ? "೫ ವರ್ಷಗಳ ದೈವಿಕ ಧ್ಯೇಯವಾಕ್ಯ (ಆತ್ಮ ಚಿಂತನೆ):"
+                  : isMr ? "५ वर्षांचे दिव्य जीवनसूत्र (आत्मचिंतन):"
+                  : isHi ? "५-वर्षीय दिव्य जीवन सूत्र (आत्म चिंतन):"
+                  : isTe ? "5 సంవత్సరాల దివ్య జీవన సూత్రం:"
+                  : isTa ? "5 ஆண்டுகளின் தெய்வீக தாரக மந்திரம்:"
+                  : "Sovereign 5-Year Destiny Axiom:"}
+              </span>
+              <p className="text-sm font-bold text-amber-950 font-serif italic leading-relaxed">
+                "{data.macroSummary.destinyTheme}"
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -386,7 +683,7 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
               </div>
             )}
 
-            {/* 0B. 4-Pillars Classical Question-Answer Section (No grids, no busy badge pills) */}
+            {/* 0B. 4-Pillars 2x2 Visual Status Dashboard Cards */}
             {data.currentLifeStatus.fourPillarsDashboard && (
               <div className="space-y-4 font-serif border-b border-amber-700/20 pb-5">
                 <div className="border-b border-amber-700/20 pb-2">
@@ -405,55 +702,69 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                     {isKn ? "ಸಾಮಾನ್ಯ ಓದುಗರಿಗೆ ಸರಳ ಅರ್ಥವಿವರಣೆ"
                       : isMr ? "सामान्य वाचकांसाठी सोपे स्पष्टीकरण"
                       : isHi ? "सरल बोधगम्य व्याख्या"
+                      : isTe ? "సాధారణ పాఠకులకు స్పష్టమైన వివరణ"
+                      : isTa ? "அனைவருக்கும் எளிய தெளிவான விளக்கம்"
                       : "Clear Plain-Language Insights"}
                   </p>
                 </div>
 
-                <div className="space-y-3">
-                  {/* Career */}
-                  <div className="border-l-2 border-amber-700/50 pl-4 py-1">
-                    <p className="text-sm font-black text-amber-950">
-                      {isChild ? "📚 " : isAdolescent ? "🎓 " : "💼 "}{isChild ? (isKn ? "ವಿದ್ಯಾಭ್ಯಾಸ & ಪ್ರತಿಭೆ" : isMr ? "शिक्षण व सुप्त गुण" : isHi ? "शिक्षा एवं प्रतिभा" : isTe ? "విద్య & ప్రతిభ" : isTa ? "கல்வி & திறமை" : "Education & Talents")
-                        : isAdolescent ? (isKn ? "ಉನ್ನತ ವ್ಯಾಸಂಗ & ಕೌಶಲ್ಯ" : isMr ? "उच्च शिक्षण व कौशल्य" : isHi ? "उच्च शिक्षा एवं कौशल" : isTe ? "ఉన్నత విద్య & నైపుణ్యాలు" : isTa ? "உயர்கல்வி & திறன்கள்" : "Higher Academics & Skills")
-                        : (isKn ? "ಉದ್ಯೋಗ & ವೃತ್ತಿ" : isMr ? "नोकरी व व्यवसाय" : isHi ? "कार्यक्षेत्र एवं व्यवसाय" : isTe ? "ఉద్యోగం & వృత్తి" : isTa ? "தொழில் & வேலை" : "Career & Work")}
-                      <span className="ml-2 font-normal text-amber-800">({data.currentLifeStatus.fourPillarsDashboard.career.badgeText})</span>
-                    </p>
-                    <p className="text-base text-amber-950 font-serif leading-relaxed mt-1">
+                <div className="grid grid-cols-2 gap-3.5">
+                  <div className="rounded-xl border border-amber-700/35 bg-white/90 p-4 shadow-2xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-700/15 pb-1.5">
+                      <span className="text-sm font-black text-amber-950">
+                        {isChild ? "📚 " : isAdolescent ? "🎓 " : "💼 "}{isChild ? (isKn ? "ವಿದ್ಯಾಭ್ಯಾಸ & ಪ್ರತಿಭೆ" : isMr ? "शिक्षण व सुप्त गुण" : isHi ? "शिक्षा एवं प्रतिभा" : isTe ? "విద్య & ప్రతిభ" : isTa ? "கல்வி & திறமை" : "Education & Talents")
+                          : isAdolescent ? (isKn ? "ಉನ್ನತ ವ್ಯಾಸಂಗ & ಕೌಶಲ್ಯ" : isMr ? "उच्च शिक्षण व कौशल्य" : isHi ? "उच्च शिक्षा एवं कौशल" : isTe ? "ఉన్నత విద్య & నైపుణ్యాలు" : isTa ? "உயர்கல்வி & திறன்கள்" : "Higher Academics & Skills")
+                          : (isKn ? "ಉದ್ಯೋಗ & ವೃತ್ತಿ" : isMr ? "नोकरी व व्यवसाय" : isHi ? "कार्यक्षेत्र एवं व्यवसाय" : isTe ? "ఉద్యోగం & వృత్తి" : isTa ? "தொழில் & வேலை" : "Career & Work")}
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                        {data.currentLifeStatus.fourPillarsDashboard.career.badgeText}
+                      </span>
+                    </div>
+                    <p className="text-sm text-amber-950 font-serif leading-relaxed">
                       {data.currentLifeStatus.fourPillarsDashboard.career.oneLiner}
                     </p>
                   </div>
 
-                  {/* Wealth */}
-                  <div className="border-l-2 border-amber-700/50 pl-4 py-1">
-                    <p className="text-sm font-black text-amber-950">
-                      {isChild ? "🌱 " : isAdolescent ? "💼 " : "💰 "}{isChild ? (isKn ? "ಪೋಷಕರ ವಿದ್ಯಾ ನಿಧಿ" : isMr ? "पालकांचा शैक्षणिक निधी" : isHi ? "अभिभावकीय शिक्षा निधि" : isTe ? "తల్లిదండ్రుల విద్యా నిధి" : isTa ? "பெற்றோரின் கல்வி நிதி" : "Parental Education Fund")
-                        : isAdolescent ? (isKn ? "ಭವಿಷ್ಯದ ವೃತ್ತಿ ಬುನಾದಿ & ನಿಧಿ" : isMr ? "भावी करिअर व शैक्षणिक निधी" : isHi ? "भावी करियर एवं शिक्षा कोष" : isTe ? "భవిష్యత్ కెరీర్ & విద్యా నిధి" : isTa ? "எதிர்கால தொழில் & கல்வி நிதி" : "Future Career & Education Fund")
-                        : (isKn ? "ಆರ್ಥಿಕತೆ & ಹಣಕಾಸು" : isMr ? "आर्थिक स्थिती व वित्त" : isHi ? "धन एवं आर्थिक स्थिति" : isTe ? "ఆర్థికం & నిధులు" : isTa ? "பொருளாதாரம் & சேமிப்பு" : "Wealth & Finance")}
-                      <span className="ml-2 font-normal text-amber-800">({data.currentLifeStatus.fourPillarsDashboard.wealth.badgeText})</span>
-                    </p>
-                    <p className="text-base text-amber-950 font-serif leading-relaxed mt-1">
+                  <div className="rounded-xl border border-emerald-700/30 bg-emerald-50/60 p-4 shadow-2xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-700/15 pb-1.5">
+                      <span className="text-sm font-black text-amber-950">
+                        {isChild ? "🌱 " : isAdolescent ? "💼 " : "💰 "}{isChild ? (isKn ? "ಪೋಷಕರ ವಿದ್ಯಾ ನಿಧಿ" : isMr ? "पालकांचा शैक्षणिक निधी" : isHi ? "अभिभावकीय शिक्षा निधि" : isTe ? "తల్లిదండ్రుల విద్యా నిధి" : isTa ? "பெற்றோரின் கல்வி நிதி" : "Parental Education Fund")
+                          : isAdolescent ? (isKn ? "ಭವಿಷ್ಯದ ವೃತ್ತಿ ಬುನಾದಿ & ನಿಧಿ" : isMr ? "भावी करिअर व शैक्षणिक निधी" : isHi ? "भावी करियर एवं शिक्षा कोष" : isTe ? "భవిష్యత్ కెరీర్ & విద్యా నిధి" : isTa ? "எதிர்கால தொழில் & கல்வி நிதி" : "Future Career & Education Fund")
+                          : (isKn ? "ಆರ್ಥಿಕತೆ & ಹಣಕಾಸು" : isMr ? "आर्थिक स्थिती व वित्त" : isHi ? "धन एवं आर्थिक स्थिति" : isTe ? "ఆర్థికం & నిధులు" : isTa ? "பொருளாதாரம் & சேமிப்பு" : "Wealth & Finance")}
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
+                        {data.currentLifeStatus.fourPillarsDashboard.wealth.badgeText}
+                      </span>
+                    </div>
+                    <p className="text-sm text-amber-950 font-serif leading-relaxed">
                       {data.currentLifeStatus.fourPillarsDashboard.wealth.oneLiner}
                     </p>
                   </div>
 
-                  {/* Family */}
-                  <div className="border-l-2 border-amber-700/50 pl-4 py-1">
-                    <p className="text-sm font-black text-amber-950">
-                      🏡 {isKn ? "ಕುಟುಂಬ & ಮನಶ್ಶಾಂತಿ" : isMr ? "कुटुंब व मानसिक शांतता" : isHi ? "परिवार एवं मानसिक शांति" : isTe ? "కుటుంబం & ప్రశాంతత" : isTa ? "குடும்பம் & மன அமைதி" : "Family & Peace"}
-                      <span className="ml-2 font-normal text-amber-800">({data.currentLifeStatus.fourPillarsDashboard.family.badgeText})</span>
-                    </p>
-                    <p className="text-base text-amber-950 font-serif leading-relaxed mt-1">
+                  <div className="rounded-xl border border-amber-700/35 bg-white/90 p-4 shadow-2xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-700/15 pb-1.5">
+                      <span className="text-sm font-black text-amber-950">
+                        🏡 {isKn ? "ಕುಟುಂಬ & ಮನಶ್ಶಾಂತಿ" : isMr ? "कुटुंब व मानसिक शांतता" : isHi ? "परिवार एवं मानसिक शांति" : isTe ? "కుటుంబం & ప్రశాంతత" : isTa ? "குடும்பம் & மன அமைதி" : "Family & Peace"}
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                        {data.currentLifeStatus.fourPillarsDashboard.family.badgeText}
+                      </span>
+                    </div>
+                    <p className="text-sm text-amber-950 font-serif leading-relaxed">
                       {data.currentLifeStatus.fourPillarsDashboard.family.oneLiner}
                     </p>
                   </div>
 
-                  {/* Health */}
-                  <div className="border-l-2 border-amber-700/50 pl-4 py-1">
-                    <p className="text-sm font-black text-amber-950">
-                      🩺 {isKn ? "ಆರೋಗ್ಯ & ಪ್ರಾಣಶಕ್ತಿ" : isMr ? "आरोग्य व ऊर्जा" : isHi ? "स्वास्थ्य एवं प्राणशक्ति" : isTe ? "ఆరోగ్యం & శక్తి" : isTa ? "ஆரோக்கியம் & பிராணன்" : "Health & Energy"}
-                      <span className="ml-2 font-normal text-amber-800">({data.currentLifeStatus.fourPillarsDashboard.health.badgeText})</span>
-                    </p>
-                    <p className="text-base text-amber-950 font-serif leading-relaxed mt-1">
+                  <div className="rounded-xl border border-amber-700/35 bg-white/90 p-4 shadow-2xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-700/15 pb-1.5">
+                      <span className="text-sm font-black text-amber-950">
+                        🩺 {isKn ? "ಆರೋಗ್ಯ & ಪ್ರಾಣಶಕ್ತಿ" : isMr ? "आरोग्य व ऊर्जा" : isHi ? "स्वास्थ्य एवं प्राणशक्ति" : isTe ? "ఆరోగ్యం & శక్తి" : isTa ? "ஆரோக்கியம் & பிராணன்" : "Health & Energy"}
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                        {data.currentLifeStatus.fourPillarsDashboard.health.badgeText}
+                      </span>
+                    </div>
+                    <p className="text-sm text-amber-950 font-serif leading-relaxed">
                       {data.currentLifeStatus.fourPillarsDashboard.health.oneLiner}
                     </p>
                   </div>
@@ -483,7 +794,7 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
               <div className="border-l-2 border-amber-700/50 pl-4 py-1">
                 <h4 className="text-base font-black text-amber-950">
                   🪐 {isKn ? "೨. ಲೈವ್ ಗ್ರಹ ಗೋಚಾರ ಸ್ಥಿತಿ" : isMr ? "२. थेट ग्रह गोचर स्थिती" : isHi ? "२. लाइव ग्रह गोचर स्थिति" : isTe ? "2. లైవ్ గ్రహ గోచార స్థితి" : isTa ? "2. நேரலை கிரக கோச்சார நிலை" : "2. Real-Time Planetary Transits"}
-                  <span className="text-xs font-normal text-amber-800 ml-2">({isKn ? "ಜನ್ಮ ಚಂದ್ರ ರಾಶಿಯಿಂದ" : isMr ? "चंद्र राशीनुसार" : isHi ? "चन्द्र राशि अनुसार" : "From Natal Moon"})</span>
+                  <span className="text-xs font-normal text-amber-800 ml-2">({isKn ? "ಜನ್ಮ ಚಂದ್ರ ರಾಶಿಯಿಂದ" : isMr ? "चंद्र राशीनुसार" : isHi ? "चन्द्र राशि अनुसार" : isTe ? "జన్మ చంద్ర రాశి నుండి" : isTa ? "ஜென்ம சந்திர ராசியிலிருந்து" : "From Natal Moon"})</span>
                 </h4>
                 <div className="mt-2 space-y-2 text-sm text-amber-950 font-serif leading-relaxed">
                   <p>
@@ -499,12 +810,25 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
               </div>
             </div>
 
-            {/* Chandra Bala & Daily Energy Meter */}
-            <div className="border-l-2 border-amber-700/50 pl-4 py-1 font-serif">
-              <h4 className="text-base font-black text-amber-950">
-                🌙 {isKn ? "ಚಂದ್ರಬಲ & ದೈನಂದಿನ ಪ್ರಾಣಶಕ್ತಿ ಮಾನ" : isMr ? "चंद्रबल व दैनंदिन प्राणशक्ती" : isHi ? "चंद्रबल एवं दैनिक प्राणशक्ति" : "Chandra Bala & Daily Prana Shakti"}:
-                <span className="text-amber-900 font-bold ml-2">{formatNumber6L(data.currentLifeStatus.energyScore, lang)}% ({data.currentLifeStatus.energyMeterLabel})</span>
-              </h4>
+            {/* Visual Chandra Bala & Daily Energy Meter */}
+            <div className="rounded-xl border border-amber-700/30 bg-white/85 p-4 font-serif space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-base font-black text-amber-950">
+                  🌙 {isKn ? "ಚಂದ್ರಬಲ & ದೈನಂದಿನ ಪ್ರಾಣಶಕ್ತಿ ಮಾನ" : isMr ? "चंद्रबल व दैनंदिन प्राणशक्ती" : isHi ? "चंद्रबल एवं दैनिक प्राणशक्ति" : isTe ? "చంద్రబలం & దైనందిన ప్రాణశక్తి" : isTa ? "சந்திர பலம் & தினசரி பிராணசக்தி" : "Chandra Bala & Daily Prana Shakti"}
+                </h4>
+                <span className="text-sm font-black text-emerald-900 bg-emerald-50 border border-emerald-300 px-3 py-0.5 rounded-full">
+                  {formatNumber6L(data.currentLifeStatus.energyScore, lang)}% ({data.currentLifeStatus.energyMeterLabel})
+                </span>
+              </div>
+              <div className="w-full h-3 rounded-full bg-amber-100 border border-amber-300 overflow-hidden">
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${Math.max(15, Math.min(100, data.currentLifeStatus.energyScore || 75))}%`,
+                    background: "linear-gradient(90deg, #d97706 0%, #15803d 100%)",
+                  }}
+                />
+              </div>
               <p className="text-base text-amber-950 font-serif leading-relaxed mt-1">
                 {data.currentLifeStatus.energyDesc}
               </p>
@@ -548,40 +872,36 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                 </span>
               </h3>
 
-              <div className="space-y-3">
-                {/* Career */}
-                <div className="border-l-2 border-amber-700/40 pl-4 py-0.5">
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="rounded-xl border border-amber-700/25 bg-white/85 p-3.5 shadow-2xs">
                   <strong className="text-sm font-black text-amber-950 block">{isChild ? "📚 " : isAdolescent ? "🎓 " : "💼 "}{isChild ? (isKn ? "ವಿದ್ಯಾಭ್ಯಾಸ & ಪ್ರತಿಭಾ ಮುನ್ನೋಟ" : isMr ? "शिक्षण व सुप्त गुणांची दिशा" : isHi ? "शिक्षा एवं प्रतिभा परिदृश्य" : isTe ? "విద్య & ప్రతిభా దృక్పథం" : isTa ? "கல்வி & திறமை நோக்கு" : "Academic & Talent Outlook")
                     : isAdolescent ? (isKn ? "ಉನ್ನತ ವ್ಯಾಸಂಗ & ಕೌಶಲ್ಯ ಮುನ್ನೋಟ" : isMr ? "उच्च शिक्षण व कौशल्य दिशा" : isHi ? "उच्च शिक्षा एवं कौशल परिदृश्य" : isTe ? "ఉన్నత విద్య & నైపుణ్యాల దృక్పథం" : isTa ? "உயர்கல்வி & திறன் நோக்கு" : "Higher Academics & Skill Outlook")
-                    : (isKn ? "ಉದ್ಯೋಗ & ವೃತ್ತಿ ಮುನ್ನೋಟ" : isMr ? "नोकरी व व्यवसाय" : isHi ? "कार्यक्षेत्र एवं व्यवसाय" : "Career & Profession")}:</strong>
-                  <p className="text-base text-amber-950 leading-relaxed font-serif mt-0.5">{data.currentLifeStatus.careerImmediateFocus}</p>
+                    : (isKn ? "ಉದ್ಯೋಗ & ವೃತ್ತಿ ಮುನ್ನೋಟ" : isMr ? "नोकरी व व्यवसाय" : isHi ? "कार्यक्षेत्र एवं व्यवसाय" : isTe ? "ఉద్యోగం & వృత్తి" : isTa ? "தொழில் & பணி" : "Career & Profession")}:</strong>
+                  <p className="text-sm text-amber-950 leading-relaxed font-serif mt-1">{data.currentLifeStatus.careerImmediateFocus}</p>
                 </div>
 
-                {/* Wealth */}
-                <div className="border-l-2 border-amber-700/40 pl-4 py-0.5">
+                <div className="rounded-xl border border-amber-700/25 bg-white/85 p-3.5 shadow-2xs">
                   <strong className="text-sm font-black text-amber-950 block">{isChild ? "🌱 " : isAdolescent ? "💼 " : "💰 "}{isChild ? (isKn ? "ಪೋಷಕರ ವಿದ್ಯಾ ಉಳಿತಾಯ ಭದ್ರತೆ" : isMr ? "पालकांचा शैक्षणिक निधी व सुरक्षितता" : isHi ? "अभिभावकीय शिक्षा सुरक्षा कोष" : isTe ? "తల్లిదండ్రుల విద్యా పొదుపు రక్షణ" : isTa ? "பெற்றோரின் கல்வி நிதி பாதுகாப்பு" : "Parental Educational Growth Fund Security")
                     : isAdolescent ? (isKn ? "ಉನ್ನತ ವಿದ್ಯಾಭ್ಯಾಸ ನಿಧಿ & ಭವಿಷ್ಯದ ಬುನಾದಿ" : isMr ? "उच्च शिक्षण निधी व भविष्याचा पाया" : isHi ? "उच्च शिक्षा कोष एवं भावी आधार" : isTe ? "ఉన్నత విద్యా నిధి & భవిష్యత్ పునాది" : isTa ? "உயர்கல்வி நிதி & எதிர்கால அடித்தளம்" : "Higher Education Reserve & Career Foundation")
-                    : (isKn ? "ಆರ್ಥಿಕತೆ & ಉಳಿತಾಯ ಭದ್ರತೆ" : isMr ? "आर्थिक स्थिती व बचत" : isHi ? "धन एवं बचत सुरक्षा" : "Wealth & Asset Prudence")}:</strong>
-                  <p className="text-base text-amber-950 leading-relaxed font-serif mt-0.5">{data.currentLifeStatus.wealthImmediateFocus}</p>
+                    : (isKn ? "ಆರ್ಥಿಕತೆ & ಉಳಿತಾಯ ಭದ್ರತೆ" : isMr ? "आर्थिक स्थिती व बचत" : isHi ? "धन एवं बचत सुरक्षा" : isTe ? "ఆర్థిక స్థిరత్వం & పొదుపు" : isTa ? "நிதி & சேமிப்பு பாதுகாப்பு" : "Wealth & Asset Prudence")}:</strong>
+                  <p className="text-sm text-amber-950 leading-relaxed font-serif mt-1">{data.currentLifeStatus.wealthImmediateFocus}</p>
                 </div>
 
-                {/* Family */}
-                <div className="border-l-2 border-amber-700/40 pl-4 py-0.5">
-                  <strong className="text-sm font-black text-amber-950 block">🏡 {isKn ? "ಕೌಟುಂಬಿಕ ಸೌಖ್ಯ & ನೆಮ್ಮದಿ" : isMr ? "कौटुंबिक सुख व शांतता" : isHi ? "पारिवारिक सुख एवं शांति" : "Family Harmony & Peace"}:</strong>
-                  <p className="text-base text-amber-950 leading-relaxed font-serif mt-0.5">{data.currentLifeStatus.familyImmediateFocus}</p>
+                <div className="rounded-xl border border-amber-700/25 bg-white/85 p-3.5 shadow-2xs">
+                  <strong className="text-sm font-black text-amber-950 block">🏡 {isKn ? "ಕೌಟುಂಬಿಕ ಸೌಖ್ಯ & ನೆಮ್ಮದಿ" : isMr ? "कौटुंबिक सुख व शांतता" : isHi ? "पारिवारिक सुख एवं शांति" : isTe ? "కుటుంబ సౌఖ్యం & శాంతి" : isTa ? "குடும்ப நலம் & அமைதி" : "Family Harmony & Peace"}:</strong>
+                  <p className="text-sm text-amber-950 leading-relaxed font-serif mt-1">{data.currentLifeStatus.familyImmediateFocus}</p>
                 </div>
 
-                {/* Health */}
-                <div className="border-l-2 border-amber-700/40 pl-4 py-0.5">
-                  <strong className="text-sm font-black text-amber-950 block">🩺 {isKn ? "ಆರೋಗ್ಯ, ಮನೋಬಲ & ವಿಶ್ರಾಂತಿ" : isMr ? "आरोग्य व मनोबल" : isHi ? "स्वास्थ्य एवं मनोबल" : "Health, Vitality & Rest"}:</strong>
-                  <p className="text-base text-amber-950 leading-relaxed font-serif mt-0.5">{data.currentLifeStatus.healthImmediateFocus}</p>
+                <div className="rounded-xl border border-amber-700/25 bg-white/85 p-3.5 shadow-2xs">
+                  <strong className="text-sm font-black text-amber-950 block">🩺 {isKn ? "ಆರೋಗ್ಯ, ಮನೋಬಲ & ವಿಶ್ರಾಂತಿ" : isMr ? "आरोग्य व मनोबल" : isHi ? "स्वास्थ्य एवं मनोबल" : isTe ? "ఆరోగ్యం & మనోబలం" : isTa ? "ஆரோக்கியம் & மனவலிமை" : "Health, Vitality & Rest"}:</strong>
+                  <p className="text-sm text-amber-950 leading-relaxed font-serif mt-1">{data.currentLifeStatus.healthImmediateFocus}</p>
                 </div>
               </div>
 
               {/* Immediate Caution & Peace Mantra */}
               <div className="border-l-2 border-amber-700/50 pl-4 py-1 font-serif space-y-1 mt-4">
                 <span className="text-xs font-black text-amber-900 uppercase block mb-1">
-                  🛡️ {isKn ? "ಪ್ರಸ್ತುತ ಹಂತದ ದೈನಂದಿನ ಶಾಂತಿ ಮಂತ್ರ & ಸನ್ನಿಧಾನದ ಸೇವೆ" : isMr ? "सध्याच्या काळातील शांती मंत्र व पूजा" : isHi ? "वर्तमान कालखंड का शांति मंत्र एवं पूजा" : "Immediate Peace Routine & Recommended Temple Seva"}
+                  🛡️ {isKn ? "ಪ್ರಸ್ತುತ ಹಂತದ ದೈನಂದಿನ ಶಾಂತಿ ಮಂತ್ರ & ಸನ್ನಿಧಾನದ ಸೇವೆ" : isMr ? "सध्याच्या काळातील शांती मंत्र व पूजा" : isHi ? "वर्तमान कालखंड का शांति मंत्र एवं पूजा" : isTe ? "ప్రస్తుత శాంతి మంత్రం & క్షేత్ర సేవ" : isTa ? "தற்போதைய சாந்தி மந்திரம் & சேவை" : "Immediate Peace Routine & Recommended Temple Seva"}
                 </span>
                 <p className="text-base font-bold text-amber-950 leading-relaxed">
                   {data.currentLifeStatus.dailyMantraText}
@@ -594,356 +914,6 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
           </div>
         </div>
       )}
-
-      {/* ── USER DETAILS BOX (Ultra-Premium Royal Gold Parchment Card) ──────── */}
-      <div data-section="user-details" className="pdf-section w-full px-12 mb-5 relative z-10">
-        <div className="relative rounded-xl border-2 border-amber-600/60 bg-amber-100/50 p-6 shadow-md overflow-hidden">
-          {/* Ornate Inner Frame */}
-          <div className="absolute inset-2 border border-amber-700/30 rounded-lg pointer-events-none" />
-          <div className="absolute inset-3 border border-dashed border-amber-700/20 rounded-lg pointer-events-none" />
-
-          {/* Decorative corner emblems */}
-          <div className="absolute top-4 left-4 text-sm text-amber-800/50 font-serif">❖</div>
-          <div className="absolute top-4 right-4 text-sm text-amber-800/50 font-serif">❖</div>
-          <div className="absolute bottom-4 left-4 text-sm text-amber-800/50 font-serif">❖</div>
-          <div className="absolute bottom-4 right-4 text-sm text-amber-800/50 font-serif">❖</div>
-
-          <div className="grid grid-cols-2 gap-y-6 gap-x-10 relative z-10 px-4 py-2">
-            {/* Devotee Name & Age */}
-            <div className="flex flex-col border-b border-amber-800/20 pb-3">
-              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
-                {isKn ? "ಜಾತಕರ ಹೆಸರು" : isMr ? "नाव" : isHi ? "नाम" : isTe ? "పేరు" : isTa ? "பெயர்" : "Devotee Name"}
-              </span>
-              <span className="text-2xl font-black text-amber-950 font-serif tracking-normal leading-relaxed">
-                {data.devoteeName}
-              </span>
-            </div>
-
-            <div className="flex flex-col border-b border-amber-800/20 pb-3">
-              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
-                {isKn ? "ವಯಸ್ಸು & ಜನ್ಮ ವಿವರ" : isMr ? "वय व जन्म तपशील" : isHi ? "आयु एवं जन्म विवरण" : isTe ? "వయస్సు & జన్మ వివరాలు" : isTa ? "வயது & பிறப்பு விவரம்" : "Age & Birth Window"}
-              </span>
-              <span className="text-2xl font-bold text-amber-950 font-serif tracking-normal leading-relaxed">
-                {formatNumber6L(Math.round(data.ageYears), lang)} {isKn ? "ವರ್ಷ" : isMr ? "वर्षे" : isHi ? "वर्ष" : "Yrs"} ({data.birthDateFormatted} • {data.birthTimeFormatted})
-              </span>
-            </div>
-
-            {/* Janma Lagna & Moon Sign */}
-            <div className="flex flex-col border-b border-amber-800/20 pb-3">
-              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
-                {isKn ? "ಜನ್ಮ ಲಗ್ನ" : isMr ? "जन्म लग्न" : isHi ? "जन्म लग्न" : isTe ? "జన్మ లగ్నం" : isTa ? "ஜென்ம லக்னம்" : "Natal Lagna"}
-              </span>
-              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
-                {data.lagnaRashi} ({isKn ? "ಲಗ್ನಾಧಿಪತಿ" : isMr ? "लग्नेश" : isHi ? "लग्नेश" : isTe ? "లగ్నాధిపతి" : isTa ? "லக்னாதிபதி" : "Lagna Lord"}: {data.lagnaLord})
-              </span>
-            </div>
-
-            <div className="flex flex-col border-b border-amber-800/20 pb-3">
-              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
-                {isKn ? "ಚಂದ್ರ ರಾಶಿ" : isMr ? "चंद्र राशी" : isHi ? "चन्द्र राशि" : isTe ? "చంద్ర రాశి" : isTa ? "சந்திர ராசி" : "Moon Sign (Rashi)"}
-              </span>
-              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
-                {data.moonRashi} ({isKn ? "ರಾಶ್ಯಾಧಿಪತಿ" : isMr ? "राशीश" : isHi ? "राशीश" : isTe ? "రాశ్యాధిపతి" : isTa ? "ராசியாதிபதி" : "Rashi Lord"}: {data.moonLord})
-              </span>
-            </div>
-
-            {/* Janma Nakshatra & Pada */}
-            <div className="flex flex-col border-b border-amber-800/20 pb-3">
-              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
-                {isKn ? "ಜನ್ಮ ನಕ್ಷತ್ರ & ಪಾದ" : isMr ? "जन्म नक्षत्र व चरण" : isHi ? "जन्म नक्षत्र एवं चरण" : isTe ? "జన్మ నక్షత్రం & పాదం" : isTa ? "ஜென்ம நட்சத்திரம் & பாதம்" : "Nakshatra & Pada"}
-              </span>
-              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
-                {data.nakshatra} ({data.padaWord || (isKn ? "ಪಾದ" : isMr ? "चरण" : isHi ? "पाद" : isTe ? "పాదం" : isTa ? "பாதம்" : "Pada")} {data.nakshatraPada})
-              </span>
-            </div>
-
-            {/* Janana Tithi & Vaara */}
-            <div className="flex flex-col border-b border-amber-800/20 pb-3">
-              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
-                {isKn ? "ಜನ್ಮ ತಿಥಿ & ವಾರ" : isMr ? "जन्म तिथी व वार" : isHi ? "जन्म तिथि एवं वार" : isTe ? "జన్మ తిథి & వారం" : isTa ? "ஜென்ம திதி & வாரம்" : "Birth Tithi & Weekday"}
-              </span>
-              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
-                {[data.jananaPanchanga?.tithi, data.birthWeekday].filter(Boolean).join(" • ") || "—"}
-              </span>
-            </div>
-
-            {/* Nitya Yoga & Karana */}
-            <div className="flex flex-col border-b border-amber-800/20 pb-3">
-              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
-                {isKn ? "ನಿತ್ಯ ಯೋಗ & ಕರಣ" : isMr ? "नित्य योग व करण" : isHi ? "नित्य योग एवं करण" : isTe ? "నిత్య యోగం & కరణం" : isTa ? "நித்ய யோகம் & கரணம்" : "Nitya Yoga & Karana"}
-              </span>
-              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
-                {[data.jananaPanchanga?.yoga, data.jananaPanchanga?.karana].filter(Boolean).join(" • ") || "—"}
-              </span>
-            </div>
-
-            {/* Janma Hora & Ayanamsha */}
-            <div className="flex flex-col border-b border-amber-800/20 pb-3">
-              <span className="text-sm font-extrabold tracking-normal text-amber-900/80 mb-1">
-                {isKn ? "ಜನ್ಮ ಹೋರೆ & ಅಯನಾಂಶ" : isMr ? "जन्म होरा व अयनांश" : isHi ? "जन्म होरा एवं अयनांश" : isTe ? "జన్మ హోర & అయనాంశ" : isTa ? "ஜென்ம ஓரை & அயனாம்சம்" : "Birth Hora & Ayanamsa"}
-              </span>
-              <span className="text-2xl font-bold leading-relaxed text-amber-950 font-serif tracking-normal">
-                {[data.janmaHora, data.jananaPanchanga?.ayanamsha].filter(Boolean).join(" • ") || "—"}
-              </span>
-            </div>
-          </div>
-
-          {/* ── 9-GRAHA SPHUTA & BHAVA CALCULATION MATRIX ──────── */}
-          {data.planetaryCalculations && data.planetaryCalculations.length > 0 && (
-            <div className="mt-6 pt-5 border-t-2 border-amber-800/30 relative z-10 px-4">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-lg text-amber-800">🪐</span>
-                  <h3 className="text-lg font-black text-amber-950 font-serif tracking-normal">
-                    {isKn ? "ಜನ್ಮ ಕುಂಡಲಿ ನವಗ್ರಹ ಸ್ಪಷ್ಟ ಗಣಿತ & ಭಾವ ಲೆಕ್ಕಾಚಾರಗಳು"
-                      : isMr ? "जन्म कुंडली नवग्रह स्पष्ट गणित व भाव हिशोब"
-                        : isHi ? "जन्म कुंडली नवग्रह स्पष्ट गणित एवं भाव गणना"
-                          : isTe ? "జన్మ కుండలి నవగ్రహ స్పష్ట గణితం & భావ లెక్కింపు"
-                            : isTa ? "ஜென்ம ஜாதக நவகிரக ஸ்பஷ்ட கணிதம் & பாவக் கணக்கீடு"
-                              : "Natal 9-Graha Sphuta & Bhava Calculations Matrix"}
-                  </h3>
-                </div>
-                <span className="text-xs font-bold text-amber-900/80 bg-amber-200/60 px-2.5 py-0.5 rounded-md border border-amber-700/30">
-                  {data.jananaPanchanga?.ayanamsha || "Lahiri Ayanamsa"}
-                </span>
-              </div>
-
-              {/* ── Natal 9-Graha Sphuta & Bhava Dignities: Q&A + Narrative Cards (Zero Tables) ── */}
-              <div className="space-y-3">
-                <div className="rounded-xl border border-amber-700/30 bg-amber-100/40 p-4 shadow-2xs">
-                  <div className="flex items-center gap-2 mb-1.5 text-amber-900 font-bold text-sm">
-                    <span className="text-amber-800">❖</span>
-                    <span>
-                      {isKn ? "ಪ್ರಶ್ನೆ: ಜನ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ ನವಗ್ರಹಗಳ ಸ್ಥಿತಿ, ರಾಶಿ ಮತ್ತು ಭಾವ ಬಲ ಹೇಗಿದೆ?"
-                        : isMr ? "प्रश्न: जन्म कुंडलीतील नवग्रहांची स्थिती, राशी व भाव बल कसे आहे?"
-                        : isHi ? "प्रश्न: जन्म कुंडली में नवग्रहों की स्थिति, राशि एवं भाव बल कैसा है?"
-                        : isTe ? "ప్రశ్న: జన్మ కుండలిలో నవగ్రహాల స్థితి, రాశి & భావ బలం ఎలా ఉంది?"
-                        : isTa ? "கேள்வி: ஜாதகத்தில் நவகிரகங்களின் நிலை, ராசி மற்றும் பாவ பலம் எவ்வாறு உள்ளது?"
-                        : "Question: What is the dignitary placement and house strength of natal planets?"}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-amber-950 font-serif">
-                    {isKn ? "ಜಾತಕರ ಜನ್ಮ ಕುಂಡಲಿಯ ನವಗ್ರಹಗಳು ವಿಶಿಷ್ಟ ನಕ್ಷತ್ರ ಮತ್ತು ರಾಶಿಗಳಲ್ಲಿ ಸ್ಥಿತವಾಗಿದ್ದು, ಜೀವನದ ಕರ್ಮ ಪ್ರಭಾವವನ್ನು ನಿರ್ಣಯಿಸುತ್ತವೆ. ಪ್ರತಿಯೊಂದು ಗ್ರಹದ ಸ್ಪಷ್ಟಾಂಶ, ಸ್ಥಾನ ಮತ್ತು ಅವಸ್ಥೆಯ ವಿವರ ಇಲ್ಲಿದೆ:"
-                      : isMr ? "जातकाच्या जन्म पत्रिकेतील नवग्रह विशिष्ट नक्षत्र व राशीत स्थित असून, कर्माचे फळ निर्देशित करतात. ग्रहांची स्थिती खालीलप्रमाणे आहे:"
-                      : isHi ? "जातक की जन्म कुंडली में नवग्रह विशिष्ट नक्षत्र एवं राशियों में स्थित होकर प्रारब्ध फल का निर्धारण करते हैं। ग्रहों का विवरण इस प्रकार है:"
-                      : isTe ? "జాతకంలో నవగ్రహాలు విశిష్ట నక్షత్రాలు మరియు రాశులలో ఉండి జీవిత ఫలితాలను నిర్దేశిస్తాయి. గ్రహాల వివరాలు ఇక్కడ ఉన్నాయి:"
-                      : isTa ? "ஜாதகத்தில் நவகிரகங்கள் குறிப்பிட்ட நட்சத்திரம் மற்றும் ராசியில் அமைந்து பலன்களைத் தருகின்றன. கிரக நிலைகள் பின்வருமாறு:"
-                      : "The natal planetary positions determine the karmic contours of life. Here is the dignitary status and placement of each graha:"}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3 pt-1">
-                  {data.planetaryCalculations.map((p, pIdx) => (
-                    <div key={p.planetName || pIdx} className="rounded-xl border border-amber-700/30 bg-white/70 p-3 shadow-2xs space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-amber-700/20 pb-1">
-                        <span className="font-black text-amber-950 text-sm flex items-center gap-1 min-w-0 break-words">
-                          <span className="text-amber-700 shrink-0">✦</span>
-                          <span className="break-words">{p.localizedName}</span>
-                        </span>
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
-                          {p.dignity}
-                        </span>
-                      </div>
-                      <div className="text-xs text-amber-900 font-serif space-y-0.5 break-words">
-                        <p className="font-semibold text-amber-950 break-words">
-                          {p.localizedRashi} ({p.degreeFormatted}) • {formatNumber6L(p.house, lang)} {isKn ? "ನೇ ಭಾವ" : isMr ? "वे भाव" : isHi ? "वें भाव" : "H"}
-                        </p>
-                        <p className="text-amber-800/80 break-words">
-                          {isKn ? "ನಕ್ಷತ್ರ" : isMr ? "नक्षत्र" : isHi ? "नक्षत्र" : "Nakshatra"}: {p.nakshatra}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── COLLECTION NAGALU & JEWELRY FORECAST (೫ ವರ್ಷಗಳ ಚಿನ್ನಾಭರಣ, ನಗನಾಣ್ಯ & ದ್ರವ್ಯ ಸಂಗ್ರಹ ಯೋಗ) ── */}
-      {data.nagaluRoadmap && (
-        <div data-section="collection-nagalu" className="pdf-section w-full px-12 mb-6 relative z-10">
-          <div className="relative rounded-2xl border-2 border-amber-600/80 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-amber-100/95 p-6 shadow-md overflow-hidden">
-            {/* Ornate Inner Frame */}
-            <div className="absolute inset-2 border border-amber-700/30 rounded-xl pointer-events-none" />
-            <div className="absolute inset-3 border border-dashed border-amber-700/20 rounded-xl pointer-events-none" />
-
-            <div className="relative z-10 space-y-4">
-              {/* Header Title */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-amber-700/30 pb-3">
-                <div className="min-w-0 flex-1">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-800/15 border border-amber-800/30 rounded-full text-xs font-black text-amber-950 uppercase tracking-normal mb-1.5 break-words" style={{ letterSpacing: 'normal' }}>
-                    <span>🪙💍</span>
-                    <span>{data.nagaluRoadmap.title}</span>
-                  </div>
-                  <p className="text-xs text-amber-900/80 font-serif italic break-words">
-                    {data.nagaluRoadmap.subtitle}
-                  </p>
-                </div>
-                <div className="px-3 py-1.5 bg-amber-200/80 rounded-xl border border-amber-600/40 text-xs font-black text-amber-950 shrink-0">
-                  {data.nagaluRoadmap.favorableGemstoneMetals}
-                </div>
-              </div>
-
-              {/* Dhana Bhava Narrative in Clean Heritage Q&A Format */}
-              <div className="space-y-3 text-xs font-serif pt-1">
-                <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
-                  <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
-                    {isKn ? "ಪ್ರಶ್ನೆ: ಜನ್ಮ ಕುಂಡಲಿಯ ಧನಭಾವ (೨ನೇ ಮನೆ) & ದ್ರವ್ಯ ಸಂಚಯ ಯೋಗದ ಸ್ಥಿತಿ ಏನು?"
-                      : isMr ? "प्रश्न: जन्मपत्रिकेतील द्वितीय भाव व सुवर्ण संचय योगाची स्थिती काय आहे?"
-                      : isHi ? "प्रश्न: जन्म कुंडली के द्वितीय भाव एवं स्वर्ण संचय योग की स्थिति क्या है?"
-                      : isTe ? "ప్రశ్న: ధనభావం (2వ ఇల్లు) మరియు ద్రవ్య సంచయ యోగ స్థితి ఏమిటి?"
-                      : isTa ? "கேள்வி: தனபாவம் (2-ம் வீடு) மற்றும் பொன் சேமிப்பு யோக நிலை என்ன?"
-                      : "Inquest: What is the Dhana Bhava (2nd House) & Treasury Accumulation Outlook?"}
-                  </span>
-                  <p className="text-amber-950 leading-relaxed font-sans">
-                    <strong className="text-amber-900">{isKn ? "ಧನಭಾವ (೨ನೇ ಮನೆ) & ದ್ರವ್ಯ ಸಂಚಯ ಯೋಗ:" : isMr ? "द्वितीय भाव व सुवर्ण संचय:" : isHi ? "द्वितीय भाव एवं स्वर्ण संचय:" : "Dhana Bhava & Treasury Protection:"}</strong> {data.nagaluRoadmap.dhanaBhavaDisposition}
-                  </p>
-                </div>
-
-                <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
-                  <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
-                    {isKn ? "ಪ್ರಶ್ನೆ: ಮುಂಬರುವ ೫ ವರ್ಷಗಳ ಒಟ್ಟು ಚಿನ್ನ-ಆಭರಣ ವೃದ್ಧಿ ಮುನ್ನೋಟ ಹೇಗಿದೆ?"
-                      : isMr ? "प्रश्न: आगामी ५ वर्षांचा एकूण सुवर्ण व दागिने वृद्धी अहवाल काय सांगतो?"
-                      : isHi ? "प्रश्न: आगामी ५ वर्षों का समग्र स्वर्ण-आभूषण वृद्धि फलादेश क्या है?"
-                      : isTe ? "ప్రశ్న: రాబోయే 5 సంవత్సరాల మొత్తం బంగారు-ఆభరణాల వృద్ధి నివేదిక ఏమిటి?"
-                      : isTa ? "கேள்வி: அடுத்த 5 ஆண்டுகளின் தங்கம்-ஆபரண வளர்ச்சி கண்ணோட்டம் என்ன?"
-                      : "Inquest: What is the 5-Year Overall Jewelry & Precious Assets Growth?"}
-                  </span>
-                  <p className="text-amber-950 leading-relaxed font-sans">
-                    <strong className="text-amber-900">{isKn ? "೫ ವರ್ಷಗಳ ಒಟ್ಟು ಚಿನ್ನ-ಆಭರಣ ವೃದ್ಧಿ ಮುನ್ನೋಟ:" : isMr ? "५ वर्षांचा एकूण सुवर्ण वृद्धी अहवाल:" : isHi ? "५ वर्षीय स्वर्ण-आभूषण वृद्धि सारांश:" : "5-Year Overall Jewelry Growth:"}</strong> {data.nagaluRoadmap.overallYogaSummary}
-                  </p>
-                </div>
-              </div>
-
-              {/* 5-Year Year-by-Year Nagalu Timeline - Zero Tables (Warm Q&A + Narrative Cards) */}
-              <div className="space-y-4">
-                <div className="rounded-xl border border-amber-700/30 bg-amber-100/50 p-4 shadow-2xs">
-                  <div className="flex items-center gap-2 mb-1.5 text-amber-900 font-bold text-sm">
-                    <span className="text-amber-800">❖</span>
-                    <span>
-                      {isKn ? "ಚಿನ್ನಾಭರಣ ಖರೀದಿ ಭವಿಷ್ಯ & ಮಾರ್ಗದರ್ಶನ — ಮುಂಬರುವ ೫ ವರ್ಷಗಳಲ್ಲಿ ನಗನಾಣ್ಯ ಖರೀದಿಗೆ ಅತ್ಯಂತ ಶುಭ ಕಾಲ ಯಾವುದು?"
-                        : isMr ? "दागिने खरेदी भविष्य व मार्गदर्शन — पुढील ५ वर्षांत सुवर्ण व दागिने खरेदीसाठी सर्वोत्तम काळ कोणता?"
-                        : isHi ? "स्वर्ण क्रय फलादेश एवं मार्गदर्शन — आगामी ५ वर्षों में स्वर्ण एवं आभूषण क्रय हेतु सर्वश्रेष्ठ काल कौन सा है?"
-                        : isTe ? "బంగారు ఆభరణాల కొనుగోలు మార్గదర్శనం — రాబోయే 5 సంవత్సరాలలో బంగారం మరియు ఆభరణాల కొనుగోలుకు అనుకూల సమయం ఏది?"
-                        : isTa ? "தங்க நகைகள் வாங்கும் வழிகாட்டல் — அடுத்த 5 ஆண்டுகளில் தங்கம் மற்றும் ஆபரணங்கள் வாங்க உகந்த காலம் எது?"
-                        : "Gold & Jewelry Forecast — Which are the most auspicious windows for acquiring gold in the next 5 years?"}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-amber-950 font-serif">
-                    {isKn ? "ಜಾತಕರ ೨ನೇ ಧನಭಾವ ಹಾಗೂ ಗುರು-ಶುಕ್ರರ ಶುಭ ಗೋಚಾರದ ಆಧಾರದ ಮೇಲೆ ಪ್ರತಿ ವರ್ಷದ ಸುವರ್ಣ ಯೋಗ ಬಲ ಹಾಗೂ ಶುಭ ಮುಹೂರ್ತಗಳನ್ನು ನಿಖರವಾಗಿ ವಿಶ್ಲೇಷಿಸಲಾಗಿದೆ:"
-                      : isMr ? "द्वितीय धनभाव व गुरु-शुक्राच्या शुभ गोचरावर आधारित प्रत्येक वर्षातील सुवर्ण योग व शुभ मुहूर्त खालीलप्रमाणे आहेत:"
-                      : isHi ? "द्वितीय धन भाव एवं गुरु-शुक्र के शुभ गोचर के आधार पर प्रतिवर्ष स्वर्णिम योग एवं शुभ मुहूर्त का विश्लेषण:"
-                      : isTe ? "ద్వితీయ ధనభావం మరియు గురు-శుక్రుల గోచార బలం ఆధారంగా ప్రతి సంవత్సరం బంగారు ఆభరణాల యోగం:"
-                      : isTa ? "2ம் இடம் மற்றும் குரு-சுக்கிரன் பலத்தின் அடிப்படையில் 5 ஆண்டுகளுக்கான தங்க நகைகள் வாங்கும் யோகம்:"
-                      : "Based on the 2nd house of wealth and Jupiter-Venus transits, here is the year-by-year jewelry and gold acquisition outlook:"}
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  {data.nagaluRoadmap.yearlyTimeline.map((yrItem, idx) => (
-                    <div key={yrItem.yearIndex || idx} className="rounded-xl border border-amber-700/30 bg-white/85 p-4 shadow-xs space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-700/20 pb-2">
-                        <div>
-                          <span className="text-sm font-black text-amber-950">{yrItem.yearRange}</span>
-                          <span className="ml-2 text-xs text-amber-800 font-semibold">({yrItem.samvatsara})</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-amber-600 font-bold text-sm">{yrItem.starRating}</span>
-                          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900">
-                            {formatNumber6L(yrItem.suitabilityScore, lang)}% {isKn ? "ಯೋಗ ಬಲ" : "Score"}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-sm text-amber-950 font-serif leading-relaxed">
-                        {yrItem.prediction}
-                      </p>
-                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-50/80 px-3 py-1.5 rounded-lg border border-amber-200">
-                        <span className="text-amber-700">✨</span>
-                        <span>{isKn ? "ಶುಭ ಮುಹೂರ್ತ & ನಕ್ಷತ್ರ" : isMr ? "शुभ मुहूर्त व नक्षत्र" : isHi ? "शुभ मुहूर्त एवं नक्षत्र" : "Auspicious Muhurta"}: {yrItem.auspiciousMuhurta}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── EXECUTIVE GOLDEN HERO BOX: 5-YEAR DESTINY AT A GLANCE ────────── */}
-      <div data-section="executive-glance" className="pdf-section w-full px-12 mb-6 relative z-10">
-        <div className="relative rounded-2xl border-2 border-amber-600/80 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-amber-100/95 p-6 shadow-md overflow-hidden">
-          {/* Inner decorative border */}
-          <div className="absolute inset-2 border border-amber-700/30 rounded-xl pointer-events-none" />
-          <div className="absolute inset-3 border border-dashed border-amber-700/20 rounded-xl pointer-events-none" />
-
-          <div className="relative z-10 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-700/30 pb-3">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 bg-amber-800/15 border border-amber-800/30 rounded-full text-xs font-black text-amber-950 uppercase tracking-normal" style={{ letterSpacing: 'normal' }}>
-                <span>✨</span>
-                <span>
-                  {isKn ? "೫ ವರ್ಷಗಳ ಜೀವಮಾನದ ಸುವರ್ಣ ತಿರುವು • ತ್ವರಿತ ದರ್ಶನ"
-                    : isMr ? "५ वर्षांचे सुवर्ण वळण • संक्षिप्त दृष्टीक्षेप"
-                      : isHi ? "५ वर्षों का स्वर्णिम मोड़ • त्वरित दर्शन"
-                        : isTe ? "5 సంవత్సరాల సువర్ణ మలుపు • సంక్షిప్త దర్శనం"
-                          : isTa ? "5 ஆண்டுகளின் பொற்கால திருப்புமுனை • விரைவுப் பார்வை"
-                            : "5-Year Sovereign Turnaround • At A Glance"}
-                </span>
-              </div>
-              <span className="text-xs font-bold text-amber-900 font-serif italic">
-                {data.devoteeName} • {formatNumber6L(data.startYear, lang)}–{formatNumber6L(data.endYear, lang)}
-              </span>
-            </div>
-
-            {/* Clean Heritage Question & Answer Executive Flow */}
-            <div className="space-y-3 text-xs font-serif pt-1">
-              <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
-                <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
-                  {isKn ? "ವರ್ಷದ ಪ್ರಮುಖ ಪ್ರಶ್ನೆ: ಮುಂಬರುವ ೫ ವರ್ಷಗಳ ಸುವರ್ಣ ಭಾಗ್ಯೋದಯ ಹಾಗೂ ಪ್ರಾಣಶಕ್ತಿ ಸ್ಥಿತಿ ಹೇಗಿದೆ?"
-                    : isMr ? "वर्षातील मुख्य प्रश्न: आगामी ५ वर्षांचा सुवर्ण भाग्योदय व प्राणशक्ती स्थिती कशी आहे?"
-                    : isHi ? "वर्ष का मुख्य प्रश्न: आगामी ५ वर्षों का स्वर्णिम भाग्योदय एवं प्राणशक्ति स्थिति कैसी है?"
-                    : "Inquest: What is the Peak Opportunity and Vitality Outlook?"}
-                </span>
-                <p className="text-amber-950 leading-relaxed font-sans">
-                  <strong className="text-amber-900">{isKn ? "ಸುವರ್ಣ ಭಾಗ್ಯೋದಯ:" : isMr ? "सुवर्ण भाग्योदय:" : isHi ? "स्वर्णिम भाग्योदय:" : isTe ? "సువర్ణ భాగ్యోదయం:" : isTa ? "பொற்கால தொடக்கம்:" : "Peak Opportunity:"}</strong> {data.macroSummary.peakGoldenYear}
-                  <span className="mx-2 text-amber-700/60">•</span>
-                  <strong className="text-amber-900">{isKn ? "ಪ್ರಾಣಶಕ್ತಿ ಸ್ಕೋರ್:" : isMr ? "प्राणशक्ती गुणांक:" : isHi ? "प्राणशक्ति गुणांक:" : isTe ? "ప్రాణశక్తి స్కోరు:" : isTa ? "பிராணசக்தி மதிப்பெண்:" : "Vitality Score:"}</strong> {data.currentLifeStatus ? `${formatNumber6L(data.currentLifeStatus.energyScore, lang)}%` : "೮೮%"}
-                </p>
-              </div>
-
-              <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
-                <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
-                  {isKn ? "ವರ್ಷದ ಪ್ರಮುಖ ಪ್ರಶ್ನೆ: ಈ ಪಂಚವರ್ಷಕ್ಕೆ ದೈವಿಕ ರಕ್ಷಾ ಕವಚ ಹಾಗೂ ಮುಖ್ಯ ಪರಿಹಾರವೇನು?"
-                    : isMr ? "वर्षातील मुख्य प्रश्न: या पंचवार्षिक काळासाठी मुख्य दैवी रक्षा कवच व उपाय काय?"
-                    : isHi ? "वर्ष का मुख्य प्रश्न: इस पंचवर्षीय काल हेतु मुख्य रक्षा कवच एवं परिहार क्या है?"
-                    : "Inquest: What is the Sacred Shield and Prescribed Seva?"}
-                </span>
-                <p className="text-amber-950 leading-relaxed font-sans">
-                  <strong className="text-amber-900">{isKn ? "ದೈವಿಕ ರಕ್ಷಾ ಕವಚ:" : isMr ? "दैवी रक्षा कवच:" : isHi ? "दैवीय रक्षा कवच:" : isTe ? "రక్షా కవచం:" : isTa ? "ரக்ஷா கவசம்:" : "Sacred Shield:"}</strong> {data.remedies.gemstoneRecommendation}
-                  <span className="mx-2 text-amber-700/60">•</span>
-                  <strong className="text-amber-900">{isKn ? "ಮುಖ್ಯ ಪರಿಹಾರ:" : isMr ? "मुख्य उपाय:" : isHi ? "मुख्य परिहार:" : isTe ? "ముఖ్య పరిహారం:" : isTa ? "முக்கிய பரிகாரம்:" : "Immediate Seva:"}</strong> {data.currentLifeStatus?.prescribedSevaText || data.remedies.gokarnaParihara}
-                </p>
-              </div>
-
-              <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
-                <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
-                  {isKn ? "೫ ವರ್ಷಗಳ ದೈವಿಕ ಧ್ಯೇಯವಾಕ್ಯ (ಆತ್ಮ ಚಿಂತನೆ):"
-                    : isMr ? "५ वर्षांचे दिव्य जीवनसूत्र (आत्मचिंतन):"
-                    : isHi ? "५-वर्षीय दिव्य जीवन सूत्र (आत्म चिंतन):"
-                    : isTe ? "5 సంవత్సరాల దివ్య జీవన సూత్రం:"
-                    : isTa ? "5 ஆண்டுகளின் தெய்வீக தாரக மந்திரம்:"
-                    : "Sovereign 5-Year Destiny Axiom:"}
-                </span>
-                <p className="text-sm font-bold text-amber-950 font-serif italic leading-relaxed">
-                  "{data.macroSummary.destinyTheme}"
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
 
       {/* ── CHAPTER 1: SOVEREIGN 5-YEAR DESTINY TRAJECTORY & PIVOTAL TURNING POINT ── */}
       <div data-section="macro-destiny" className={sectionClass}>
@@ -1072,7 +1042,7 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                         </div>
                       </div>
                       <div className="text-xs text-amber-800 font-medium">
-                        <span className="font-bold text-amber-950">{isKn ? "ಗ್ರಹ ಪ್ರೇರಕ" : "Planetary Catalyst"}: </span>
+                        <span className="font-bold text-amber-950">{isKn ? "ಗ್ರಹ ಪ್ರೇರಕ" : isMr ? "ग्रह प्रेरक" : isHi ? "ग्रह प्रेरक" : isTe ? "గ్రహ ప్రేరకం" : isTa ? "கிரகத் தூண்டுதல்" : "Planetary Catalyst"}: </span>
                         {m.planetaryCatalyst}
                       </div>
                       <p className="text-sm text-amber-950 font-serif leading-relaxed">
@@ -1358,28 +1328,30 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                   {isKn ? "ಜ್ಯೋತಿಷ್ಯ ಪಂಚಾಂಗ ಗಣನೆ (ಸಂವತ್ಸರ, ದಶಾ, ಮುಂಥಾ & ಮೂರ್ತಿ ನಿರ್ಣಯ):"
                     : isMr ? "ज्योतिष पंचांग गणना (संवत्सर, दशा, मुंथा व मूर्ती निर्णय):"
                     : isHi ? "ज्योतिष पंचांग गणना (संवत्सर, दशा, मुंथा एवं मूर्ति निर्णय):"
+                    : isTe ? "జ్యోతిష్య పంచాంగ గణన (సంవత్సరం, దశ, ముంథా & మూర్తి నిర్ణయం):"
+                    : isTa ? "ஜோதிட பஞ்சாங்க கணிப்பு (வருடம், தசை, முந்தா & மூர்த்தி நிர்ணயம்):"
                     : "Astronomical & Panchanga Computation (Samvatsara, Dasha, Muntha & Moorthy):"}
                 </span>
                 <p className="text-amber-950 leading-relaxed font-sans">
-                  <strong className="text-amber-900">{isKn ? "ಸಂವತ್ಸರ & ಶಕ:" : isMr ? "संवत्सर व शक:" : isHi ? "संवत्सर एवं शक:" : "Samvatsara & Shaka:"}</strong> {isKn ? yr.samvatsaraKn : isMr ? yr.samvatsaraKn : yr.samvatsaraEn} ({formatNumber6L(yr.shakaYear, lang)})
+                  <strong className="text-amber-900">{isKn ? "ಸಂವತ್ಸರ & ಶಕ:" : isMr ? "संवत्सर व शक:" : isHi ? "संवत्सर एवं शक:" : isTe ? "సంవత్సరం & శకం:" : isTa ? "வருடம் & சகாப்தம்:" : "Samvatsara & Shaka:"}</strong> {yr.samvatsaraNative || (isKn ? yr.samvatsaraKn : isMr ? yr.samvatsaraKn : yr.samvatsaraEn)} ({formatNumber6L(yr.shakaYear, lang)})
                   <span className="mx-2 text-amber-700/60">•</span>
-                  <strong className="text-amber-900">{isKn ? "ದಶಾ & ಭುಕ್ತಿ:" : isMr ? "दशा व भुक्ती:" : isHi ? "दशा एवं भुक्ति:" : "Active Dasha:"}</strong> {yr.activeDashaPeriodText}
+                  <strong className="text-amber-900">{isKn ? "ದಶಾ & ಭುಕ್ತಿ:" : isMr ? "दशा व भुक्ती:" : isHi ? "दशा एवं भुक्ति:" : isTe ? "దశ & భుక్తి:" : isTa ? "தசை & புக்தி:" : "Active Dasha:"}</strong> {yr.activeDashaPeriodText}
                   <span className="mx-2 text-amber-700/60">•</span>
-                  <strong className="text-amber-900">{t("munthaBadge")}:</strong> {yr.munthaHouse ? `${formatNumber6L(yr.munthaHouse, lang)}ನೇ ಭಾವ (${yr.munthaRashi || ""})` : "—"}
+                  <strong className="text-amber-900">{t("munthaBadge")}:</strong> {yr.munthaHouse ? `${formatNumber6L(yr.munthaHouse, lang)}${isKn ? "ನೇ ಭಾವ" : isMr ? "वा भाव" : isHi ? "वां भाव" : isTe ? "వ భావం" : isTa ? "-ம் பாவம்" : "th House"} (${yr.munthaRashi || ""})` : "—"}
                   <span className="mx-2 text-amber-700/60">•</span>
-                  <strong className="text-amber-900">{isKn ? "ಮೂರ್ತಿ & ಸರ್ವಾಷ್ಟಕವರ್ಗ:" : isMr ? "मूर्ती व SAV गुण:" : isHi ? "मूर्ति एवं SAV अंक:" : "Moorthy & SAV:"}</strong> {yr.savPoints !== undefined ? (typeof yr.savPoints === "number" ? `${formatNumber6L(yr.savPoints, lang)}/೫೬ SAV` : `${formatNumber6L(yr.savPoints.saturnHousePoints, lang)}/೫೬ SAV`) : "—"}
+                  <strong className="text-amber-900">{isKn ? "ಮೂರ್ತಿ & ಸರ್ವಾಷ್ಟಕವರ್ಗ:" : isMr ? "मूर्ती व सर्व-अष्टकवर्ग:" : isHi ? "मूर्ति एवं सर्वाष्टकवर्ग:" : isTe ? "మూర్తి & సర్వాష్టకవర్గం:" : isTa ? "மூர்த்தி & சர்வாஷ்டகவர்க்கம்:" : "Moorthy & SAV:"}</strong> {yr.savPoints !== undefined ? (typeof yr.savPoints === "number" ? `${formatNumber6L(yr.savPoints, lang)}/${formatNumber6L(56, lang)}` : `${formatNumber6L(yr.savPoints.saturnHousePoints, lang)}/${formatNumber6L(56, lang)}`) : "—"}
                 </p>
               </div>
             </div>
 
             {/* Main Narrative Card for the Year */}
             <div className="rounded-2xl border-2 border-amber-700/30 bg-amber-50/80 p-8 shadow-sm relative overflow-hidden space-y-6">
-              {/* Year Inquest & Verdict in Clean Question & Answer Heritage Layout */}
-              <div className="rounded-xl border border-amber-700/30 bg-amber-100/40 p-5 shadow-xs font-serif space-y-3.5">
-                {/* Core Takeaway Inquest */}
+              {/* Year Inquest & Verdict in Visual Heritage Layout */}
+              <div className="rounded-xl border border-amber-700/30 bg-amber-100/40 p-5 shadow-xs font-serif space-y-4">
+                {/* Core Takeaway + Vitality Meter */}
                 {yr.yearTakeawayOneLiner && (
-                  <div className="border-l-2 border-amber-700/50 pl-3.5 py-0.5">
-                    <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-1">
+                  <div className="border-l-2 border-amber-700/50 pl-3.5 py-0.5 space-y-2">
+                    <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block">
                       {isKn ? "ವರ್ಷದ ಪ್ರಮುಖ ಪ್ರಶ್ನೆ: ಈ ವರ್ಷದ ಮುಖ್ಯಾಂಶ (ಏಕವಾಕ್ಯ ಸಾರಾಂಶ) ಹಾಗೂ ಪ್ರಮುಖ ತಿರುವು ಏನು?"
                         : isMr ? "वर्षातील मुख्य प्रश्न: या वर्षाचा मुख्य निष्कर्ष (एका ओळीत सारांश) काय आहे?"
                         : isHi ? "वर्ष का मुख्य प्रश्न: इस वर्ष का मुख्य निष्कर्ष (एक पंक्ति में सार) क्या है?"
@@ -1390,22 +1362,37 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                     <p className="text-base font-black text-amber-950 font-serif italic leading-relaxed">
                       "{yr.yearTakeawayOneLiner}"
                     </p>
-                    <div className="flex items-center gap-2 mt-1.5 text-xs text-amber-900">
+                    <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-amber-900">
                       <span>{yr.starDisplay || "⭐⭐⭐⭐"}</span>
                       {yr.vitalityScore && (
                         <span>• <strong className="text-amber-950">{formatNumber6L(yr.vitalityScore, lang)}% {isKn ? "ಭಾಗ್ಯೋದಯ ಬಲ" : isMr ? "भाग्योदय बळ" : isHi ? "भाग्योदय बल" : isTe ? "భాగ్యోదయ బలం" : isTa ? "பாக்யோதய பலம்" : "Auspicious Force"}</strong></span>
                       )}
                       {yr.yearThemeBadge && (
-                        <span>• 🌟 {yr.yearThemeBadge}</span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-200/80 border border-amber-600/40 font-bold text-amber-950">
+                          🌟 {yr.yearThemeBadge}
+                        </span>
                       )}
                     </div>
+                    {yr.vitalityScore && (
+                      <div className="w-full h-2.5 rounded-full bg-amber-200/70 border border-amber-400/50 overflow-hidden mt-1">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.max(20, Math.min(100, yr.vitalityScore))}%`,
+                            background: yr.vitalityScore >= 85
+                              ? "linear-gradient(90deg, #b45309 0%, #15803d 100%)"
+                              : "linear-gradient(90deg, #d97706 0%, #92400e 100%)",
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
-                {/* 4 Pillars Annual Verdict in Q&A Flow */}
+                {/* 4 Pillars Annual Verdict in Structured 2x2 Visual Cards */}
                 {yr.fourPillarsAnnualVerdict && (
-                  <div className="border-l-2 border-amber-700/50 pl-3.5 py-0.5 space-y-1">
-                    <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
+                  <div className="pt-2 space-y-2.5">
+                    <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block">
                       {isChild
                         ? (isKn ? "ಪ್ರಶ್ನೆ: ಜೀವನದ ೪ ಸ್ತಂಭಗಳ (ವಿದ್ಯಾಭ್ಯಾಸ, ಪೋಷಕರ ನಿಧಿ, ಕುಟುಂಬ, ಆರೋಗ್ಯ) ವಾರ್ಷಿಕ ಸ್ಥಿತಿ ಹೇಗಿದೆ?"
                           : isMr ? "प्रश्न: बालजीवनाचे ४ स्तंभ (शिक्षण, शैक्षणिक निधी, कुटुंब, आरोग्य) या वर्षात कसे राहतील?"
@@ -1423,18 +1410,64 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                           : (isKn ? "ಪ್ರಶ್ನೆ: ಜೀವನದ ೪ ಸ್ತಂಭಗಳ (ವೃತ್ತಿ, ಧನ, ಕುಟುಂಬ, ಆರೋಗ್ಯ) ವಾರ್ಷಿಕ ಸ್ಥಿತಿ ಹೇಗಿದೆ?"
                             : isMr ? "प्रश्न: जीवनाचे ४ स्तंभ (व्यवसाय, वित्त, कुटुंब, आरोग्य) या वर्षात कसे राहतील?"
                             : isHi ? "प्रश्न: जीवन के ४ स्तंभ (कार्यक्षेत्र, धन, परिवार, स्वास्थ्य) का इस वर्ष क्या फलादेश है?"
+                            : isTe ? "ప్రశ్న: జీవిత 4 స్తంభాల (వృత్తి, ధనం, కుటుంబం, ఆరోగ్యం) వార్షిక ఫలితాలు ఎలా ఉన్నాయి?"
+                            : isTa ? "கேள்வி: வாழ்க்கையின் 4 தூண்கள் (தொழில், தனம், குடும்பம், ஆரோக்கியம்) இந்த ஆண்டு எப்படி இருக்கும்?"
                             : "Inquest: How do the 4 Life Pillars (Career, Wealth, Family, Health) perform this year?")}
                     </span>
-                    <div className="text-xs text-amber-950 leading-relaxed font-sans">
-                      <p>
-                        <strong className="text-amber-900">{isChild ? (isKn ? "ವಿದ್ಯಾಭ್ಯಾಸ:" : isMr ? "शिक्षण:" : isHi ? "शिक्षा:" : isTe ? "విద్య:" : isTa ? "கல்வி:" : "Education:") : isAdolescent ? (isKn ? "ಉನ್ನತ ವ್ಯಾಸಂಗ:" : isMr ? "उच्च शिक्षण:" : isHi ? "उच्च शिक्षा:" : isTe ? "ఉన్నత చదువు:" : isTa ? "உயர்கல்வி:" : "Academics:") : (isKn ? "ವೃತ್ತಿ:" : isMr ? "व्यवसाय:" : isHi ? "कार्यक्षेत्र:" : isTe ? "వృత్తి:" : isTa ? "தொழில்:" : "Career:")}</strong> {yr.fourPillarsAnnualVerdict.career.text}
-                        <span className="mx-2 text-amber-700/60">•</span>
-                        <strong className="text-amber-900">{isChild ? (isKn ? "ವಿದ್ಯಾ ನಿಧಿ:" : isMr ? "शैक्षणिक निधी:" : isHi ? "शिक्षा कोष:" : isTe ? "విద్యా నిధి:" : isTa ? "கல்வி நிதி:" : "Education Fund:") : isAdolescent ? (isKn ? "ಕೌಶಲ್ಯ & ನಿಧಿ:" : isMr ? "कौशल्य व निधी:" : isHi ? "कौशल एवं कोष:" : isTe ? "నైపుణ్యాలు & నిధి:" : isTa ? "திறன் & நிதி:" : "Skills & Fund:") : (isKn ? "ಧನ:" : isMr ? "वित्त:" : isHi ? "धन:" : isTe ? "ధనం:" : isTa ? "தனம்:" : "Wealth:")}</strong> {yr.fourPillarsAnnualVerdict.wealth.text}
-                        <span className="mx-2 text-amber-700/60">•</span>
-                        <strong className="text-amber-900">{isKn ? "ಕುಟುಂಬ:" : isMr ? "कुटुंब:" : isHi ? "परिवार:" : isTe ? "కుటుంబం:" : isTa ? "குடும்பம்:" : "Family:"}</strong> {yr.fourPillarsAnnualVerdict.family.text}
-                        <span className="mx-2 text-amber-700/60">•</span>
-                        <strong className="text-amber-900">{isKn ? "ಆರೋಗ್ಯ:" : isMr ? "आरोग्य:" : isHi ? "स्वास्थ्य:" : isTe ? "ఆరోగ్యం:" : isTa ? "ஆரோக்கியம்:" : "Health:"}</strong> {yr.fourPillarsAnnualVerdict.health.text}
-                      </p>
+                    <div className="grid grid-cols-2 gap-3 text-xs font-sans">
+                      {[
+                        {
+                          key: "career",
+                          icon: isChild ? "📚" : isAdolescent ? "🎓" : "💼",
+                          label: isChild ? (isKn ? "ವಿದ್ಯಾಭ್ಯಾಸ:" : isMr ? "शिक्षण:" : isHi ? "शिक्षा:" : isTe ? "విద్య:" : isTa ? "கல்வி:" : "Education:")
+                            : isAdolescent ? (isKn ? "ಉನ್ನತ ವ್ಯಾಸಂಗ:" : isMr ? "उच्च शिक्षण:" : isHi ? "उच्च शिक्षा:" : isTe ? "ఉన్నత చదువు:" : isTa ? "உயர்கல்வி:" : "Academics:")
+                            : (isKn ? "ವೃತ್ತಿ:" : isMr ? "व्यवसाय:" : isHi ? "कार्यक्षेत्र:" : isTe ? "వృత్తి:" : isTa ? "தொழில்:" : "Career:"),
+                          item: yr.fourPillarsAnnualVerdict.career,
+                        },
+                        {
+                          key: "wealth",
+                          icon: isChild ? "🌱" : "💰",
+                          label: isChild ? (isKn ? "ವಿದ್ಯಾ ನಿಧಿ:" : isMr ? "शैक्षणिक निधी:" : isHi ? "शिक्षा कोष:" : isTe ? "విద్యా నిధి:" : isTa ? "கல்வி நிதி:" : "Education Fund:")
+                            : isAdolescent ? (isKn ? "ಕೌಶಲ್ಯ & ನಿಧಿ:" : isMr ? "कौशल्य व निधी:" : isHi ? "कौशल एवं कोष:" : isTe ? "నైపుణ్యాలు & నిధి:" : isTa ? "திறன் & நிதி:" : "Skills & Fund:")
+                            : (isKn ? "ಧನ:" : isMr ? "वित्त:" : isHi ? "धन:" : isTe ? "ధనం:" : isTa ? "தனம்:" : "Wealth:"),
+                          item: yr.fourPillarsAnnualVerdict.wealth,
+                        },
+                        {
+                          key: "family",
+                          icon: "🏡",
+                          label: isKn ? "ಕುಟುಂಬ:" : isMr ? "कुटुंब:" : isHi ? "परिवार:" : isTe ? "కుటుంబం:" : isTa ? "குடும்பம்:" : "Family:",
+                          item: yr.fourPillarsAnnualVerdict.family,
+                        },
+                        {
+                          key: "health",
+                          icon: "🩺",
+                          label: isKn ? "ಆರೋಗ್ಯ:" : isMr ? "आरोग्य:" : isHi ? "स्वास्थ्य:" : isTe ? "ఆరోగ్యం:" : isTa ? "ஆரோக்கியம்:" : "Health:",
+                          item: yr.fourPillarsAnnualVerdict.health,
+                        },
+                      ].map((pillar) => {
+                        const isGood = pillar.item.status === "good";
+                        const isCaution = pillar.item.status === "caution";
+                        return (
+                          <div
+                            key={pillar.key}
+                            className={`rounded-lg border p-3 ${
+                              isGood
+                                ? "bg-emerald-50/75 border-emerald-300"
+                                : isCaution
+                                  ? "bg-orange-100/70 border-amber-400"
+                                  : "bg-white/90 border-amber-300"
+                            }`}
+                          >
+                            <div className="font-black text-amber-950 mb-1 flex items-center gap-1.5">
+                              <span>{pillar.icon}</span>
+                              <span>{pillar.label}</span>
+                            </div>
+                            <p className="text-amber-950 leading-relaxed font-medium">
+                              {pillar.item.text}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1446,6 +1479,8 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                       {isKn ? "ಪ್ರಶ್ನೆ: ಯಾವ ತಿಂಗಳುಗಳು ಅತ್ಯಂತ ಸುವರ್ಣ ಫಲಪ್ರದ ಹಾಗೂ ಯಾವಾಗ ಎಚ್ಚರಿಕೆ ಅಗತ್ಯ?"
                         : isMr ? "प्रश्न: कोणते महिने सर्वाधिक सुवर्ण फलदायी व कधी सावधगिरी आवश्यक?"
                         : isHi ? "प्रश्न: कौन से महीने सर्वाधिक स्वर्णिम फलदायी एवं कब सावधानी आवश्यक है?"
+                        : isTe ? "ప్రశ్న: ఏ నెలలు అత్యంత శుభప్రదమైనవి మరియు ఎప్పుడు జాగ్రత్త అవసరం?"
+                        : isTa ? "கேள்வி: எந்த மாதங்கள் பொற்கால பலன்களைத் தரும் மற்றும் எப்போது எச்சரிக்கை தேவை?"
                         : "Inquest: What are the Golden Months and Cautionary Periods?"}
                     </span>
                     <p className="text-xs text-amber-950 leading-relaxed font-sans">
@@ -1472,12 +1507,14 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                     {isKn ? "ಪ್ರಶ್ನೆ: ಶನಿ ಹಾಗೂ ದೇವಗುರು ಬೃಹಸ್ಪತಿಯ ಗೋಚಾರ ಫಲ ಹೇಗಿದೆ?"
                       : isMr ? "प्रश्न: शनि व देवगुरूंचे गोचर फळ काय सांगते?"
                       : isHi ? "प्रश्न: शनि एवं देवगुरु बृहस्पति का गोचर फल कैसा है?"
+                      : isTe ? "ప్రశ్న: శని మరియు గురు గ్రహ గోచార ఫలం ఎలా ఉంది?"
+                      : isTa ? "கேள்வி: சனி மற்றும் குரு கோசார பலன் எவ்வாறு உள்ளது?"
                       : "Inquest: How do Saturn and Jupiter Transits impact this year?"}
                   </span>
                   <p className="text-amber-950 leading-relaxed font-sans">
-                    <strong className="text-amber-900">{isKn ? "ಶನಿ ಮಹಾರಾಜರ ಗೋಚಾರ:" : isMr ? "शनि महाराजांचे गोचर:" : isHi ? "शनि देव का गोचर:" : "Saturn Transit:"}</strong> {yr.shaniGocharaText}
+                    <strong className="text-amber-900">{isKn ? "ಶನಿ ಮಹಾರಾಜರ ಗೋಚಾರ:" : isMr ? "शनि महाराजांचे गोचर:" : isHi ? "शनि देव का गोचर:" : isTe ? "శని గోచారం:" : isTa ? "சனி கோசாரம்:" : "Saturn Transit:"}</strong> {yr.shaniGocharaText}
                     <span className="mx-2 text-amber-700/60">•</span>
-                    <strong className="text-amber-900">{isKn ? "ದೇವಗುರು ಬೃಹಸ್ಪತಿ ಗೋಚಾರ:" : isMr ? "देवगुरूंचे गोचर:" : isHi ? "देवगुरु बृहस्पति गोचर:" : "Jupiter Transit:"}</strong> {yr.guruGocharaText}
+                    <strong className="text-amber-900">{isKn ? "ದೇವಗುರು ಬೃಹಸ್ಪತಿ ಗೋಚಾರ:" : isMr ? "देवगुरूंचे गोचर:" : isHi ? "देवगुरु बृहस्पति गोचर:" : isTe ? "గురు గోచారం:" : isTa ? "குரு கோசாரம்:" : "Jupiter Transit:"}</strong> {yr.guruGocharaText}
                   </p>
                 </div>
 
@@ -1487,6 +1524,8 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                       {isKn ? "ಪ್ರಶ್ನೆ: ನವತಾರಾ ಬಲ ಹಾಗೂ ಗೋಚಾರ ನಿರ್ವೇಧ ಸ್ಥಿತಿಯ ಫಲವೇನು?"
                         : isMr ? "प्रश्न: नवतारा बळ व गोचर वेध स्थितीचा काय प्रभाव आहे?"
                         : isHi ? "प्रश्न: नवतारा बल एवं गोचर वेध स्थिति का क्या प्रभाव है?"
+                        : isTe ? "ప్రశ్న: నవతార బలం మరియు గోచార వేధ ప్రభావం ఏమిటి?"
+                        : isTa ? "கேள்வி: நவதாரா பலம் மற்றும் கோசார வேதை விளைவு என்ன?"
                         : "Inquest: What is the Navatara Bala and Gochara Vedha Analysis?"}
                     </span>
                     <p className="text-amber-950 leading-relaxed font-sans">
@@ -1505,6 +1544,18 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                   </div>
                 )}
               </div>
+
+              {/* Annual Milestone Focus Strip (Ensures AI + Engine Headline is visibly spotlighted!) */}
+              {yr.headline && (
+                <div className="rounded-xl border-l-4 border-amber-700 bg-amber-100/75 px-4 py-3 shadow-2xs">
+                  <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
+                    🎯 {isKn ? "ವರ್ಷದ ಪ್ರಮುಖ ಘಟ್ಟ & ಸಾರಾಂಶ:" : isMr ? "वर्षातील मुख्य टप्पा:" : isHi ? "वर्ष का प्रमुख पड़ाव:" : isTe ? "సంవత్సరపు ప్రధాన మలుపు:" : isTa ? "ஆண்டின் முக்கிய மைல்கல்:" : "Key Annual Milestone:"}
+                  </span>
+                  <p className="text-sm font-extrabold text-amber-950 font-serif leading-relaxed">
+                    {yr.headline}
+                  </p>
+                </div>
+              )}
 
               {/* Substantive Paragraphs: 3 Detailed Paragraphs with Friendly Subheadings */}
               <div className="space-y-5">
@@ -1539,7 +1590,7 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                 )}
               </div>
 
-              {/* 4 Quarterly Seasons Inquest & Forecast (Linear Heritage Flow) */}
+              {/* 4 Quarterly Seasons Inquest & Forecast in 2x2 Visual Card Grid */}
               {yr.seasons && yr.seasons.length > 0 && (
                 <div className="pt-4 border-t border-amber-700/20 space-y-3 font-serif">
                   <div className="flex items-center gap-2 border-b border-amber-700/20 pb-1.5">
@@ -1549,18 +1600,18 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                     </span>
                   </div>
 
-                  <div className="space-y-2.5 text-xs">
+                  <div className="grid grid-cols-2 gap-3 text-xs">
                     {yr.seasons.map((q, qIdx) => (
                       <div
                         key={`season-${idx}-${q.quarterIndex ?? qIdx}`}
-                        className="border-l-2 border-amber-700/50 pl-3.5 py-1"
+                        className="rounded-xl border border-amber-700/30 bg-white/90 p-3.5 shadow-2xs space-y-1.5"
                       >
-                        <div className="flex items-center gap-2 mb-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1 border-b border-amber-700/15 pb-1">
                           <span className="font-black text-amber-950 text-xs">
                             {q.seasonName} ({q.gregorianMonths})
                           </span>
-                          <span className="text-amber-800 text-[11px] font-bold">
-                            — ✨ {q.opportunityBadge}
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                            ✨ {q.opportunityBadge}
                           </span>
                         </div>
                         <p className="text-amber-900 leading-relaxed font-sans text-xs">
@@ -1572,13 +1623,15 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                 </div>
               )}
 
-              {/* Turning Point, Opportunity & Caution Inquests in Clean Q&A Heritage Layout */}
+              {/* Turning Point, Caution & Non-Duplicate Annual Remedial Shield */}
               <div className="space-y-3 pt-4 border-t border-amber-700/20 text-xs font-serif">
                 <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
                   <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
                     {isKn ? "ಪ್ರಶ್ನೆ: ಈ ವರ್ಷದ ಪ್ರಮುಖ ತಿರುವು, ಸುವರ್ಣಾವಕಾಶ ಹಾಗೂ ಎಚ್ಚರಿಕೆ ಏನು?"
                       : isMr ? "प्रश्न: या वर्षाचे मुख्य वळण, सुवर्णसंधी व काय दक्षता घ्यावी?"
                       : isHi ? "प्रश्न: इस वर्ष का मुख्य मोड़, स्वर्णिम अवसर एवं क्या सावधानी रखें?"
+                      : isTe ? "ప్రశ్న: ఈ సంవత్సరపు ముఖ్య మలుపు, సువర్ణావకాశం & తీసుకోవాల్సిన జాగ్రత్త ఏమిటి?"
+                      : isTa ? "கேள்வி: இந்த ஆண்டின் முக்கிய திருப்பம், பொற்கால வாய்ப்பு & எச்சரிக்கை என்ன?"
                       : "Inquest: What is the Turning Point, Golden Window and Caution?"}
                   </span>
                   <div className="text-amber-950 leading-relaxed font-sans space-y-1">
@@ -1593,19 +1646,134 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                   </div>
                 </div>
 
-                <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
-                  <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
-                    🛕 {isKn ? "ವಾರ್ಷಿಕ ಪರಿಹಾರ ಹಾಗೂ ಅನುಷ್ಠಾನ" : isMr ? "वार्षिक उपाय व अनुष्ठान" : isHi ? "वार्षिक परिहार एवं अनुष्ठान" : "Annual Remedial Shield"}
-                  </span>
-                  <p className="text-xs font-bold text-amber-950 leading-relaxed font-sans">
-                    {yr.cautionAndGuidance}
-                  </p>
-                </div>
+                {(() => {
+                  const yrRem = data.yearSpecificRemedies?.[idx];
+                  const shieldContent = yrRem
+                    ? `${yrRem.gokarnaSeva}${yrRem.mantra ? ` • 📿 ${yrRem.mantra}` : ""}`
+                    : (yr.vedhaAnalysis?.vedhaDetails || yr.goldenOpportunityWindow);
+                  return (
+                    <div className="rounded-xl border border-amber-700/35 bg-amber-100/75 p-3.5">
+                      <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
+                        🛕 {isKn ? "ವಾರ್ಷಿಕ ಪರಿಹಾರ ಹಾಗೂ ಅನುಷ್ಠಾನ" : isMr ? "वार्षिक उपाय व अनुष्ठान" : isHi ? "वार्षिक परिहार एवं अनुष्ठान" : isTe ? "వార్షిక పరిహారం & అనుష్ఠానం" : isTa ? "வருடாந்திர பரிகாரம் & வழிபாடு" : "Annual Remedial Shield"}
+                      </span>
+                      <p className="text-xs font-bold text-amber-950 leading-relaxed font-sans">
+                        {shieldContent}
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
         );
       })}
+
+      {/* ── COLLECTION NAGALU & JEWELRY FORECAST (Placed naturally after Year 1-5) ── */}
+      {data.nagaluRoadmap && (
+        <div data-section="collection-nagalu" className="pdf-section w-full px-12 mb-6 relative z-10">
+          <div className="relative rounded-2xl border-2 border-amber-600/80 bg-gradient-to-br from-amber-100/95 via-yellow-50/90 to-amber-100/95 p-6 shadow-md overflow-hidden">
+            <div className="absolute inset-2 border border-amber-700/30 rounded-xl pointer-events-none" />
+            <div className="absolute inset-3 border border-dashed border-amber-700/20 rounded-xl pointer-events-none" />
+
+            <div className="relative z-10 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-amber-700/30 pb-3">
+                <div className="min-w-0 flex-1">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-800/15 border border-amber-800/30 rounded-full text-xs font-black text-amber-950 uppercase tracking-normal mb-1.5 break-words" style={{ letterSpacing: 'normal' }}>
+                    <span>🪙💍</span>
+                    <span>{data.nagaluRoadmap.title}</span>
+                  </div>
+                  <p className="text-xs text-amber-900/80 font-serif italic break-words">
+                    {data.nagaluRoadmap.subtitle}
+                  </p>
+                </div>
+                <div className="px-3 py-1.5 bg-amber-200/80 rounded-xl border border-amber-600/40 text-xs font-black text-amber-950 shrink-0">
+                  {data.nagaluRoadmap.favorableGemstoneMetals}
+                </div>
+              </div>
+
+              <div className="space-y-3 text-xs font-serif pt-1">
+                <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
+                  <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
+                    {isKn ? "ಪ್ರಶ್ನೆ: ಜನ್ಮ ಕುಂಡಲಿಯ ಧನಭಾವ (೨ನೇ ಮನೆ) & ದ್ರವ್ಯ ಸಂಚಯ ಯೋಗದ ಸ್ಥಿತಿ ಏನು?"
+                      : isMr ? "प्रश्न: जन्मपत्रिकेतील द्वितीय भाव व सुवर्ण संचय योगाची स्थिती काय आहे?"
+                      : isHi ? "प्रश्न: जन्म कुंडली के द्वितीय भाव एवं स्वर्ण संचय योग की स्थिति क्या है?"
+                      : isTe ? "ప్రశ్న: ధనభావం (2వ ఇల్లు) మరియు ద్రవ్య సంచయ యోగ స్థితి ఏమిటి?"
+                      : isTa ? "கேள்வி: தனபாவம் (2-ம் வீடு) மற்றும் பொன் சேமிப்பு யோக நிலை என்ன?"
+                      : "Inquest: What is the Dhana Bhava (2nd House) & Treasury Accumulation Outlook?"}
+                  </span>
+                  <p className="text-amber-950 leading-relaxed font-sans">
+                    <strong className="text-amber-900">{isKn ? "ಧನಭಾವ (೨ನೇ ಮನೆ) & ದ್ರವ್ಯ ಸಂಚಯ ಯೋಗ:" : isMr ? "द्वितीय भाव व सुवर्ण संचय:" : isHi ? "द्वितीय भाव एवं स्वर्ण संचय:" : isTe ? "ధనభావం (2వ ఇల్లు) & ద్రవ్య సంచయం:" : isTa ? "தனபாவம் (2-ம் இடம்) & பொன் சேமிப்பு:" : "Dhana Bhava & Treasury Protection:"}</strong> {data.nagaluRoadmap.dhanaBhavaDisposition}
+                  </p>
+                </div>
+
+                <div className="border-l-2 border-amber-700/50 pl-3.5 py-1">
+                  <span className="text-[11px] font-black uppercase tracking-normal text-amber-900 block mb-0.5">
+                    {isKn ? "ಪ್ರಶ್ನೆ: ಮುಂಬರುವ ೫ ವರ್ಷಗಳ ಒಟ್ಟು ಚಿನ್ನ-ಆಭರಣ ವೃದ್ಧಿ ಮುನ್ನೋಟ ಹೇಗಿದೆ?"
+                      : isMr ? "प्रश्न: आगामी ५ वर्षांचा एकूण सुवर्ण व दागिने वृद्धी अहवाल काय सांगतो?"
+                      : isHi ? "प्रश्न: आगामी ५ वर्षों का समग्र स्वर्ण-आभूषण वृद्धि फलादेश क्या है?"
+                      : isTe ? "ప్రశ్న: రాబోయే 5 సంవత్సరాల మొత్తం బంగారు-ఆభరణాల వృద్ధి నివేదిక ఏమిటి?"
+                      : isTa ? "கேள்வி: அடுத்த 5 ஆண்டுகளின் தங்கம்-ஆபரண வளர்ச்சி கண்ணோட்டம் என்ன?"
+                      : "Inquest: What is the 5-Year Overall Jewelry & Precious Assets Growth?"}
+                  </span>
+                  <p className="text-amber-950 leading-relaxed font-sans">
+                    <strong className="text-amber-900">{isKn ? "೫ ವರ್ಷಗಳ ಒಟ್ಟು ಚಿನ್ನ-ಆಭರಣ ವೃದ್ಧಿ ಮುನ್ನೋಟ:" : isMr ? "५ वर्षांचा एकूण सुवर्ण वृद्धी अहवाल:" : isHi ? "५ वर्षीय स्वर्ण-आभूषण वृद्धि सारांश:" : isTe ? "5 సంవత్సరాల మొత్తం బంగారు-ఆభరణాల వృద్ధి:" : isTa ? "5 ஆண்டுகளுக்கான தங்க-ஆபரண வளர்ச்சி:" : "5-Year Overall Jewelry Growth:"}</strong> {data.nagaluRoadmap.overallYogaSummary}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="rounded-xl border border-amber-700/30 bg-amber-100/50 p-4 shadow-2xs">
+                  <div className="flex items-center gap-2 mb-1.5 text-amber-900 font-bold text-sm">
+                    <span className="text-amber-800">❖</span>
+                    <span>
+                      {isKn ? "ಚಿನ್ನಾಭರಣ ಖರೀದಿ ಭವಿಷ್ಯ & ಮಾರ್ಗದರ್ಶನ — ಮುಂಬರುವ ೫ ವರ್ಷಗಳಲ್ಲಿ ನಗನಾಣ್ಯ ಖರೀದಿಗೆ ಅತ್ಯಂತ ಶುಭ ಕಾಲ ಯಾವುದು?"
+                        : isMr ? "दागिने खरेदी भविष्य व मार्गदर्शन — पुढील ५ वर्षांत सुवर्ण व दागिने खरेदीसाठी सर्वोत्तम काळ कोणता?"
+                        : isHi ? "स्वर्ण क्रय फलादेश एवं मार्गदर्शन — आगामी ५ वर्षों में स्वर्ण एवं आभूषण क्रय हेतु सर्वश्रेष्ठ काल कौन सा है?"
+                        : isTe ? "బంగారు ఆభరణాల కొనుగోలు మార్గదర్శనం — రాబోయే 5 సంవత్సరాలలో బంగారం మరియు ఆభరణాల కొనుగోలుకు అనుకూల సమయం ఏది?"
+                        : isTa ? "தங்க நகைகள் வாங்கும் வழிகாட்டல் — அடுத்த 5 ஆண்டுகளில் தங்கம் மற்றும் ஆபரணங்கள் வாங்க உகந்த காலம் எது?"
+                        : "Gold & Jewelry Forecast — Which are the most auspicious windows for acquiring gold in the next 5 years?"}
+                    </span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-amber-950 font-serif">
+                    {isKn ? "ಜಾತಕರ ೨ನೇ ಧನಭಾವ ಹಾಗೂ ಗುರು-ಶುಕ್ರರ ಶುಭ ಗೋಚಾರದ ಆಧಾರದ ಮೇಲೆ ಪ್ರತಿ ವರ್ಷದ ಸುವರ್ಣ ಯೋಗ ಬಲ ಹಾಗೂ ಶುಭ ಮುಹೂರ್ತಗಳನ್ನು ನಿಖರವಾಗಿ ವಿಶ್ಲೇಷಿಸಲಾಗಿದೆ:"
+                      : isMr ? "द्वितीय धनभाव व गुरु-शुक्राच्या शुभ गोचरावर आधारित प्रत्येक वर्षातील सुवर्ण योग व शुभ मुहूर्त खालीलप्रमाणे आहेत:"
+                      : isHi ? "द्वितीय धन भाव एवं गुरु-शुक्र के शुभ गोचर के आधार पर प्रतिवर्ष स्वर्णिम योग एवं शुभ मुहूर्त का विश्लेषण:"
+                      : isTe ? "ద్వితీయ ధనభావం మరియు గురు-శుక్రుల గోచార బలం ఆధారంగా ప్రతి సంవత్సరం బంగారు ఆభరణాల యోగం:"
+                      : isTa ? "2ம் இடம் மற்றும் குரு-சுக்கிரன் பலத்தின் அடிப்படையில் 5 ஆண்டுகளுக்கான தங்க நகைகள் வாங்கும் யோகம்:"
+                      : "Based on the 2nd house of wealth and Jupiter-Venus transits, here is the year-by-year jewelry and gold acquisition outlook:"}
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {data.nagaluRoadmap.yearlyTimeline.map((yrItem, idx) => (
+                    <div key={yrItem.yearIndex || idx} className="rounded-xl border border-amber-700/30 bg-white/85 p-4 shadow-xs space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-700/20 pb-2">
+                        <div>
+                          <span className="text-sm font-black text-amber-950">{yrItem.yearRange}</span>
+                          <span className="ml-2 text-xs text-amber-800 font-semibold">({yrItem.samvatsara})</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-amber-600 font-bold text-sm">{yrItem.starRating}</span>
+                          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900">
+                            {formatNumber6L(yrItem.suitabilityScore, lang)}% {isKn ? "ಯೋಗ ಬಲ" : isMr ? "योग बळ" : isHi ? "योग बल" : isTe ? "యోగ బలం" : isTa ? "யோக பலம்" : "Score"}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-sm text-amber-950 font-serif leading-relaxed">
+                        {yrItem.prediction}
+                      </p>
+                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-50/80 px-3 py-1.5 rounded-lg border border-amber-200">
+                        <span className="text-amber-700">✨</span>
+                        <span>{isKn ? "ಶುಭ ಮುಹೂರ್ತ & ನಕ್ಷತ್ರ" : isMr ? "शुभ मुहूर्त व नक्षत्र" : isHi ? "शुभ मुहूर्त एवं नक्षत्र" : isTe ? "శుభ ముహూర్తం & నక్షత్రం" : isTa ? "சுப முகூர்த்தம் & நட்சத்திரம்" : "Auspicious Muhurta"}: {yrItem.auspiciousMuhurta}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── CHAPTER 12: AUSPICIOUS MUHURTAS, SACRED STOTRA & ANNUAL GOKARNA PARIHARA ── */}
       <div data-section="stotra-remedies" className={sectionClass}>
@@ -1655,20 +1823,22 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                       : (isKn ? "ಗೃಹಪ್ರವೇಶ, ಆಸ್ತಿ, ವಾಹನ, ವಿವಾಹ ಹಾಗೂ ವಾಣಿಜ್ಯ ಆರಂಭಕ್ಕೆ ಶಾಸ್ತ್ರೋಕ್ತ ಕಾಲಾವಧಿಗಳು"
                         : isMr ? "गृहप्रवेश, मालमत्ता, वाहन, विवाह व व्यवसायासाठी शुभ मुहूर्त"
                         : isHi ? "गृह प्रवेश, संपत्ति, वाहन, विवाह एवं व्यापार शुभारंभ हेतु शुभ मुहूर्त"
+                        : isTe ? "గృహప్రవేశం, ఆస్తి, వాహనం, వివాహం & వ్యాపారానికి శుభ ముహూర్తాలు"
+                        : isTa ? "கிரகப்பிரவேசம், சொத்து, வாகனம், திருமணம் & தொழிலுக்கான சுப முகூர்த்தங்கள்"
                         : "Auspicious Timing Windows for Major Life Decisions")}
               </span>
             </div>
 
-            <div className="space-y-3 text-xs font-serif pt-1">
+            <div className="grid grid-cols-2 gap-3 text-xs font-serif pt-1">
               {data.muhurtaWindows.map((m, idx) => (
-                <div key={`muhurta-${idx}`} className="border-l-2 border-amber-700/50 pl-3.5 py-1">
-                  <div className="flex items-center gap-2 mb-0.5">
+                <div key={`muhurta-${idx}`} className="rounded-xl border border-amber-700/30 bg-white/85 p-3.5 shadow-2xs space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-amber-700/15 pb-1">
                     <span className="font-extrabold text-amber-950 text-sm flex items-center gap-1.5">
                       <span>{m.icon}</span>
                       <span>{m.category}</span>
                     </span>
-                    <span className="text-amber-800 text-xs font-bold">
-                      — {m.timingWindow}
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                      {m.timingWindow}
                     </span>
                   </div>
                   <p className="text-xs text-amber-900 leading-relaxed font-sans">
@@ -1678,7 +1848,7 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
               ))}
             </div>
 
-            {/* Financial Roadmap Table */}
+            {/* Financial Roadmap Cards */}
             {data.financialRoadmap && data.financialRoadmap.length > 0 && (
               <div className="pt-4 space-y-3 border-t border-amber-700/20">
                 <div className="flex items-center gap-2">
@@ -1714,11 +1884,11 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                           </span>
                         </div>
                         <p className="text-sm text-amber-950 font-serif leading-relaxed">
-                          <span className="font-bold text-amber-900">{isKn ? "ಶಿಫಾರಸು ಮಾಡಿದ ಕ್ರಮ: " : "Recommended Action: "}</span>
+                          <span className="font-bold text-amber-900">{isKn ? "ಶಿಫಾರಸು ಮಾಡಿದ ಕ್ರಮ: " : isMr ? "शिफारस केलेले पाऊल: " : isHi ? "अनुशंसित कदम: " : isTe ? "సూచించిన చర్య: " : isTa ? "பரிந்துரைத்த செயல்: " : "Recommended Action: "}</span>
                           {row.keyAction}
                         </p>
                         <div className="text-xs text-amber-800 bg-amber-50/70 p-2 rounded-lg border border-amber-200">
-                          <span className="font-bold text-amber-950">{isKn ? "ಅನುಕೂಲಕರ ವಲಯಗಳು: " : "Favorable Sectors: "}</span>
+                          <span className="font-bold text-amber-950">{isKn ? "ಅನುಕೂಲಕರ ವಲಯಗಳು: " : isMr ? "अनुकूल क्षेत्रे: " : isHi ? "अनुकूल क्षेत्र: " : isTe ? "అనుకూల రంగాలు: " : isTa ? "சாதகமான துறைகள்: " : "Favorable Sectors: "}</span>
                           {row.targetSectors}
                         </div>
                       </div>
@@ -1776,7 +1946,7 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
           {/* Sanskrit Verse in Dignified Display */}
           <div className="p-6 rounded-xl bg-amber-100/70 border-2 border-amber-600/50 text-center space-y-3">
             <span className="text-xs font-bold text-amber-800 uppercase tracking-normal block">
-              {isKn ? "॥ ಮೂಲ ಶಾಸ್ತ್ರೋಕ್ತ ಶ್ಲೋಕ ॥" : isMr ? "॥ मूळ शास्त्रोक्त श्लोक ॥" : isHi ? "॥ मूल शास्त्रोक्त श्लोक ॥" : "|| Sacred Scriptural Shloka ||"}
+              {isKn ? "॥ ಮೂಲ ಶಾಸ್ತ್ರೋಕ್ತ ಶ್ಲೋಕ ॥" : isMr ? "॥ मूळ शास्त्रोक्त श्लोक ॥" : isHi ? "॥ मूल शास्त्रोक्त श्लोक ॥" : isTe ? "॥ మూల శాస్త్రోక్త శ్లోకం ॥" : isTa ? "✦ மூல சாஸ்திர ஸ்லோகம் ✦" : "|| Sacred Scriptural Shloka ||"}
             </span>
             <p
               className="text-lg font-bold text-amber-950 leading-relaxed italic"
@@ -1879,11 +2049,11 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                           </span>
                         </div>
                         <p className="text-sm text-amber-950 font-serif leading-relaxed break-words">
-                          <span className="font-bold text-amber-900">🏛️ {isKn ? "ಗೋಕರ್ಣ ಸೇವಾ ಸಂಕಲ್ಪ: " : "Gokarna Seva: "}</span>
+                          <span className="font-bold text-amber-900">🏛️ {isKn ? "ಗೋಕರ್ಣ ಸೇವಾ ಸಂಕಲ್ಪ: " : isMr ? "गोकर्ण सेवा संकल्प: " : isHi ? "गोकर्ण सेवा संकल्प: " : isTe ? "గోకర్ణ సేవా సంకల్పం: " : isTa ? "கோகர்ண சேவை சங்கல்பம்: " : "Gokarna Seva: "}</span>
                           {yrRem.gokarnaSeva}
                         </p>
                         <div className="text-xs font-bold text-amber-900 bg-amber-50/70 p-2 rounded-lg border border-amber-200 break-words">
-                          <span>📿 {isKn ? "ದೈನಂದಿನ ಮಂತ್ರ: " : "Daily Mantra: "}</span>
+                          <span>📿 {isKn ? "ದೈನಂದಿನ ಮಂತ್ರ: " : isMr ? "दैनिक मंत्र: " : isHi ? "दैनिक मंत्र: " : isTe ? "నిత్య మంత్రం: " : isTa ? "தினசரி மந்திரம்: " : "Daily Mantra: "}</span>
                           <span className="text-amber-950">{yrRem.mantra}</span>
                         </div>
                       </div>
@@ -1899,7 +2069,7 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-black text-amber-950 text-sm flex items-center gap-2 min-w-0 break-words">
                     <span>🌳</span>
-                    <span>{isKn ? `ಜನ್ಮ ನಕ್ಷತ್ರ ಪವಿತ್ರ ವೃಕ್ಷ ಆರಾಧನೆ (${data.nakshatra} ನಕ್ಷತ್ರ):` : isMr ? `जन्म नक्षत्र पवित्र वृक्ष आराधना:` : isHi ? `जन्म नक्षत्र पवित्र वृक्ष आराधना:` : `Nakshatra Sacred Tree Worship:`}</span>
+                    <span>{isKn ? `ಜನ್ಮ ನಕ್ಷತ್ರ ಪವಿತ್ರ ವೃಕ್ಷ ಆರಾಧನೆ (${data.nakshatra} ನಕ್ಷತ್ರ):` : isMr ? `जन्म नक्षत्र पवित्र वृक्ष आराधना:` : isHi ? `जन्म नक्षत्र पवित्र वृक्ष आराधना:` : isTe ? `జన్మ నక్షత్ర పవిత్ర వృక్ష ఆరాధన (${data.nakshatra}):` : isTa ? `ஜென்ம நட்சத்திர புனித விருட்ச ஆராதனை (${data.nakshatra}):` : `Nakshatra Sacred Tree Worship:`}</span>
                   </span>
                   <span className="bg-amber-200 text-amber-950 font-black text-xs px-3 py-1 rounded border border-amber-400 shrink-0">
                     {data.nakshatraVriksha.vrikshaName}
@@ -1907,9 +2077,9 @@ export const FiveYearPredictionPdfTemplate = forwardRef<HTMLDivElement, Props>((
                 </div>
                 <div className="text-xs pt-1 font-sans text-amber-950 leading-relaxed">
                   <p>
-                    <strong className="text-amber-900">{isKn ? "ವೃಕ್ಷ ಬೀಜ ಮಂತ್ರ:" : isMr ? "वृक्ष बीज मंत्र:" : isHi ? "वृक्ष बीज मंत्र:" : "Bija Mantra:"}</strong> {data.nakshatraVriksha.bijaMantra}
+                    <strong className="text-amber-900">{isKn ? "ವೃಕ್ಷ ಬೀಜ ಮಂತ್ರ:" : isMr ? "वृक्ष बीज मंत्र:" : isHi ? "वृक्ष बीज मंत्र:" : isTe ? "వృక్ష బీజ మంత్రం:" : isTa ? "விருட்ச பீஜ மந்திரம்:" : "Bija Mantra:"}</strong> {data.nakshatraVriksha.bijaMantra}
                     <span className="mx-2 text-amber-700/60">•</span>
-                    <strong className="text-amber-900">{isKn ? "ಆರಾಧನಾ ವಿಧಿ:" : isMr ? "आराधना पद्धती:" : isHi ? "आराधना विधि:" : "Protocol:"}</strong> {data.nakshatraVriksha.aradhanaProtocol}
+                    <strong className="text-amber-900">{isKn ? "ಆರಾಧನಾ ವಿಧಿ:" : isMr ? "आराधना पद्धती:" : isHi ? "आराधना विधि:" : isTe ? "ఆరాధన విధానం:" : isTa ? "வழிபாட்டு முறை:" : "Protocol:"}</strong> {data.nakshatraVriksha.aradhanaProtocol}
                   </p>
                 </div>
               </div>

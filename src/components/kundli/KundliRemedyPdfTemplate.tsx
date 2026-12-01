@@ -1,4 +1,4 @@
-import { transliterateName, transliterateIndicToLatin } from "../../utils/transliterator";
+import { transliterateIndicToLatin, resolveDevoteeDisplayName } from "../../utils/transliterator";
 import React from "react";
 import { type KundliRemedyDiagnosis, type SupportedLanguage, computeMandalaVrataSadhana } from "../../features/remedies/kundliRemedyEngine";
 import { PlanetName } from "../../core/AstroTypes";
@@ -497,17 +497,9 @@ export function formatHouseName(house: number, langCode: SupportedLanguage): str
 }
 
 function formatDevoteeNameForLanguage(name: string, targetLang: string): string {
-  if (!name || !name.trim()) return "Devotee";
-  const trimmed = name.trim();
-  const lang = (targetLang || "kn").toLowerCase();
-
-  if (lang === "kn" && /[ಀ-೿]/.test(trimmed)) return trimmed;
-  if (lang === "hi" && /[\u0900-\u097F]/.test(trimmed)) return trimmed;
-  if (lang === "te" && /[\u0C00-\u0C7F]/.test(trimmed)) return trimmed;
-  if (lang === "ta" && /[\u0B80-\u0BFF]/.test(trimmed)) return trimmed;
-  if (lang === "en" && !/[\u0900-\u0D7F]/.test(trimmed)) return trimmed;
-
-  return transliterateName(trimmed, lang);
+  const lang = (targetLang || "kn").split("-")[0].toLowerCase();
+  if (!name || !name.trim()) return resolveDevoteeDisplayName("", lang);
+  return resolveDevoteeDisplayName(name.trim(), lang);
 }
 
 /** Deterministic Shastric synthesis to guarantee 100% complete, non-generic narrative if AI is pending or offline */
@@ -678,7 +670,8 @@ export const KundliRemedyPdfTemplate: React.FC<KundliRemedyPdfTemplateProps> = (
   overridePriestName,
   overridePriestPhone
 }) => {
-  const code = (lang || "kn").slice(0, 2) as SupportedLanguage;
+  const rawLang = (lang || "kn").slice(0, 2).toLowerCase();
+  const code = (rawLang === "mr" ? "hi" : ["kn", "hi", "te", "ta", "en"].includes(rawLang) ? rawLang : "kn") as SupportedLanguage;
   const isKn = code === "kn";
   const isHi = code === "hi";
   const isTe = code === "te";

@@ -33,13 +33,14 @@ import { normalizeDegree } from "./AstroMath";
 import { siderealLongitudes } from "./EphemerisEngine";
 import {
   detectDashaSandhiAlert,
-  calculateDecimalAgeAtDate,
   type DashaSandhiAlert
 } from "./DashaSandhiAndRoadmapEngine";
 import {
   generateDashaTimeline,
-  generateBhuktiTimeline
+  findBhuktiAtAge
 } from "./DashaBhuktiEngine";
+import { ageDecimalYearsAt } from "./birthTime";
+import { GRAHA_7L, RASHI_7L, NAKSHATRA_7L } from "../services/sampoornaMaster25Locale7L";
 import { toKannadaPlanet } from "../utils/kannadaAstrologyTerms";
 import { rashiIndexInHouse, signLord } from "./KundliInsightsEngine";
 import {
@@ -343,23 +344,18 @@ export function calculateComprehensiveDoshas(
   const eighthLordName = signLord(eighthRashiIdx);
   const eighthLord = getPlanet(kundli, eighthLordName);
 
-  // Compute Active Running Mahadasha and Bhukti
-  const currentAge = calculateDecimalAgeAtDate(input.birthDate, currentDate);
-  const dashaTimeline = generateDashaTimeline(kundli, 120);
-  const bhuktiTimeline = generateBhuktiTimeline(kundli, 120);
-
-  const activeMahaIdx = dashaTimeline.findIndex(
-    (d) => currentAge >= d.startAge - 1e-6 && currentAge < d.endAge - 1e-6
+  // Compute Active Running Mahadasha and Bhukti using canonical birthTime + place + currentDate
+  const currentAge = ageDecimalYearsAt(
+    input.birthDate,
+    input.birthTime || "12:00",
+    input.latitude ?? 14.5479,
+    input.longitude ?? 74.3188,
+    currentDate
   );
-  const activeMaha = dashaTimeline[activeMahaIdx] || dashaTimeline[0];
-
-  const activeBhuktiIdx = bhuktiTimeline.findIndex(
-    (b) => currentAge >= b.startAge - 1e-6 && currentAge < b.endAge - 1e-6
-  );
-  const activeBhukti = bhuktiTimeline[activeBhuktiIdx] || bhuktiTimeline[0];
-
-  const activeMahaPlanet = activeMaha.planet;
-  const activeBhuktiPlanet = activeBhukti.bhukti;
+  const bhuktiInfo = findBhuktiAtAge(kundli, currentAge);
+  const fallbackTimeline = bhuktiInfo ? null : generateDashaTimeline(kundli, 120);
+  const activeMahaPlanet = bhuktiInfo?.maha?.planet ?? fallbackTimeline?.[0]?.planet ?? PlanetName.Jupiter;
+  const activeBhuktiPlanet = bhuktiInfo?.bhukti ?? activeMahaPlanet;
 
   const PLANET_NAMES_5_LANG: Record<string, Record<string, string>> = {
     Sun: { kn: "ರವಿ", hi: "सूर्य", te: "సూర్యుడు", ta: "சூரியன்", en: "Sun" },
@@ -3661,7 +3657,7 @@ Performing the Maha Mrityunjaya Homa and Kala Bhairava Archana at Gokarna Kshetr
       name: input.name || "Devotee",
       birthDate: input.birthDate,
       birthTime: input.birthTime,
-      place: input.pincode || "India",
+      place: (input as any).place || input.pincode || "India",
       currentAge: Math.floor(currentAge),
       devoteeAge: Math.floor(currentAge),
       ageStageKey: ageAdaptiveResult.stageKey,
@@ -3678,29 +3674,37 @@ Performing the Maha Mrityunjaya Homa and Kala Bhairava Archana at Gokarna Kshetr
         kn: RASHI_NAMES_5LANG[kundli.lagnaRashi.english]?.kn || kundli.lagnaRashi.english,
         en: RASHI_NAMES_5LANG[kundli.lagnaRashi.english]?.en || kundli.lagnaRashi.english,
         hi: RASHI_NAMES_5LANG[kundli.lagnaRashi.english]?.hi || kundli.lagnaRashi.english,
+        mr: RASHI_7L[kundli.lagnaRashi.index]?.mr || RASHI_NAMES_5LANG[kundli.lagnaRashi.english]?.hi || kundli.lagnaRashi.english,
         te: RASHI_NAMES_5LANG[kundli.lagnaRashi.english]?.te || kundli.lagnaRashi.english,
-        ta: RASHI_NAMES_5LANG[kundli.lagnaRashi.english]?.ta || kundli.lagnaRashi.english
+        ta: RASHI_NAMES_5LANG[kundli.lagnaRashi.english]?.ta || kundli.lagnaRashi.english,
+        ml: RASHI_7L[kundli.lagnaRashi.index]?.ml || kundli.lagnaRashi.english
       },
       moonRashiRecord: {
         kn: RASHI_NAMES_5LANG[moon?.rashi.english || ""]?.kn || (moon?.rashi.english || "Unknown"),
         en: RASHI_NAMES_5LANG[moon?.rashi.english || ""]?.en || (moon?.rashi.english || "Unknown"),
         hi: RASHI_NAMES_5LANG[moon?.rashi.english || ""]?.hi || (moon?.rashi.english || "Unknown"),
+        mr: moon ? (RASHI_7L[moon.rashi.index]?.mr || RASHI_NAMES_5LANG[moon.rashi.english]?.hi || moon.rashi.english) : "Unknown",
         te: RASHI_NAMES_5LANG[moon?.rashi.english || ""]?.te || (moon?.rashi.english || "Unknown"),
-        ta: RASHI_NAMES_5LANG[moon?.rashi.english || ""]?.ta || (moon?.rashi.english || "Unknown")
+        ta: RASHI_NAMES_5LANG[moon?.rashi.english || ""]?.ta || (moon?.rashi.english || "Unknown"),
+        ml: moon ? (RASHI_7L[moon.rashi.index]?.ml || moon.rashi.english) : "Unknown"
       },
       nakshatraRecord: {
         kn: NAKSHATRA_NAMES_5LANG[moon?.nakshatra?.english || ""]?.kn || moon?.nakshatra?.sanskrit || moon?.nakshatra?.english || "Unknown",
         en: NAKSHATRA_NAMES_5LANG[moon?.nakshatra?.english || ""]?.en || (moon?.nakshatra?.english || "Unknown"),
         hi: NAKSHATRA_NAMES_5LANG[moon?.nakshatra?.english || ""]?.hi || (moon?.nakshatra?.english || "Unknown"),
+        mr: moon?.nakshatra ? (NAKSHATRA_7L[moon.nakshatra.index]?.mr || NAKSHATRA_NAMES_5LANG[moon.nakshatra.english]?.hi || moon.nakshatra.english) : "Unknown",
         te: NAKSHATRA_NAMES_5LANG[moon?.nakshatra?.english || ""]?.te || (moon?.nakshatra?.english || "Unknown"),
-        ta: NAKSHATRA_NAMES_5LANG[moon?.nakshatra?.english || ""]?.ta || (moon?.nakshatra?.english || "Unknown")
+        ta: NAKSHATRA_NAMES_5LANG[moon?.nakshatra?.english || ""]?.ta || (moon?.nakshatra?.english || "Unknown"),
+        ml: moon?.nakshatra ? (NAKSHATRA_7L[moon.nakshatra.index]?.ml || moon.nakshatra.english) : "Unknown"
       },
       currentDashaRecord: {
         kn: `${PLANET_NAMES_5LANG[activeMahaPlanet]?.kn || activeMahaPlanet} / ${PLANET_NAMES_5LANG[activeBhuktiPlanet]?.kn || activeBhuktiPlanet}`,
         en: `${PLANET_NAMES_5LANG[activeMahaPlanet]?.en || activeMahaPlanet} / ${PLANET_NAMES_5LANG[activeBhuktiPlanet]?.en || activeBhuktiPlanet}`,
         hi: `${PLANET_NAMES_5LANG[activeMahaPlanet]?.hi || activeMahaPlanet} / ${PLANET_NAMES_5LANG[activeBhuktiPlanet]?.hi || activeBhuktiPlanet}`,
+        mr: `${GRAHA_7L[activeMahaPlanet]?.mr || PLANET_NAMES_5LANG[activeMahaPlanet]?.hi || activeMahaPlanet} / ${GRAHA_7L[activeBhuktiPlanet]?.mr || PLANET_NAMES_5LANG[activeBhuktiPlanet]?.hi || activeBhuktiPlanet}`,
         te: `${PLANET_NAMES_5LANG[activeMahaPlanet]?.te || activeMahaPlanet} / ${PLANET_NAMES_5LANG[activeBhuktiPlanet]?.te || activeBhuktiPlanet}`,
-        ta: `${PLANET_NAMES_5LANG[activeMahaPlanet]?.ta || activeMahaPlanet} / ${PLANET_NAMES_5LANG[activeBhuktiPlanet]?.ta || activeBhuktiPlanet}`
+        ta: `${PLANET_NAMES_5LANG[activeMahaPlanet]?.ta || activeMahaPlanet} / ${PLANET_NAMES_5LANG[activeBhuktiPlanet]?.ta || activeBhuktiPlanet}`,
+        ml: `${GRAHA_7L[activeMahaPlanet]?.ml || activeMahaPlanet} / ${GRAHA_7L[activeBhuktiPlanet]?.ml || activeBhuktiPlanet}`
       }
     },
     summary: {

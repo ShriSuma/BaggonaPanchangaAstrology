@@ -67,6 +67,8 @@ export interface PackageLocaleDict {
   item7Desc: string;
   item8Title: string;
   item8Desc: string;
+  item9Title: string;
+  item9Desc: string;
   downloadSinglePdfBtn: string;
   downloadQrPngsBtn: string;
   previewBtn: string;
@@ -164,6 +166,8 @@ export const PACKAGE_LOCALES: Record<PackageLang, PackageLocaleDict> = {
     item7Desc: "ಆಯ್ಕೆಮಾಡಿದ ಏಕ ಅಥವಾ ಬಹು ಪ್ರಶ್ನೆಗಳಿಗೆ ಶಾಸ್ತ್ರೀಯ ಭಾವ, ದಶಾ, ನಿಖರ ಸಮಯ ಸಿದ್ಧಿ ಹಾಗೂ ಪರಿಹಾರ ಸಹಿತ ಸಮಗ್ರ ಲಿಖಿತ ಉತ್ತರ ಪತ್ರ.",
     item8Title: "೮. ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಭವಿಷ್ಯ ಮಹಾದರ್ಶನ (Next 5 Years Destiny Roadmap)",
     item8Desc: "ಮುಂದಿನ ೫ ವರ್ಷಗಳ ವಾರ್ಷಿಕ ಭವಿಷ್ಯ ಮಹಾದರ್ಶನ, ವೃತ್ತಿ, ಆರ್ಥಿಕ, ಕೌಟುಂಬಿಕ ಹಾಗೂ ಆರೋಗ್ಯ ತಿರುವುಗಳು, ದಶಾ-ಗೋಚಾರ ಪ್ರಭಾವ & ರಕ್ಷಾ ಕವಚ.",
+    item9Title: "೯. ಬಾಲ ಭವಿಷ್ಯ & ೧೦೦ ದಿನಗಳ ಸಂಸ್ಕಾರ ಕ್ವೆಸ್ಟ್ (೧ ತಿಂಗಳು – ೨೦ ವರ್ಷ)",
+    item9Desc: "ಮಕ್ಕಳ ಮನೋವಿಜ್ಞಾನ, ಪೋಷಕರ ಮಾರ್ಗದರ್ಶನ, ಮೊಬೈಲ್/ರೀಲ್ಸ್ ತಡೆ ತಂತ್ರ, ದೈನಂದಿನ ಆಡಿಯೋ ಮಂತ್ರ, Google ಕ್ಯಾಲೆಂಡರ್ ಮತ್ತು ೧೦೦ ದಿನಗಳ ಗೇಮ್ ಪೋರ್ಟಲ್ QR.",
     downloadSinglePdfBtn: "ಪಿಡಿಎಫ್ ಡೌನ್‌ಲೋಡ್ ⬇️",
     downloadQrPngsBtn: "ಕ್ಯೂಆರ್ ಚಿತ್ರಗಳು (PNG) ⬇️",
     previewBtn: "ವೀಕ್ಷಿಸಿ 👁️",
@@ -260,6 +264,8 @@ export const PACKAGE_LOCALES: Record<PackageLang, PackageLocaleDict> = {
     item7Desc: "Comprehensive dossier containing selected single/multi questions with 4-paragraph detailed astrological answers.",
     item8Title: "8. Next 5 Years Destiny Roadmap (5-Year Prediction)",
     item8Desc: "Comprehensive year-by-year 5-year destiny trajectory, career milestones, wealth turning points, health shields & transit roadmap.",
+    item9Title: "9. Child & Youth Future + 100-Day Quest (Ages 1m – 20y)",
+    item9Desc: "Indian child psychology, loving parenting guide, Reels/screen shield, daily TTS Mantra link, Google Calendar 100-day QR & gamified portal.",
     downloadSinglePdfBtn: "Download PDF ⬇️",
     downloadQrPngsBtn: "QR Images (PNG) ⬇️",
     previewBtn: "Preview 👁️",
@@ -356,6 +362,8 @@ export const PACKAGE_LOCALES: Record<PackageLang, PackageLocaleDict> = {
     item7Desc: "चयनित एकल/बहु प्रश्नों के भाव, दशा, सटीक समय सिद्धि एवं समाधान सहित विस्तृत लिखित उत्तर।",
     item8Title: "८. आगामी ५ वर्षों का संपूर्ण भविष्यफल (Next 5 Years Destiny Roadmap)",
     item8Desc: "आगामी ५ वर्षों का वर्ष-वार भविष्यफल, करियर, आर्थिक स्थिति, पारिवारिक जीवन, स्वास्थ्य एवं दशा-गोचर विश्लेषण।",
+    item9Title: "९. बाल भविष्य एवं १०० दिवसीय संस्कार क्वेस्ट (१ माह – २० वर्ष)",
+    item9Desc: "बच्चों का मनोविज्ञान, माता-पिता व्यवहार सूत्र, रील्स सुरक्षा, ऑडियो मंत्र लिंक, Google कैलेंडर एवं १०० दिन का इंटरैक्टिव गेम QR।",
     downloadSinglePdfBtn: "पीडीएफ डाउनलोड ⬇️",
     downloadQrPngsBtn: "क्यूआर चित्र (PNG) ⬇️",
     previewBtn: "देखें 👁️",
@@ -452,6 +460,8 @@ export const PACKAGE_LOCALES: Record<PackageLang, PackageLocaleDict> = {
     item7Desc: "ఎంచుకున్న ప్రశ్నలకు భావం, దశ, ఖచ్చితమైన సమయ ప్రాప్తి మరియు పరిహారాలతో కూడిన సమగ్ర లిఖిత సమాధానాలు.",
     item8Title: "8. రాబోయే 5 సంవత్సరాల భవిష్యత్ దర్శనం (Next 5 Years Destiny Roadmap)",
     item8Desc: "రాబోయే 5 సంవత్సరాల వార్షిక ఫలితాలు, కెరీర్ మైలురాళ్ళు, ఆర్థిక ప్రగతి, కుటుంబం మరియు ఆరోగ్య రక్షా కవచం.",
+    item9Title: "9. బాల భవిష్యత్తు & 100 రోజుల సంస్కార క్వెస్ట్ (1 నెల – 20 ఏళ్లు)",
+    item9Desc: "పిల్లల మనస్తత్వశాస్త్రం, తల్లిదండ్రుల సూచనలు, రీల్స్ నివారణ, ఆడియో మంత్రం, Google క్యాలెండర్ మరియు 100 రోజుల గేమ్ పోర్టల్ QR.",
     downloadSinglePdfBtn: "పీడీఎఫ్ డౌన్‌లోడ్ ⬇️",
     downloadQrPngsBtn: "క్యూఆర్ చిత్రాలు (PNG) ⬇️",
     previewBtn: "వీక్షించండి 👁️",
@@ -548,6 +558,8 @@ export const PACKAGE_LOCALES: Record<PackageLang, PackageLocaleDict> = {
     item7Desc: "தேர்வுசெய்த கேள்விகளுக்கு பாவம், தசா, துல்லிய கால நேரம் மற்றும் பரிகாரங்களுடன் கூடிய முழுமையான எழுத்துப்பூர்வ அறிக்கை.",
     item8Title: "8. அடுத்த 5 ஆண்டுகளுக்கான வாழ்க்கை பலன்கள் (Next 5 Years Destiny Roadmap)",
     item8Desc: "அடுத்த 5 ஆண்டுகளுக்கான விரிவான கணிப்புகள், தொழில் முன்னேற்றம், பொருளாதார வளர்ச்சி, குடும்ப வாழ்க்கை மற்றும் பரிகாரங்கள்.",
+    item9Title: "9. பால பவிஷ்யம் & 100 நாள் பண்பாட்டு க்வெஸ்ட் (1 மாதம் – 20 வயது)",
+    item9Desc: "குழந்தை மனோவியல், பெற்றோர் வழிகாட்டி, மொபைல்/ரீல்ஸ் பாதுகாப்பு, தினசரி ஒலி மந்திரம், Google காலண்டர் & 100 நாள் விளையாட்டு QR.",
     downloadSinglePdfBtn: "பிடிஎஃப் பதிவிறக்கம் ⬇️",
     downloadQrPngsBtn: "கியூஆர் படங்கள் (PNG) ⬇️",
     previewBtn: "பார்வையிடுக 👁️",

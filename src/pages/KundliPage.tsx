@@ -27,6 +27,14 @@ import { SampoornaMaster25PdfTemplate } from "../components/sampoornaMaster25/Sa
 import { prepare5YearPredictionData, captureFiveYearPredictionPdf } from "../features/fiveYearPrediction/fiveYearPredictionService";
 import { type FiveYearPredictionPayload } from "../features/fiveYearPrediction/fiveYearPredictionEngine";
 import { FiveYearPredictionPdfTemplate } from "../components/fiveYearPrediction/FiveYearPredictionPdfTemplate";
+import {
+  prepareBalaBhavishyaData,
+  captureBalaBhavishyaPdf,
+  type PreparedBalaPdfBundle
+} from "../features/balaBhavishya/balaBhavishyaService";
+import { buildBalaQuestPortalUrl } from "../features/balaBhavishya/balaBhavishyaEngine";
+import { BALA_CHARACTER_LABELS, normalizeBalaLang } from "../features/balaBhavishya/balaBhavishyaLocale";
+import { BalaBhavishyaPdfTemplate } from "../components/balaBhavishya/BalaBhavishyaPdfTemplate";
 import { type SixLang } from "../features/fiveYearPrediction/fiveYearLocale";
 import { findBhuktiAtAge } from "../core/DashaBhuktiEngine";
 import { ageDecimalYearsAt } from "../core/birthTime";
@@ -100,6 +108,9 @@ import { generatePDFFromElement } from "../utils/pdfGenerator";
 import { formatPickerDateLocalYmd } from "../core/birthTime";
 import { GOTRA_OPTIONS, gotraI18nKey } from "../data/gotras";
 import { formatNavamsaPada, formatRashiAmsha, patrikaNavamshaFromDegree } from "../core/localeNumbers";
+import gotrasI18n from "../data/gotrasI18n.json";
+import { resolveDevoteeDisplayName } from "../utils/transliterator";
+import { GRAHA_7L, NAKSHATRA_7L, RASHI_7L, toNativeDigits7L } from "../services/sampoornaMaster25Locale7L";
 import { isRoughIndiaRegion } from "../core/placeTime";
 import { resolvePlaceFromPincode, GERMAN_MAJOR_CITIES } from "../services/locationApi";
 import { useAuthStore, SUPER_ADMIN_USERNAMES } from "../features/auth/authStore";
@@ -173,7 +184,8 @@ export default function KundliPage(): JSX.Element {
     dosha: true,
     qrCalendar: true,
     fiveYear: true,
-    master25: true
+    master25: true,
+    balaBhavishya: true
   });
   const [priestsList, setPriestsList] = useState<PriestProfile[]>(() => getAllPriests());
   const [selectedPriestId, setSelectedPriestId] = useState<string>("chaitanya-pandit");
@@ -194,6 +206,7 @@ export default function KundliPage(): JSX.Element {
     qrCalendar?: { blob: Blob; fileName: string; url: string };
     fiveYear?: { blob: Blob; fileName: string; url: string };
     master25?: { blob: Blob; fileName: string; url: string };
+    balaBhavishya?: { blob: Blob; fileName: string; url: string };
     zip?: { blob: Blob; fileName: string; url: string };
   } | null>(null);
   const [qrCardDataUrl, setQrCardDataUrl] = useState<string>("");
@@ -201,6 +214,11 @@ export default function KundliPage(): JSX.Element {
   const premiumBhavishyaPdfRef = useRef<HTMLDivElement>(null);
   const [fiveYearBundlePayload, setFiveYearBundlePayload] = useState<FiveYearPredictionPayload | null>(null);
   const fiveYearBundlePdfRef = useRef<HTMLDivElement>(null);
+  const [balaBundle, setBalaBundle] = useState<PreparedBalaPdfBundle | null>(null);
+  const balaPdfRef = useRef<HTMLDivElement>(null);
+  const [isGeneratingBalaPdf, setIsGeneratingBalaPdf] = useState(false);
+  const [balaProgress, setBalaProgress] = useState(0);
+  const [balaLinkCopied, setBalaLinkCopied] = useState(false);
   const [isGeneratingMaster25Pdf, setIsGeneratingMaster25Pdf] = useState(false);
   const [master25Progress, setMaster25Progress] = useState(0);
   const [master25ProgressMsg, setMaster25ProgressMsg] = useState("");
@@ -928,6 +946,41 @@ export default function KundliPage(): JSX.Element {
     return label === key ? v : label;
   }, [form.gothra, t]);
 
+  const pdfGotraDisplay = useMemo(() => {
+    const v = (form.gothra ?? "").trim();
+    if (!v) return "";
+    const targetSeven = normalizeSevenLang(pdfLanguage);
+    const i18nTable = gotrasI18n as Record<string, Record<string, string>>;
+    const clean = v.replace(/gotra|ಗೋತ್ರ|గోత్రం|கோத்திரம்|गोत्र|ഗോത്രം/gi, "").trim();
+    let matched = GOTRA_OPTIONS.find(
+      (opt) => opt.toLowerCase() === clean.toLowerCase() || v.toLowerCase().includes(opt.toLowerCase())
+    );
+    if (!matched) {
+      matched = GOTRA_OPTIONS.find((opt) => {
+        const entry = i18nTable[opt];
+        if (!entry) return false;
+        return Object.values(entry).some((val) => {
+          const valClean = val.replace(/gotra|ಗೋತ್ರ|గోత్రం|கோத்திரம்|गोत्र|ഗോത്രം/gi, "").trim().toLowerCase();
+          return val.toLowerCase() === v.toLowerCase() || (clean && valClean === clean.toLowerCase());
+        });
+      });
+    }
+    if (matched) {
+      if (targetSeven !== "mr" && targetSeven !== "ml") {
+        const key = gotraI18nKey(matched);
+        const trans = t(key as "gotras.Vasishtha", { lng: targetSeven });
+        if (trans && trans !== key) return trans;
+      }
+      const entry = i18nTable[matched];
+      if (entry) {
+        if (targetSeven === "mr" && entry.hi) return entry.hi;
+        if (entry[targetSeven]) return entry[targetSeven];
+      }
+      return resolveDevoteeDisplayName(matched, targetSeven);
+    }
+    return resolveDevoteeDisplayName(v, targetSeven);
+  }, [form.gothra, pdfLanguage, t]);
+
   const remedyDiagnosis = useMemo(() => {
     if (!result || !birthDatePicker || !birthTimeHm.trim()) return null;
     const input: KundliInput = {
@@ -937,17 +990,17 @@ export default function KundliPage(): JSX.Element {
       longitude: form.longitude,
       name: form.name || "Devotee",
       gender: form.gender,
-      gothra: gotraDisplay || form.gothra,
+      gothra: pdfGotraDisplay || form.gothra,
       maritalStatus: form.maritalStatus
     };
     return generateKundliRemedyReport(result, input);
-  }, [result, birthDatePicker, birthTimeHm, form.latitude, form.longitude, form.name, form.gender, form.gothra, gotraDisplay, form.maritalStatus]);
+  }, [result, birthDatePicker, birthTimeHm, form.latitude, form.longitude, form.name, form.gender, form.gothra, pdfGotraDisplay, form.maritalStatus]);
 
   const effectiveRemedyDiagnosis = aiRemedyDiagnosis || remedyDiagnosis;
 
   useEffect(() => {
     setAiRemedyDiagnosis(null);
-  }, [result, form.maritalStatus]);
+  }, [result, form.maritalStatus, form.name, form.gothra, pdfGotraDisplay]);
 
   // Trigger AI Narration for remedies with 10 retries
   useEffect(() => {
@@ -964,7 +1017,7 @@ export default function KundliPage(): JSX.Element {
       longitude: form.longitude,
       name: form.name || "Devotee",
       gender: form.gender,
-      gothra: gotraDisplay || form.gothra,
+      gothra: pdfGotraDisplay || form.gothra,
       maritalStatus: form.maritalStatus
     };
 
@@ -994,30 +1047,34 @@ export default function KundliPage(): JSX.Element {
   }, [activeView, result, remedyDiagnosis, remedyPdfLanguage]);
 
   const effectiveSession: KundliViewerSession | null = useMemo(() => {
-    if (kundliSession) return kundliSession;
-    if (!result || !birthDatePicker || !birthTimeHm.trim()) return null;
-    const bdYmd = formatPickerDateLocalYmd(birthDatePicker);
-    const btHm = birthTimeHm.trim();
-    const dashaTimeline = dasha || generateDashaTimeline(result);
-    return {
-      result,
-      input: {
-        ...form,
-        birthDate: bdYmd,
-        birthTime: btHm,
-        name: form.name || "Devotee",
-        latitude: form.latitude,
-        longitude: form.longitude
-      },
-      birthDateYmd: bdYmd,
-      birthTimeHm: btHm,
-      homePlaceName,
-      placeLabel: combineUniquePlaceLabel(homePlaceName, locationCore),
-      dasha: dashaTimeline,
-      dailyPrediction: dailyPrediction || "",
-      includePriestCalendar
-    };
-  }, [kundliSession, result, birthDatePicker, birthTimeHm, form, dasha, homePlaceName, locationCore, dailyPrediction, includePriestCalendar]);
+    if (result && birthDatePicker && birthTimeHm.trim()) {
+      const bdYmd = formatPickerDateLocalYmd(birthDatePicker);
+      const btHm = birthTimeHm.trim();
+      const dashaTimeline = dasha || generateDashaTimeline(result);
+      return {
+        ...(kundliSession || {}),
+        result,
+        input: {
+          ...(kundliSession?.input || {}),
+          ...form,
+          birthDate: bdYmd,
+          birthTime: btHm,
+          name: form.name || "Devotee",
+          gothra: pdfGotraDisplay || form.gothra,
+          latitude: form.latitude,
+          longitude: form.longitude
+        },
+        birthDateYmd: bdYmd,
+        birthTimeHm: btHm,
+        homePlaceName,
+        placeLabel: combineUniquePlaceLabel(homePlaceName, locationCore),
+        dasha: dashaTimeline,
+        dailyPrediction: dailyPrediction || "",
+        includePriestCalendar
+      };
+    }
+    return kundliSession || null;
+  }, [kundliSession, result, birthDatePicker, birthTimeHm, form, pdfGotraDisplay, dasha, homePlaceName, locationCore, dailyPrediction, includePriestCalendar]);
 
   const handleDownloadRemedyPdf = async (langToUse?: string, overridePriestName?: string, overridePriestPhone?: string) => {
     if (overridePriestName) setPriestNameInput(overridePriestName);
@@ -1036,7 +1093,7 @@ export default function KundliPage(): JSX.Element {
             longitude: form.longitude,
             name: form.name || "Devotee",
             gender: form.gender,
-            gothra: gotraDisplay || form.gothra,
+            gothra: pdfGotraDisplay || form.gothra,
             maritalStatus: form.maritalStatus
           };
           diagToUse = await generateKundliRemedyWithAi({
@@ -1063,32 +1120,57 @@ export default function KundliPage(): JSX.Element {
   };
 
   const qrCardProfile: KundliQrProfile = useMemo(() => {
+    const targetSeven = normalizeSevenLang(pdfLanguage);
     const moon = result?.planets.find((p: any) => p.name === "Moon");
     const moonNakIdx = moon?.nakshatra?.index ?? 0;
     const moonRashiIdx = result?.moonSign?.index ?? moon?.rashi?.index ?? 0;
+    const bdYmd = effectiveSession?.birthDateYmd || (birthDatePicker ? formatPickerDateLocalYmd(birthDatePicker) : form.birthDate) || "";
+    const btHm = effectiveSession?.birthTimeHm || birthTimeHm.trim() || form.birthTime || "12:00";
+    const lat = typeof form.latitude === "number" ? form.latitude : 14.5479;
+    const lng = typeof form.longitude === "number" ? form.longitude : 74.3188;
+
+    const ageNow = bdYmd ? ageDecimalYearsAt(bdYmd, btHm, lat, lng, new Date()) : 0;
+    const activeBhuktiInfo = result ? findBhuktiAtAge(result, ageNow) : null;
     const dashaTimeline = dasha && dasha.length > 0 ? dasha : (result ? generateDashaTimeline(result) : []);
-    const activeDasha = dashaTimeline?.[0]?.planet || "";
-    const lagnaLabel = result?.lagnaRashi ? (t(`rashis.${result.lagnaRashi.sanskrit}` as any) || result.lagnaRashi.english) : "";
-    const moonSignLabel = result?.moonSign ? (t(`rashis.${result.moonSign.sanskrit}` as any) || result.moonSign.english) : "";
-    const moonNakLabel = moon?.nakshatra ? (t(`nakshatras.${moon.nakshatra.sanskrit}` as any) || moon.nakshatra.english) : "";
+    const activeMahaPlanet = String(activeBhuktiInfo?.maha?.planet || dashaTimeline?.[0]?.planet || "");
+    const activeBhuktiPlanet = String(activeBhuktiInfo?.bhukti || activeMahaPlanet);
+
+    const locPlanet = (p: string): string => {
+      if (!p) return "";
+      const key = p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+      return GRAHA_7L[key]?.[targetSeven] || p;
+    };
+
+    const lagnaLabel = result?.lagnaRashi ? (RASHI_7L[result.lagnaRashi.index]?.[targetSeven] || result.lagnaRashi.english) : "";
+    const moonSignLabel = result?.moonSign ? (RASHI_7L[result.moonSign.index]?.[targetSeven] || result.moonSign.english) : "";
+    const moonNakLabel = moon?.nakshatra ? (NAKSHATRA_7L[moon.nakshatra.index]?.[targetSeven] || moon.nakshatra.english) : "";
     const moonPadaNum = result?.moonPada ?? 1;
+    const padaWordMap: Record<SevenLang, string> = {
+      kn: "ಪಾದ",
+      hi: "पाद",
+      mr: "चरण",
+      te: "పాదం",
+      ta: "பாதம்",
+      ml: "പാദം",
+      en: "Pada"
+    };
 
     return {
-      name: form.name || "Devotee",
-      birthDate: effectiveSession?.birthDateYmd || form.birthDate || "",
-      birthTime: effectiveSession?.birthTimeHm || form.birthTime || "",
+      name: resolveDevoteeDisplayName(form.name, targetSeven),
+      birthDate: bdYmd,
+      birthTime: btHm,
       lagnaSign: lagnaLabel,
-      lagnaSanskrit: result?.lagnaRashi?.sanskrit || "",
+      lagnaSanskrit: targetSeven === "en" ? (result?.lagnaRashi?.sanskrit || "") : "",
       moonSign: moonSignLabel,
-      moonSanskrit: result?.moonSign?.sanskrit || "",
+      moonSanskrit: targetSeven === "en" ? (result?.moonSign?.sanskrit || "") : "",
       moonNakshatra: moonNakLabel,
-      moonPada: `ಪಾದ ${moonPadaNum}`,
-      currentMahadasha: activeDasha,
-      currentBhukti: activeDasha,
+      moonPada: `${padaWordMap[targetSeven]} ${toNativeDigits7L(moonPadaNum, targetSeven)}`,
+      currentMahadasha: locPlanet(activeMahaPlanet),
+      currentBhukti: locPlanet(activeBhuktiPlanet),
       moonNakshatraIndex: moonNakIdx,
       moonRashiIndex: moonRashiIdx
     };
-  }, [form, result, dasha, effectiveSession, t]);
+  }, [form, result, dasha, effectiveSession, pdfLanguage, birthDatePicker, birthTimeHm]);
 
   // Pre-generate QR Code data URL for 30-day calendar whenever profile or priest details change
   useEffect(() => {
@@ -1114,10 +1196,10 @@ export default function KundliPage(): JSX.Element {
         overrideCalendarPhone: true,
         notificationTime: "07:00",
         personName: qrCardProfile.name,
-        pincode: "581326",
-        lat: 14.54,
-        lng: 74.31,
-        locationName: homePlaceName.trim() || locationCore || "Gokarna",
+        pincode: form.pincode || "581326",
+        lat: typeof form.latitude === "number" ? form.latitude : 14.54,
+        lng: typeof form.longitude === "number" ? form.longitude : 74.31,
+        locationName: placeDisplay || homePlaceName.trim() || locationCore || "Gokarna",
         dob: qrCardProfile.birthDate,
         tob: qrCardProfile.birthTime,
         birthNakshatraIndex: nakIdx,
@@ -1133,12 +1215,20 @@ export default function KundliPage(): JSX.Element {
     } catch {
       // Ignored
     }
-  }, [result, qrCardProfile, pdfLanguage, priestNameInput, priestPhoneInput, homePlaceName, locationCore]);
+  }, [result, qrCardProfile, pdfLanguage, priestNameInput, priestPhoneInput, placeDisplay, homePlaceName, locationCore, form.pincode, form.latitude, form.longitude]);
 
   const doshaReport: ComprehensiveDoshaReport | null = useMemo(() => {
     if (!effectiveSession?.result || !effectiveSession?.input) return null;
     return calculateComprehensiveDoshas(effectiveSession.result, effectiveSession.input, new Date());
   }, [effectiveSession]);
+
+  const resolvePriestNameForLang = (p: PriestProfile, targetLang: string): string => {
+    const base = normalizeSevenLang(targetLang);
+    if (base === "mr") return p.name.hi || p.name.kn || p.name.en || "";
+    if (base === "ml") return resolveDevoteeDisplayName(p.name.en || p.name.kn || "", "ml");
+    const langKey = base as keyof L5;
+    return p.name[langKey] || p.name.kn || p.name.en || "";
+  };
 
   const handlePriestSelect = (id: string) => {
     setSelectedPriestId(id);
@@ -1148,8 +1238,7 @@ export default function KundliPage(): JSX.Element {
     } else {
       const p = priestsList.find(pr => pr.id === id);
       if (p) {
-        const langKey = (pdfLanguage.split("-")[0] as keyof L5) || "kn";
-        setPriestNameInput(p.name[langKey] || p.name.kn || p.name.en || "");
+        setPriestNameInput(resolvePriestNameForLang(p, pdfLanguage));
         setPriestPhoneInput(p.phone || "");
       }
     }
@@ -1161,8 +1250,7 @@ export default function KundliPage(): JSX.Element {
     if (selectedPriestId !== "new_priest") {
       const p = priestsList.find(pr => pr.id === selectedPriestId);
       if (p) {
-        const langKey = (newLang.split("-")[0] as keyof L5) || "kn";
-        setPriestNameInput(p.name[langKey] || p.name.kn || p.name.en || "");
+        setPriestNameInput(resolvePriestNameForLang(p, newLang));
       }
     }
   };
@@ -1189,6 +1277,67 @@ export default function KundliPage(): JSX.Element {
     }
   };
 
+  const balaPortalShareUrl = useMemo(() => {
+    if (!effectiveSession) return "";
+    const langCode = normalizeBalaLang(pdfLanguage || i18n.language || "kn");
+    return buildBalaQuestPortalUrl({
+      n: form.name || effectiveSession.input.name || "Child",
+      d: effectiveSession.birthDateYmd || form.birthDate || "2018-05-14",
+      t: effectiveSession.birthTimeHm || form.birthTime || "08:30",
+      g: form.gender === "Female" ? "F" : "M",
+      l: langCode,
+      lt: typeof form.latitude === "number" ? form.latitude : 14.5479,
+      lg: typeof form.longitude === "number" ? form.longitude : 74.3188,
+      p: homePlaceName.trim() || locationCore || "Gokarna",
+      pr: priestNameInput || "Shreeram Pandit",
+      pp: priestPhoneInput || "9972339362",
+      sd: new Date().toISOString().slice(0, 10)
+    });
+  }, [effectiveSession, pdfLanguage, i18n.language, form.name, form.birthDate, form.birthTime, form.gender, form.latitude, form.longitude, homePlaceName, locationCore, priestNameInput, priestPhoneInput]);
+
+  const handleCopyBalaPortalUrl = async () => {
+    if (!balaPortalShareUrl) return;
+    try {
+      await navigator.clipboard.writeText(balaPortalShareUrl);
+      setBalaLinkCopied(true);
+      setTimeout(() => setBalaLinkCopied(false), 3000);
+    } catch {
+      window.prompt("Copy Locked 100-Day Child Quest Link:", balaPortalShareUrl);
+    }
+  };
+
+  const handleDownloadBalaPdf = async () => {
+    if (!result || !birthDatePicker || !birthTimeHm.trim() || isGeneratingBalaPdf) return;
+    setIsGeneratingBalaPdf(true);
+    setBalaProgress(15);
+    try {
+      const prepared = await prepareBalaBhavishyaData({
+        session: effectiveSession,
+        kundli: result,
+        input: effectiveSession?.input,
+        lang: pdfLanguage || i18n.language || "kn",
+        placeLabel: homePlaceName.trim() || locationCore || "Gokarna",
+        panditName: priestNameInput || "Shreeram Pandit",
+        panditPhone: priestPhoneInput || "9972339362"
+      });
+      setBalaBundle(prepared);
+      setBalaProgress(55);
+      await new Promise((r) => setTimeout(r, 550));
+      if (!balaPdfRef.current) {
+        throw new Error("Child Future PDF container not mounted");
+      }
+      const safeName = (form.name || "Child").replace(/[^a-zA-Z0-9_\u0C80-\u0CFF]/g, "_");
+      const fileName = `Baggona_Child_Future_100Day_Quest_${prepared.payload.lang}_${safeName}.pdf`;
+      await captureBalaBhavishyaPdf(balaPdfRef.current, fileName, true, (pct) => setBalaProgress(pct));
+    } catch (err) {
+      console.error("[KundliPage] Child Future PDF error:", err);
+      alert("Child Future PDF download failed. Please try again.");
+    } finally {
+      setIsGeneratingBalaPdf(false);
+      setBalaProgress(0);
+    }
+  };
+
   const handleOpenPackageSelection = () => {
     if (!result || !birthDatePicker || !birthTimeHm.trim()) return;
     setIsPackageSelectModalOpen(true);
@@ -1204,7 +1353,8 @@ export default function KundliPage(): JSX.Element {
       packageSelectedItems.dosha ||
       packageSelectedItems.qrCalendar ||
       packageSelectedItems.fiveYear ||
-      packageSelectedItems.master25;
+      packageSelectedItems.master25 ||
+      packageSelectedItems.balaBhavishya;
 
     if (!atLeastOne) {
       alert(
@@ -1220,14 +1370,17 @@ export default function KundliPage(): JSX.Element {
     setBundleProgress(5);
     setBundleModalOpen(true);
     setBundleDownloadedPdfs(null);
+    setRemedyPdfLanguage(pdfLanguage);
 
     // Save or update priest details in Firestore & LocalStorage if QR card is selected
     if (packageSelectedItems.qrCalendar) {
       await savePriestToDatabase();
     }
 
-    const safeName = (form.name || "Devotee").replace(/[^a-zA-Z0-9_\u0C80-\u0CFF]/g, "_");
-    const safePriest = (priestNameInput || "Shreeram_Pandit").replace(/[^a-zA-Z0-9_\u0C80-\u0CFF]/g, "_");
+    const asciiName = resolveDevoteeDisplayName(form.name, "en") || form.name || "Devotee";
+    const safeName = asciiName.replace(/[^a-zA-Z0-9_\u0900-\u0D7F]/g, "_") || "Devotee";
+    const asciiPriest = resolveDevoteeDisplayName(priestNameInput, "en") || priestNameInput || "Shreeram_Pandit";
+    const safePriest = asciiPriest.replace(/[^a-zA-Z0-9_\u0900-\u0D7F]/g, "_") || "Shreeram_Pandit";
     const todayStr = new Date().toISOString().slice(0, 10);
     const langNames: Record<string, string> = { kn: "Kannada", mr: "Marathi", ta: "Tamil", te: "Telugu", hi: "Hindi", ml: "Malayalam", en: "English" };
     const langName = langNames[pdfLanguage] || "Kannada";
@@ -1243,6 +1396,7 @@ export default function KundliPage(): JSX.Element {
     let pdf5Blob: Blob | null = null;
     let pdf6Blob: Blob | null = null;
     let pdf7Blob: Blob | null = null;
+    let pdf8Blob: Blob | null = null;
 
     const pdf1FileName = `1_Baggona_Janana_Kundali_${langName}_${safeName}.pdf`;
     const pdf2FileName = `2_Baggona_Daivika_Parihara_${langName}_${safeName}.pdf`;
@@ -1251,6 +1405,7 @@ export default function KundliPage(): JSX.Element {
     const pdf5FileName = `5_Baggona_30Day_Muhurtha_QR_${langName}_${safeName}.pdf`;
     const pdf6FileName = `6_Baggona_Next_5_Years_Report_${langName}_${safeName}.pdf`;
     const pdf7FileName = `7_Baggona_Sampoorna_25_Chapters_${langName}_${safeName}.pdf`;
+    const pdf8FileName = `8_Baggona_Child_Future_100Day_Quest_${langName}_${safeName}.pdf`;
 
     try {
       // 1. Baggona Janana Kundali & Dasha PDF
@@ -1310,7 +1465,7 @@ export default function KundliPage(): JSX.Element {
               longitude: form.longitude,
               name: form.name || "Devotee",
               gender: form.gender,
-              gothra: gotraDisplay || form.gothra,
+              gothra: pdfGotraDisplay || form.gothra,
               maritalStatus: form.maritalStatus
             };
             diagToUse = await generateKundliRemedyWithAi({
@@ -1432,7 +1587,7 @@ export default function KundliPage(): JSX.Element {
             pincode: form.pincode || "581326",
             lat: typeof form.latitude === "number" ? form.latitude : 14.54,
             lng: typeof form.longitude === "number" ? form.longitude : 74.31,
-            locationName: homePlaceName.trim() || locationCore || "Gokarna",
+            locationName: placeDisplay || homePlaceName.trim() || locationCore || "Gokarna",
             dob: qrCardProfile.birthDate,
             tob: qrCardProfile.birthTime,
             birthNakshatraIndex: nakIdx,
@@ -1537,6 +1692,32 @@ export default function KundliPage(): JSX.Element {
         pdf7Blob = pdf7.output("blob");
       }
 
+      // 7b. Child & Youth Future + 100-Day Quest (Ages 1m-20y)
+      if (packageSelectedItems.balaBhavishya) {
+        setBundleProgress(94);
+        setBundleStageText(
+          pdfLanguage === "kn"
+            ? "೮/೮ ಬಾಲ ಭವಿಷ್ಯ ಮತ್ತು ೧೦೦ ದಿನಗಳ ಸಂಸ್ಕಾರ ಕ್ವೆಸ್ಟ್ ಸಿದ್ಧವಾಗುತ್ತಿದೆ..."
+            : "Generating 8/8 Child & Youth Future + 100-Day Quest PDF..."
+        );
+        const preparedBala = await prepareBalaBhavishyaData({
+          session: effectiveSession,
+          kundli: result,
+          input: effectiveSession?.input,
+          lang: pdfLanguage || i18n.language || "kn",
+          placeLabel: placeDisplay || homePlaceName.trim() || locationCore || "Gokarna",
+          panditName: priestNameInput || "Shreeram Pandit",
+          panditPhone: priestPhoneInput || "9972339362"
+        });
+        setBalaBundle(preparedBala);
+        await new Promise((r) => setTimeout(r, 550));
+        if (!balaPdfRef.current) {
+          throw new Error("Child Future PDF container not found");
+        }
+        const pdf8 = await captureBalaBhavishyaPdf(balaPdfRef.current, pdf8FileName, false);
+        pdf8Blob = pdf8.output("blob");
+      }
+
       // 8. Packaging into ZIP
       setBundleProgress(96);
       setBundleStageText(
@@ -1554,6 +1735,15 @@ export default function KundliPage(): JSX.Element {
       if (pdf5Blob) zip.file(pdf5FileName, pdf5Blob);
       if (pdf6Blob) zip.file(pdf6FileName, pdf6Blob);
       if (pdf7Blob) zip.file(pdf7FileName, pdf7Blob);
+      if (pdf8Blob) {
+        zip.file(pdf8FileName, pdf8Blob);
+        if (balaPortalShareUrl) {
+          zip.file(
+            `8_Baggona_Child_100Day_Locked_Link_${safeName}.txt`,
+            `Baggona 100-Day Interactive Child Quest Link (Locked to ${form.name || "Child"}):\n${balaPortalShareUrl}\n\nNote: External recipients opening this link are restricted strictly to this child's 100-Day Quest portal and cannot open other app pages without logging in.\n`
+          );
+        }
+      }
 
       const zipBlob = await zip.generateAsync({ type: "blob" });
       const zipFileName = `${safeName}_${safePriest}_${todayStr}.zip`;
@@ -1576,6 +1766,7 @@ export default function KundliPage(): JSX.Element {
         qrCalendar: pdf5Blob ? { blob: pdf5Blob, fileName: pdf5FileName, url: URL.createObjectURL(pdf5Blob) } : undefined,
         fiveYear: pdf6Blob ? { blob: pdf6Blob, fileName: pdf6FileName, url: URL.createObjectURL(pdf6Blob) } : undefined,
         master25: pdf7Blob ? { blob: pdf7Blob, fileName: pdf7FileName, url: URL.createObjectURL(pdf7Blob) } : undefined,
+        balaBhavishya: pdf8Blob ? { blob: pdf8Blob, fileName: pdf8FileName, url: URL.createObjectURL(pdf8Blob) } : undefined,
         zip: { blob: zipBlob, fileName: zipFileName, url: zipUrl }
       });
 
@@ -2597,8 +2788,8 @@ export default function KundliPage(): JSX.Element {
                       </div>
                       <span className="text-xs font-semibold text-amber-100/90 tracking-normal text-center">
                         {i18n.language.startsWith("kn")
-                          ? "ಕುಂಡಲಿ + ಪರಿಹಾರ + ಭವಿಷ್ಯ V1 + ದೋಷಗಳು + QR + 5-ವರ್ಷ + 25-ಅಧ್ಯಾಯ (ZIP)"
-                          : "Kundli + Parihara + Bhavishya + Doshas + QR + 5-Year + 25-Chapter (ZIP)"}
+                          ? "ಕುಂಡಲಿ + ಪರಿಹಾರ + ಭವಿಷ್ಯ V1 + ದೋಷಗಳು + QR + 5-ವರ್ಷ + 25-ಅಧ್ಯಾಯ + ಬಾಲ ಭವಿಷ್ಯ (ZIP)"
+                          : "Kundli + Parihara + Bhavishya + Doshas + QR + 5-Year + 25-Chapter + Child Quest (ZIP)"}
                       </span>
                     </button>
                   </div>
@@ -2630,6 +2821,61 @@ export default function KundliPage(): JSX.Element {
                         : getMaster25ButtonSub(pdfLanguage || i18n.language)}
                     </span>
                   </button>
+
+                  {/* Standalone Child & Youth Future + 100-Day Gamified Quest PDF Button (1m – 20y) */}
+                  <button
+                    type="button"
+                    disabled={isGeneratingBalaPdf || isGeneratingMaster25Pdf || isGeneratingPremiumBundle || isTranslating}
+                    className={`w-full rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 hover:from-emerald-500 hover:via-teal-500 hover:to-cyan-600 px-6 py-4 text-white font-extrabold text-base shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all flex flex-col items-center justify-center gap-1.5 border-2 border-emerald-300 ${
+                      (isGeneratingBalaPdf || isGeneratingMaster25Pdf || isGeneratingPremiumBundle || isTranslating) ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'
+                    }`}
+                    onClick={handleDownloadBalaPdf}
+                  >
+                    <div className="flex items-center gap-2 text-base md:text-lg font-black">
+                      {isGeneratingBalaPdf ? (
+                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <span className="text-2xl">🌱</span>
+                      )}
+                      <span>
+                        {isGeneratingBalaPdf
+                          ? `${balaProgress}% ${pdfLanguage === "kn" ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Preparing Child Future..."}`
+                          : pdfLanguage === "kn"
+                          ? "ಬಾಲ ಭವಿಷ್ಯ & ೧೦೦ ದಿನಗಳ ಸಂಸ್ಕಾರ ಕ್ವೆಸ್ಟ್ PDF (೧ ತಿಂಗಳು – ೨೦ ವರ್ಷ)"
+                          : pdfLanguage === "hi"
+                          ? "बाल भविष्य एवं १०० दिवसीय संस्कार क्वेस्ट PDF (१ माह – २० वर्ष)"
+                          : "Child & Youth Future + 100-Day Quest PDF (Ages 1m – 20y)"}
+                      </span>
+                    </div>
+                    <span className="text-xs font-semibold text-emerald-100 tracking-normal text-center">
+                      {pdfLanguage === "kn"
+                        ? "ವಯೋಮಾನದ ಮನೋವಿಜ್ಞಾನ • ಪೋಷಕರ ಮಾರ್ಗದರ್ಶಿ • ಆಡಿಯೋ ಮಂತ್ರ • Google ಕ್ಯಾಲೆಂಡರ್ & ೧೦೦ ದಿನದ ಗೇಮ್ QR"
+                        : "Age-Matched Psychology • Parenting Playbook • Daily Audio Mantra • Google Calendar & 100-Day Game Portal QR"}
+                    </span>
+                  </button>
+
+                  {/* Companion Locked External Link Copy & Open Controls for Child Future */}
+                  {balaPortalShareUrl && (
+                    <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-emerald-950/70 border border-emerald-500/40 px-3 py-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={handleCopyBalaPortalUrl}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition-all"
+                      >
+                        {balaLinkCopied
+                          ? BALA_CHARACTER_LABELS[normalizeBalaLang(pdfLanguage)].copiedToast
+                          : BALA_CHARACTER_LABELS[normalizeBalaLang(pdfLanguage)].copyLinkBtn}
+                      </button>
+                      <a
+                        href={balaPortalShareUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-emerald-400/50 text-emerald-200 font-bold transition-all"
+                      >
+                        🌐 {pdfLanguage === "kn" ? "ಪೋರ್ಟಲ್ ತೆರೆಯಿರಿ" : "Open Portal"}
+                      </a>
+                    </div>
+                  )}
 
                   {/* Single Janana Kundali Download Button */}
                   <button
@@ -2776,16 +3022,16 @@ export default function KundliPage(): JSX.Element {
             birthTimeStr={birthTimeHm}
             isDayBirth={isDayBirthComputed}
             panchanga={traditionalData}
-            gothra={gotraDisplay}
+            gothra={pdfGotraDisplay}
             pdfLanguage={pdfLanguage}
             dynamicValues={dynamicValues}
           /></div>
         </div>
       ) : null}
       {/* Hidden Dasha PDF Template Container */}
-      {result && birthDatePicker && birthTimeHm.trim() && kundliSession ? (
+      {result && birthDatePicker && birthTimeHm.trim() && effectiveSession ? (
         <div style={{ position: "fixed", left: 0, top: 0, width: 900, opacity: 0, pointerEvents: "none", zIndex: -1, overflow: "hidden", height: 0 }}>
-          <DashaPdfTemplate ref={dashaExportRef} session={kundliSession} maxAge={120} pdfLanguage={pdfLanguage} />
+          <DashaPdfTemplate ref={dashaExportRef} session={effectiveSession} maxAge={120} pdfLanguage={pdfLanguage} />
         </div>
       ) : null}
 
@@ -2886,6 +3132,32 @@ export default function KundliPage(): JSX.Element {
           <SampoornaMaster25PdfTemplate
             ref={master25PdfRef}
             data={master25Payload}
+          />
+        </div>
+      )}
+
+      {/* Hidden Child & Youth Future (1m-20y) + 100-Day Quest PDF Container */}
+      {balaBundle && (
+        <div
+          id="bala-bhavishya-pdf-render-host"
+          style={{
+            position: "fixed",
+            left: 0,
+            top: 0,
+            width: 900,
+            opacity: 0,
+            pointerEvents: "none",
+            zIndex: -1,
+            overflow: "hidden",
+            height: 0
+          }}
+          aria-hidden="true"
+        >
+          <BalaBhavishyaPdfTemplate
+            ref={balaPdfRef}
+            data={balaBundle.payload}
+            portalQrDataUrl={balaBundle.portalQrDataUrl}
+            calendarQrDataUrl={balaBundle.calendarQrDataUrl}
           />
         </div>
       )}
@@ -3264,6 +3536,28 @@ export default function KundliPage(): JSX.Element {
                     </p>
                   </div>
                 </label>
+
+                {/* Item 8: Child & Youth Future + 100-Day Quest */}
+                <label className="flex items-start gap-3 p-2.5 sm:p-3 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 hover:border-emerald-400 cursor-pointer transition-all">
+                  <input
+                    type="checkbox"
+                    checked={packageSelectedItems.balaBhavishya}
+                    onChange={(e) => setPackageSelectedItems(prev => ({ ...prev, balaBhavishya: e.target.checked }))}
+                    className="mt-0.5 h-5 w-5 rounded border-emerald-600 text-emerald-500 focus:ring-emerald-400 shrink-0"
+                  />
+                  <div className="text-left text-xs min-w-0">
+                    <p className="font-bold text-emerald-300 text-sm">
+                      {pdfLanguage === "kn"
+                        ? "೮. ಬಾಲ ಭವಿಷ್ಯ & ೧೦೦ ದಿನಗಳ ಸಂಸ್ಕಾರ ಕ್ವೆಸ್ಟ್ (೧ ತಿಂಗಳು – ೨೦ ವರ್ಷ)"
+                        : "8. Child & Youth Future + 100-Day Quest (Ages 1m–20y) (PDF)"}
+                    </p>
+                    <p className="text-emerald-100/80 mt-0.5 leading-snug">
+                      {pdfLanguage === "kn"
+                        ? "ಮಕ್ಕಳ ಮನೋವಿಜ್ಞಾನ, ಪೋಷಕರ ಮಾರ್ಗದರ್ಶನ, ಮೊಬೈಲ್ ತಡೆ, ಆಡಿಯೋ ಮಂತ್ರ, Google ಕ್ಯಾಲೆಂಡರ್ & ೧೦೦ ದಿನಗಳ ಗೇಮ್ QR"
+                        : "Age-stratified psychology, parenting guide, screen-free focus habits, TTS mantra portal & 100-day Google Calendar QR"}
+                    </p>
+                  </div>
+                </label>
               </div>
 
               {/* Conditional Priest Database Selector & Editor when Item 5 (QR Calendar) is checked */}
@@ -3492,16 +3786,24 @@ export default function KundliPage(): JSX.Element {
                     )}
                     {packageSelectedItems.master25 && (
                       <div className="flex items-center gap-2">
-                        <span>{bundleProgress >= 96 ? "✅" : "⏳"}</span>
-                        <span className={bundleProgress >= 96 ? "text-amber-200 font-semibold" : "text-slate-400"}>
+                        <span>{bundleProgress >= 93 ? "✅" : "⏳"}</span>
+                        <span className={bundleProgress >= 93 ? "text-amber-200 font-semibold" : "text-slate-400"}>
                           7. Sampoorna 25-Chapter Master Booklet (PDF)
+                        </span>
+                      </div>
+                    )}
+                    {packageSelectedItems.balaBhavishya && (
+                      <div className="flex items-center gap-2">
+                        <span>{bundleProgress >= 95 ? "✅" : "⏳"}</span>
+                        <span className={bundleProgress >= 95 ? "text-emerald-300 font-semibold" : "text-slate-400"}>
+                          8. Child & Youth Future + 100-Day Quest (Ages 1m–20y) (PDF)
                         </span>
                       </div>
                     )}
                     <div className="flex items-center gap-2">
                       <span>{bundleProgress >= 100 ? "✅" : "⏳"}</span>
                       <span className={bundleProgress >= 100 ? "text-amber-200 font-semibold" : "text-slate-400"}>
-                        8. High-Compression ZIP Bundle Packaging
+                        9. High-Compression ZIP Bundle Packaging
                       </span>
                     </div>
                   </div>
@@ -3664,6 +3966,40 @@ export default function KundliPage(): JSX.Element {
                         <span className="text-amber-400 text-[11px] shrink-0 ml-2">ಡೌನ್‌ಲೋಡ್ ⬇️</span>
                       </a>
                     )}
+
+                    {bundleDownloadedPdfs.balaBhavishya && (
+                      <div className="space-y-1.5">
+                        <a
+                          href={bundleDownloadedPdfs.balaBhavishya.url}
+                          download={bundleDownloadedPdfs.balaBhavishya.fileName}
+                          className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-500/40 text-emerald-200 text-xs font-bold transition-all"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="shrink-0">🌱</span>
+                            <div className="text-left min-w-0 truncate">
+                              <p className="font-semibold text-white truncate">
+                                {pdfLanguage === "kn"
+                                  ? "೮. ಬಾಲ ಭವಿಷ್ಯ & ೧೦೦ ದಿನಗಳ ಸಂಸ್ಕಾರ ಕ್ವೆಸ್ಟ್ (PDF)"
+                                  : "8. Child & Youth Future + 100-Day Quest (PDF)"}
+                              </p>
+                              <p className="text-[10px] text-emerald-300/80 font-normal truncate">{bundleDownloadedPdfs.balaBhavishya.fileName}</p>
+                            </div>
+                          </div>
+                          <span className="text-emerald-300 text-[11px] shrink-0 ml-2">ಡೌನ್‌ಲೋಡ್ ⬇️</span>
+                        </a>
+                        {balaPortalShareUrl && (
+                          <button
+                            type="button"
+                            onClick={handleCopyBalaPortalUrl}
+                            className="w-full py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition-all"
+                          >
+                            {balaLinkCopied
+                              ? BALA_CHARACTER_LABELS[normalizeBalaLang(pdfLanguage)].copiedToast
+                              : BALA_CHARACTER_LABELS[normalizeBalaLang(pdfLanguage)].copyLinkBtn}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -3756,7 +4092,7 @@ export default function KundliPage(): JSX.Element {
             panditName={priestNameInput || "Shreeram Pandit"}
             priestPhone={priestPhoneInput || "9972339362"}
             qrDataUrl={qrCardDataUrl}
-            placeLabel={homePlaceName.trim() || locationCore || "Gokarna"}
+            placeLabel={placeDisplay || homePlaceName.trim() || locationCore || "Gokarna"}
             pincode={form.pincode || "581326"}
             lat={typeof form.latitude === "number" ? form.latitude : 14.54}
             lng={typeof form.longitude === "number" ? form.longitude : 74.31}

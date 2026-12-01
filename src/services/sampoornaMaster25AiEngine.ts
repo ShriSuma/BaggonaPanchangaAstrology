@@ -137,75 +137,49 @@ export interface SampoornaAiChartSnapshot {
 // ============================================================================
 
 const MINOR_LIFE_ARENAS = [
-  "morning school assembly announcement and steady breathing before stage",
-  "tying a cotton kite string smoothly against shifting afternoon gust",
-  "clay lump centering slowly on a traditional village potter's wheel",
-  "learning bicycle balance along a tree-lined residential lane",
-  "sharpening geometry compass points neatly before a diagram exam",
-  "tending a tender mango sapling with bamboo support stakes",
-  "hearing a twilight folk parable on a grandparent's cool veranda",
-  "catching raindrops in clean brass bowls under slanted roof tiles",
-  "tuning percussion tabla syllables slowly before accelerating tempo",
-  "sorting sunlit pebbles by lustre and weight along a river bank",
-  "folding clean paper boats in courtyard monsoon channels",
-  "finding the right page bookmark in a thick library storybook",
-  "waiting patiently for a brass festival lamp wick to draw oil upward",
-  "passing a relay wooden baton cleanly inside the track exchange zone",
-  "sketching symmetrical rangoli dots silently before connecting curves",
-  "wiping mist off a train windowpane at sunrise to spot distant hills",
-  "lining up dominoes with calm spacing across a smooth wooden desk",
-  "measuring spoonfuls of jaggery syrup for festive laddoos",
-  "listening for clear echoes across a quiet stone temple corridor",
-  "practicing swim strokes near the shallow tiled wall of a pool",
-  "checking needle-north stillness on a pocket brass magnetic compass",
-  "counting star constellations from an open dark village terrace",
-  "helping carry warm banana-leaf prasada plates without spilling",
-  "solving an interlocking wooden puzzle box by observing hidden grooves",
-  "watering potted tulsi herbs every morning at the exact sunrise hour",
-  "arranging colored glass marbles by sunlight refraction angle"
+  "morning school assembly confidence and speaking clearly when your name is called",
+  "completing homework steadily without getting pulled away by phone or television distractions",
+  "asking a math or science question in class without worrying what classmates think",
+  "getting full night sleep before early school mornings instead of staying awake too late",
+  "handling exam week stress calmly so you remember everything you already studied",
+  "sharing toys, books, or screen time peacefully with siblings and cousins at home",
+  "listening patiently when parents or grandparents offer advice after a tiring day",
+  "improving handwriting, neatness, and step-by-step checking in school notebooks",
+  "not comparing your marks nervously with friends after exam papers are returned",
+  "sticking to a simple daily 30-minute reading or art habit even on busy weekends",
+  "organizing your school bag and study desk the night before to avoid morning rush",
+  "accepting constructive teacher feedback calmly instead of feeling discouraged",
+  "staying honest with parents when a subject feels confusing or a test goes poorly",
+  "playing outdoor games happily every evening to balance screen time and study hours",
+  "practicing a musical instrument, drawing, or sport consistently without giving up early",
+  "eating warm home-cooked meals on time instead of skipping breakfast before school",
+  "helping parents willingly with small household responsibilities without reminders",
+  "choosing trustworthy, positive classmates rather than bending to peer pressure",
+  "preparing step-by-step for upcoming scholarship tests or board milestones",
+  "keeping a quiet mind and cheerful attitude during family prayers and festivals"
 ];
 
 const ADULT_LIFE_ARENAS = [
-  "dawn express train platform where luggage check beats last-minute sprinting",
-  "South Indian brass dabarah-tumbler decoction slowly brewing before pouring",
-  "double-entry handwritten merchant ledger revealing hidden leakage margins",
-  "monsoon roof terracotta tiles inspected one ridge before the first storm",
-  "handloom silk weaver adjusting warp tension before casting the gold zari",
-  "coastal tidal sluice gate opening strictly at slack tide rather than peak swell",
-  "classical violin peg micro-tuning in silent backstage seconds before raga begins",
-  "spices roasted sequentially on heavy iron kadai by aroma rather than clock",
-  "mechanical wristwatch mainspring wound just shy of overwinding strain",
-  "Western Ghats hairpin mountain climb shifting down one gear early",
-  "hydraulic arch dam spillway released gradually before crest saturation",
-  "endgame chess pawn advance timed when the opponent's rook lacks open files",
-  "silver-lining artisan hammering thin leaf patiently without tearing corners",
-  "blacksmith quenching glowing steel blade into seasoned sesame oil",
-  "agricultural canal check-dam diverting dry-season stream evenly to tail fields",
-  "copper vessel tin-lining (kalai) renewing bright safety before acidic cooking",
-  "bookshop owner culling dusty slow shelves to spotlight timely primers",
-  "marathon runner sipping salted lime water at kilometer twenty-two before cramps",
-  "rainwater harvesting recharge pit filtered through graded gravel and sand",
-  "mason testing vertical stone pillar plumb-bob alignment before setting mortar",
-  "archipelago ferry captain reading cross-current foam lines around rocky shoals",
-  "spice wholesale auctioneer waiting silently through the first noisy bidding round",
-  "artisan calligraphy nib held at consistent angle across handmade cotton paper",
-  "rooftop solar panel array tilted ten degrees seasonally for midday yield",
-  "beehive frame inspection conducted gently at noon when foragers are outdoors",
-  "bakery wood-fired oven tested with flour dust thermal scorch before loading loaves",
-  "temple stone lamp reservoir refilled before oil drops below the twisted wick",
-  "software flight-recorder logs pinpointing one silent memory leak behind crashes",
-  "architect examining core-drilled bedrock samples before approving five-story load",
-  "traditional ayurvedic kashaya simmering steadily to exact one-fourth reduction",
-  "night courier sorting rack separating local pincodes from air-freight pouches",
-  "bamboo scaffolding lashings re-tightened after three days of coastal drizzle",
-  "violinist rosin application calibrated for humid monsoon hall acoustics",
-  "seed vault jar sealed with dried neem leaves and wood ash against damp",
-  "suspension bridge hanger rods tensioned evenly across opposite spans",
-  "catamaran wooden outrigger lashed to absorb beam waves without capsizing",
-  "surgical tray sterilizer autoclave gauge checked before opening sterile wrap",
-  "diamond cutter cleaving along natural crystal grain rather than forcing force",
-  "classical raga alapana unfolding note by note before rhythmic tala enters",
-  "village stone well iron pulley oiled cleanly so the rope glides without jerks"
+  "waiting for a promised promotion, appraisal, or salary hike while quietly absorbing extra workload",
+  "deciding whether to lend hard-earned savings to a relative or friend who tends to delay repayment",
+  "checking property documents, family consensus, and hidden clauses before paying a booking advance",
+  "clearing unspoken tension at the dinner table with your spouse or parents before silence hardens",
+  "noticing disturbed sleep, acidity, or neck-shoulder stiffness after months of ignoring rest",
+  "holding your monthly budget together so unplanned household expenses do not wipe out salary-day savings",
+  "choosing between staying patient in a steady job versus jumping at a tempting unverified offer",
+  "managing expectations between aging parents, spouse, and children under one busy household roof",
+  "saying a polite but firm 'not possible right now' when colleagues or acquaintances dump urgent favors on you",
+  "sorting out delayed payments, stuck client invoices, or slow legal paperwork step by step",
+  "preparing calmly for an important job interview, client pitch, or business expansion decision",
+  "supporting family elders' health and financial comfort without neglecting your own household reserves",
+  "ending the habit of over-explaining your choices to people who only half-listen",
+  "setting a clear evening boundary so urgent work messages stop stealing family dinner peace",
+  "evaluating whether to close an old debt first or invest monthly surpluses into long-term assets",
+  "dealing with a stalled government, bank, or licensing approval that needs one missing verification",
+  "rekindling personal motivation when daily routine feels repetitive despite steady responsibilities",
+  "protecting joint business or inheritance understandings with clear written agreements among kin",
+  "scheduling overdue preventive medical checkups before minor tiredness builds up",
+  "taking visible credit in meetings when your quiet groundwork carried a whole project forward"
 ];
 
 const PERSPECTIVE_VOICES = [
@@ -676,7 +650,7 @@ export async function generateSampoorna25AiNarratives(
       .map((num) => {
         const spec = CHAPTER_SPEC_LIST[num - 1];
         const arena = shuffledArenas[(num - 1) % shuffledArenas.length];
-        return `  * Chapter ${num} — Subject: ${spec.topic} | Chart Mandate: ${spec.focus} | UNIQUE EXAMPLE ARENA ASSIGNED FOR CH ${num}: "${arena}" (Invent a completely original, realistic story scene & everyday example inside this arena tailored strictly to ${snapInput.devoteeName}'s life stage and exact chart math above!)`;
+        return `  * Chapter ${num} — Subject: ${spec.topic} | Chart Mandate: ${spec.focus} | RELATABLE REAL-LIFE SITUATION FOR CH ${num}: "${arena}" (Ground Paragraph 1 directly in this familiar everyday situation tailored strictly to ${snapInput.devoteeName}'s life stage — DO NOT use unrelated physical object metaphors or stretch one gimmick sentence across paragraphs!)`;
       })
       .join("\n");
 
@@ -705,12 +679,14 @@ export async function generateSampoorna25AiNarratives(
 
 ${strictLangRule}
 
-ANTI-REPETITION & ZERO-HARDCODING MANDATE (CRITICAL):
+ANTI-REPETITION, RELATABILITY & CERTAINTY MANDATE (CRITICAL):
 - Session Unique Salt: ${aiRunId} (Download Edition #${snapInput.narrativeVariant + 1}) | Narrative Style Lens: ${voiceLens}
-- Imagine 10 people in the SAME family buy this report AND one user downloads it multiple times: EVERY download and EVERY person MUST receive fresh, distinct real-world analogies, story openings, questions, and examples — NEVER generic stock astrology prose!
+- RELATABLE EVERYDAY LIFE (NO WEIRD METAPHORS!): Write exclusively about familiar real-life Indian family, work, finance, health, and study situations. STRICTLY DO NOT start with an unrelated physical object analogy (no boats, sailors, dam gates, kitchens, looms, musicians, safes, anvils, or machines) and NEVER stretch one quirky sentence across multiple paragraphs!
+- CLEAR AND CERTAIN TO THE END: Do NOT ramble or end on vague philosophical fluff. Move crisply from (P1) familiar real-life moment -> (P2) exact chart proof -> (P3) concrete decision/habit -> (P4) **definite, certain astrological verdict & timing summary**.
+- Imagine 10 people in the SAME family buy this report AND one user downloads it multiple times: EVERY download and EVERY person MUST receive distinct chart math angles, real-life scenarios, openings, and decisive verdicts.
 - STRICTLY BANNED OVERUSED CLICHES (never use or translate these metaphors): ${BANNED_LEGACY_CLICHES.join(", ")}.
 - NEVER start two chapters with the same opening words or grammatical template.
-- For Ch 1..22: Focus purely on psychological clarity, planetary insight, and practical everyday wisdom (NO fear-mongering and NO temple puja sales pitches!).
+- For Ch 1..22: Focus purely on psychological clarity, planetary proof, and practical real-world decisions (NO fear-mongering and NO temple puja sales pitches!).
 - NEVER mention "Pada", "Nakshatra Pada", "ಪಾದ", "चरण", "పాదం", "பாதம்", or "പാദം" anywhere.
 - Write clean flowing text inside JSON strings with ZERO Markdown characters (*, #, backticks).
 - Keep EVERY mathematical placement, Lagna, Rashi, Nakshatra, Dasha, Bhukti end date (${snapInput.bhuktiEndDate}), SAV bindu score, Gochara house, Yogi, Avayogi, Maandi, Yoga name, and Dosha status 100% faithful to the data below!
@@ -720,7 +696,7 @@ ${groundingBlock}
 
 CHAPTERS TO WRITE IN THIS BATCH:
 ${chapterTasks}
-${includeCover ? `\nALSO WRITE COVER TEXT: coverHeadlineHook (1 vivid sentence about this person's chart edge), coverTagline (concise royal subtitle), coverAssurancePara1 (warm personal dedication mentioning birth date, time, place, Lagna, Moon, Nakshatra — NO PADA), coverAssurancePara2 (calm promise of 25-chapter clarity under Sri Kshetra Gokarna Mahabaleshwara grace).` : ""}
+${includeCover ? `\nALSO WRITE COVER TEXT: coverHeadlineHook (1 clear personalized headline about this person's chart strength), coverTagline (concise royal subtitle), coverAssurancePara1 (warm personal dedication mentioning birth date, time, place, Lagna, Moon, Nakshatra — NO PADA), coverAssurancePara2 (certain assurance of 25-chapter clarity under Sri Kshetra Gokarna Mahabaleshwara grace).` : ""}
 ${includeDoshaAndFamily ? `\nALSO INCLUDE Ch 23 Dosha Audit insights for each active dosha ID listed above (mention Kuja, Sarpa, Maandi, Shani clarity scientifically inside Chapter 23 prose) AND Ch 11 must name their detected Yogas explicitly AND Ch 25 closes with Sri Gokarna Mahabaleshwara shelter.` : ""}
 ${batchNums.includes(1) ? `\nIMPORTANT FOR CHAPTER 1: Naturally weave today's Tarabala date [${snapInput.tarabalaReportDateStr}] inside square brackets or parentheses in Question or Paragraph 1 so the devotee sees exact today-only timing!` : ""}
 
@@ -729,17 +705,17 @@ Return ONLY valid JSON matching this exact structure:
 ${extraSchemaFields}${doshaFamilyFields}  "chapters": [
     {
       "chapterNumber": ${batchNums[0]},
-      "title": "Compelling localized chapter title without Chapter prefix",
+      "title": "Clear localized chapter title without Chapter prefix",
       "chapterBadge": "Unique 2-4 word thematic badge",
-      "devoteeQuestion": "1 deeply personal question without writing Question: prefix",
-      "storyHook": "1 vivid italicized hook sentence introducing the fresh real-life scene",
+      "devoteeQuestion": "1 direct personal question without writing Question: prefix",
+      "storyHook": "1 crisp, relatable opening observation in plain everyday language (never an obscure metaphor)",
       "paragraphs": [
-        "Paragraph 1 (160-240 chars): The concrete everyday real-life story/example in your assigned arena.",
-        "Paragraph 2 (160-240 chars): The Astrological Mechanism & Twist linking that exact story to this person's real chart numbers/planets/houses.",
-        "Paragraph 3 (150-220 chars): Practical everyday step and habit adjustment strictly appropriate for their exact age.",
-        "Paragraph 4 (150-220 chars): Chart-grounded synthesis weaving relevant Dasha, SAV, Yogi/Avayogi or Gokarna reassurance cleanly."
+        "Paragraph 1 (160-240 chars): Relatable everyday real-life situation from your assigned scenario—immediately recognizable to the reader.",
+        "Paragraph 2 (160-240 chars): Exact Astrological Proof & Reality explaining WHY this happens using their chart planets, houses, or SAV bindus (without drifting into extended metaphors).",
+        "Paragraph 3 (150-220 chars): Clear, practical decision or daily action strictly suited to their exact age.",
+        "Paragraph 4 (150-220 chars): Clear, certain astrological verdict combining Dasha, Yogi/Avayogi, or planetary timing so the chapter ends decisively."
       ],
-      "practicalGuidance": "1 actionable, crisp golden takeaway sentence/rule for the summary box."
+      "practicalGuidance": "1 clear, certain final rule/verdict sentence for the summary box."
     }
   ]
 }`;

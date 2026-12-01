@@ -19,7 +19,7 @@ import {
 } from "./premiumPdfLocale";
 export type { GrahaKey };
 import type { NatalPlacement, TransitPlacement } from "./premiumPrompts";
-import { transliterateName } from "../../utils/transliterator";
+import { transliterateName, resolveDevoteeDisplayName } from "../../utils/transliterator";
 import { siderealLongitudes } from "../../core/EphemerisEngine";
 import {
   type JananaPanchangaData,
@@ -46,12 +46,8 @@ export function getLocalizedDevoteeName(name: string | undefined | null, lang: s
   if (!name) return "";
   const trimmed = name.trim();
   if (!trimmed) return "";
-  const baseLang = lang.split("-")[0];
-  if (baseLang === "en") return trimmed;
-  if (/[a-zA-Z]/.test(trimmed)) {
-    return transliterateName(trimmed, baseLang);
-  }
-  return trimmed;
+  const baseLang = lang.split("-")[0].toLowerCase();
+  return resolveDevoteeDisplayName(trimmed, baseLang) || transliterateName(trimmed, baseLang);
 }
 
 export interface KundaliAnalysisInput {

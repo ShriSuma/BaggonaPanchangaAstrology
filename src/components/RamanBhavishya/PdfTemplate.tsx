@@ -6,6 +6,7 @@ import { cleanEnglishFromRegionalText, RASHI_L5, GRAHA_L5, NAKSHATRA_L5, pick } 
 import { cleanDegreesFromText, cleanPunctuationArtifacts } from '../../features/premiumPdf/yogaDoshaGocharaEnricher';
 import { ensureNamePresence, ensureCompleteSentences, getLocalizedDevoteeName } from '../../features/premiumPdf/dynamicBhavishyaEngine';
 import { areParagraphsDuplicates } from '../../features/premiumPdf/bhavishyaV1Service';
+import { ageDecimalYearsAt } from '../../core/birthTime';
 
 export type PdfTranslations = {
   title: string;
@@ -218,7 +219,10 @@ export const PdfTemplate = forwardRef<HTMLDivElement, Props>(({ session, predict
       case "ta":
         return `'Noto Sans Tamil', serif, sans-serif`;
       case "hi":
+      case "mr":
         return `'Noto Sans Devanagari', serif, sans-serif`;
+      case "ml":
+        return `'Noto Sans Malayalam', serif, sans-serif`;
       case "en":
       default:
         return `'Outfit', 'Cinzel', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
@@ -228,9 +232,13 @@ export const PdfTemplate = forwardRef<HTMLDivElement, Props>(({ session, predict
 
   const nativeAge = ageYears !== undefined ? ageYears : (() => {
     try {
-      const bd = new Date(session.input.birthDate);
-      const now = new Date();
-      return (now.getTime() - bd.getTime()) / (365.25 * 24 * 3600 * 1000);
+      return ageDecimalYearsAt(
+        session.input.birthDate,
+        session.input.birthTime || "12:00",
+        session.input.latitude ?? 14.5479,
+        session.input.longitude ?? 74.3188,
+        new Date()
+      );
     } catch {
       return 30;
     }

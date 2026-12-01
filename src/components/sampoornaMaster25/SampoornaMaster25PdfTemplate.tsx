@@ -20,6 +20,7 @@ import {
   type Master25Chapter,
 } from "../../services/sampoornaMaster25Service";
 import { CosmicDashaAuraVisual } from "../RamanBhavishya/CosmicDashaAuraVisual";
+import { SampoornaChapterVisual } from "./SampoornaChapterVisuals";
 import { type SevenLang, pick7, getIndicFontFamily7L } from "../../services/sampoornaMaster25Locale7L";
 
 interface Props {
@@ -489,7 +490,7 @@ export const SampoornaMaster25PdfTemplate = forwardRef<HTMLDivElement, Props>(({
                   kn: "ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಸನ್ನಿಧಿಯಲ್ಲಿ ವೇದಮೂರ್ತಿ ಚೈತನ್ಯ ಪಂಡಿತರಿಂದ ಸಮರ್ಪಿತ ಜಾತಕ ಗ್ರಂಥ.",
                   mr: "श्री क्षेत्र गोकर्ण महाबळेश्वर सान्निध्यात वेदमूर्ती चैतन्य पंडित यांनी सादर केलेला जीवनग्रंथ.",
                   hi: "श्री क्षेत्र गोकर्ण महाबलेश्वर सान्निध्य में वेदमूर्ति चैतन्य पंडित द्वारा समर्पित जीवन-ग्रंथ।",
-                  te: "శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర సన్నిధిలో వేదమూర్తి చైతన్య పండిత్ సమర్పించిన జీవన గ్రంథం.",
+                  te: "శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర సన్నిధిలో వేదమూర్తి చైತన్య పండిత్ సమర్పించిన జీవన గ్రంథం.",
                   ta: "ஸ்ரீ கோகர்ண மகாபலேஸ்வரர் சன்னதியில் வேதமூர்த்தி சைதன்ய பண்டிதரால் சமர்ப்பிக்கப்பட்ட வாழ்க்கை நூல்.",
                   ml: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വര സന്നിധിയിൽ വേദമൂർത്തി ചൈതന്യ പണ്ഡിറ്റ് സമർപ്പിച്ച ജീവിത ഗ്രന്ഥം.",
                   en: "Sacred astrological guidance consecrated at dawn before Lord Mahabaleshwara by Veda Moorthy Chaitanya Pandit.",
@@ -497,6 +498,86 @@ export const SampoornaMaster25PdfTemplate = forwardRef<HTMLDivElement, Props>(({
                 lang
               )}
             </p>
+          </div>
+
+          {/* Royal Devotee Cover Dedication & Personal Assurance Panel */}
+          <div
+            style={{
+              marginTop: "20px",
+              borderRadius: "14px",
+              border: "1.5px solid rgba(180, 83, 9, 0.35)",
+              background: "linear-gradient(180deg, rgba(255, 251, 235, 0.95) 0%, rgba(254, 243, 199, 0.7) 100%)",
+              padding: "18px 24px",
+              textAlign: "left",
+              boxShadow: "0 2px 6px rgba(120, 53, 15, 0.06)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+                marginBottom: "10px",
+                paddingBottom: "8px",
+                borderBottom: "1px solid rgba(180, 83, 9, 0.25)",
+              }}
+            >
+              <span
+                style={{
+                  backgroundColor: "#78350f",
+                  color: "#fef3c7",
+                  borderRadius: "9999px",
+                  padding: "4px 12px",
+                  fontSize: "12.5px",
+                  fontWeight: 800,
+                }}
+              >
+                ✦ {data.coverPage.exclusiveForTag}
+              </span>
+              <span
+                style={{
+                  fontSize: "12.5px",
+                  fontWeight: 700,
+                  color: "#92400e",
+                }}
+              >
+                {data.coverPage.bookletEditionLine}
+              </span>
+            </div>
+            <p
+              style={{
+                margin: "0 0 8px 0",
+                fontSize: "15.5px",
+                lineHeight: 1.56,
+                color: "#451a03",
+                fontWeight: 600,
+              }}
+            >
+              {data.coverPage.personalAssurancePara1}
+            </p>
+            <p
+              style={{
+                margin: "0 0 10px 0",
+                fontSize: "15.5px",
+                lineHeight: 1.56,
+                color: "#78350f",
+                fontWeight: 500,
+              }}
+            >
+              {data.coverPage.personalAssurancePara2}
+            </p>
+            <div
+              style={{
+                fontSize: "12.5px",
+                fontWeight: 800,
+                color: "#92400e",
+                textAlign: "right",
+              }}
+            >
+              ✦ {data.coverPage.sealHeading}
+            </div>
           </div>
         </div>
       </div>
@@ -714,8 +795,51 @@ export const SampoornaMaster25PdfTemplate = forwardRef<HTMLDivElement, Props>(({
       {/* ==================================================================== */}
       {/* CHAPTERS 1 TO 25 (AND 15-DAY CALENDAR QR RIGHT BEFORE CHAPTER 25)    */}
       {/* ==================================================================== */}
-      {data.chapters.map((chapter) => (
+      {data.chapters.map((chapter, chIdx) => {
+        const isNewPart = Boolean(
+          chapter.sectionTitle &&
+            (chIdx === 0 || chapter.sectionTitle !== data.chapters[chIdx - 1]?.sectionTitle)
+        );
+        return (
         <React.Fragment key={`wrap-chapter-${chapter.chapterNumber}`}>
+          {isNewPart && (
+            <div
+              className="pdf-section px-14 pt-6 pb-2"
+              data-section={`part-${chapter.sectionNumber}`}
+              style={{ boxSizing: "border-box", letterSpacing: "normal" }}
+            >
+              <div
+                style={{
+                  borderRadius: "12px",
+                  border: "1.5px solid rgba(180, 83, 9, 0.4)",
+                  background: "linear-gradient(90deg, #78350f 0%, #92400e 50%, #78350f 100%)",
+                  padding: "12px 22px",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  color: "#fef3c7",
+                  boxShadow: "0 2px 6px rgba(120, 53, 15, 0.14)",
+                }}
+              >
+                <span style={{ fontSize: "17px", fontWeight: 800, letterSpacing: "normal" }}>
+                  ✦ {chapter.sectionTitle}
+                </span>
+                <span
+                  style={{
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    backgroundColor: "rgba(255, 251, 235, 0.16)",
+                    border: "1px solid rgba(254, 243, 199, 0.45)",
+                    borderRadius: "9999px",
+                    padding: "3px 12px",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {chapterWord} {n(chapter.chapterNumber)}
+                </span>
+              </div>
+            </div>
+          )}
           {chapter.chapterNumber === 25 && data.calendarQrSection && (
             <div className={sectionClass} data-section="fifteen-day-calendar-qr">
               <div
@@ -962,6 +1086,55 @@ export const SampoornaMaster25PdfTemplate = forwardRef<HTMLDivElement, Props>(({
                 </div>
               </div>
 
+              {/* Highlighted Real-Life Mirror Callout (storyHook) */}
+              {chapter.storyHook && (
+                <div
+                  style={{
+                    borderLeft: "4px solid #b45309",
+                    borderRadius: "0 10px 10px 0",
+                    backgroundColor: "rgba(255, 251, 235, 0.92)",
+                    padding: "12px 18px",
+                    marginBottom: "18px",
+                    boxShadow: "0 1px 2px rgba(120, 53, 15, 0.05)",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 800,
+                      color: "#b45309",
+                      marginBottom: "4px",
+                      letterSpacing: "normal",
+                    }}
+                  >
+                    ◈{" "}
+                    {pick7(
+                      {
+                        kn: "ನೈಜ ಜೀವನದ ದೃಷ್ಟಾಂತ & ಕನ್ನಡಿ",
+                        mr: "दैनंदिन जीवनातील आरसा",
+                        hi: "वास्तविक जीवन का उदाहरण",
+                        te: "నిత్య జీవిత ఉదాహరణ",
+                        ta: "அன்றாட வாழ்வின் எடுத்துக்காட்டு",
+                        ml: "നിത്യജീവിത ഉദാഹരണം",
+                        en: "Relatable Everyday Mirror",
+                      },
+                      lang
+                    )}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "17px",
+                      fontWeight: 700,
+                      lineHeight: 1.52,
+                      color: "#451a03",
+                      letterSpacing: "normal",
+                    }}
+                  >
+                    {chapter.storyHook}
+                  </div>
+                </div>
+              )}
+
               {/* Premium PDF V1 Royal Parchment Story Card with 4-Corner Floret Marks */}
               <div
                 style={{
@@ -1027,23 +1200,58 @@ export const SampoornaMaster25PdfTemplate = forwardRef<HTMLDivElement, Props>(({
                   ❖
                 </span>
 
-                {chapter.paragraphs.map((para, pIdx) => (
-                  <p
-                    key={pIdx}
-                    style={{
-                      margin: 0,
-                      fontSize: "20px",
-                      lineHeight: 1.72,
-                      color: "#1f1206",
-                      fontWeight: 500,
-                      letterSpacing: "normal",
-                      wordBreak: "break-word",
-                      textAlign: "left",
-                    }}
-                  >
-                    {para}
-                  </p>
-                ))}
+                {chapter.paragraphs.map((para, pIdx) => {
+                  const hookTrim = (chapter.storyHook || "").trim();
+                  const cleanedPara =
+                    pIdx === 0 && hookTrim && para.trim().startsWith(hookTrim) && para.trim().length > hookTrim.length + 12
+                      ? para.trim().slice(hookTrim.length).trim()
+                      : para;
+                  const stepLabel =
+                    pIdx === 0
+                      ? pick7({ kn: "೧. ನಿತ್ಯ ಜೀವನದ ವಾಸ್ತವ & ಕನ್ನಡಿ", mr: "१. दैनंदिन जीवनातील वास्तव", hi: "१. दैनिक जीवन का यथार्थ", te: "1. నిత్య జీవిత వాస్తవం", ta: "1. அன்றாட வாழ்வின் நிஜம்", ml: "1. നിത്യജീവിതത്തിലെ യാഥാർത്ഥ്യം", en: "1. Everyday Real-Life Context" }, lang)
+                      : pIdx === 1
+                      ? pick7({ kn: "೨. ಜಾತಕ ಗಣಿತ & ನಿಖರ ಕಾರಣ", mr: "२. कुंडलीतील अचूक कारण", hi: "२. जन्मकुंडली का सटीक कारण", te: "2. జాతకంలోని ఖచ్చితమైన కారణం", ta: "2. ஜாதகக் கணிதக் காரணம்", ml: "2. ജാതകത്തിലെ കൃത്യമായ കാരണം", en: "2. Exact Astrological Proof" }, lang)
+                      : pIdx === 2
+                      ? pick7({ kn: "೩. ಸ್ಪಷ್ಟ ಹೆಜ್ಜೆ & ಪ್ರಾಯೋಗಿಕ ನಡೆ", mr: "३. स्पष्ट पाऊल व व्यावहारिक नियम", hi: "३. स्पष्ट कदम एवं व्यावहारिक नियम", te: "3. స్పష్టమైన ఆచరణ సూత్రం", ta: "3. தெளிவான செயல் & நடைமுறை", ml: "3. വ്യക്തമായ പ്രായോഗിക നടപടി", en: "3. Clear Action & Timing" }, lang)
+                      : pick7({ kn: "೪. ನಿಶ್ಚಿತ ಜ್ಯೋತಿಷ್ಯ ತೀರ್ಪು", mr: "४. निश्चित ज्योतिषीय निष्कर्ष", hi: "४. निश्चित ज्योतिषीय निर्णय", te: "4. ఖచ్చితమైన జ్యోತಿష్య తీర్పు", ta: "4. உறுதியான ஜோதிடத் தீர்வு", ml: "4. കൃത്യമായ ജ്യോതിഷ നിഗമനം", en: "4. Certain Astrological Verdict" }, lang);
+                  const stepAccent = pIdx === 0 ? "#b45309" : pIdx === 1 ? "#92400e" : pIdx === 2 ? "#15803d" : "#78350f";
+
+                  return (
+                    <div
+                      key={pIdx}
+                      style={{
+                        borderLeft: `3px solid ${stepAccent}`,
+                        paddingLeft: "14px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "12px",
+                          fontWeight: 800,
+                          color: stepAccent,
+                          marginBottom: "4px",
+                          letterSpacing: "normal",
+                        }}
+                      >
+                        {stepLabel}
+                      </div>
+                      <p
+                        style={{
+                          margin: 0,
+                          fontSize: "19.5px",
+                          lineHeight: 1.7,
+                          color: "#1f1206",
+                          fontWeight: 500,
+                          letterSpacing: "normal",
+                          wordBreak: "break-word",
+                          textAlign: "left",
+                        }}
+                      >
+                        {cleanedPara}
+                      </p>
+                    </div>
+                  );
+                })}
 
                 {/* Chapter 5: Premium PDF V1 4-Elemental Balance Scorecard */}
                 {chapter.chapterNumber === 5 && data.chartVisualMetrics && (
@@ -1321,29 +1529,64 @@ export const SampoornaMaster25PdfTemplate = forwardRef<HTMLDivElement, Props>(({
                   </div>
                 )}
 
-                {/* Subtle Single-Line Royal Wisdom Note (replacing pill clutter) */}
+                {/* Self-Explanatory Chapter Visual Infographic + Near vs Far Strip */}
+                {data.chartVisualMetrics && (
+                  <SampoornaChapterVisual
+                    chapterNumber={chapter.chapterNumber}
+                    visualType={chapter.visualType}
+                    metrics={data.chartVisualMetrics}
+                    visualSummary={chapter.visualSummary}
+                    lang={lang}
+                    bhuktiEndDate={data.bhuktiEndDate}
+                    activeDoshaProfiles={undefined}
+                  />
+                )}
+
+                {/* Royal Final Verdict & Takeaway Shield Box */}
                 {chapter.practicalGuidance && (
                   <div
                     style={{
-                      marginTop: "4px",
-                      paddingTop: "14px",
-                      borderTop: "1px solid rgba(180, 83, 9, 0.25)",
-                      fontSize: "16.5px",
-                      lineHeight: 1.55,
-                      color: "#78350f",
-                      fontWeight: 700,
+                      marginTop: "6px",
+                      padding: "14px 18px",
+                      borderRadius: "10px",
+                      border: "1.5px solid rgba(180, 83, 9, 0.45)",
+                      background: "linear-gradient(90deg, rgba(254, 243, 199, 0.9) 0%, rgba(236, 253, 245, 0.65) 100%)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "4px",
+                      letterSpacing: "normal",
                     }}
                   >
-                    <span style={{ color: "#b45309", marginRight: "6px" }}>❖</span>
-                    {chapter.guidanceBadge ? `${chapter.guidanceBadge} — ` : ""}
-                    {chapter.practicalGuidance}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                      }}
+                    >
+                      <span style={{ fontSize: "12.5px", fontWeight: 800, color: "#92400e" }}>
+                        ✦ {chapter.guidanceBadge || pick7({ kn: "ನಿಶ್ಚಿತ ಸಾರಾಂಶ & ನಿಯಮ", mr: "निश्चित निष्कर्ष", hi: "निश्चित निष्कर्ष", te: "ఖచ్చిత సారాంశం", ta: "உறுதியான சாரம்", ml: "കൃത്യമായ നിഗമനം", en: "Certain Key Takeaway" }, lang)}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "17px",
+                        lineHeight: 1.56,
+                        color: "#451a03",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {chapter.practicalGuidance}
+                    </div>
                   </div>
                 )}
               </div>
             </div>
           </div>
         </React.Fragment>
-      ))}
+        );
+      })}
 
       {/* ==================================================================== */}
       {/* FINAL CULMINATION: FAMILY PROTECTION HOOK & CHAITANYA PANDIT CONTACT  */}

@@ -10,23 +10,17 @@ import {
   KARANA_RULES
 } from "../../core/PanchangaAngaSynthesisEngine";
 import { YOGA_NAMES_L5 } from "../premiumPdf/panchangaLifeEngine";
-import { transliterateName } from "../../utils/transliterator";
+import { resolveDevoteeDisplayName } from "../../utils/transliterator";
 import { getTransitsForDate } from "../../core/BaggonaPredictionEngine";
 
 export type SupportedLanguage = "kn" | "en" | "hi" | "te" | "ta";
 
-export function formatNameForLanguage(name: string | undefined | null, targetLang: string, fallback: string = "Devotee"): string {
-  if (!name || !name.trim()) return fallback;
-  const trimmed = name.trim();
-  const lang = (targetLang || "kn").toLowerCase();
-
-  if (lang === "kn" && /[\u0C80-\u0CFF]/.test(trimmed)) return trimmed;
-  if (lang === "hi" && /[\u0900-\u097F]/.test(trimmed)) return trimmed;
-  if (lang === "te" && /[\u0C00-\u0C7F]/.test(trimmed)) return trimmed;
-  if (lang === "ta" && /[\u0B80-\u0BFF]/.test(trimmed)) return trimmed;
-  if (lang === "en" && !/[\u0900-\u0D7F]/.test(trimmed)) return trimmed;
-
-  return transliterateName(trimmed, lang);
+export function formatNameForLanguage(name: string | undefined | null, targetLang: string, fallback?: string): string {
+  const cleanLang = (targetLang || "kn").split("-")[0].toLowerCase();
+  if (!name || !name.trim()) {
+    return fallback !== undefined ? fallback : resolveDevoteeDisplayName("", cleanLang);
+  }
+  return resolveDevoteeDisplayName(name.trim(), cleanLang);
 }
 
 export interface PanchangaRemedies {

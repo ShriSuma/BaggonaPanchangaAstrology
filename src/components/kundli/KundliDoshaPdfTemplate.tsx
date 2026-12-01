@@ -8,7 +8,9 @@ import type {
 } from "../../core/ComprehensiveDoshaEngine";
 import { PLANET_NAMES_5LANG } from "../../core/ComprehensiveDoshaEngine";
 import { cleanDegreesFromText } from "../../features/premiumPdf/yogaDoshaGocharaEnricher";
-import { transliterateName } from "../../utils/transliterator";
+import { resolveDevoteeDisplayName } from "../../utils/transliterator";
+import { normalizeSevenLang, toNativeDigits7L, type SevenLang } from "../../services/sampoornaMaster25Locale7L";
+import { resolvePlaceDisplayName } from "../../services/sampoornaMaster25BookletEngine";
 
 export type SupportedLanguage = "kn" | "hi" | "te" | "ta" | "en";
 
@@ -1137,17 +1139,9 @@ function getExpectedImprovementAfterParihara(doshaId: string, lang: SupportedLan
 }
 
 function formatDevoteeNameForLanguage(name: string, targetLang: string): string {
-  if (!name || !name.trim()) return "Devotee";
-  const trimmed = name.trim();
-  const lang = (targetLang || "kn").toLowerCase();
-
-  if (lang === "kn" && /[\u0C80-\u0CFF]/.test(trimmed)) return trimmed;
-  if (lang === "hi" && /[\u0900-\u097F]/.test(trimmed)) return trimmed;
-  if (lang === "te" && /[\u0C00-\u0C7F]/.test(trimmed)) return trimmed;
-  if (lang === "ta" && /[\u0B80-\u0BFF]/.test(trimmed)) return trimmed;
-  if (lang === "en" && !/[\u0900-\u0D7F]/.test(trimmed)) return trimmed;
-
-  return transliterateName(trimmed, lang);
+  const lang = (targetLang || "kn").split("-")[0].toLowerCase();
+  if (!name || !name.trim()) return resolveDevoteeDisplayName("", lang);
+  return resolveDevoteeDisplayName(name.trim(), lang);
 }
 
 export const KundliDoshaPdfTemplate: React.FC<KundliDoshaPdfTemplateProps> = ({
@@ -1158,8 +1152,10 @@ export const KundliDoshaPdfTemplate: React.FC<KundliDoshaPdfTemplateProps> = ({
   overridePriestName,
   overridePriestPhone
 }) => {
-  const normalizedLang = (lang || "kn").toLowerCase();
-  const code: SupportedLanguage = (["kn", "hi", "te", "ta", "en"].includes(normalizedLang) ? normalizedLang : "kn") as SupportedLanguage;
+  const normalizedLang = (lang || "kn").split("-")[0].toLowerCase();
+  const sevenLang: SevenLang = normalizeSevenLang(normalizedLang);
+  const code: SupportedLanguage = (normalizedLang === "mr" ? "hi" : ["kn", "hi", "te", "ta", "en"].includes(normalizedLang) ? normalizedLang : "kn") as SupportedLanguage;
+  const displayLang: SevenLang = normalizedLang === "mr" ? "mr" : (code as SevenLang);
   const t = PDF_TEXT[code] || PDF_TEXT.kn;
   const snip = LOCALIZED_SNIPPETS[code] || LOCALIZED_SNIPPETS.en;
 
@@ -1175,14 +1171,16 @@ export const KundliDoshaPdfTemplate: React.FC<KundliDoshaPdfTemplateProps> = ({
     if (isChaitanyaDefault) {
       return t.priestName;
     }
-    return formatDevoteeNameForLanguage(trimmed, code);
+    return formatDevoteeNameForLanguage(trimmed, displayLang);
   })();
   const rawOverridePhone = overridePriestPhone?.trim();
   const displayPriestPhone = rawOverridePhone || t.priestPhone;
 
   const { devoteeInfo, doshas, gandantaraAndBhaya, summary } = report;
-  const rawDevoteeName = devoteeInfo.name || "Devotee";
-  const displayDevoteeName = formatDevoteeNameForLanguage(rawDevoteeName, code);
+  const rawDevoteeName = devoteeInfo.name || "";
+  const displayDevoteeName = formatDevoteeNameForLanguage(rawDevoteeName, displayLang);
+  const displayPlace = devoteeInfo.place ? (resolvePlaceDisplayName(devoteeInfo.place, displayLang) || devoteeInfo.place) : "";
+  const pickRec = (rec?: Record<string, string>, fallback?: string) => rec?.[sevenLang] || rec?.[code] || fallback || "";
   const activeDoshas = (doshas || []).filter((d) => d.isDetected);
   const primaryDosha = activeDoshas[0] || null;
   const secondaryDoshas = activeDoshas.slice(1);
@@ -2153,36 +2151,36 @@ export const KundliDoshaPdfTemplate: React.FC<KundliDoshaPdfTemplateProps> = ({
                 <span style={{ fontWeight: 900, color: INK_DEEP, fontSize: "14px" }}>{displayDevoteeName}</span>
                 <div style={{ fontSize: "10.5px", color: INK_MUTED, marginTop: "2px", lineHeight: 1.4 }}>
                   📅 {[devoteeInfo.birthDate, devoteeInfo.birthTime].filter(Boolean).join(" • ")}
-                  {devoteeInfo.place ? ` · 📍 ${devoteeInfo.place}` : ""}
+                  {displayPlace ? ` · 📍 ${displayPlace}` : ""}
                 </div>
               </div>
 
               <div style={{ minWidth: 0 }}>
                 <span style={{ fontWeight: 800, color: GOLD_DARK }}>🏛️ {t.lagnaLabel}</span>{" "}
                 <span style={{ fontWeight: 800, color: INK_DEEP, fontSize: "13px" }}>
-                  {devoteeInfo.lagnaRashiRecord?.[code] || devoteeInfo.lagnaRashi}
+                  {pickRec(devoteeInfo.lagnaRashiRecord, devoteeInfo.lagnaRashi)}
                 </span>
                 <div style={{ fontSize: "10.5px", color: INK_MUTED, marginTop: "2px", lineHeight: 1.4 }}>
-                  🌙 {t.rashiLabel} {devoteeInfo.moonRashiRecord?.[code] || devoteeInfo.moonRashi}
+                  🌙 {t.rashiLabel} {pickRec(devoteeInfo.moonRashiRecord, devoteeInfo.moonRashi)}
                 </div>
               </div>
 
               <div style={{ minWidth: 0 }}>
                 <span style={{ fontWeight: 800, color: GOLD_DARK }}>⭐ {t.nakshatraLabel}</span>{" "}
                 <span style={{ fontWeight: 800, color: INK_DEEP, fontSize: "13px" }}>
-                  {devoteeInfo.nakshatraRecord?.[code] || devoteeInfo.nakshatra} ({devoteeInfo.pada})
+                  {pickRec(devoteeInfo.nakshatraRecord, devoteeInfo.nakshatra)} ({toNativeDigits7L(devoteeInfo.pada || 1, displayLang)})
                 </span>
                 <div style={{ fontSize: "10.5px", color: INK_MUTED, marginTop: "2px", lineHeight: 1.4 }}>
-                  ⏳ {t.dashaLabel} {devoteeInfo.currentDashaRecord?.[code] || devoteeInfo.currentDashaStr}
+                  ⏳ {t.dashaLabel} {pickRec(devoteeInfo.currentDashaRecord, devoteeInfo.currentDashaStr)}
                 </div>
               </div>
 
               <div style={{ backgroundColor: "#FFFFFF", border: `1px solid ${GOLD_LIGHT}`, borderRadius: "8px", padding: "6px 10px", textAlign: "center", minWidth: 0 }}>
                 <div style={{ fontWeight: 900, color: GOLD_DARK, fontSize: "11.5px", lineHeight: 1.3 }}>
-                  ⭐ {t.currentAgeLabel} {devoteeInfo.currentAge || devoteeInfo.devoteeAge} {snip.yearsUnit}
+                  ⭐ {t.currentAgeLabel} {toNativeDigits7L(devoteeInfo.currentAge || devoteeInfo.devoteeAge || 0, displayLang)} {snip.yearsUnit}
                 </div>
                 <div style={{ fontSize: "10.5px", fontWeight: 800, color: GOLD_PRIMARY, marginTop: "2px", lineHeight: 1.3 }}>
-                  🔥 {activeDoshas.length} {t.activeDoshasCountLabel} ({devoteeInfo.ageStageNameRecord?.[code] || devoteeInfo.ageStageKey})
+                  🔥 {toNativeDigits7L(activeDoshas.length, displayLang)} {t.activeDoshasCountLabel} ({pickRec(devoteeInfo.ageStageNameRecord, devoteeInfo.ageStageKey)})
                 </div>
               </div>
             </div>
@@ -2311,13 +2309,13 @@ export const KundliDoshaPdfTemplate: React.FC<KundliDoshaPdfTemplateProps> = ({
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 12px", fontSize: "11.5px", lineHeight: 1.5 }}>
               <div style={{ backgroundColor: "#FFFFFF", border: `1px solid ${GOLD_LIGHT}`, borderRadius: "8px", padding: "6px 10px", minWidth: 0 }}>
-                <div style={{ fontWeight: 800, color: GOLD_DARK, fontSize: "12.5px", lineHeight: 1.3, letterSpacing: "0.2px" }}>🏛️ {t.lagnaLabel} {devoteeInfo.lagnaRashiRecord?.[code] || devoteeInfo.lagnaRashi}</div>
+                <div style={{ fontWeight: 800, color: GOLD_DARK, fontSize: "12.5px", lineHeight: 1.3, letterSpacing: "0.2px" }}>🏛️ {t.lagnaLabel} {pickRec(devoteeInfo.lagnaRashiRecord, devoteeInfo.lagnaRashi)}</div>
                 <div style={{ color: INK_DEEP, marginTop: "3px", lineHeight: 1.5, wordSpacing: "1px" }}>
                   {snip.lagnaFortitude}
                 </div>
               </div>
               <div style={{ backgroundColor: "#FFFFFF", border: `1px solid ${GOLD_LIGHT}`, borderRadius: "8px", padding: "6px 10px", minWidth: 0 }}>
-                <div style={{ fontWeight: 800, color: GOLD_DARK, fontSize: "12.5px", lineHeight: 1.3, letterSpacing: "0.2px" }}>🌙 {t.rashiLabel} {devoteeInfo.moonRashiRecord?.[code] || devoteeInfo.moonRashi}</div>
+                <div style={{ fontWeight: 800, color: GOLD_DARK, fontSize: "12.5px", lineHeight: 1.3, letterSpacing: "0.2px" }}>🌙 {t.rashiLabel} {pickRec(devoteeInfo.moonRashiRecord, devoteeInfo.moonRashi)}</div>
                 <div style={{ color: INK_DEEP, marginTop: "3px", lineHeight: 1.5, wordSpacing: "1px" }}>
                   {snip.chandraFortitude}
                 </div>

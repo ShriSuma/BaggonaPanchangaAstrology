@@ -13,7 +13,11 @@ import {
   getSafeProductionOrigin,
   generateCompactGoogleCalendarUrlForQR
 } from "../../features/seva/icsCalendarGenerator";
+import { getLocalizedPanditName } from "../../features/seva/sevaPresentation";
 import { getPublicKundliText, type PublicKundliLang } from "../../features/publicKundli/publicKundliLocale";
+import { resolveDevoteeDisplayName } from "../../utils/transliterator";
+import { normalizeSevenLang, toNativeDigits7L, type SevenLang } from "../../services/sampoornaMaster25Locale7L";
+import { resolvePlaceDisplayName } from "../../services/sampoornaMaster25BookletEngine";
 
 export interface KundliQrProfile {
   name: string;
@@ -208,6 +212,72 @@ const I18N: Record<string, Record<string, string>> = {
     templeSealTitle: "॥ கோகர்ண சந்நிதி ॥",
     templeSealLabel: "அதிகாரப்பூர்வ சந்நிதி முத்திரை",
     pageFooterBanner: "॥ ஸ்ரீ சதாசிவோ ரக்ஷது · ஸ்ரீ மஹாகணபதி பிரசன்னம் ॥ · ஸ்ரீ கோகர்ண மகாபலேஸ்வரர் சந்நிதி"
+  },
+  mr: {
+    templeBanner: "॥ श्री गोकर्ण महाबळेश्वर सन्निधान · बग्गोण पंचांग ज्योतिष ॥",
+    cardTitle: "आगामी ३० दिवसांचे दैनिक पंचांग व शुभ मुहूर्त कॅलेंडर",
+    cardSubtitle: "दैनिक तिथी, वार, नक्षत्र व शुभ मुहूर्त तुमच्या Google कॅलेंडरमध्ये जोडण्यासाठी खालील QR कोड स्कॅन करा.",
+    devoteeTitle: "जातक जन्म कुंडली सारांश",
+    nameLabel: "नाव:",
+    birthDetailsLabel: "जन्म तपशील:",
+    lagnaLabel: "लग्न:",
+    rashiLabel: "राशी:",
+    nakshatraLabel: "नक्षत्र:",
+    dashaLabel: "सध्याची महादशा-अंतर्दशा:",
+    featuresTitle: "३०-दिवसीय दैनिक कॅलेंडरची प्रमुख वैशिष्ट्ये:",
+    feat1: "🌅 दैनिक तिथी, वार व नक्षत्र गणना",
+    feat2: "⏰ दररोज सकाळी ७:०० वाजता सूचना",
+    feat3: "✨ अमृत काळ, राहुकाळ व शुभ मुहूर्त",
+    feat4: "🪔 जन्म नक्षत्र शांती व नित्य देवपूजा",
+    scanInstructionsTitle: "कॅलेंडर जोडण्याचे सोपे टप्पे:",
+    step1: "१. तुमच्या फोनचा कॅमेरा किंवा Google Lens उघडा.",
+    step2: "२. खालील अधिकृत QR कोड स्कॅन करा.",
+    step3: "३. लिंकवर क्लिक करून 'Add to Calendar' निवडा.",
+    step4: "४. पुढील ३० दिवसांचे पंचांग थेट तुमच्या फोनवर उपलब्ध!",
+    guidelinesTitle: "दैनिक पंचांग पालन संकल्प:",
+    guidelinesDesc: "दररोज सकाळी तिथी, वार, नक्षत्र व चंद्रबलाचे स्मरण केल्यास आयुष्य, आरोग्य आणि दैवी संरक्षण लाभते. श्री गोकर्ण महाबळेश्वराची कृपा सदैव राहो.",
+    priestHeader: "प्रमुख ज्योतिषी व पुरोहित अधिकृत संपर्क",
+    priestName: "वेदमूर्ती चैतन्य पंडित",
+    priestRole: "प्रमुख पुरोहित व वैदिक ज्योतिष सल्लागार",
+    templeAddress: "श्री बग्गोण पंचांग ज्योतिष कार्यालय, गोकर्ण क्षेत्र, कर्नाटक - ५८१३२६",
+    priestPhoneLabel: "थेट कॉल व व्हॉट्सअॅप:",
+    priestBlessing: "दोष निवारण, पूजा संकल्प, कुंडली मार्गदर्शन किंवा शांती होमासाठी थेट संपर्क साधा.",
+    templeSealTitle: "॥ गोकर्ण सन्निधी ॥",
+    templeSealLabel: "अधिकृत सन्निधी मुद्रिका",
+    pageFooterBanner: "॥ श्री सदाशिवो रक्षतु · श्री महागणपती प्रसन्न ॥ · श्री गोकर्ण महाबळेश्वर सन्निधान"
+  },
+  ml: {
+    templeBanner: "॥ ശ്രീ ഗോകർണ്ണ മഹാബലേശ്വര സന്നിധാനം · ബഗ്ഗോണ പഞ്ചാംഗ ജ്യോതിഷം ॥",
+    cardTitle: "അടുത്ത 30 ദിവസത്തെ ദൈനംദിന പഞ്ചാംഗവും ശുഭമുഹൂർത്ത കലണ്ടറും",
+    cardSubtitle: "ദൈനംദിന തിഥി, നക്ഷത്രം, ശുഭമുഹൂർത്തങ്ങൾ എന്നിവ Google കലണ്ടറിൽ ചേർക്കാൻ താഴെയുള്ള QR കോഡ് സ്കാൻ ചെയ്യുക.",
+    devoteeTitle: "ജാതക ജന്മകുണ്ഡലി സംഗ്രഹം",
+    nameLabel: "പേര്:",
+    birthDetailsLabel: "ജനന വിവരങ്ങൾ:",
+    lagnaLabel: "ലഗ്നം:",
+    rashiLabel: "രാശി:",
+    nakshatraLabel: "നക്ഷത്രം:",
+    dashaLabel: "നിലവിലെ മഹാദശ-അപഹാരം:",
+    featuresTitle: "30 ദിവസത്തെ കലണ്ടറിന്റെ പ്രധാന സവിശേഷതകൾ:",
+    feat1: "🌅 ദൈനംദിന തിഥി, ആഴ്ച, നക്ഷത്രം",
+    feat2: "⏰ എല്ലാ ദിവസവും രാവിലെ 7:00-ന് ഓർമ്മപ്പെടുത്തൽ",
+    feat3: "✨ അമൃതകാലം, രാഹുകാലം, ശുഭമുഹൂർത്തം",
+    feat4: "🪔 ജന്മനക്ഷത്ര ശാന്തിയും നിത്യാരാധനയും",
+    scanInstructionsTitle: "കലണ്ടർ ചേർക്കാനുള്ള എളുപ്പവഴി:",
+    step1: "1. ഫോൺ ക്യാമറ അല്ലെങ്കിൽ Google Lens തുറക്കുക.",
+    step2: "2. താഴെയുള്ള ഔദ്യോഗിക QR കോഡ് സ്കാൻ ചെയ്യുക.",
+    step3: "3. ലിങ്കിൽ ക്ലിക്ക് ചെയ്ത് 'Add to Calendar' തിരഞ്ഞെടുക്കുക.",
+    step4: "4. അടുത്ത 30 ദിവസത്തെ പഞ്ചാംഗം നിങ്ങളുടെ ഫോണിൽ ലഭ്യമാകും!",
+    guidelinesTitle: "ദൈനംദിന പഞ്ചാംഗ വ്രതാനുഷ്ഠാനം:",
+    guidelinesDesc: "എല്ലാ ദിവസവും രാവിലെ തിഥി, ആഴ്ച, നക്ഷത്രം എന്നിവ സ്മരിക്കുന്നത് ആയുരാരോഗ്യവും മനഃശാന്തിയും പ്രദാനം ചെയ്യുന്നു. ശ്രീ ഗോകർണ്ണ മഹാബലേശ്വരന്റെ അനുഗ്രഹം എന്നും ഉണ്ടാകട്ടെ.",
+    priestHeader: "മുഖ്യ ജ്യോതിഷിയും പുരോഹിതനും — ഔദ്യോഗിക സമ്പർക്ക വിവരം",
+    priestName: "വേദമൂർത്തി ചൈതന്യ പണ്ഡിറ്റ്",
+    priestRole: "പ്രധാന അർച്ചകനും വേദജ്യോതിഷ ഉപദേഷ്ടാവും",
+    templeAddress: "ശ്രീ ബഗ്ഗോണ പഞ്ചാംഗ ജ്യോതിഷ കാര്യാലയം, ഗോകർണ്ണം, കർണാടക - 581326",
+    priestPhoneLabel: "നേരിട്ടുള്ള വിളിയും വാട്ട്‌സ്ആപ്പും:",
+    priestBlessing: "ദോഷപരിഹാരങ്ങൾ, പൂജാ സങ്കല്പം, ജാതക പരിശോധന എന്നിവയ്ക്ക് നേരിട്ട് ബന്ധപ്പെടുക.",
+    templeSealTitle: "॥ ഗോകർണ്ണ സന്നിധി ॥",
+    templeSealLabel: "ഔദ്യോഗിക സന്നിധി മുദ്ര",
+    pageFooterBanner: "॥ ശ്രീ സദാശിവോ രക്ഷതു · ശ്രീ മഹാഗണപതി പ്രസന്ന ॥ · ശ്രീ ഗോകർണ്ണ മഹാബലേശ്വര സന്നിധാനം"
   }
 };
 
@@ -222,8 +292,34 @@ export const Kundli30DayQrCard: React.FC<Kundli30DayQrCardProps> = ({
   lat = 14.54,
   lng = 74.31
 }) => {
-  const currentLang = (lang && I18N[lang]) ? lang : "kn";
-  const t = I18N[currentLang];
+  const currentLang: SevenLang = normalizeSevenLang(lang);
+  const t = I18N[currentLang] || I18N.kn;
+  const displayDevoteeName = resolveDevoteeDisplayName(profile.name, currentLang);
+  const displayPlaceLabel = placeLabel
+    ? (resolvePlaceDisplayName(placeLabel, currentLang) || placeLabel)
+    : resolvePlaceDisplayName("Gokarna", currentLang);
+  const displayPanditName = (() => {
+    const raw = (panditName || "").trim();
+    if (!raw) return t.priestName;
+    const low = raw.toLowerCase();
+    if (low.includes("chaitanya") || raw.includes("ಚೈತನ್ಯ") || raw.includes("चैतन्य") || raw.includes("చైతన్య") || raw.includes("சைதன்ய")) {
+      return t.priestName;
+    }
+    if (low.includes("shreeram") || raw.includes("ಶ್ರೀರಾಮ್") || raw.includes("श्रीराम") || raw.includes("శ్రీరామ్") || raw.includes("ஸ்ரீராம்")) {
+      return getLocalizedPanditName(raw, currentLang);
+    }
+    return resolveDevoteeDisplayName(raw, currentLang);
+  })();
+  const blessedDateStr = toNativeDigits7L(new Date().toISOString().slice(0, 10), currentLang);
+  const blessedFooterText: Record<SevenLang, string> = {
+    kn: `ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ಜ್ಯೋತಿಷ್ಯ · ಮುದ್ರಣ & ಆಶೀರ್ವಾದ: ${blessedDateStr}`,
+    hi: `बग्गोण पंचांग ज्योतिष · मुद्रित एवं आशीर्वादित: ${blessedDateStr}`,
+    mr: `बग्गोण पंचांग ज्योतिष · मुद्रण व आशीर्वाद: ${blessedDateStr}`,
+    te: `బగ్గోణ పంచాంగ జ్యోతిష్యం · ముద్రణ & ఆశీర్వాదం: ${blessedDateStr}`,
+    ta: `பக்கோண பஞ்சாங்க ஜோதிடம் · அச்சிட்டு ஆசீர்வதிக்கப்பட்டது: ${blessedDateStr}`,
+    ml: `ബഗ്ഗോണ പഞ്ചാംഗ ജ്യോതിഷം · പ്രിന്റ് & അനുഗ്രഹം: ${blessedDateStr}`,
+    en: `Baggona Panchanga Astrology · Printed & Blessed on ${blessedDateStr}`
+  };
   const [generatedQr, setGeneratedQr] = useState<string>(externalQr || "");
   const activeQr = externalQr || generatedQr;
 
@@ -293,7 +389,10 @@ export const Kundli30DayQrCard: React.FC<Kundli30DayQrCardProps> = ({
       case "ta":
         return `'Noto Sans Tamil', serif, sans-serif`;
       case "hi":
+      case "mr":
         return `'Noto Sans Devanagari', serif, sans-serif`;
+      case "ml":
+        return `'Noto Sans Malayalam', serif, sans-serif`;
       case "en":
       default:
         return `'Outfit', 'Cinzel', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
@@ -384,19 +483,19 @@ export const Kundli30DayQrCard: React.FC<Kundli30DayQrCardProps> = ({
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 20px", fontSize: "12px" }}>
             <div>
               <span style={{ color: "#78350f", fontWeight: 700 }}>{t.nameLabel} </span>
-              <span style={{ fontWeight: 800, color: "#0f172a" }}>{profile.name}</span>
+              <span style={{ fontWeight: 800, color: "#0f172a" }}>{displayDevoteeName}</span>
             </div>
             <div>
               <span style={{ color: "#78350f", fontWeight: 700 }}>{t.birthDetailsLabel} </span>
-              <span style={{ color: "#0f172a" }}>{profile.birthDate} | {profile.birthTime} ({placeLabel || pincode || "Gokarna"})</span>
+              <span style={{ color: "#0f172a" }}>{toNativeDigits7L(profile.birthDate, currentLang)} | {toNativeDigits7L(profile.birthTime, currentLang)} ({displayPlaceLabel || toNativeDigits7L(pincode, currentLang)})</span>
             </div>
             <div>
               <span style={{ color: "#78350f", fontWeight: 700 }}>{t.lagnaLabel} </span>
-              <span style={{ fontWeight: 700, color: "#0f172a" }}>{profile.lagnaSign} {profile.lagnaSanskrit ? `(${profile.lagnaSanskrit})` : ""}</span>
+              <span style={{ fontWeight: 700, color: "#0f172a" }}>{profile.lagnaSign} {currentLang === "en" && profile.lagnaSanskrit ? `(${profile.lagnaSanskrit})` : ""}</span>
             </div>
             <div>
               <span style={{ color: "#78350f", fontWeight: 700 }}>{t.rashiLabel} </span>
-              <span style={{ fontWeight: 700, color: "#0f172a" }}>{profile.moonSign} {profile.moonSanskrit ? `(${profile.moonSanskrit})` : ""}</span>
+              <span style={{ fontWeight: 700, color: "#0f172a" }}>{profile.moonSign} {currentLang === "en" && profile.moonSanskrit ? `(${profile.moonSanskrit})` : ""}</span>
             </div>
             <div>
               <span style={{ color: "#78350f", fontWeight: 700 }}>{t.nakshatraLabel} </span>
@@ -542,7 +641,7 @@ export const Kundli30DayQrCard: React.FC<Kundli30DayQrCardProps> = ({
               {t.priestHeader}
             </div>
             <div style={{ fontSize: "17px", fontWeight: 900, color: "#78350f" }}>
-              {panditName || t.priestName}
+              {displayPanditName}
             </div>
             <div style={{ fontSize: "11px", color: "#475569", marginTop: "2px", fontWeight: 600 }}>
               {t.priestRole} · {t.templeAddress}
@@ -617,7 +716,7 @@ export const Kundli30DayQrCard: React.FC<Kundli30DayQrCardProps> = ({
           }}
         >
           <div style={{ fontWeight: 700 }}>{t.pageFooterBanner}</div>
-          <div>Baggona Panchanga Astrology · Printed & Blessed on {new Date().toLocaleDateString()}</div>
+          <div>{blessedFooterText[currentLang]}</div>
         </div>
       </div>
     </div>
