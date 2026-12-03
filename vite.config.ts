@@ -367,7 +367,6 @@ export default defineConfig(({ mode }) => {
               res.end(JSON.stringify({ error: "text required" }));
               return;
             }
-            // @ts-expect-error server helper
             const { generateIndicTtsAudioServer } = await import("./lib/indicTtsCore.mjs");
             const audioUrl = await generateIndicTtsAudioServer(body.text, body.lang || "kn", env.VITE_HF_API_KEY);
             res.statusCode = 200;
