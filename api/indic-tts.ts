@@ -1,6 +1,4 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
-
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: any, res: any) {
   if (req.method === "OPTIONS") {
     return res.status(204).end();
   }
@@ -14,7 +12,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    // @ts-expect-error local server helper
     const { generateIndicTtsAudioServer } = await import("../lib/indicTtsCore.mjs");
     const audioUrl = await generateIndicTtsAudioServer(text, lang);
     return res.status(200).json({ audioUrl });
