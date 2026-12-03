@@ -45,7 +45,8 @@ import {
   CONSULTATION_CHAT_UI_I18N,
   getLocalizedQuickFaqChips,
   getContextualFollowupChips,
-  getInitialPriestGreeting
+  getInitialPriestGreeting,
+  buildLocalizedFamilyBookingWhatsAppText
 } from "./consultationTypes";
 import {
   generateConsultationAnswer,
@@ -99,9 +100,16 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
   const [remainingSeconds, setRemainingSeconds] = useState<number>(1200); // 20 mins default
   const [readGraceSeconds, setReadGraceSeconds] = useState<number>(0); // 6-hour read & PDF download window after expiry
   const [showContactModal, setShowContactModal] = useState<boolean>(false);
-  const [showTimerModal, setShowTimerModal] = useState<boolean>(false);
   const [startingTimer, setStartingTimer] = useState<boolean>(false);
   const [panchangaProfile, setPanchangaProfile] = useState<DevoteePanchangaProfile | null>(null);
+  const [actionBannerError, setActionBannerError] = useState<string | null>(null);
+
+  const showErrorBanner = useCallback((msg: string) => {
+    setActionBannerError(msg);
+    setTimeout(() => {
+      setActionBannerError((prev) => (prev === msg ? null : prev));
+    }, 6000);
+  }, []);
 
   // Contact Form State (Step 1)
   const [contactPhone, setContactPhone] = useState("");
@@ -118,6 +126,9 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [messages, setMessages] = useState<ConsultationChatMessage[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatMainRef = useRef<HTMLElement>(null);
+  const [showScrollToLatest, setShowScrollToLatest] = useState<boolean>(false);
+  const [isTopicsExpanded, setIsTopicsExpanded] = useState<boolean>(false);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -166,9 +177,8 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
   const isReviewingRef = useRef(false);
   const speechEngineRef = useRef<ContinuousSpeechEngine | null>(null);
 
-  // Dedicated Voice Recording Mode & Mobile Keyboard State
+  // Dedicated Voice Recording Mode & Mobile State
   const [isVoiceRecordMode, setIsVoiceRecordMode] = useState(false);
-  const [isInputFocused, setIsInputFocused] = useState(false);
   const [showTimerDetailsModal, setShowTimerDetailsModal] = useState(false);
 
   // Text-To-Speech State
@@ -419,7 +429,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             const profile = await computeDevoteePanchangaProfile(data);
             if (isMounted) setPanchangaProfile(profile);
             // Pre-warm full 12-house Kundli cache in background so first question answers faster
-            void computeDevoteeKundli(data).catch(() => {});
+            void computeDevoteeKundli(data).catch(() => { });
           } catch (pErr) {
             console.warn("[ConsultationChatPage] Panchanga profile notice:", pErr);
           }
@@ -428,11 +438,9 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             // Clean initial landing: Do NOT show modal on initial load.
             // Devotee views their sacred Panchanga Patrika Card and clicks "Start Consultation".
             setShowContactModal(false);
-            setShowTimerModal(false);
             setRemainingSeconds((data.durationMinutes || 20) * 60);
           } else if (data.status === "active" && data.expiresAt) {
             setShowContactModal(false);
-            setShowTimerModal(false);
             const left = Math.max(0, Math.floor((new Date(data.expiresAt).getTime() - Date.now()) / 1000));
             setRemainingSeconds(left);
             if (left <= 0) {
@@ -442,7 +450,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             }
           } else if (data.status === "expired") {
             setShowContactModal(false);
-            setShowTimerModal(false);
             setRemainingSeconds(0);
             const deleteMs = data.deleteAt
               ? new Date(data.deleteAt).getTime()
@@ -506,12 +513,10 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     if (fresh.status === "pending") {
       // CRITICAL FIX: Do NOT forcibly close showContactModal here!
       // The devotee may have clicked "Start Consultation" and is actively typing their phone number.
-      setShowTimerModal(false);
       setRemainingSeconds((fresh.durationMinutes || 20) * 60);
       setReadGraceSeconds(0);
     } else if (fresh.status === "active" && fresh.expiresAt) {
       setShowContactModal(false);
-      setShowTimerModal(false);
       const left = Math.max(0, Math.floor((new Date(fresh.expiresAt).getTime() - now) / 1000));
       setRemainingSeconds(left);
       if (left <= 0) {
@@ -523,7 +528,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       }
     } else if (fresh.status === "expired") {
       setShowContactModal(false);
-      setShowTimerModal(false);
       setRemainingSeconds(0);
       const effDeleteMs = deleteAtMs || (fresh.expiresAt ? new Date(fresh.expiresAt).getTime() : now) + 360 * 60 * 1000;
       setReadGraceSeconds(Math.max(0, Math.floor((effDeleteMs - now) / 1000)));
@@ -679,10 +683,16 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     };
   }, [session, messages.length]);
 
+  const scrollToMessagesBottom = useCallback(() => {
+    if (typeof messagesEndRef.current?.scrollIntoView === "function") {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, []);
+
   // Scroll to bottom
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isGenerating]);
+    scrollToMessagesBottom();
+  }, [messages, isGenerating, scrollToMessagesBottom]);
 
   // Synchronize chat messages to local storage backup for offline resilience & reload persistence
   useEffect(() => {
@@ -742,38 +752,10 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         ? Math.max(0, Math.floor((new Date(started.expiresAt).getTime() - Date.now()) / 1000))
         : 1200;
       setRemainingSeconds(left);
-      setShowTimerModal(false);
     } catch (err: any) {
-      setContactError("Failed to save contact: " + (err.message || String(err)));
+      setContactError((currentChatUi.contactSaveErrorPrefix || "Failed to save contact: ") + (err.message || String(err)));
     } finally {
       setSavingContact(false);
-    }
-  };
-
-  // Handle Step 2: Start 20-Minute Timer
-  const handleStartTimer = async () => {
-    if (!session) return;
-    const phoneTrim = (contactPhone || session.userPhone || "").trim();
-    if (!phoneTrim || !isValidPhoneNumber(phoneTrim)) {
-      setShowTimerModal(false);
-      setShowContactModal(true);
-      return;
-    }
-    setStartingTimer(true);
-    try {
-      const updated = await startConsultationTimer(session.id);
-      setSession(updated);
-      sessionRef.current = updated;
-      setMessages(updated.messages || []);
-      setShowTimerModal(false);
-      const left = updated.expiresAt
-        ? Math.max(0, Math.floor((new Date(updated.expiresAt).getTime() - Date.now()) / 1000))
-        : 1200;
-      setRemainingSeconds(left);
-    } catch (err: any) {
-      alert("Failed to start consultation timer: " + (err.message || String(err)));
-    } finally {
-      setStartingTimer(false);
     }
   };
 
@@ -812,9 +794,8 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         : 1200;
       setRemainingSeconds(left);
       setShowContactModal(false);
-      setShowTimerModal(false);
     } catch (err: any) {
-      alert("ಸಮಾಲೋಚನೆ ಪ್ರಾರಂಭಿಸಲು ವಿಫಲವಾಗಿದೆ: " + (err.message || String(err)));
+      showErrorBanner((currentChatUi.startTimerErrorPrefix || "ಸಮಾಲೋಚನೆ ಪ್ರಾರಂಭಿಸಲು ವಿಫಲವಾಗಿದೆ: ") + (err.message || String(err)));
     } finally {
       setStartingTimer(false);
     }
@@ -833,7 +814,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         setRemainingSeconds(left);
       }
     } catch (err: any) {
-      alert("Could not claim bonus time: " + (err.message || String(err)));
+      showErrorBanner((currentChatUi.bonusClaimErrorPrefix || "Could not claim bonus time: ") + (err.message || String(err)));
     } finally {
       setClaimingBonus(false);
     }
@@ -895,7 +876,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         setSpeechTimerText(formatted);
       },
       onError: (err) => {
-        alert(err);
+        showErrorBanner(err);
         setIsListening(false);
         setIsVoiceRecordMode(false);
       },
@@ -1395,7 +1376,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       {/* -------------------------------------------------------------
           Header Bar: Unified Mobile-First Header with Compact Sandglass Timer
           ------------------------------------------------------------- */}
-      <header className="w-full bg-[#FAF6EE] border-b-2 border-amber-300/80 sticky top-0 z-30 shadow-xs backdrop-blur-md">
+      <header className="w-full bg-[#FAF6EE]/95 border-b-2 border-amber-300/80 sticky top-0 z-30 shadow-xs backdrop-blur-md">
         <div className="max-w-2xl mx-auto px-3 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 sm:gap-2">
           {/* LEFT: Branding & Emblem */}
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -1411,38 +1392,43 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                   {currentChatUi.gokarnaTown || "ಗೋಕರ್ಣ"}
                 </span>
               </div>
-              <p className="hidden sm:block text-[10px] sm:text-[11px] text-amber-800 font-medium truncate">
+              <p className="hidden sm:block text-[11px] text-amber-800 font-medium truncate">
                 {currentChatUi.headerSubtitle || "ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯ ದೈವಜ್ಞ ಮುಖಾಮುಖಿ ಸಮಾಲೋಚನೆ"}
               </p>
             </div>
           </div>
 
-          {/* RIGHT: Compact Sandglass Clock & Controls */}
+          {/* RIGHT: Compact Sandglass Clock & Essential Controls */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {/* 20-Minute Timer Badge (Pending: 20:00, Active: countdown, Last 1 min: flashing red) */}
+            {/* 20-Minute Timer Badge (Pending: 20:00, Active: clean countdown, Last 1 min: flashing red) */}
             {session.status === "pending" ? (
               <div
                 className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 rounded-xl border border-amber-400/80 bg-[#2A1808] text-amber-100 text-xs font-mono font-bold select-none shadow-2xs"
-                title="20 Minutes Allocated Consultation (೨೦ ನಿಮಿಷಗಳ ಸಮಾಲೋಚನೆ)"
+                title={currentChatUi.timerPendingTooltip || currentI18n.timerModalTitle}
               >
                 <span className="text-xs sm:text-sm">⏱️</span>
                 <span className="text-xs sm:text-sm tracking-tight text-amber-50 font-black">
                   20:00
                 </span>
-                <span className="hidden sm:inline text-[10px] text-amber-300/80 font-sans">
-                  (20 min)
+                <span className="hidden sm:inline text-[11px] text-amber-300/80 font-sans">
+                  (20 {currentChatUi.timerMinShort || "min"})
                 </span>
               </div>
             ) : session.status === "active" && !isExpired ? (
-              <div
+              <button
+                type="button"
                 onClick={() => setShowTimerDetailsModal(true)}
-                className={`flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-xl border text-xs font-mono font-bold cursor-pointer active:scale-95 transition shadow-2xs select-none ${remainingSeconds <= 60
+                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-mono font-bold cursor-pointer active:scale-95 transition shadow-2xs select-none ${remainingSeconds <= 60
                   ? "bg-red-950 text-red-100 border-2 border-red-500 animate-pulse shadow-lg shadow-red-900/60"
                   : remainingSeconds < 300
                     ? "bg-amber-950 text-amber-200 border-amber-500"
                     : "bg-[#2A1808] text-amber-100 border-amber-400"
                   }`}
-                title={remainingSeconds <= 60 ? "🚨 Last 1 Minute Alert! Tap for Kala Chakra Details" : "Tap to see Kala Chakra 4-Pada Timeline Details"}
+                title={
+                  remainingSeconds <= 60
+                    ? currentChatUi.timerLastMinuteTooltip || "🚨 Last 1 Minute Alert! Tap for Kala Chakra Details"
+                    : currentChatUi.timerActiveTooltip || "Tap to see Kala Chakra 4-Pada Timeline Details"
+                }
               >
                 {remainingSeconds <= 60 ? (
                   <span className="text-xs sm:text-sm animate-bounce">🚨</span>
@@ -1457,21 +1443,18 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 <span className={`text-xs sm:text-sm tracking-tight font-black ${remainingSeconds <= 60 ? "text-red-100" : "text-amber-50"}`}>
                   {formatTimer(remainingSeconds)}
                 </span>
-                <span className={`text-[10px] font-sans font-bold ${remainingSeconds <= 60 ? "text-red-200" : "text-amber-300/80"}`}>
-                  ({remainingSeconds}s)
-                </span>
-                <span className="text-[10px] text-amber-400 opacity-80">
+                <span className="text-[11px] text-amber-400 opacity-85">
                   ▾
                 </span>
-              </div>
+              </button>
             ) : (session.status === "expired" || isExpired) ? (
               <div
-                className="flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-xl border text-xs font-mono font-bold bg-amber-950 text-amber-100 border-amber-400 select-none shadow-xs"
+                className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-mono font-bold bg-amber-950 text-amber-100 border-amber-400 select-none shadow-xs"
                 title={currentChatUi.readPdfWindowBanner}
               >
                 <span className="text-xs">📥</span>
                 <span className="text-[11px] sm:text-xs tracking-tight text-amber-100 font-black whitespace-nowrap">
-                  {graceRemainingLabel ? `${currentChatUi.readPdfWindowBadge} • ${graceRemainingLabel}` : "00:00 (PDF Only)"}
+                  {graceRemainingLabel ? `${currentChatUi.readPdfWindowBadge} • ${graceRemainingLabel}` : currentChatUi.timerPdfOnlyFallback || "00:00 (PDF Only)"}
                 </span>
               </div>
             ) : null}
@@ -1482,7 +1465,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                   type="button"
                   onClick={() => void handleDownloadConsultationPdf()}
                   disabled={isDownloadingPdf}
-                  className="bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white border border-amber-400 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 shadow-2xs transition disabled:opacity-50 active:scale-95"
+                  className="bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white border border-amber-400 text-xs px-2 sm:px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 shadow-2xs transition disabled:opacity-50 active:scale-95 min-h-[32px]"
                   title={currentChatUi.downloadPdfBtn}
                 >
                   <span>{isDownloadingPdf ? "⏳" : "📥"}</span>
@@ -1491,8 +1474,9 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 <button
                   type="button"
                   onClick={() => setShowFamilyBookingModal(true)}
-                  className="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] sm:text-xs px-2 py-1 rounded-lg font-bold flex items-center gap-1 shadow-2xs transition active:scale-95"
+                  className="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs px-2 py-1 rounded-lg font-bold flex items-center gap-1 shadow-2xs transition active:scale-95 min-h-[32px]"
                   title={currentChatUi.bookForFamilyBtn}
+                  aria-label={currentChatUi.bookForFamilyBtn}
                 >
                   <span>🎁</span>
                 </button>
@@ -1502,17 +1486,52 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             <button
               type="button"
               onClick={() => setShowRatingModal(true)}
-              className="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] sm:text-xs px-2 py-1 rounded-lg font-bold flex items-center gap-1 shadow-2xs transition"
+              className="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs px-2 py-1 rounded-lg font-bold flex items-center gap-1 shadow-2xs transition min-h-[32px]"
               title={currentI18n.ratingModalTitle}
             >
               <span>⭐</span>
               <span className="hidden sm:inline">{currentI18n.ratingTriggerBtn}</span>
             </button>
-            <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] sm:text-xs px-2 py-1 rounded-lg font-bold">
+            <span className="hidden sm:inline-block bg-amber-100 text-amber-900 border border-amber-300 text-xs px-2 py-1 rounded-lg font-bold">
               {currentLangMeta.nativeName}
             </span>
           </div>
         </div>
+
+        {/* Sleek 3px Live Remaining Time Progress Bar */}
+        {session.status === "active" && !isExpired && (
+          <div className="w-full h-[3px] bg-amber-200/70 overflow-hidden">
+            <div
+              className={`h-full transition-all duration-1000 ${remainingSeconds <= 60
+                ? "bg-red-600 animate-pulse"
+                : remainingSeconds < 300
+                  ? "bg-orange-500"
+                  : "bg-gradient-to-r from-amber-500 to-amber-700"
+                }`}
+              style={{ width: `${timerPercentage}%` }}
+            />
+          </div>
+        )}
+
+        {/* Non-Blocking Inline Action Error Toast */}
+        {actionBannerError && (
+          <div className="bg-red-700 text-white px-4 py-2 border-b border-red-400 flex items-center justify-between text-xs font-sans font-bold shadow-md animate-fadeIn">
+            <div className="max-w-2xl mx-auto w-full flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span>⚠️</span>
+                <span>{actionBannerError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionBannerError(null)}
+                className="text-red-100 hover:text-white text-sm font-bold px-1.5"
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* PDF Ready Success Toast */}
         {pdfToast && (
@@ -1641,7 +1660,16 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
           {/* -------------------------------------------------------------
           Main Chat Conversation Thread
           ------------------------------------------------------------- */}
-          <main className="w-full max-w-2xl flex-1 px-3 py-2.5 overflow-y-auto space-y-3 overscroll-contain">
+          <main
+            ref={chatMainRef}
+            onScroll={() => {
+              const el = chatMainRef.current;
+              if (!el) return;
+              const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+              setShowScrollToLatest(distFromBottom > 140);
+            }}
+            className="w-full max-w-2xl flex-1 px-3 py-3 overflow-y-auto space-y-3.5 overscroll-contain relative"
+          >
             {/* Top Collapsible Sacred Panchanga Patrika Banner (Scrolls naturally with chat messages) */}
             {panchangaProfile && (
               <div className="w-full pb-1">
@@ -1665,18 +1693,18 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                   className={`flex flex-col ${isUser ? "items-end" : "items-start"} w-full`}
                 >
                   {/* Sender Tag */}
-                  <div className="flex items-center gap-1 text-[10px] font-bold text-amber-900 mb-1 px-1">
+                  <div className="flex items-center gap-1 text-[11px] font-bold text-amber-900 mb-1 px-1">
                     <span>{isUser ? currentChatUi.devoteeSenderTag : currentChatUi.astrologerSenderTag}</span>
-                    <span className="text-stone-400 font-normal">
+                    <span className="text-stone-500 font-normal">
                       • {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </span>
                   </div>
 
-                  {/* Message Bubble: User is right-aligned bubble, Astrologer is FULL WIDTH (w-full) Card */}
+                  {/* Message Bubble: User is crisp right-aligned bubble, Astrologer is FULL WIDTH (w-full) Card */}
                   <div
                     className={`transition-all break-words [overflow-wrap:anywhere] overflow-hidden ${isUser
-                      ? "max-w-[85%] rounded-2xl p-3 sm:p-3.5 text-xs sm:text-sm bg-gradient-to-br from-amber-600 via-amber-700 to-amber-800 text-white rounded-br-xs font-medium shadow-xs"
-                      : "w-full max-w-full rounded-2xl p-3.5 sm:p-4 text-xs sm:text-sm bg-white border-2 border-amber-400 text-amber-950 font-serif shadow-md space-y-3"
+                      ? "max-w-[85%] rounded-2xl p-3 sm:p-3.5 text-sm sm:text-[15px] leading-relaxed bg-gradient-to-br from-amber-600 via-amber-700 to-amber-800 text-white rounded-br-xs font-medium shadow-xs"
+                      : "w-full max-w-full rounded-2xl p-3.5 sm:p-4 text-sm sm:text-[15px] bg-white border-2 border-amber-400 text-amber-950 font-serif shadow-md space-y-3"
                       }`}
                   >
                     {/* Content: If User render devotee bubble; if Astrologer render sacred discourse card */}
@@ -1687,34 +1715,20 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                             {para}
                           </p>
                         ))}
-                        <div className="pt-2 border-t border-amber-500/40 flex items-center justify-end gap-1.5 mt-2">
-                          {/* Copy Question Button */}
+                        <div className="pt-1.5 flex items-center justify-end mt-1">
                           <button
                             type="button"
                             onClick={() => handleCopyMessage(msg.id, msg.text)}
-                            className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-800/60 hover:bg-amber-800 text-amber-100 font-sans font-medium text-[11px] transition active:scale-95 border border-amber-400/30"
+                            className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-800/40 hover:bg-amber-800/70 text-amber-100 font-sans font-medium text-[11px] transition active:scale-95 border border-amber-400/25"
                             title={currentChatUi.copyBtn}
                           >
                             <span>{copiedMessageId === msg.id ? currentChatUi.copiedToast : currentChatUi.copyBtn}</span>
-                          </button>
-
-                          {/* Audio Listen Button for User Question */}
-                          <button
-                            type="button"
-                            onClick={() => handlePlayTTS(msg.id, msg.text)}
-                            className={`flex items-center gap-1 px-2.5 py-0.5 rounded-lg font-sans font-semibold text-[11px] transition active:scale-95 ${speakingMessageId === msg.id
-                              ? "bg-red-500 text-white border border-red-300 shadow-2xs animate-pulse"
-                              : "bg-amber-800/60 hover:bg-amber-800 text-amber-100 border border-amber-400/40"
-                              }`}
-                            title={speakingMessageId === msg.id ? currentChatUi.stopAudio : currentChatUi.listenAudio}
-                          >
-                            <span>{speakingMessageId === msg.id ? currentChatUi.stopAudio : currentChatUi.listenAudio}</span>
                           </button>
                         </div>
                       </>
                     ) : (
                       <>
-                        {/* Prominent Upfront Full-Width Audio Player Bar for Astrologer Answer */}
+                        {/* Prominent Upfront Single Audio Player Bar for Astrologer Answer */}
                         <div className="w-full p-2.5 rounded-xl bg-gradient-to-r from-amber-50 via-amber-100/90 to-orange-50 border border-amber-300 flex items-center justify-between gap-2 shadow-2xs">
                           <div className="flex items-center gap-2 overflow-hidden">
                             <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 transition-transform ${speakingMessageId === msg.id
@@ -1729,7 +1743,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                                   ? currentChatUi.audioPriestPlaying
                                   : currentChatUi.audioPriestIdle}
                               </p>
-                              <p className="text-[10px] text-amber-800/80 truncate font-sans">
+                              <p className="text-[11px] text-amber-800/90 truncate font-sans">
                                 {speakingMessageId === msg.id
                                   ? currentChatUi.audioPriestPlayingSub
                                   : currentChatUi.audioPriestIdleSub}
@@ -1739,7 +1753,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                           <button
                             type="button"
                             onClick={() => handlePlayTTS(msg.id, msg.text)}
-                            className={`px-3 py-1.5 rounded-xl font-sans font-bold text-xs transition active:scale-95 flex items-center gap-1.5 shrink-0 shadow-2xs ${speakingMessageId === msg.id
+                            className={`px-3 py-1.5 rounded-xl font-sans font-bold text-xs transition active:scale-95 flex items-center gap-1.5 shrink-0 shadow-2xs min-h-[34px] ${speakingMessageId === msg.id
                               ? "bg-red-600 hover:bg-red-700 text-white border border-red-400"
                               : "bg-gradient-to-r from-amber-700 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white border border-amber-600"
                               }`}
@@ -1748,7 +1762,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                           </button>
                         </div>
 
-                        {/* Flowing Sacred Guidance Paragraphs (Centenary Sage readability with neat verdict highlight) */}
+                        {/* Flowing Sacred Guidance Paragraphs (Senior-friendly readability with crisp verdict highlight) */}
                         <div className="pt-1 space-y-3">
                           {paragraphs.map((para, pIdx) => {
                             const isLeadAnswer = pIdx === 0 && msg.id !== "msg_welcome" && paragraphs.length > 1;
@@ -1758,18 +1772,18 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                                   key={pIdx}
                                   className="bg-gradient-to-r from-amber-50/90 to-orange-50/40 border-l-4 border-amber-600 rounded-r-xl px-3 py-2.5 shadow-2xs"
                                 >
-                                  <div className="inline-flex items-center gap-1 text-[10px] font-sans font-bold uppercase tracking-wide text-amber-800 mb-1">
+                                  <div className="inline-flex items-center gap-1 text-[11px] font-sans font-bold uppercase tracking-wide text-amber-800 mb-1">
                                     <span>✨</span>
                                     <span>{currentChatUi.directAnswerTag}</span>
                                   </div>
-                                  <p className="whitespace-pre-line text-xs sm:text-sm text-amber-950 font-medium leading-relaxed font-serif">
+                                  <p className="whitespace-pre-line text-sm sm:text-[15px] text-amber-950 font-medium leading-[1.7] font-serif">
                                     {para}
                                   </p>
                                 </div>
                               );
                             }
                             return (
-                              <p key={pIdx} className="whitespace-pre-line text-xs sm:text-sm text-stone-900 leading-relaxed font-serif px-0.5">
+                              <p key={pIdx} className="whitespace-pre-line text-sm sm:text-[15px] text-stone-900 leading-[1.7] font-serif px-0.5">
                                 {para}
                               </p>
                             );
@@ -1784,39 +1798,39 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                         <div className="flex items-center justify-between border-b border-amber-300 pb-2">
                           <div className="flex items-center gap-2">
                             <span className="text-lg">🪐</span>
-                            <span className="font-bold text-amber-950 text-xs md:text-sm tracking-wide">
+                            <span className="font-bold text-amber-950 text-xs sm:text-sm tracking-wide">
                               {currentChatUi.doshaCardTitle}
                             </span>
                           </div>
-                          <span className="bg-red-700 text-white text-[10px] font-sans font-bold px-2 py-0.5 rounded-full shadow-2xs animate-pulse">
+                          <span className="bg-red-700 text-white text-[11px] font-sans font-bold px-2.5 py-0.5 rounded-full shadow-2xs">
                             {currentChatUi.specialPariharaBadge}
                           </span>
                         </div>
 
                         <div className="space-y-1.5 text-xs">
                           <div className="flex items-start gap-2">
-                            <span className="text-amber-800 font-bold whitespace-nowrap text-[11px]">{currentChatUi.doshaAfflictionLabel}</span>
-                            <span className="text-red-900 font-bold text-[12px]">{msg.activeDoshaCard.doshaName}</span>
+                            <span className="text-amber-800 font-bold whitespace-nowrap">{currentChatUi.doshaAfflictionLabel}</span>
+                            <span className="text-red-900 font-bold">{msg.activeDoshaCard.doshaName}</span>
                           </div>
                           <div className="flex items-start gap-2">
-                            <span className="text-amber-800 font-bold whitespace-nowrap text-[11px]">{currentChatUi.planetaryCauseLabel}</span>
-                            <span className="text-amber-900 leading-relaxed text-[11px]">{msg.activeDoshaCard.technicalWhy}</span>
+                            <span className="text-amber-800 font-bold whitespace-nowrap">{currentChatUi.planetaryCauseLabel}</span>
+                            <span className="text-amber-900 leading-relaxed">{msg.activeDoshaCard.technicalWhy}</span>
                           </div>
                           <div className="flex items-start gap-2">
-                            <span className="text-amber-800 font-bold whitespace-nowrap text-[11px]">{currentChatUi.currentImpactLabel}</span>
-                            <span className="text-amber-950 leading-relaxed text-[11px]">{msg.activeDoshaCard.currentLifeProblems}</span>
+                            <span className="text-amber-800 font-bold whitespace-nowrap">{currentChatUi.currentImpactLabel}</span>
+                            <span className="text-amber-950 leading-relaxed">{msg.activeDoshaCard.currentLifeProblems}</span>
                           </div>
-                          <div className="flex items-start gap-2 bg-amber-100/80 p-2 rounded-xl border border-amber-300">
-                            <span className="text-amber-900 font-bold whitespace-nowrap text-[11px]">{currentChatUi.remedySankalpaLabel}</span>
-                            <span className="text-amber-950 font-medium leading-relaxed text-[11px]">{msg.activeDoshaCard.recommendedPooja}</span>
+                          <div className="flex items-start gap-2 bg-amber-100/80 p-2.5 rounded-xl border border-amber-300">
+                            <span className="text-amber-900 font-bold whitespace-nowrap">{currentChatUi.remedySankalpaLabel}</span>
+                            <span className="text-amber-950 font-medium leading-relaxed">{msg.activeDoshaCard.recommendedPooja}</span>
                           </div>
                         </div>
 
                         <div className="pt-2 border-t border-amber-300 flex items-center justify-between gap-2 flex-wrap">
-                          <div className="text-[10px] text-amber-900 font-sans">
+                          <div className="text-xs text-amber-900 font-sans">
                             <span>{currentChatUi.priestLabel}</span>
                             <span className="font-bold">{msg.activeDoshaCard.priestName || DEFAULT_PRIEST_CONTACT.name}</span>
-                            <span className="block text-[9px] text-amber-800/80">{currentChatUi.gokarnaLocationLabel}</span>
+                            <span className="block text-[11px] text-amber-800/85">{currentChatUi.gokarnaLocationLabel}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <a
@@ -1824,7 +1838,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                               className="bg-red-700 hover:bg-red-800 text-white font-sans text-xs font-bold px-3 py-1.5 rounded-xl shadow-xs transition flex items-center gap-1"
                             >
                               <span>{currentChatUi.directCallBtn}</span>
-                              <span className="text-[10px] opacity-90">({msg.activeDoshaCard.priestPhone || DEFAULT_PRIEST_CONTACT.phone})</span>
+                              <span className="text-[11px] opacity-90">({msg.activeDoshaCard.priestPhone || DEFAULT_PRIEST_CONTACT.phone})</span>
                             </a>
                           </div>
                         </div>
@@ -1837,49 +1851,36 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                         <div className="flex items-center gap-2">
                           <span className="text-base">⚡</span>
                           <div>
-                            <span className="font-bold text-amber-900 block text-[11px]">{currentChatUi.doshaBadgeFallback}</span>
-                            <span className="text-[11px] text-amber-800">{msg.doshaName || currentChatUi.specialDoshaFallback}</span>
+                            <span className="font-bold text-amber-900 block">{currentChatUi.doshaBadgeFallback}</span>
+                            <span className="text-xs text-amber-800">{msg.doshaName || currentChatUi.specialDoshaFallback}</span>
                           </div>
                         </div>
                         <a
                           href={DEFAULT_PRIEST_CONTACT.callUri}
-                          className="bg-amber-700 hover:bg-amber-800 text-white font-sans text-[10px] font-bold px-2.5 py-1 rounded-md shadow-2xs transition whitespace-nowrap"
+                          className="bg-amber-700 hover:bg-amber-800 text-white font-sans text-xs font-bold px-2.5 py-1 rounded-md shadow-2xs transition whitespace-nowrap"
                         >
                           {currentChatUi.callRemedyBtn}
                         </a>
                       </div>
                     )}
 
-                    {/* Astrologer Actions: Copy & Audio */}
+                    {/* Astrologer Card Clean Footer: Attribution & Copy Answer Button */}
                     {!isUser && (
-                      <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between text-[11px] gap-2 flex-wrap">
-                        <span className="text-amber-800/80 font-sans italic truncate max-w-[200px]">
+                      <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between text-xs gap-2 flex-wrap">
+                        <span className="text-amber-800/85 font-sans italic truncate max-w-[240px]">
                           {currentChatUi.astrologerFooterNote}
                         </span>
                         <div className="flex items-center gap-1.5 ml-auto">
-                          {/* One-Tap Copy Answer Button */}
                           <button
                             type="button"
                             onClick={() => handleCopyMessage(msg.id, msg.text)}
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-sans font-bold text-xs transition active:scale-95 ${copiedMessageId === msg.id
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-sans font-bold text-xs transition active:scale-95 min-h-[32px] ${copiedMessageId === msg.id
                               ? "bg-emerald-100 text-emerald-800 border border-emerald-400 shadow-2xs"
                               : "bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300"
                               }`}
                             title={currentChatUi.copyBtn}
                           >
                             <span>{copiedMessageId === msg.id ? currentChatUi.copiedToast : currentChatUi.copyBtn}</span>
-                          </button>
-
-                          {/* TTS Audio Listen Button */}
-                          <button
-                            type="button"
-                            onClick={() => handlePlayTTS(msg.id, msg.text)}
-                            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-sans font-bold text-xs transition active:scale-95 ${speakingMessageId === msg.id
-                              ? "bg-red-100 text-red-700 border border-red-300 shadow-2xs"
-                              : "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
-                              }`}
-                          >
-                            <span>{speakingMessageId === msg.id ? currentChatUi.stopAudio : currentChatUi.listenAudio}</span>
                           </button>
                         </div>
                       </div>
@@ -1890,12 +1891,13 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             })}
 
             {/* Typing / Generating Indicator */}
+            {/* Typing / Generating Indicator */}
             {isGenerating && (
               <div className="flex flex-col items-start w-full animate-pulse">
-                <span className="text-[10px] font-bold text-amber-900 mb-1 px-1">
+                <span className="text-xs font-bold text-amber-900 mb-1 px-1">
                   {currentChatUi.typingAstrologer}
                 </span>
-                <div className="bg-white border-2 border-amber-300 rounded-2xl rounded-bl-xs p-3.5 text-xs text-amber-900 font-serif flex items-center gap-2 shadow-xs">
+                <div className="bg-white border-2 border-amber-300 rounded-2xl rounded-bl-xs p-3.5 text-xs sm:text-sm text-amber-900 font-serif flex items-center gap-2 shadow-xs">
                   <div className="w-2.5 h-2.5 rounded-full bg-amber-600 animate-bounce" />
                   <div className="w-2.5 h-2.5 rounded-full bg-amber-600 animate-bounce [animation-delay:0.2s]" />
                   <div className="w-2.5 h-2.5 rounded-full bg-amber-600 animate-bounce [animation-delay:0.4s]" />
@@ -1916,11 +1918,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                   <h3 className="font-serif font-black text-base sm:text-lg text-amber-950">
                     {currentI18n.sessionEndedTitle || "॥ ಸಮಾಲೋಚನೆ ಸಂಪನ್ನಗೊಂಡಿದೆ ॥"}
                   </h3>
-                  <p className="text-xs text-amber-900 leading-relaxed max-w-md mx-auto font-sans">
+                  <p className="text-xs sm:text-sm text-amber-900 leading-relaxed max-w-md mx-auto font-sans">
                     {currentI18n.sessionEndedMsg}
                   </p>
                   {graceRemainingLabel && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950 text-amber-100 border border-amber-400 text-[11px] font-bold font-sans shadow-2xs">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950 text-amber-100 border border-amber-400 text-xs font-bold font-sans shadow-2xs">
                       <span>⏳</span>
                       <span>{currentChatUi.readPdfWindowBanner} {graceRemainingLabel}</span>
                     </div>
@@ -1960,6 +1962,22 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             )}
 
             <div ref={messagesEndRef} />
+
+            {/* Floating Scroll-to-Latest Pill when scrolled up reading older answers */}
+            {showScrollToLatest && messages.length > 1 && (
+              <div className="sticky bottom-2 flex justify-center pointer-events-none z-10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    scrollToMessagesBottom();
+                    setShowScrollToLatest(false);
+                  }}
+                  className="pointer-events-auto bg-amber-900/95 hover:bg-amber-950 text-amber-50 border border-amber-400 text-xs font-bold px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 backdrop-blur-xs transition active:scale-95 cursor-pointer"
+                >
+                  <span>{currentChatUi.jumpLatestBtn || "↓ Latest Answer"}</span>
+                </button>
+              </div>
+            )}
           </main>
 
           {/* -------------------------------------------------------------
@@ -1967,29 +1985,70 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
           ------------------------------------------------------------- */}
           <footer className="w-full bg-[#FAF6EE] border-t-2 border-amber-300/80 sticky bottom-0 z-20 p-2 sm:p-3 shadow-lg">
             <div className="max-w-2xl mx-auto space-y-2">
-              {/* Quick Questions Age-Adaptive Luxury FAQ Dock (Collapsed when keyboard/input focused or voice mode active) */}
-              {!isExpired && !isInputFocused && !isVoiceRecordMode && quickFaqChips.length > 0 && (
+              {/* Age-Adaptive Quick Questions & Contextual Follow-up Dock (Always stable, expandable Topics drawer, edit-before-send option) */}
+              {!isExpired && !isVoiceRecordMode && quickFaqChips.length > 0 && (
                 <div className="pt-0.5 pb-1">
-                  <div className="flex items-center justify-between text-[11px] text-amber-900 font-serif mb-1 px-1">
-                    <span className="flex items-center gap-1 font-semibold">
+                  <div className="flex items-center justify-between text-xs text-amber-900 font-serif mb-1 px-1 gap-2">
+                    <span className="flex items-center gap-1 font-semibold truncate">
                       <span>✨</span>
-                      <span>{currentChatUi.faqDockHeader}</span>
+                      <span className="truncate">{currentChatUi.faqDockHeader}</span>
                     </span>
-                    <span className="text-[10px] text-amber-800/70 font-sans">
-                      {isMinorChildDevotee ? currentChatUi.minorChildBadge : `👤 ${devoteeAgeYears} ${currentChatUi.yearsAgeBadge}`}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 text-xs">
-                    {quickFaqChips.map((chip, idx) => (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="hidden sm:inline text-[11px] text-amber-800/80 font-sans">
+                        {isMinorChildDevotee ? currentChatUi.minorChildBadge : `👤 ${devoteeAgeYears} ${currentChatUi.yearsAgeBadge}`}
+                      </span>
                       <button
-                        key={idx}
                         type="button"
-                        disabled={isGenerating}
-                        onClick={() => handleSendMessage(chip.question)}
-                        className="whitespace-nowrap bg-white hover:bg-amber-100 active:scale-95 border border-amber-300 text-amber-950 px-3 py-1.5 rounded-full shadow-2xs font-medium transition flex items-center gap-1 disabled:opacity-50 min-h-[36px]"
+                        onClick={() => setIsTopicsExpanded((v) => !v)}
+                        className="text-[11px] font-sans font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded-full transition active:scale-95 cursor-pointer"
                       >
-                        <span>{chip.label}</span>
+                        {isTopicsExpanded
+                          ? (currentChatUi.topicsCollapseBtn || "▾ Compact")
+                          : (currentChatUi.topicsToggleBtn || "✨ Topics")}
                       </button>
+                    </div>
+                  </div>
+                  <div
+                    className={
+                      isTopicsExpanded
+                        ? "flex flex-wrap gap-1.5 max-h-36 overflow-y-auto py-1 text-xs"
+                        : "flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 text-xs"
+                    }
+                  >
+                    {quickFaqChips.map((chip, idx) => (
+                      <div
+                        key={idx}
+                        className="inline-flex items-center bg-white border border-amber-300 rounded-full shadow-2xs shrink-0 overflow-hidden min-h-[38px]"
+                      >
+                        <button
+                          type="button"
+                          disabled={isGenerating}
+                          onClick={() => {
+                            setIsTopicsExpanded(false);
+                            void handleSendMessage(chip.question);
+                          }}
+                          className="hover:bg-amber-100 active:scale-95 text-amber-950 pl-3 pr-2 py-1.5 font-medium transition flex items-center gap-1 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                        >
+                          <span>{chip.label}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isGenerating}
+                          onClick={() => {
+                            setInputText(chip.question);
+                            setIsTopicsExpanded(false);
+                            setTimeout(() => {
+                              textareaRef.current?.focus();
+                              adjustTextareaHeight();
+                            }, 30);
+                          }}
+                          title={currentChatUi.editChipTooltip || "Edit question before sending"}
+                          aria-label={currentChatUi.editChipTooltip || "Edit question before sending"}
+                          className="hover:bg-amber-100 text-amber-700 hover:text-amber-950 px-2 py-1.5 border-l border-amber-200 transition disabled:opacity-40 cursor-pointer"
+                        >
+                          <span className="text-[11px]">✏️</span>
+                        </button>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -2053,14 +2112,14 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                       <span>📥</span>
                       <span>{isDownloadingPdf ? currentChatUi.downloadingPdfBtn : currentChatUi.savePrintBtn}</span>
                     </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowFamilyBookingModal(true)}
-                    className="w-full sm:w-auto bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white font-sans font-bold text-xs py-2.5 sm:py-3 px-4 rounded-xl border border-amber-500 shadow-md transition flex items-center justify-center gap-1.5 active:scale-95"
-                  >
-                    <span>🎁</span>
-                    <span>{currentChatUi.bookForFamilyBtn}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowFamilyBookingModal(true)}
+                      className="w-full sm:w-auto bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white font-sans font-bold text-xs py-2.5 sm:py-3 px-4 rounded-xl border border-amber-500 shadow-md transition flex items-center justify-center gap-1.5 active:scale-95"
+                    >
+                      <span>🎁</span>
+                      <span>{currentChatUi.bookForFamilyBtn}</span>
+                    </button>
                   </div>
                 </div>
               ) : isVoiceRecordMode ? (
@@ -2141,13 +2200,9 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                       value={inputText}
                       disabled={isReviewingQuestion}
                       onFocus={() => {
-                        setIsInputFocused(true);
                         setTimeout(() => {
-                          messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+                          scrollToMessagesBottom();
                         }, 250);
-                      }}
-                      onBlur={() => {
-                        setIsInputFocused(false);
                       }}
                       onChange={(e) => {
                         setInputText(e.target.value);
@@ -2267,7 +2322,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 </label>
                 <input
                   type="tel"
-                  autoFocus
                   required
                   maxLength={14}
                   value={contactPhone}
@@ -2280,7 +2334,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               <div>
                 <label className="flex items-center justify-between font-bold text-amber-950 mb-1">
                   <span>✉️ {currentI18n.emailLabel}</span>
-                  <span className="text-[10px] text-stone-600 font-sans font-medium bg-stone-100 border border-stone-300 px-1.5 py-0.5 rounded-sm">
+                  <span className="text-[11px] text-stone-600 font-sans font-medium bg-stone-100 border border-stone-300 px-1.5 py-0.5 rounded-sm">
                     {currentChatUi.optionalBadge}
                   </span>
                 </label>
@@ -2293,14 +2347,14 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 />
               </div>
 
-              <p className="text-[11px] text-stone-500 italic leading-relaxed">
+              <p className="text-xs text-stone-600 italic leading-relaxed">
                 {currentI18n.contactNote}
               </p>
 
               <button
                 type="submit"
                 disabled={savingContact}
-                className="w-full bg-gradient-to-r from-amber-700 via-amber-600 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-serif font-black py-3.5 px-4 rounded-xl shadow-lg border border-amber-300 text-sm sm:text-base transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full min-h-[48px] bg-gradient-to-r from-amber-700 via-amber-600 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-serif font-black py-3.5 px-4 rounded-xl shadow-lg border border-amber-300 text-sm sm:text-base transition active:scale-98 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {savingContact ? (
                   <>
@@ -2316,93 +2370,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 )}
               </button>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* -------------------------------------------------------------
-          STEP 2: 20-Minute Timer Confirmation Modal
-          (Shown in selected language once contact details are provided)
-          ------------------------------------------------------------- */}
-      {showTimerModal && session.status === "pending" && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-[#FAF6EE] border-3 border-amber-400 rounded-3xl p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            <div className="text-center space-y-1">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-700 text-white text-2xl flex items-center justify-center shadow-md border-2 border-amber-200">
-                ⏳
-              </div>
-              <h3 className="text-xl font-bold font-serif text-amber-950 pt-2">
-                {currentI18n.timerModalTitle}
-              </h3>
-              <p className="text-xs font-semibold text-amber-800">
-                {session.durationMinutes} Minutes Accurate Consultation
-              </p>
-            </div>
-
-            {/* Profile summary in modal */}
-            <div className="bg-white border border-amber-300 rounded-2xl p-3.5 text-xs text-stone-800 space-y-1.5 shadow-2xs">
-              <div className="flex justify-between border-b border-amber-100 pb-1">
-                <span className="text-stone-500 font-medium">{currentChatUi.devoteeNameLabel}</span>
-                <span className="font-bold text-amber-950">{session.name}</span>
-              </div>
-              <div className="flex justify-between border-b border-amber-100 pb-1">
-                <span className="text-stone-500 font-medium">{currentChatUi.birthDetailsLabel}</span>
-                <span className="font-bold text-amber-950">
-                  {session.dob} at {session.tob} ({session.place})
-                </span>
-              </div>
-              {(session.userPhone || session.userEmail) && (
-                <div className="flex justify-between border-b border-amber-100 pb-1">
-                  <span className="text-stone-500 font-medium">{currentChatUi.contactSummaryLabel}</span>
-                  <span className="font-bold text-amber-950">
-                    {session.userPhone || session.userEmail}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-stone-500 font-medium">{currentChatUi.languageSummaryLabel}</span>
-                <span className="font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-sm">
-                  {currentLangMeta.nativeName} ({currentLangMeta.englishName})
-                </span>
-              </div>
-            </div>
-
-            {/* Strict Notice from Audio Instructions */}
-            <div className="bg-amber-100/70 border border-amber-300 rounded-xl p-3 text-xs text-amber-950 space-y-1.5 leading-relaxed">
-              <p className="font-bold text-amber-900">
-                ⚠️ {currentI18n.timerModalWarning}
-              </p>
-              <p className="text-stone-700">
-                {currentI18n.timerModalStrictCondition}
-              </p>
-            </div>
-
-            <div className="space-y-2 pt-2">
-              <button
-                onClick={handleStartTimer}
-                disabled={startingTimer}
-                className="w-full bg-gradient-to-r from-amber-600 via-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-bold py-3 px-4 rounded-xl shadow-md text-sm transition active:scale-98 flex items-center justify-center gap-2"
-              >
-                {startingTimer ? (
-                  <>
-                    <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                    <span>{currentChatUi.startingSession}</span>
-                  </>
-                ) : (
-                  <>
-                    <span>✨</span>
-                    <span>{currentI18n.startTimerBtn}</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                onClick={() => setShowTimerModal(false)}
-                className="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold py-2.5 px-4 rounded-xl text-xs transition"
-              >
-                {currentChatUi.reviewLaterBtn}
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -2521,9 +2488,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             <div className="space-y-2 pt-1">
               <a
                 href={`https://wa.me/919972339362?text=${encodeURIComponent(
-                  currentLang === "kn"
-                    ? `॥ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಪ್ರಸನ್ನ ॥\n\nನಮಸ್ಕಾರ ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ ಅವರೇ (9972339362),\nನನ್ನ ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ ಪ್ರತ್ಯೇಕ ೨೦ ನಿಮಿಷಗಳ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ಜ್ಯೋತಿಷ್ಯ ಸಮಾಲೋಚನೆ ಲಿಂಕ್ ಬೇಕಾಗಿದೆ.\n\nಕುಟುಂಬ ಸದಸ್ಯರ ಹೆಸರು: \nಹುಟ್ಟಿದ ದಿನಾಂಕ: \nಸಮಯ: \nಸ್ಥಳ: \n\nದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ ಹೊಸ ಖಾಸಗಿ ಲಿಂಕ್ ನೀಡಿ.\n(ರೆಫರೆನ್ಸ್: ${session.name})`
-                    : `Baggona Panchanga Astrology — Sri Kshetra Gokarna\n\nNamaskara Chief Priest Sri Shreeram Pandit (9972339362),\nPlease share a dedicated 20-minute private Baggona Panchanga consultation link for my family member:\n\nName: \nDate of Birth: \nTime of Birth: \nPlace of Birth: \nLanguage: ${currentLangMeta.nativeName}\n(Referred by: ${session.name})`
+                  buildLocalizedFamilyBookingWhatsAppText(
+                    currentLang,
+                    currentLangMeta.nativeName,
+                    session.name
+                  )
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"

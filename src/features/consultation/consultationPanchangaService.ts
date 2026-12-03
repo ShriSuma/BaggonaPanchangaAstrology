@@ -80,6 +80,10 @@ export interface PanchangaPatrikaLabels {
   phonePlaceholder: string;
   startingBtn: string;
   priestLocationPhone: string;
+  privateDialogueNote?: string;
+  includedHighlightsNote?: string;
+  validPhoneBadge?: string;
+  enter10DigitsHint?: string;
 }
 
 // -------------------------------------------------------------
@@ -389,7 +393,11 @@ export const PANCHANGA_PATRIKA_LABELS_I18N: Record<ConsultationLanguage, Panchan
     limbsTitle: "ವೈದಿಕ ಜನ್ಮ ಪಂಚಾಂಗ ಅಂಗಗಳು & ಜಾತಕ ವಿವರಗಳು",
     phonePlaceholder: "ಉದಾ: 9876543210 / +91...",
     startingBtn: "ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ...",
-    priestLocationPhone: "ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ • ನೇರ ದೂರವಾಣಿ: 9972339362"
+    priestLocationPhone: "ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ • ನೇರ ದೂರವಾಣಿ: 9972339362",
+    privateDialogueNote: "೨೦ ನಿಮಿಷಗಳ ಖಾಸಗಿ ಮುಖಾಮುಖಿ ಸಂವಾದ • ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ (ಗೋಕರ್ಣ)",
+    includedHighlightsNote: "✨ ನಿಖರ ಲಗ್ನ • ರಾಶಿ • ದಶಾ ಉತ್ತರಗಳು + ತಕ್ಷಣದ PDF ಡೌನ್‌ಲೋಡ್",
+    validPhoneBadge: "✓ ೧೦ ಅಂಕಿ ದೃಢೀಕೃತ",
+    enter10DigitsHint: "ದಯವಿಟ್ಟು ಕನಿಷ್ಠ ೧೦ ಅಂಕಿಗಳ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ"
   },
   en: {
     cardTitle: "॥ Vedic Birth Chart & Panchanga Patrika ॥",
@@ -418,7 +426,11 @@ export const PANCHANGA_PATRIKA_LABELS_I18N: Record<ConsultationLanguage, Panchan
     limbsTitle: "Vedic Birth Panchanga Limbs & Astronomical Coordinates",
     phonePlaceholder: "e.g. 9876543210 / +91...",
     startingBtn: "Starting...",
-    priestLocationPhone: "Sri Kshetra Gokarna • Direct Phone: 9972339362"
+    priestLocationPhone: "Sri Kshetra Gokarna • Direct Phone: 9972339362",
+    privateDialogueNote: "20-Minute Private Face-to-Face Dialogue • Shreeram Pandit (Gokarna)",
+    includedHighlightsNote: "✨ Live Lagna • Rashi • Dasha Q&A + Instant Session PDF",
+    validPhoneBadge: "✓ 10-digit number ready",
+    enter10DigitsHint: "Enter a 10-digit mobile number to start immediately"
   },
   hi: {
     cardTitle: "॥ वैदिक जन्म कुंडली एवं पंचांग पत्रिका ॥",
@@ -447,7 +459,11 @@ export const PANCHANGA_PATRIKA_LABELS_I18N: Record<ConsultationLanguage, Panchan
     limbsTitle: "वैदिक जन्म पंचांग अंग एवं खगोलीय स्थिति",
     phonePlaceholder: "उदा: 9876543210 / +91...",
     startingBtn: "प्रारंभ हो रहा है...",
-    priestLocationPhone: "श्री क्षेत्र गोकर्ण • सीधा फोन: 9972339362"
+    priestLocationPhone: "श्री क्षेत्र गोकर्ण • सीधा फोन: 9972339362",
+    privateDialogueNote: "२० मिनट का निजी सीधा परामर्श संवाद • श्रीराम पंडित (गोकर्ण)",
+    includedHighlightsNote: "✨ सटीक लग्न • राशि • दशा प्रश्नोत्तर + तुरंत PDF डाउनलोड",
+    validPhoneBadge: "✓ १० अंक सत्यापित",
+    enter10DigitsHint: "तुरंत प्रारंभ करने के लिए १० अंकों का मोबाइल नंबर दर्ज करें"
   },
   te: {
     cardTitle: "॥ వేద జన్మ కుండలి & పంచాంగ పత్రిక ॥",
@@ -476,11 +492,15 @@ export const PANCHANGA_PATRIKA_LABELS_I18N: Record<ConsultationLanguage, Panchan
     limbsTitle: "వైదిక జన్మ పంచాంగ అంగాలు & గ్రహ స్థితులు",
     phonePlaceholder: "ఉదా: 9876543210 / +91...",
     startingBtn: "ప్రారంభమవుతోంది...",
-    priestLocationPhone: "శ్రీ క్షేత్ర గోకర్ణ • నేరుగా ఫోన్: 9972339362"
+    priestLocationPhone: "శ్రీ క్షేత్ర గోకర్ణ • నేరుగా ఫోన్: 9972339362",
+    privateDialogueNote: "20 నిమిషాల వ్యక్తిగత ముఖాముఖి సంప్రదింపు • శ్రీరామ్ పండిట్ (గోకర్ణ)",
+    includedHighlightsNote: "✨ ఖచ్చితమైన లగ్న • రాశి • దశా సమాధానాలు + వెంటనే PDF",
+    validPhoneBadge: "✓ 10 అంకెలు సిద్ధంగా ఉన్నాయి",
+    enter10DigitsHint: "వెంటనే ప్రారంభించడానికి 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి"
   },
   ta: {
     cardTitle: "॥ வேத ஜென்ம ஜாதகம் மற்றும் பஞ்சாங்க பத்ரிகை ॥",
-    cardSubtitle: "ஸ்ரீ க்ஷேத்ர கோகர்ணா பக்கவணா பஞ்சாங்க ஜோதிட சம்ஸ்தானம்",
+    cardSubtitle: "ஸ்ரீ க்ஷேத்ர கோகர்ணா பக்கோண பஞ்சாங்க ஜோதிட சம்ஸ்தானம்",
     sanctumTitle: "ஜோதிடர் நேரடி ஆலோசனை அறை (20 நிமிடங்கள்)",
     devoteeNameLabel: "பக்தர் பெயர்",
     dobLabel: "பிறந்த தேதி",
@@ -505,7 +525,11 @@ export const PANCHANGA_PATRIKA_LABELS_I18N: Record<ConsultationLanguage, Panchan
     limbsTitle: "வேத கால பஞ்சாங்க அங்கங்கள் & கிரக நிலைகள்",
     phonePlaceholder: "எ.கா: 9876543210 / +91...",
     startingBtn: "தொடங்குகிறது...",
-    priestLocationPhone: "ஸ்ரீ க்ஷேத்ர கோகர்ணம் • நேரடி தொலைபேசி: 9972339362"
+    priestLocationPhone: "ஸ்ரீ க்ஷேத்ர கோகர்ணம் • நேரடி தொலைபேசி: 9972339362",
+    privateDialogueNote: "20 நிமிட தனிப்பட்ட நேரடி ஆலோசனை • ஸ்ரீராம் பண்டிட் (கோகர்ணம்)",
+    includedHighlightsNote: "✨ துல்லிய லக்ன • ராசி • தசா பதில்கள் + உடனடி PDF",
+    validPhoneBadge: "✓ 10 இலக்க எண் தயார்",
+    enter10DigitsHint: "உடனே தொடங்க 10 இலக்க கைபேசி எண்ணை உள்ளிடவும்"
   },
   ml: {
     cardTitle: "॥ വേദ ജന്മ ജാതകം & പഞ്ചാംഗ പത്രിക ॥",
@@ -534,7 +558,11 @@ export const PANCHANGA_PATRIKA_LABELS_I18N: Record<ConsultationLanguage, Panchan
     limbsTitle: "വൈദിക ജനന പഞ്ചാംഗ അംഗങ്ങളും ഗ്രഹനിലയും",
     phonePlaceholder: "ഉദാ: 9876543210 / +91...",
     startingBtn: "ആരംഭിക്കുന്നു...",
-    priestLocationPhone: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണം • നേരിട്ടുള്ള ഫോൺ: 9972339362"
+    priestLocationPhone: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണം • നേരിട്ടുള്ള ഫോൺ: 9972339362",
+    privateDialogueNote: "20 മിനിറ്റ് സ്വകാര്യ മുഖാമുഖ സംവാദം • ശ്രീറാം പണ്ഡിറ്റ് (ഗോകർണ്ണം)",
+    includedHighlightsNote: "✨ കൃത്യമായ ലഗ്ന • രാശി • ദശാ ഉത്തരങ്ങൾ + തത്സമയ PDF",
+    validPhoneBadge: "✓ 10 അക്ക നമ്പർ തയ്യാർ",
+    enter10DigitsHint: "ഉടൻ ആരംഭിക്കാൻ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക"
   },
   mr: {
     cardTitle: "॥ वैदिक जन्म कुंडली आणि पंचांग पत्रिका ॥",
@@ -563,7 +591,11 @@ export const PANCHANGA_PATRIKA_LABELS_I18N: Record<ConsultationLanguage, Panchan
     limbsTitle: "वैदिक जन्म पंचांग अंगे व ग्रह स्थिती",
     phonePlaceholder: "उदा: 9876543210 / +91...",
     startingBtn: "सुरू होत आहे...",
-    priestLocationPhone: "श्री क्षेत्र गोकर्ण • थेट फोन: 9972339362"
+    priestLocationPhone: "श्री क्षेत्र गोकर्ण • थेट फोन: 9972339362",
+    privateDialogueNote: "२० मिनिटांचा खाजगी थेट सल्लामसलत संवाद • श्रीराम पंडित (गोकर्ण)",
+    includedHighlightsNote: "✨ अचूक लग्न • राशी • दशा उत्तरे + त्वरित PDF डाउनलोड",
+    validPhoneBadge: "✓ १० अंकी नंबर तयार",
+    enter10DigitsHint: "त्वरित सुरू करण्यासाठी १० अंकी मोबाईल नंबर प्रविष्ट करा"
   }
 };
 
@@ -710,7 +742,16 @@ export async function computeDevoteePanchangaProfile(
   const nakIdx = Math.min(26, Math.floor(moonSidereal / (360 / 27)));
   const nakName = (NAKSHATRAS_I18N[lang] || NAKSHATRAS_I18N.kn)[nakIdx];
   const pada = degreeToNakshatraPada(moonSidereal);
-  const nakshatraWithPada = `${nakName} (${labels.nakshatraLabel.includes("चरण") ? "चरण" : labels.nakshatraLabel.includes("पाद") ? "పాదం" : labels.nakshatraLabel.includes("பாதம்") ? "பாதம்" : labels.nakshatraLabel.includes("പാദം") ? "പാദം" : "ಪಾದ"} ${pada})`;
+  const padaWordMap: Record<ConsultationLanguage, string> = {
+    en: "Pada",
+    kn: "ಪಾದ",
+    hi: "चरण",
+    te: "పాదం",
+    ta: "பாதம்",
+    ml: "പാദം",
+    mr: "चरण"
+  };
+  const nakshatraWithPada = `${nakName} (${padaWordMap[lang] || "ಪಾದ"} ${pada})`;
 
   // 7. Rashi (Moon Sign)
   const rashiIdx = Math.floor(moonSidereal / 30) % 12;
@@ -758,7 +799,16 @@ export async function computeDevoteePanchangaProfile(
   }
 
   if (!runningDashaStr) {
-    runningDashaStr = lang === "kn" ? "ಗ್ರಹ ದಶಾ ಫಲಗಳು" : "Active Planetary Dasha";
+    const fallbackDashaByLang: Record<ConsultationLanguage, string> = {
+      kn: "ಗ್ರಹ ದಶಾ ಫಲಗಳು",
+      en: "Active Planetary Dasha",
+      hi: "सक्रिय ग्रह दशा",
+      te: "ప్రస్తుత గ్రహ దశ",
+      ta: "நடப்பு கிரக தசை",
+      ml: "നിലവിലെ ഗ്രഹ ദശ",
+      mr: "चालू ग्रह दशा"
+    };
+    runningDashaStr = fallbackDashaByLang[lang] || "Active Planetary Dasha";
   }
 
   const rawWeekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

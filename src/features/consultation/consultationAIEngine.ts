@@ -493,7 +493,13 @@ export async function computeDevoteeKundli(
         ? "ಶುಭ ಮಹಾದಶಾ ಕಾಲ"
         : lang === "en"
           ? "Active Planetary Dasha"
-          : "शुभ महादशा काल";
+          : lang === "te"
+            ? "శుభ మహాదశా కాలం"
+            : lang === "ta"
+              ? "சுப மகாதசா காலம்"
+              : lang === "ml"
+                ? "ശുഭ മഹാദശാ കാലം"
+                : "शुभ महादशा काल";
     currentDashaTextEn = "Active Planetary Dasha";
   }
 
@@ -931,7 +937,7 @@ export function detectTopicDomain(text: string): TopicDomain {
 
   // 6. Dosha & Parihara direct queries
   if (
-    /ದೋಷ|ಪರಿಹಾರ|ಪೂಜೆ|ಹೋಮ|ಶಾಂತಿ|ಗೋಕರ್ಣ|ರುದ್ರಾಭಿಷೇಕ|dosha|parihara|remedy|pooja|homa|shanti|gokarna/i.test(
+    /ದೋಷ|ಪರಿಹಾರ|ಪೂಜೆ|ಹೋಮ|ಶಾಂತಿ|ಗೋಕರ್ಣ|ರುದ್ರಾಭಿಷೇಕ|dosha|parihara|remedy|pooja|homa|shanti|gokarna|दोष|उपाय|निदान|पूजा|हवन|शांति|దోషం|పరిహారం|పూజ|శాంతి|தோஷம்|பரிகாரம்|பூஜை|சாந்தி|ദോഷം|പരിഹാരം|പൂജ|ശാന്തി|विघ्न|बाधा/i.test(
       q
     )
   ) {
@@ -943,7 +949,7 @@ export function detectTopicDomain(text: string): TopicDomain {
 
 export function detectIsAskingTiming(text: string): boolean {
   if (!text) return false;
-  return /ಯಾವಾಗ|ಎಷ್ಟು ದಿನ|ಎಷ್ಟು ತಿಂಗಳು|ಯಾವ ವರ್ಷ|ಯಾವ ತಿಂಗಳು|ಕಾಲಾವಕಾಶ|ಸಮಯ ಯಾವಾಗ|ಯಾವಾಗ ಆಗಬಹುದು|ಯಾವಾಗ ಆಗುತ್ತೆ|ಯಾವಾಗ ಆಗುತ್ತದೆ|ಯಾವಾಗ ಸಿಗುತ್ತೆ|ಯಾವಾಗ ಸಿಗುತ್ತದೆ|ಯಾವಾಗ ನೆರವೇರ|ಯಾವಾಗ ಬಗೆಹರಿ|ಎಲ್ಲಿಯವರೆಗೆ|yavaga|yaavaga|yavag|eshtu dina|eshtu tingalu|yava varsha|yava tingalu|eppudu|enni nelalu|eppo|eppothu|eppol|kab tak|kab hoga|kitne mahine|kitne din|kevha|kadhi|when\b|which month|how many months|how long|what year|what time|timeline|exact time|how soon|when will|when can|कब होगा|कब तक|कितने महीने|कितने समय|कब विवाह|कब शादी|कब नौकरी|ఎప్పుడు|ఎన్ని నెలలు|ఎప్పుడు జరుగుతుంది|ఎప్పుడు వస్తుంది|எப்போது|எத்தனை மாதம்|எப்போது நடக்கும்|എപ്പോൾ|എത്ര മാസം|എപ്പോൾ നടക്കും|कधी होईल|कधीपर्यंत|किती महिने/i.test(
+  return /ಯಾವಾಗ|ಎಂದು\b|ಎಷ್ಟು ದಿನ|ಎಷ್ಟು ತಿಂಗಳು|ಯಾವ ವರ್ಷ|ಯಾವ ತಿಂಗಳು|ಕಾಲಾವಕಾಶ|ಸಮಯ ಯಾವಾಗ|ಯಾವಾಗ ಆಗಬಹುದು|ಯಾವಾಗ ಆಗುತ್ತೆ|ಯಾವಾಗ ಆಗುತ್ತದೆ|ಯಾವಾಗ ಸಿಗುತ್ತೆ|ಯಾವಾಗ ಸಿಗುತ್ತದೆ|ಯಾವಾಗ ನೆರವೇರ|ಯಾವಾಗ ಬಗೆಹರಿ|ಎಲ್ಲಿಯವರೆಗೆ|yavaga|yaavaga|yavag|eshtu dina|eshtu tingalu|yava varsha|yava tingalu|eppudu|enni nelalu|eppo|eppothu|eppol|kab tak|kab hoga|kitne mahine|kitne din|kevha|kadhi|\bwhen\b|which month|how many months|how long|what year|what time|timeline|exact time|how soon|when will|when can|(?:^|[\s,?.!])कब(?:$|[\s,?.!])|कब तक|कब होगा|कब होगी|कब मिलेगा|किस महीने|किस साल|किस वर्ष|कितने महीने|कितने समय|कब विवाह|कब शादी|कब नौकरी|ఎప్పుడు|ఏ నెల|ఏ సంవత్సర|ఎన్ని నెలలు|ఎప్పుడు జరుగుతుంది|ఎప్పుడు వస్తుంది|எப்போது|எப்பொழுது|எந்த மாதம்|எந்த வருடம்|எத்தனை மாதம்|எப்போது நடக்கும்|എപ്പോൾ|ഏത് മാസം|ഏത് വർഷം|എത്ര മാസം|എപ്പോൾ നടക്കും|केव्हा|कधी|कधी होईल|कधीपर्यंत|कोणत्या महिन्यात|कोणत्या वर्षी|किती महिने/i.test(
     text
   );
 }
@@ -1241,13 +1247,20 @@ export function analyzeQuestionComplexity(
 
   // 0b. Abroad vs India Settlement
   const isAbroadSettlement =
-    /ವಿದೇಶ|ಪರದೇಶ|ವಿದೇಶ ವಾಸ|ವಿದೇಶ ಯೋಗ|ವಿದೇಶದಲ್ಲಿ ನೆಲೆಸ|ಇಂಡಿಯಾದಲ್ಲೇ ಇರಬೇಕಾ|ವಿದೇಶ ಉತ್ತಮವೋ|ಭಾರತ ಉತ್ತಮವೋ|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|settle abroad|settle outside|settle in usa|settle in canada|settle in uk|settle in europe|settle in germany|foreign citizenship|pr visa|green card|stay in india|settled outside of india|foreign settlement|विदेश|विदेश योग|परदेस|विदेश में बसना|భారతదేశం|విదేశం|வெளிநாடு/i.test(
+    /ವಿದೇಶ|ಪರದೇಶ|ವಿದೇಶ ವಾಸ|ವಿದೇಶ ಯೋಗ|ವಿದೇಶದಲ್ಲಿ ನೆಲೆಸ|ಇಂಡಿಯಾದಲ್ಲೇ ಇರಬೇಕಾ|ವಿದೇಶ ಉತ್ತಮವೋ|ಭಾರತ ಉತ್ತಮವೋ|ಅಮೆರಿಕ|ಕೆನಡ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|settle abroad|settle outside|settle in usa|settle in canada|settle in uk|settle in europe|settle in germany|foreign citizenship|pr visa|green card|stay in india|settled outside of india|foreign settlement|\b(canada|germany|usa|australia)\b|विदेश|विदेश योग|परदेस|विदेश में बसना|कनाडा|భారతదేశం|విదేశ|కెనడా|வெளிநா|கனடா|വിദേശ|കാനഡ|परदेशात स्थायिक|कॅनडा/i.test(
       q
-    );
+    ) &&
+    (/settle|relocat|citizenship|immigration|\bpr\b|green card|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|ಬसना|स्थायिक|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಕ್ಯಾನಡಾ|canada|germany|usa|uk|europe|australia/i.test(
+      q
+    ) ||
+      !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(q));
 
-  // 0c. Property / Land / House Acquisition
+  // 0c. Property / Land / House Acquisition (yields to court/legal disputes)
   const isPropertyAsset =
-    /ಆಸ್ತಿ|ಜಮೀನು|ಭೂಮಿ|ಮನೆ|ನಿವೇಶನ|ಸೈಟ್|ಆಸ್ತಿ ಖರೀದಿ|ಮನೆ ಕಟ್ಟಿಸ|ಸ್ವಂತ ಮನೆ|property|asset|real estate|land purchase|buy house|buy flat|buy land|own house|plot|construction|house yog|संपत्ति|जमीन|मकान|घर खरीदना|ప్లాట్|ఆస్తి|சொத்து|நிலம்/i.test(
+    /ಆಸ್ತಿ|ಜಮೀನು|ಭೂಮಿ|ಮನೆ|ನಿವೇಶನ|ಸೈಟ್|ಆಸ್ತಿ ಖರೀದಿ|ಮನೆ ಕಟ್ಟಿಸ|ಸ್ವಂತ ಮನೆ|property|asset|real estate|land purchase|buy\s+(?:a\s+|an\s+|new\s+)?(?:house|home|flat|apartment|land|plot|property)|own house|plot|construction|house yog|संपत्ति|जमीन|मकान|नया\s+घर|घर.*खरीद|ఇల్లు|భూమి|ప్లాట్|ఆస్తి|வீடு|மனை|சொத்து|நிலம்|വീട്|ഭൂമി|വസ്തു|मालमत्ता|घर.*खरेदी|स्वतःचे घर/i.test(
+      q
+    ) &&
+    !/court|litigation|lawsuit|legal dispute|legal battle|ಕೋರ್ಟ್|ವ್ಯಾಜ್ಯ|ಮೊಕದ್ದಮೆ|ನ್ಯಾಯಾಲಯ|कोर्ट|मुकदमा|अदालत|खटला|कोర్టు|వ్యాజ్యం|நீதிமன்ற|வழக்கு|சட்ட|കോടതി/i.test(
       q
     );
 
@@ -1259,7 +1272,7 @@ export function analyzeQuestionComplexity(
 
   // 0e. Business vs Job & Partnership
   const isBusinessVsJob =
-    /ಸ್ವಂತ ವ್ಯಾಪಾರ|ಸ್ವಂತ ಉದ್ಯಮ|ಕೆಲಸ ಉತ್ತಮವೋ|ವ್ಯಾಪಾರ ಉತ್ತಮವೋ|ಪಾಲುದಾರಿಕೆ|ಪಾರ್ಟ್ನರ್‌ಶಿಪ್|business or job|job or business|own business|partnership|start business|do business|व्यापार या नौकरी|नौकरी या व्यापार|भागीदारी|సొంత వ్యాపారం|వ్యాపారమా ఉద్యోగమా|పార్టనర్‌షిప్|தொழில் அல்லது வேலை|சொந்த தொழில்|கூட்டுத் தொழில்|സ്വന്തം ബിസിനസ്സ്|തൊഴിലോ ബിസിനസ്സോ|भागीदारी व्यवसाय/i.test(
+    /ಸ್ವಂತ ವ್ಯಾಪಾರ|ಸ್ವಂತ ಉದ್ಯಮ|ಕೆಲಸ ಉತ್ತಮವೋ|ವ್ಯಾಪಾರ ಉತ್ತಮವೋ|ಪಾಲುದಾರಿಕೆ|ಪಾರ್ಟ್ನರ್‌ಶಿಪ್|business or job|job or business|own business|partnership|start business|do business|व्यापार या नौकरी|नौकरी या व्यापार|भागीदारी|సొంత వ్యాపారం|వ్యాపారమా ఉద్యోగమా|పార్టనర్‌షిప్|தொழில் அல்லது வேலை|சொந்த தொழில்|கூட்டுத் தொழில்|സ്വന്തം ബിസിനസ്സ്|തൊഴിലോ ബിസിനസ്സോ|भागीदारी व्यवसाय|स्वतःचा व्यवसाय|व्यवसाय सुरू|नोकरी की व्यवसाय|नोकरीसोबत.*व्यवसाय/i.test(
       q
     );
 
@@ -1291,13 +1304,13 @@ export function analyzeQuestionComplexity(
   // Strictly inspect ONLY devotee's prior user questions to avoid false trigger from model replies
   const hasGemstoneContextInHistory = !!conversationHistory?.some((turn) =>
     turn.role === "user" &&
-    /\b(diamond|coral|ruby|emerald|sapphire|pearl|ratna|gemstone|zircon|opal|topaz|moti|heera|panna|pukhraj|neelam)\b|ವಜ್ರ|ಹವಳ|ಮಾಣಿಕ್ಯ|ಪಚ್ಚೆ|ಪುಷ್ಯರಾಗ|ಮುತ್ತು|ನೀಲ|ರತ್ನ|हीरा|मूंगा|माणिक|पन्ना|पुखराज|मोती|नीलम|రత్నం|వజ్రం|பவளம்|வைரம்|പവിഴം|വൈരം/i.test(
+    /\b(diamond|coral|ruby|emerald|sapphire|pearl|ratna|gemstone|zircon|opal|topaz|moti|heera|panna|pukhraj|neelam)\b|ವಜ್ರ|ಹವಳ|ಮಾಣಿಕ್ಯ|ಪಚ್ಚೆ|ಪುಷ್ಯರಾಗ|ಮುತ್ತು|ನೀಲ|ರತ್ನ|हीरा|मूंगा|माणिक|पन्ना|पुखराज|मोती|नीलम|पोवळा|पोवळ|पाचू|हिरा|लसण्या|రత్నం|వజ్రం|பவளம்|வைரம்|പവിഴം|വൈരം/i.test(
       turn.text
     )
   );
 
   const isGemstone =
-    /\b(gemstone|ratna|stone|pearl|ruby|emerald|coral|sapphire|diamond|rudraksha|zircon|opal|sphatika|spatika|topaz|amethyst|garnet|tourmaline|peridot|citrine|sunela|heera|manikya|panna|pukhraj|neelam|moti|gomed|lehsunia|which ring|wear which stone|white havala|white coral|safed moonga|substitute|alternative|uparatna|budget stone|cheap stone|cannot afford|don't have money|afford diamond|too expensive)\b|ರತ್ನ|ಹವಳ|ಮುತ್ತು|ಮಾಣಿಕ್ಯ|ಪಚ್ಚೆ|ಪುಷ್ಯರಾಗ|ವಜ್ರ|ನೀಲ|ಗೋಮೇಧಿಕ|ವೈಡೂರ್ಯ|ಸ್ಪಟಿಕ|ಸ್ಫಟಿಕ|ಜಿರ್ಕಾನ್|ಓಪಲ್|ರುದ್ರಾಕ್ಷಿ|ಉಂಗುರ|ಯಾವ ರತ್ನ|ರತ್ನ ಧರಿಸ|ಉಪರತ್ನ|ಬದಲಿ ರತ್ನ|ಪರ್ಯಾಯ ರತ್ನ|ಬಿಳಿ ಹವಳ|रत्न|मूंगा|मोती|माणिक|पन्ना|पुखराज|हीरा|नीलम|गोमेद|लहसुनिया|जरकन|ओपल|स्फटिक|उपरत्न|सस्ता रत्न|विकल्प|अंगूठी|రత్నం|పగడం|ముత్యం|కెంపు|పచ్చ|పుష్యరాగం|వజ్రం|నీలం|జిర్కాన్|ఓపల్|ఉప రత్నం|உருத்திராட்சம்|பவளம்|முத்து|மாணிக்கம்|மரகதம்|புஷ்பராகம்|வைரம்|நீலம்|ஜிர்கான்|ஓபல்|உப ரத்தினம்|രത്നം|പവിഴം|മുത്ത്|മാണിക്യം|മരതകം|പുഷ്യരാഗം|വൈരം|നീലക്കല്ല്|സിർക്കോൺ|ഓപ്പൽ|उप रत्न/i.test(
+    /\b(gemstone|ratna|stone|pearl|ruby|emerald|coral|sapphire|diamond|rudraksha|zircon|opal|sphatika|spatika|topaz|amethyst|garnet|tourmaline|peridot|citrine|sunela|heera|manikya|panna|pukhraj|neelam|moti|gomed|lehsunia|which ring|wear which stone|white havala|white coral|safed moonga|substitute|alternative|uparatna|budget stone|cheap stone|cannot afford|don't have money|afford diamond|too expensive)\b|ರತ್ನ|ಹವಳ|ಮುತ್ತು|ಮಾಣಿಕ್ಯ|ಪಚ್ಚೆ|ಪುಷ್ಯರಾಗ|ವಜ್ರ|ನೀಲ|ಗೋಮೇಧಿಕ|ವೈಡೂರ್ಯ|ಸ್ಪಟಿಕ|ಸ್ಫಟಿಕ|ಜಿರ್ಕಾನ್|ಓಪಲ್|ರುದ್ರಾಕ್ಷಿ|ಉಂಗುರ|ಯಾವ ರತ್ನ|ರತ್ನ ಧರಿಸ|ಉಪರತ್ನ|ಬದಲಿ ರತ್ನ|ಪರ್ಯಾಯ ರತ್ನ|ಬಿಳಿ ಹವಳ|रत्न|मूंगा|मोती|माणिक|पन्ना|पुखराज|हीरा|नीलम|गोमेद|लहसुनिया|जरकन|ओपल|स्फटिक|उपरत्न|सस्ता रत्न|विकल्प|अंगूठी|पोवळा|पोवळ|पाचू|हिरा|लसण्या|రత్నం|పగడం|ముత్యం|కెంపు|పచ్చ|పుష్యరాగం|వజ్రం|నీలం|జిర్కాన్|ఓపల్|ఉప రత్నం|உருத்திராட்சம்|பவளம்|முத்து|மாணிக்கம்|மரகதம்|புஷ்பராகம்|வைரம்|நீலம்|ஜிர்கான்|ஓபல்|உப ரத்தினம்|രത്നം|പവിഴം|മുത്ത്|മാണിക്യം|മരതകം|പുഷ്യരാഗം|വൈരം|നീലക്കല്ല്|സിർക്കോൺ|ഓപ്പൽ|उप रत्न/i.test(
       q
     ) ||
     (hasGemstoneContextInHistory &&
@@ -1457,22 +1470,37 @@ export function analyzeQuestionComplexity(
 
   // 4. Auspicious Day, Weekday, Deity, or Mantra
   const isDayDeity =
-    /ಯಾವ ವಾರ|ಯಾವ ದಿನ|ವಾರದ ದಿನ|ಯಾವ ದೇವರು|ಇಷ್ಟದೇವತೆ|ಯಾವ ಮಂತ್ರ|ಜಪ|which day|lucky day|which deity|which god|ishta devata|which mantra|fasting day|दिन|वार|शुभ वार|इष्टदेव|कौन से भगवान|मंत्र|ఏ వారం|ఏ రోజు|ఇష్టదైవం|எந்த நாள்|எந்த தெய்வம்|ഏത് ദിവസം|ഏത് ദൈവം|कोणता दिवस|कोणते दैवत/i.test(
+    /ಯಾವ ವಾರ|ಯಾವ ದಿನ|ವಾರದ ದಿನ|ಯಾವ ದೇವರ|ಯಾವ ದೇವರು|ಇಷ್ಟದೇವತೆ|ಯಾವ ಮಂತ್ರ|ಜಪ|which day|lucky day|which deity|which god|ishta devata|which mantra|fasting day|दिन|वार|शुभ वार|इष्टदेव|किस भगवान|कौन से भगवान|मंत्र|ఏ వారం|ఏ రోజు|ఏ దేవు|ఇష్టదైవం|எந்த நாள்|எந்த தெய்வ|எந்தக் கடவுள்|ഏത് ദിവസം|ഏത് ദേവ|ഏത് ദൈവ|कोणता दिवस|कोणते दैवत|कोणत्या देव/i.test(
       q
     );
 
-  // 5. Short Gemstone Wearing Clarifications (finger, metal, time, or short <= 8-word follow-up ONLY when in gemstone context)
-  const isClarification =
-    /ಯಾವ ಬೆರಳಿಗೆ|ಬೆಳ್ಳಿಯೋ ಚಿನ್ನವೋ|ಬೆಳ್ಳಿ|ಚಿನ್ನ|ಯಾವ ಕೈ|ಯಾವ ಸಮಯ|ಹೇಗೆ ಧರಿಸ|which finger|left hand or right|silver or gold|how to wear|when to wear|right hand or left|gold or silver|किस उंगली|सोने में या चांदी में|ఏ వేలికి|వెండి|బంగారం|எந்த விரலில்|ഏത് വിരലിൽ|कोणत्या बोटात/i.test(
+  // 5. Short Gemstone Wearing Clarifications (finger, metal, time, or short <= 5-word follow-up ONLY when clearly about gemstone)
+  const hasOtherDomainTerms =
+    isAbroadSettlement ||
+    isPropertyAsset ||
+    isGovernmentJob ||
+    isBusinessVsJob ||
+    isDebtRelief ||
+    isLegalCourtCase ||
+    isHealthLongevity ||
+    isCompetitiveExam ||
+    isColor ||
+    isNumber ||
+    isDayDeity ||
+    /ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ಉದ್ಯೋಗ|ಕೆಲಸ|ವೃತ್ತಿ|ಸಂತಾನ|ಪುತ್ರ|ಆರೋಗ್ಯ|ದೋಷ|ವಿದ್ಯಾಭ್ಯಾಸ|ಓದು|ಶಾಲೆ|ಏಕಾಗ್ರತೆ|ಪರೀಕ್ಷೆ|ಶಿಕ್ಷಣ|ಶಾಂತಿ|ಕುಟುಂಬ|ಮನೆ|ಆಸ್ತಿ|ದೇವ|ಬಣ್ಣ|ಸಂಖ್ಯೆ|ವಿದೇಶ|ಕೆನಡ|ಸಾಲ|ಕೋರ್ಟ್|marry|married|marriage|wedding|career|job|work|business|health|progeny|santhana|child|dosha|study|studies|school|education|exam|focus|concentration|memory|when|timing|house|home|land|plot|property|abroad|deity|god|pray|worship|pooja|court|case|debt|loan|life|wife|husband|salary|money|पढ़ाई|शिक्षा|परीक्षा|घर|मकान|जमीन|भगवान|देवता|पूजा|रंग|अंक|विदेश|कनाडा|कर्ज|कोर्ट|विवाह|शादी|नौकरी|दोष|విద్య|చదువు|ఆరోగ్యం|ఇల్లు|భూమి|ఆస్తి|దేవు|రంగు|సంఖ్య|విదేశ|కెనడా|అప్పు|కోర్టు|వివాహం|ఉద్యోగం|దోషం|படிப்பு|கல்வி|வீடு|நிலம்|சொத்து|தெய்வ|நிறம்|எண்|வெளிநா|கனடா|கடன்|நீதிமன்ற|திருமணம்|வேலை|தோஷம்|പഠനം|അഭ്യാസ|വീട്|ഭൂമി|വസ്തു|ദേവ|ദൈവ|നിറം|സംഖ്യ|വിദേശ|കാനഡ|കടം|കോടതി|വിവാഹം|ജോലി|ദോഷം|शिक्षण|घर|मालमत्ता|देव|रंग|परदेश|कॅनडा|कर्ज|लग्न|नोकरी|दोष/i.test(
       q
-    ) ||
+    );
+
+  const isClarification =
+    (!isDayDeity &&
+      /ಯಾವ ಬೆರಳಿಗೆ|ಬೆಳ್ಳಿಯೋ ಚಿನ್ನವೋ|ಚಿನ್ನವೋ ಬೆಳ್ಳಿಯೋ|ಯಾವ ಕೈ|ಯಾವ ಸಮಯ|ಹೇಗೆ ಧರಿಸ|which finger|left hand or right|silver or gold|gold or silver|how to wear|when to wear|right hand or left|किस उंगली|सोने में या चांदी में|चांदी में या सोने में|ఏ వేలికి|వెండి లోనా బంగారం లోనా|బంగారం లేదా వెండి|எந்த விரலில்|வெள்ளியிலா தங்கத்திலா|தங்கம் அல்லது வெள்ளி|ഏത് വിരലിൽ|വെള്ളിയിലോ സ്വർണ്ണത്തിലോ|സ്വർണ്ണമോ വെള്ളിയോ|कोणत्या बोटात|सोन्यात की चांदीत|चांदीत की सोन्यात/i.test(
+        q
+      )) ||
     (!!isSubsequent &&
       hasGemstoneContextInHistory &&
-      wordCount <= 8 &&
-      !detectIsAskingTiming(q) &&
-      !/ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ಉದ್ಯೋಗ|ಕೆಲಸ|ವೃತ್ತಿ|ಸಂತಾನ|ಪುತ್ರ|ಆರೋಗ್ಯ|ದೋಷ|ವಿದ್ಯಾಭ್ಯಾಸ|ಓದು|ಶಾಲೆ|ಏಕಾಗ್ರತೆ|ಪರೀಕ್ಷೆ|ಶಿಕ್ಷಣ|ಶಾಂತಿ|ಕುಟುಂಬ|marry|married|marriage|wedding|career|job|work|business|health|progeny|santhana|child|dosha|study|studies|school|education|exam|focus|concentration|memory|when|timing|पढ़ाई|शिक्षा|परीक्षा|విద్య|చదువు|ఆరోగ్యం|படிப்பு|கல்வி|പഠനം|അഭ്യാസ|शिक्षण/i.test(
-        q
-      ));
+      !hasOtherDomainTerms &&
+      wordCount <= 5 &&
+      !detectIsAskingTiming(q));
 
   if (isGemstone) {
     return {
@@ -1574,10 +1602,10 @@ export function analyzeQuestionComplexity(
 
   // 6b. Marriage / Vivaha Specific Inquiry
   const isMarriageInquiry =
-    /ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ಕಲ್ಯಾಣ|ವಧು|ವರ-ವಧು|ವಧು-ವರ|ವರಾನ್ವೇಷಣೆ|ದಾಂಪತ್ಯ|marriage|marry|married|wedding|partner|spouse|shadi|विवाह|शादी|ब्याह|పెళ్లి|వివాహం|కల్యాణం|திருமணம்|கல்யாணம்|மாங்கல்யம்|വിവാഹം|കല്യാണം|മംഗല്യം|लग्न/i.test(
+    /ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ಕಲ್ಯಾಣ|ವಧು|ವರ-ವಧು|ವಧು-ವರ|ವರಾನ್ವೇಷಣೆ|ದಾಂಪತ್ಯ|marriage|marry|married|wedding|partner|spouse|husband|wife|divorce|shadi|विवाह|शादी|ब्याह|वैवाहिक|दांपत्य|పెళ్లి|వివాహం|కల్యాణం|దాంపత్య|వైవాహిక|திருமணம்|கல்யாணம்|மாங்கல்யம்|தாம்பத்திய|விவாகரத்து|വിവാഹം|കല്യാണം|മംഗല്യം|ദാമ്പത്യ|लग्न|वैवाहिक|संसार/i.test(
       q
     ) &&
-    !/ದೋಷ|ಕುಜ ದೋಷ|ಸರ್ಪ ದೋಷ|dosha|दोष/i.test(q);
+    !/ದೋಷ|ಕುಜ ದೋಷ|ಸರ್ಪ ದೋಷ|dosha|दोष|దోషం|தோஷம்|ദോഷം/i.test(q);
 
   if (isMarriageInquiry) {
     return {
@@ -1597,7 +1625,7 @@ export function analyzeQuestionComplexity(
 
   // 7. Check for major dosha / deep crisis / career distress / progeny
   const isDeepDosha =
-    /ದೋಷ|ಶಾಪ|ಕರ್ಮ|ಅಡೆತಡೆ|ಕಷ್ಟ|ಯಾಕೆ ಹೀಗೆ|ಯಾಕೆ ಹಿನ್ನಡೆ|ಏಕೆ|ಯಾಕೆ|ಕಿರಿಕಿರಿ|ಹತಾಶೆ|ತೊಂದರೆ|ಸಮಸ್ಯೆ|ನಷ್ಟ|ವಿಳಂಬ|ಸಂತಾನ|ಪುತ್ರ|ಗರ್ಭ|dosha|curse|delay|obstacle|hurdle|karma|why suffering|stagnant|frustration|frustrated|struggle|problem|failure|stuck|progeny|childbirth|conception/i.test(
+    /ದೋಷ|ಶಾಪ|ಕರ್ಮ|ಅಡೆತಡೆ|ಕಷ್ಟ|ಯಾಕೆ ಹೀಗೆ|ಯಾಕೆ ಹಿನ್ನಡೆ|ಏಕೆ|ಯಾಕೆ|ಕಿರಿಕಿರಿ|ಹತಾಶೆ|ತೊಂದರೆ|ಸಮಸ್ಯೆ|ನಷ್ಟ|ವಿಳಂಬ|ಸಂತಾನ|ಪುತ್ರ|ಗರ್ಭ|dosha|curse|delay|obstacle|hurdle|karma|why suffering|stagnant|frustration|frustrated|struggle|problem|failure|stuck|progeny|childbirth|conception|दोष|शाप|बाधा|अड़चन|कष्ट|परेशानी|समस्या|विघ्न|विलंब|संतान|దోషం|శాపం|అడ్డంకి|సమస్య|బాధ|సంతానం|ఆలస్యం|தோஷம்|சாபம்|தடை|பிரச்சனை|கஷ்டம்|சந்தானம்|தாமதம்|ദോഷം|ശാപം|തടസ്സം|പ്രശ്നം|ദുരിതം|സന്താനം|अडथळा|समस्या|त्रास|विघ्न/i.test(
       q
     );
 
@@ -1897,7 +1925,7 @@ export function detectFamilyMemberSeparateBirthDataRequest(question: string): bo
 
   // 1. Check for family member / another person keywords
   const hasOtherPersonKeyword =
-    /\b(husband|wife|son|daughter|child|children|baby|brother|sister|mother|father|mom|dad|spouse|relative|friend|partner|another person|someone else)\b|ಗಂಡ|ಪತಿ|ಹೆಂಡತಿ|ಪತ್ನಿ|ಮಗ|ಮಗಳು|ಮಗು|ಅಣ್ಣ|ತಮ್ಮ|ಅಕ್ಕ|ತಂಗಿ|ತಾಯಿ|ಅಮ್ಮ|ತಂದೆ|ಅಪ್ಪ|ಸ್ನೇಹಿತ|ಬೇರೆಯವರ|ಮತ್ತೊಬ್ಬರ|ಇವರ ಜಾತಕ|ಅವರ ಜಾತಕ|ಹೊಸ ಜಾತಕ|ಇನ್ನೊಂದು ಜಾತಕ|ಇನ್ನೊಬ್ಬರ|ಮತ್ತೊಂದು|ಬೇರೆ ಜಾತಕ|ಪ್ರತ್ಯೇಕ ಜಾತಕ|पति|पत्नी|बेटा|बेटी|बच्चा|भाई|बहन|माता|पिता|दोस्त|दुसरे|दूसरे|భర్త|భార్య|కుమారుడు|కూతురు|కొడుకు|అన్న|తమ్ముడు|అక్క|చెల్లి|అమ్మ|నాన్న|కణవర్|கணவர்|மனைவி|மகன்|மகள்|சகோதரன்|சகோதரி|அம்மா|அப்பா|ഭർത്താവ്|ഭാര്യ|മകൻ|മകൾ|അമ്മ|അച്ഛൻ|സഹോദരൻ|സഹോദരി|पती|पत्नी|मुलगा|मुलगी|आई|वडील|भाऊ|बहीण/i.test(
+    /\b(husband|wife|son|daughter|child|children|baby|brother|sister|mother|father|mom|dad|spouse|relative|friend|partner|another person|someone else)\b|ಗಂಡ|ಪತಿ|ಹೆಂಡತಿ|ಪತ್ನಿ|ಮಗ|ಮಗಳು|ಮಗು|ಅಣ್ಣ|ತಮ್ಮ|ಅಕ್ಕ|ತಂಗಿ|ತಾಯಿ|ಅಮ್ಮ|ತಂದೆ|ಅಪ್ಪ|ಸ್ನೇಹಿತ|ಬೇರೆಯವರ|ಮತ್ತೊಬ್ಬರ|ಇವರ ಜಾತಕ|ಅವರ ಜಾತಕ|ಹೊಸ ಜಾತಕ|ಇನ್ನೊಂದು ಜಾತಕ|ಇನ್ನೊಬ್ಬರ|ಮತ್ತೊಂದು|ಬೇರೆ ಜಾತಕ|ಪ್ರತ್ಯೇಕ ಜಾತಕ|पति|पत्नी|बेटा|बेटे|बेटी|बच्चा|बच्चे|बच्चों|भाई|बहन|माता|पिता|दोस्त|दुसरे|दूसरे|భర్త|భార్య|కుమారుడు|కూతురు|కొడుకు|అన్న|తమ్ముడు|అక్క|చెల్లి|అమ్మ|నాన్న|కణవర్|கணவர்|மனைவி|மகன்|மகள்|சகோதரன்|சகோதரி|அம்மா|அப்பா|ഭർത്താവ്|ഭാര്യ|മകൻ|മകൾ|അമ്മ|അച്ഛൻ|സഹോദരൻ|സഹോദരി|पती|पत्नी|मुलगा|मुलगी|मुलाचा|मुलाची|मुलाचे|मुलीचा|मुलीची|मुलीचे|बाळ|आई|वडील|भाऊ|बहीण/i.test(
       q
     );
 
@@ -1997,9 +2025,15 @@ export function buildConsultationRulingsLedger(
 
     const historyText = (history || []).map((h) => h.text).join(" ");
     const hasAbroadInquiry =
-      /ವಿದೇಶ|ಪರದೇಶ|abroad|foreign|settle.*abroad|settle.*outside|settle.*in.*(usa|uk|canada|germany)|विदेश|విదేశ|అమెరికా|కెనడా|జర్మనీ|வெளிநாட்|அமெரிக்கா|கனடா|ஜெர்மனி|വിദേശ|അമേരിക്ക|കാനഡ|परदेश|विदेशात|अमेरिका|कॅनडा|जर्मनी/i.test(
+      /ವಿದೇಶ|ಪರದೇಶ|abroad|foreign|settle.*abroad|settle.*outside|settle.*in.*(usa|uk|canada|germany)|विदेश|విదేశ|అమెరికా|కెనడా|జర్మనీ|வெளிநாட்|அமெரிக்கா|கனடா|ஜெர்மனி|വിദേശ|അമേരിക്ക|കാനഡ|परदेशात स्थायिक|विदेशात|अमेरिका|कॅनडा|जर्मनी/i.test(
         historyText
-      );
+      ) &&
+      (/settle|relocat|citizenship|\bpr\b|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|बसना|स्थायिक|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|canada|germany|usa|uk|europe|australia/i.test(
+        historyText
+      ) ||
+        !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(
+          historyText
+        ));
 
     if (hasAbroadInquiry && !ledger.some((r) => r.domain === "ABROAD_SETTLEMENT")) {
       ledger.push({
@@ -2360,7 +2394,7 @@ export function computeAstrologicalRecommendations(
         idealFinger: {
           kn: "ಉಂಗುರದ ಬೆರಳು (ಅನಾಮಿಕಾ)",
           en: "Ring finger (Anamika)",
-          hi: "अनामिका (Ring finger)",
+          hi: "अनामिका",
           te: "ఉంగరపు వేలు",
           ta: "மோதிர விரல்",
           ml: "മോതിരവിരൽ",
@@ -2628,7 +2662,7 @@ export function computeAstrologicalRecommendations(
         idealFinger: {
           kn: "ಉಂಗುರದ ಬೆರಳು (ಅನಾಮಿಕಾ)",
           en: "Ring finger (Anamika)",
-          hi: "अनामिका (Ring finger)",
+          hi: "अनामिका",
           te: "ఉంగరపు వేలు",
           ta: "மோதிர விரல்",
           ml: "മോതിരവിരൽ",
@@ -2762,7 +2796,7 @@ export function computeAstrologicalRecommendations(
         idealFinger: {
           kn: "ಕಿರುಬೆರಳು (ಕನಿಷ್ಠಿಕಾ)",
           en: "Little finger (Kanishthika)",
-          hi: "कनिष्ठिका (Little finger)",
+          hi: "कनिष्ठिका",
           te: "చిటికెన వేలు",
           ta: "சுண்டு விரல்",
           ml: "ചെറുവിരൽ",
@@ -2896,7 +2930,7 @@ export function computeAstrologicalRecommendations(
         idealFinger: {
           kn: "ತೋರುಬೆರಳು (ತರ್ಜನಿ)",
           en: "Index finger (Tarjani)",
-          hi: "तर्जनी (Index finger)",
+          hi: "तर्जनी",
           te: "చూపుడు వేలు",
           ta: "ஆள்காட்டி விரல்",
           ml: "ചൂണ്ടുവിരൽ",
@@ -3010,7 +3044,7 @@ export function computeAstrologicalRecommendations(
           mr: "नैसर्गिक पांढरा जरकन, पांढरा ओपल, शुद्ध स्फटिक, पांढरा पुखराज"
         },
         gemstoneIncompatibilities: {
-          kn: "ಮಾಣಿಕ್ಯ (Ruby), ಹಳದಿ ಪುಷ್ಯರಾಗ (Yellow Sapphire); ಬಿಳಿ ಹವಳವು ಮಂಗಳನ ರತ್ನವಾಗಿದ್ದು ವಜ್ರಕ್ಕೆ ಪರ್ಯಾಯವಲ್ಲ (White Coral is strictly prohibited)",
+          kn: "ಮಾಣಿಕ್ಯ (Ruby), ಹಳದಿ ಪುಷ್ಯರಾಗ (Yellow Sapphire); ಬಿಳಿ ಹವಳವು ಮಂಗಳನ ರತ್ನವಾಗಿದ್ದು ವಜ್ರಕ್ಕೆ ಪರ್ಯಾಯವಲ್ಲ (White Coral)",
           en: "Ruby, Yellow Sapphire; White Coral is strictly prohibited (Coral belongs exclusively to Mars)",
           hi: "माणिक्य, पीला पुखराज; सफेद मूंगा पूरी तरह वर्जित है (मूंगा केवल मंगल का रत्न है)",
           te: "కెంపు, పసుపు పుష్యరాగం; తెల్ల పగడం నిషేధం (పగడం కుజుడి రత్నం మాత్రమే)",
@@ -3165,7 +3199,7 @@ export function computeAstrologicalRecommendations(
         idealFinger: {
           kn: "ಮಧ್ಯದ ಬೆರಳು (ಮಧ್ಯಮಾ)",
           en: "Middle finger (Madhyama)",
-          hi: "मध्यमा (Middle finger)",
+          hi: "मध्यमा",
           te: "మధ్య వేలు",
           ta: "நடுவிரல்",
           ml: "നടുവിരൽ",
@@ -3280,19 +3314,19 @@ export function detectRelevantQuestionDosha(
   const q = question.toLowerCase();
 
   const isMarriage =
-    /ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ವಧು|ವರ-ವಧು|ವಧು-ವರ|ವರಾನ್ವೇಷಣೆ|ದಾಂಪತ್ಯ|ಸಂಬಂಧ|ಪತಿ|ಪತ್ನಿ|marriage|marry|wedding|spouse|husband|wife|delay|match|divorce|separation|partner|love|engagement/i.test(
+    /ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ವಧು|ವರ-ವಧು|ವಧು-ವರ|ವರಾನ್ವೇಷಣೆ|ದಾಂಪತ್ಯ|ಸಂಬಂಧ|ಪತಿ|ಪತ್ನಿ|marriage|marry|wedding|spouse|husband|wife|delay|match|divorce|separation|partner|love|engagement|विवाह|शादी|वैवाहिक|दांपत्य|పెళ్లి|వివాహం|దాంపత్య|திருமணம்|கல்யாணம்|தாம்பத்திய|വിവാഹം|കല്യാണം|ദാമ്പത്യ|लग्न|संसार/i.test(
       q
     );
   const isCareerFinance =
-    /ವೃತ್ತಿ|ಕೆಲಸ|ಉದ್ಯೋಗ|ವ್ಯಾಪಾರ|ಹಣ|ಸಾಲ|ಆರ್ಥಿಕ|ನಷ್ಟ|ಲಾಭ|ಬಡ್ತಿ|ಕಿರಿಕಿರಿ|ಬೇಸರ|ಹತಾಶೆ|ಸಮಸ್ಯೆ|ಫ್ರಸ್ಟ್ರೇಷನ್|career|job|business|work|promotion|money|wealth|debt|financial|loss|finances|salary|income|frustrat|stagnant/i.test(
+    /ವೃತ್ತಿ|ಕೆಲಸ|ಉದ್ಯೋಗ|ವ್ಯಾಪಾರ|ಹಣ|ಸಾಲ|ಆರ್ಥಿಕ|ನಷ್ಟ|ಲಾಭ|ಬಡ್ತಿ|ಕಿರಿಕಿರಿ|ಬೇಸರ|ಹತಾಶೆ|ಸಮಸ್ಯೆ|ಫ್ರಸ್ಟ್ರೇಷನ್|career|job|business|work|promotion|money|wealth|debt|financial|loss|finances|salary|income|frustrat|stagnant|नौकरी|व्यापार|करियर|कर्ज|धन|पैसा|ఉద్యోగం|వ్యాపారం|డబ్బు|అప్పు|వేలై|வேலை|தொழில்|பணம்|கடன்|ജോലി|തൊഴിൽ|പണം|കടം|नोकरी|व्यवसाय|पैसे/i.test(
       q
     );
   const isHealth =
-    /ಆರೋಗ್ಯ|ಕಾಯಿಲೆ|ಖಿನ್ನತೆ|ಮಾನಸಿಕ|ಒತ್ತಡ|ಭಯ|ಶಾಂತಿ|health|illness|disease|depression|stress|anxiety|fear|peace|mental|ailment/i.test(
+    /ಆರೋಗ್ಯ|ಕಾಯಿಲೆ|ಖಿನ್ನತೆ|ಮಾನಸಿಕ|ಒತ್ತಡ|ಭಯ|ಶಾಂತಿ|health|illness|disease|depression|stress|anxiety|fear|peace|mental|ailment|स्वास्थ्य|बीमारी|रोग|ఆరోగ్యం|అనారోగ్యం|உடல்நலம்|நோய்|ആരോഗ്യം|രോഗം|आरोग्य|आजारी/i.test(
       q
     );
   const isChildren =
-    /ಮಕ್ಕಳು|ಸಂತಾನ|ಪುತ್ರ|ಗರ್ಭ|pregnancy|child|children|progeny|conception|son|daughter|conceive|ಗಂಡು ಮಗು|ಹೆಣ್ಣು ಮಗು|ಮಕ್ಕಳಾಗುತ್ತಿಲ್ಲ|ಸಂತಾನ ವಿಳಂಬ|baby|infant/i.test(
+    /ಮಕ್ಕಳು|ಸಂತಾನ|ಪುತ್ರ|ಗರ್ಭ|pregnancy|child|children|progeny|conception|son|daughter|conceive|ಗಂಡು ಮಗು|ಹೆಣ್ಣು ಮಗು|ಮಕ್ಕಳಾಗುತ್ತಿಲ್ಲ|ಸಂತಾನ ವಿಳಂಬ|baby|infant|संतान|बच्चे|గర్భ|సంతానం|పిల్లలు|குழந்தை|சந்தானம்|കുട്ടികൾ|സന്താനം|मुलं|अपत्य/i.test(
       q
     );
 
@@ -3304,22 +3338,28 @@ export function detectRelevantQuestionDosha(
     matched = detected.find(
       (d) =>
         d.id === "kuja_dosha" ||
+        d.id === "kala_sarpa" ||
         d.id === "kala_sarpa_dosha" ||
         d.id === "shrapit_dosha" ||
+        d.id === "guru_chandala" ||
         d.id === "guru_chandala_dosha" ||
         d.id === "pitru_dosha"
     );
   } else if (isCareerFinance) {
     matched = detected.find(
       (d) =>
+        d.id === "gochara_shani" ||
         d.id === "gochara_kantaka_shani" ||
         d.id === "gochara_ashtama_shani" ||
         d.id === "gochara_sade_sati" ||
+        d.id === "kala_sarpa" ||
         d.id === "kala_sarpa_dosha" ||
         d.id === "pitru_dosha" ||
         d.id === "shrapit_dosha" ||
+        d.id === "guru_chandala" ||
         d.id === "guru_chandala_dosha" ||
         d.id === "kemadruma_dosha" ||
+        d.id === "dasha_sandhi" ||
         d.id === "dasha_sandhi_dosha"
     );
 
@@ -3438,9 +3478,12 @@ export function detectRelevantQuestionDosha(
     matched = detected.find(
       (d) =>
         d.id === "grahan_dosha" ||
+        d.id === "balarishta" ||
         d.id === "balarishta_dosha" ||
         d.id === "kemadruma_dosha" ||
+        d.id === "balyagraha" ||
         d.id === "balyagraha_dosha" ||
+        d.id === "gochara_shani" ||
         d.id === "gochara_ashtama_shani" ||
         d.id === "gochara_sade_sati"
     );
@@ -3448,8 +3491,11 @@ export function detectRelevantQuestionDosha(
     matched = detected.find(
       (d) =>
         d.id === "pitru_dosha" ||
+        d.id === "narayana_bali" ||
         d.id === "narayana_bali_dosha" ||
+        d.id === "kala_sarpa" ||
         d.id === "kala_sarpa_dosha" ||
+        d.id === "guru_chandala" ||
         d.id === "guru_chandala_dosha"
     );
 
@@ -3540,7 +3586,7 @@ export function detectRelevantQuestionDosha(
   // If question explicitly asks about doshas or general query with active critical/high severity dosha
   if (!matched && detected.length > 0) {
     const asksAboutDosha =
-      /ದೋಷ|ಪರಿಹಾರ|ತೊಂದರೆ|ವಿಳಂಬ|ಯಾಕೆ|ಕಾರಣ|ಅಡೆತಡೆ|ಕಷ್ಟ|ಕರ್ಮ|dosha|curse|parihara|remedy|delay|obstacle|hurdle|why|karma/i.test(
+      /ದೋಷ|ಪರಿಹಾರ|ತೊಂದರೆ|ವಿಳಂಬ|ಯಾಕೆ|ಕಾರಣ|ಅಡೆತಡೆ|ಕಷ್ಟ|ಕರ್ಮ|dosha|curse|parihara|remedy|delay|obstacle|hurdle|why|karma|दोष|शाप|उपाय|निदान|परेशानी|बाधा|विलंब|దోషం|పరిహారం|అడ్డంకి|సమస్య|బాధ|தோஷம்|பரிகாரம்|தடை|பிரச்சனை|தாமதம்|ദോഷം|പരിഹാരം|തടസ്സം|പ്രശ്നം|ദുരിതം|अडथळा|त्रास|विघ्न/i.test(
         q
       );
     if (asksAboutDosha || isMarriage || isCareerFinance || isHealth || isChildren) {
@@ -3553,23 +3599,175 @@ export function detectRelevantQuestionDosha(
 
   if (matched) {
     const langKey = lang as string;
-    const dName =
-      matched.name[langKey] || matched.name.kn || matched.name.en || matched.id;
-    const tWhy =
-      matched.technicalWhy[langKey] ||
-      matched.technicalWhy.kn ||
-      matched.technicalWhy.en ||
-      "ಜಾತಕದಲ್ಲಿ ಗ್ರಹಗಳ ಅಶುಭ ಸ್ಥಾನ ಮತ್ತು ದೃಷ್ಟಿ ಯೋಗದಿಂದ ಈ ದೋಷ ಉಂಟಾಗಿದೆ.";
-    const clp =
-      matched.currentLifeProblems[langKey] ||
-      matched.currentLifeProblems.kn ||
-      matched.currentLifeProblems.en ||
-      "ಕಾರ್ಯಗಳಲ್ಲಿ ನಿರಂತರ ಅಡೆತಡೆ, ವಿಳಂಬ, ಆರ್ಥಿಕ ಹಾಗೂ ಮಾನಸಿಕ ಒತ್ತಡಗಳು ಉಂಟಾಗುತ್ತಿವೆ.";
-    const pooja =
-      matched.recommendedPooja[langKey] ||
-      matched.recommendedPooja.kn ||
-      matched.recommendedPooja.en ||
-      "ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಮಹಾರುದ್ರಾಭಿಷೇಕ ಹಾಗೂ ಶಾಂತಿ ಹೋಮ";
+    const stripAsciiGloss = (txt: string): string =>
+      lang === "en"
+        ? txt
+        : txt.replace(/\s*\([A-Za-z0-9\s/,'&-]+\)/g, "").replace(/\s{2,}/g, " ").trim();
+
+    const mlMrDoshaMap: Record<
+      string,
+      {
+        ml: { name: string; why: string; clp: string; pooja: string };
+        mr: { name: string; why: string; clp: string; pooja: string };
+      }
+    > = {
+      pitru_dosha: {
+        ml: {
+          name: "പിതൃ ദോഷം",
+          why: "ജാതകത്തിലെ ഒമ്പതാം ഭാവം അല്ലെങ്കിൽ സൂര്യ-രാഹു ബന്ധം പിതൃപ്രീതിയുടെ ആവശ്യകത സൂചിപ്പിക്കുന്നു.",
+          clp: "ശുഭകാര്യങ്ങളിലും കരിയറിലും ആവർത്തിച്ചുള്ള തടസ്സങ്ങളും താമസവും.",
+          pooja: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണത്തിൽ തിലഹോമവും പിതൃശാന്തി സങ്കല്പവും"
+        },
+        mr: {
+          name: "पितृ दोष",
+          why: "कुंडलीतील नवम भाव किंवा सूर्य-राहू योगामुळे पितृशांतीची आवश्यकता दर्शवते.",
+          clp: "शुभ कार्यात व प्रगतीत वारंवार अडथळे व विलंब होणे.",
+          pooja: "श्री क्षेत्र गोकर्ण येथे तिलहोम व पितृशांती संकल्प पूजा"
+        }
+      },
+      narayana_bali: {
+        ml: {
+          name: "നാരായണ ബലി കർമ്മ യോഗം",
+          why: "ജാതകത്തിലെ പൂർവ്വിക കർമ്മബന്ധങ്ങൾ ശാന്തി കർമ്മം നിർദ്ദേശിക്കുന്നു.",
+          clp: "കുടുംബ സമാധാനത്തിനും സന്താന-ധന പ്രഗതിക്കും തടസ്സം.",
+          pooja: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണത്തിൽ നാരായണ ബലി ശാന്തി പൂജ"
+        },
+        mr: {
+          name: "नारायण बली शांती योग",
+          why: "पत्रिकेतील पितृ व पूर्वज कर्मबंधनामुळे शांती विधी आवश्यक आहे.",
+          clp: "कौटुंबिक शांतता व प्रगतीमध्ये अनावश्यक अडथळे.",
+          pooja: "श्री क्षेत्र गोकर्ण येथे नारायण बली व महाबळेश्वर शांती"
+        }
+      },
+      kala_sarpa: {
+        ml: {
+          name: "കാളസർപ്പ ദോഷം",
+          why: "രാഹു-കേതു അച്ചുതണ്ടിനുള്ളിൽ ഗ്രഹങ്ങൾ സ്ഥിതിചെയ്യുന്നത്.",
+          clp: "കഠിനാധ്വാനം ചെയ്തിട്ടും ഫലം ലഭിക്കാൻ വൈകുന്നതും മാനസിക സമ്മർദ്ദവും.",
+          pooja: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണത്തിൽ സർപ്പ സംസ്കാരവും നാഗപ്രതിഷ്ഠയും"
+        },
+        mr: {
+          name: "कालसर्प दोष",
+          why: "राहू व केतूच्या अक्षादरम्यान प्रमुख ग्रह स्थित असणे.",
+          clp: "कठोर परिश्रम करूनही यशास विलंब आणि मानसिक अस्थिरता.",
+          pooja: "श्री क्षेत्र गोकर्ण येथे सर्प संस्कार व नाग प्रतिष्ठा होम"
+        }
+      },
+      guru_chandala: {
+        ml: {
+          name: "ഗുരു ചണ്ഡാല യോഗം",
+          why: "വ്യാഴവും രാഹുവും തമ്മിലുള്ള സംയോഗം അഥവാ ദൃഷ്ടി.",
+          clp: "പ്രധാന തീരുമാനങ്ങളിൽ ആശയക്കുഴപ്പവും പഠന-ഔദ്യോഗിക തടസ്സങ്ങളും.",
+          pooja: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണത്തിൽ ഗുരു ശാന്തി ഹോമവും മഹാരുദ്രാഭിഷേകവും"
+        },
+        mr: {
+          name: "गुरू चांडाळ योग",
+          why: "देवगुरू बृहस्पती आणि राहू यांचा युती अथवा दृष्टी योग.",
+          clp: "महत्त्वाच्या निर्णयांमध्ये संभ्रम आणि करिअरमधील अडथळे.",
+          pooja: "श्री क्षेत्र गोकर्ण येथे गुरू शांती होम व महाबळेश्वर अभिषेक"
+        }
+      },
+      kuja_dosha: {
+        ml: {
+          name: "കുജ (ചൊവ്വ) ദോഷം",
+          why: "ജാതകത്തിലെ 1, 2, 4, 7, 8, 12 ഭാവങ്ങളിൽ ചൊവ്വയുടെ സ്ഥിതി.",
+          clp: "വിവാഹ ആലോചനകളിൽ താമസവും ദാമ്പത്യത്തിൽ ചെറിയ അഭിപ്രായവ്യത്യാസങ്ങളും.",
+          pooja: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണത്തിൽ കുജ ശാന്തി ഹോമവും കല്യാണ സങ്കല്പവും"
+        },
+        mr: {
+          name: "मंगळ (कुज) दोष",
+          why: "कुंडलीतील १, २, ४, ७, ८ किंवा १२ व्या भावात मंगळाची स्थिती.",
+          clp: "विवाह जमण्यास विलंब किंवा दांपत्य जीवनात मतभेद.",
+          pooja: "श्री क्षेत्र गोकर्ण येथे मंगळ शांती होम व कल्याण संकल्प पूजा"
+        }
+      },
+      grahan_dosha: {
+        ml: {
+          name: "ഗ്രഹണ ദോഷം",
+          why: "സൂര്യൻ അഥവാ ചന്ദ്രൻ രാഹു-കേതുക്കൾക്കൊപ്പം നിൽക്കുന്നത്.",
+          clp: "മനസ്സിന് അകാരണമായ ഉത്കണ്ഠയും ആത്മവിശ്വാസക്കുറവും.",
+          pooja: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണത്തിൽ ഗ്രഹണ ശാന്തിയും മഹാരുദ്രാഭിഷേകവും"
+        },
+        mr: {
+          name: "ग्रहण दोष",
+          why: "सूर्य किंवा चंद्र यांच्यासोबत राहू-केतूची युती.",
+          clp: "मनामध्ये विनाकारण भीती, अस्वस्थता व कार्यात अडथळे.",
+          pooja: "श्री क्षेत्र गोकर्ण येथे ग्रहण शांती होम व रुद्राभिषेक"
+        }
+      },
+      gochara_shani: {
+        ml: {
+          name: "ശനി ഗോചര പ്രഭാവം",
+          why: "ചന്ദ്രരാശിയിൽ നിന്നുള്ള ശനിയുടെ സംക്രമണ ഫലം.",
+          clp: "തൊഴിൽ സമ്മർദ്ദവും സാമ്പത്തിക കാര്യങ്ങളിൽ അമിത ജാഗ്രതയുടെ ആവശ്യവും.",
+          pooja: "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണത്തിൽ ശനി ശാന്തി ഹോമവും എള്ളുതിരി പൂജയും"
+        },
+        mr: {
+          name: "शनि गोचर प्रभाव",
+          why: "चंद्र राशीपासून शनीचे संक्रमण व साडेसाती/अढय्या स्थिती.",
+          clp: "कामाचा ताण आणि यशासाठी अतिरिक्त संयमाची आवश्यकता.",
+          pooja: "श्री क्षेत्र गोकर्ण येथे शनी शांती महापूजा व तैलाभिषेक"
+        }
+      }
+    };
+
+    const canonicalDoshaId = matched.id.replace(/_dosha$/, "");
+    const mlMrOverride =
+      lang === "ml" || lang === "mr"
+        ? mlMrDoshaMap[matched.id]?.[lang] || mlMrDoshaMap[canonicalDoshaId]?.[lang]
+        : undefined;
+
+    const dName = mlMrOverride
+      ? mlMrOverride.name
+      : matched.name[langKey]
+        ? stripAsciiGloss(matched.name[langKey])
+        : lang === "ml"
+          ? "ഗ്രഹ ദോഷ സ്വാധീനം"
+          : lang === "mr"
+            ? "ग्रह दोष प्रभाव"
+            : stripAsciiGloss(matched.name.kn || matched.name.en || matched.id);
+
+    const tWhy = mlMrOverride
+      ? mlMrOverride.why
+      : matched.technicalWhy[langKey]
+        ? stripAsciiGloss(matched.technicalWhy[langKey])
+        : lang === "ml"
+          ? "ജാതകത്തിലെ ഗ്രഹനിലയും ഗോചര ദൃഷ്ടിയും മൂലമാണ് ഈ സ്വാധീനം കാണപ്പെടുന്നത്."
+          : lang === "mr"
+            ? "कुंडलीतील ग्रह स्थिती व दृष्टी योगामुळे हा प्रभाव दिसून येतो."
+            : stripAsciiGloss(
+              matched.technicalWhy.kn ||
+              matched.technicalWhy.en ||
+              "ಜಾತಕದಲ್ಲಿ ಗ್ರಹಗಳ ಅಶುಭ ಸ್ಥಾನ ಮತ್ತು ದೃಷ್ಟಿ ಯೋಗದಿಂದ ಈ ದೋಷ ಉಂಟಾಗಿದೆ."
+            );
+
+    const clp = mlMrOverride
+      ? mlMrOverride.clp
+      : matched.currentLifeProblems[langKey]
+        ? stripAsciiGloss(matched.currentLifeProblems[langKey])
+        : lang === "ml"
+          ? "പ്രവർത്തനങ്ങളിൽ താൽക്കാലിക തടസ്സങ്ങളും മാനസിക സമ്മർദ്ദവും അനുഭവപ്പെടാം."
+          : lang === "mr"
+            ? "कामात तात्पुरता विलंब आणि मानसिक ताण जाणवू शकतो."
+            : stripAsciiGloss(
+              matched.currentLifeProblems.kn ||
+              matched.currentLifeProblems.en ||
+              "ಕಾರ್ಯಗಳಲ್ಲಿ ನಿರಂತರ ಅಡೆತಡೆ, ವಿಳಂಬ, ಆರ್ಥಿಕ ಹಾಗೂ ಮಾನಸಿಕ ಒತ್ತಡಗಳು ಉಂಟಾಗುತ್ತಿವೆ."
+            );
+
+    const pooja = mlMrOverride
+      ? mlMrOverride.pooja
+      : matched.recommendedPooja[langKey]
+        ? stripAsciiGloss(matched.recommendedPooja[langKey])
+        : lang === "ml"
+          ? "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വര മഹാരുദ്രാഭിഷേകവും ശാന്തി ഹോമവും"
+          : lang === "mr"
+            ? "श्री क्षेत्र गोकर्ण महाबळेश्वर महारुद्राभिषेक व शांती होम"
+            : stripAsciiGloss(
+              matched.recommendedPooja.kn ||
+              matched.recommendedPooja.en ||
+              "ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಮಹಾರುದ್ರಾಭಿಷೇಕ ಹಾಗೂ ಶಾಂತಿ ಹೋಮ"
+            );
 
     const cardData: ActiveDoshaCardData = {
       doshaId: matched.id,
@@ -3663,6 +3861,7 @@ export async function generateConsultationAnswer(params: {
   // 0a. Separate Family Member Birth Details Request Interception (Strict 1-link 1-person policy)
   if (detectFamilyMemberSeparateBirthDataRequest(userQuestion)) {
     const familyNoticeText = getDeterministicSeparatePersonNoticeReply(session);
+    const astro = await computeDevoteeKundli(session);
     const familyInfluencesByLang: Record<ConsultationLanguage, string[]> = {
       kn: ["ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ ಪ್ರತ್ಯೇಕ ಲಗ್ನ ಗಣನೆ", "ಪ್ರತ್ಯೇಕ ೨೦ ನಿಮಿಷಗಳ ಲಿಂಕ್"],
       en: ["Separate Lagna calculation per person", "Dedicated 20-minute link required"],
@@ -3677,10 +3876,11 @@ export async function generateConsultationAnswer(params: {
       paragraphs: [familyNoticeText],
       astrologicalHighlights: buildLocalizedAstroHighlights({
         lang: sLang,
-        lagna: placeholderRashi0,
-        moonSign: placeholderRashi1,
-        nakshatra: placeholderNak3,
-        currentDasha: placeholderDasha,
+        lagna: astro.lagnaName,
+        moonSign: astro.moonRashi,
+        nakshatra: astro.nakshatra,
+        pada: astro.pada,
+        currentDasha: astro.currentDashaText,
         keyInfluences: familyInfluencesByLang[sLang] || familyInfluencesByLang.en
       }),
       hasDosha: false
@@ -3754,9 +3954,15 @@ export async function generateConsultationAnswer(params: {
   const priorRulingsForUltaPalta = rulingsLedger.slice();
 
   if (
-    /ವಿದೇಶ|ಪರದೇಶ|abroad|foreign|settle.*abroad|settle.*outside|settle.*in.*(usa|uk|canada|germany)|विदेश|విదేశ|అమెరికా|కెనడా|வெளிநாட்|விദേശ|വിദേശ|परदेश|विदेशात/i.test(
+    /ವಿದೇಶ|ಪರದೇಶ|abroad|foreign|settle.*abroad|settle.*outside|settle.*in.*(usa|uk|canada|germany)|विदेश|విదేశ|అమెరికా|కెనడా|வெளிநாட்|விதேச|വിദേശ|परदेशात स्थायिक|विदेशात/i.test(
       userQuestion
     ) &&
+    (/settle|relocat|citizenship|\bpr\b|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|बसना|स्थायिक|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|canada|germany|usa|uk|europe|australia/i.test(
+      userQuestion
+    ) ||
+      !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(
+        userQuestion
+      )) &&
     !rulingsLedger.some((r) => r.domain === "ABROAD_SETTLEMENT")
   ) {
     rulingsLedger.push({
@@ -4323,7 +4529,8 @@ ${astroData.isMinorChild ? `   - CRITICAL: The devotee profile is a MINOR CHILD 
       astroData,
       isSubsequent,
       params.questionIndex,
-      conversationHistory
+      conversationHistory,
+      priorRulingsForUltaPalta
     );
   } else {
     try {
@@ -4357,7 +4564,8 @@ ${astroData.isMinorChild ? `   - CRITICAL: The devotee profile is a MINOR CHILD 
           astroData,
           isSubsequent,
           params.questionIndex,
-          conversationHistory
+          conversationHistory,
+          priorRulingsForUltaPalta
         );
       }
     } catch (err) {
@@ -4376,7 +4584,8 @@ ${astroData.isMinorChild ? `   - CRITICAL: The devotee profile is a MINOR CHILD 
         astroData,
         isSubsequent,
         params.questionIndex,
-        conversationHistory
+        conversationHistory,
+        priorRulingsForUltaPalta
       );
     }
   }
@@ -4475,7 +4684,8 @@ function generateDeterministicFallbackReading(
   astroData?: DevoteeKundliComputedData,
   isSubsequentQuestion?: boolean,
   questionIndex?: number,
-  conversationHistory?: AskGeminiChatTurn[]
+  conversationHistory?: AskGeminiChatTurn[],
+  priorRulingsForUltaPalta?: ConsultationRulingRecord[]
 ): string {
   const isSubsequent =
     !!isSubsequentQuestion ||
@@ -4506,7 +4716,7 @@ function generateDeterministicFallbackReading(
   // Ulta-Palta probe resolution with 100% consistency across all turns
   const ultaPaltaFallback = detectAndResolveUltaPaltaProbe(
     question,
-    session.rulingsLedger,
+    priorRulingsForUltaPalta || session.rulingsLedger,
     session.language,
     (conversationHistory || []).map((t) => t.text).join("\n")
   );
@@ -4568,7 +4778,7 @@ function generateDeterministicFallbackReading(
 
   const effectiveDomainEarly =
     isCurrentQuestionDebtKanglish &&
-    (complexityAnalysis.domain === "GENERAL" || complexityAnalysis.domain === "TIMING_WINDOW")
+      (complexityAnalysis.domain === "GENERAL" || complexityAnalysis.domain === "TIMING_WINDOW")
       ? "DEBT_FINANCIAL_RELIEF"
       : isCurrentQuestionMarriageKanglish && complexityAnalysis.domain === "GENERAL"
         ? "MARRIAGE"

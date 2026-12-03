@@ -32,12 +32,26 @@ export const inferBirthTimezoneIana = (
   if (lat >= 24 && lat <= 55 && lng > -85 && lng <= -65) return "America/New_York";
   // UK & Ireland
   if (lat >= 49 && lat <= 60 && lng >= -11 && lng <= 2) return "Europe/London";
+  // Portugal (mainland)
+  if (lat >= 36.5 && lat <= 42.2 && lng >= -9.6 && lng <= -6.1) return "Europe/Lisbon";
   // Germany (explicit Europe/Berlin for exact municipal/national DST compliance)
   if (lat >= 47 && lat <= 55.1 && lng >= 5.8 && lng <= 15.2) return "Europe/Berlin";
   // Western/Central Europe (France, Spain, Germany, Italy, Netherlands, Belgium, Switzerland)
   if (lat >= 35 && lat <= 55 && lng > -10 && lng <= 16) return "Europe/Paris";
+  // Denmark (Copenhagen, Aarhus)
+  if (lat > 54.5 && lat <= 57.8 && lng >= 8 && lng <= 15.5) return "Europe/Copenhagen";
+  // Norway (Oslo, Bergen)
+  if (lat >= 57.9 && lat <= 71.2 && lng >= 4.5 && lng < 11.5) return "Europe/Oslo";
+  // Finland (Helsinki, Turku)
+  if (lat >= 59.5 && lat <= 70.1 && lng > 20.5 && lng <= 31.6) return "Europe/Helsinki";
+  // Sweden (Stockholm, Solna, Danderyd, Gothenburg)
+  if (lat > 55.1 && lat <= 69.2 && lng >= 10.5 && lng <= 24.5) return "Europe/Stockholm";
   // Southern & Eastern Europe (Serbia, Greece, Poland, Romania)
   if (lat >= 35 && lat <= 55 && lng > 16 && lng <= 26) return "Europe/Belgrade";
+  // Russia (Moscow / Western)
+  if (lat >= 50 && lat <= 68 && lng > 26 && lng <= 50) return "Europe/Moscow";
+  // South Africa
+  if (lat >= -35 && lat <= -22 && lng >= 16 && lng <= 33) return "Africa/Johannesburg";
   // UAE & Gulf
   if (lat >= 22 && lat <= 27 && lng >= 50 && lng <= 57) return "Asia/Dubai";
   // Singapore & Malaysia
@@ -46,8 +60,59 @@ export const inferBirthTimezoneIana = (
   if (lat >= 30 && lat <= 46 && lng >= 128 && lng <= 146) return "Asia/Tokyo";
   // Australia (Sydney / Melbourne)
   if (lat >= -44 && lat <= -28 && lng >= 140 && lng <= 154) return "Australia/Sydney";
+  // New Zealand
+  if (lat >= -47 && lat <= -34 && lng >= 166 && lng <= 179) return "Pacific/Auckland";
+  // Brazil (Sao Paulo / Rio)
+  if (lat >= -34 && lat <= -5 && lng >= -55 && lng <= -34) return "America/Sao_Paulo";
 
   return "Etc/UTC";
+};
+
+/**
+ * Computes historical UTC offset in hours (e.g., 5.5 for India, 2 for Spain summer CEST,
+ * -4 for NY summer EDT) for a given birth date/time and coordinates.
+ */
+export const inferBirthTimezoneOffsetHours = (
+  birthDate: string,
+  birthTime: string,
+  lat: number,
+  lng: number,
+  pincode = "",
+  explicitTz?: string
+): number => {
+  const tz = inferBirthTimezoneIana(lat, lng, pincode, explicitTz);
+  if (tz === "Asia/Kolkata") return 5.5;
+  if (tz === "Etc/UTC" || !tz) {
+    // Fallback to nearest standard longitudinal meridian offset rather than wrongly using IST
+    const approx = Math.round(lng / 15);
+    return Math.max(-12, Math.min(14, approx));
+  }
+
+  try {
+    const [y, m, d] = (birthDate || "2000-01-01").split("-").map(Number);
+    const [h, min] = (birthTime || "12:00").split(":").map(Number);
+    const guessUtc = new Date(Date.UTC(y || 2000, (m || 1) - 1, d || 1, h || 12, min || 0));
+    const dtf = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    });
+    const parts = dtf.formatToParts(guessUtc);
+    const pMap: Record<string, number> = {};
+    for (const p of parts) {
+      if (p.type !== "literal") pMap[p.type] = Number(p.value);
+    }
+    const tzWallClockMs = Date.UTC(pMap.year, pMap.month - 1, pMap.day, pMap.hour % 24, pMap.minute);
+    const offsetMinutes = Math.round((tzWallClockMs - guessUtc.getTime()) / 60000);
+    return Math.round((offsetMinutes / 60) * 4) / 4;
+  } catch {
+    return isRoughIndiaRegion(lat, lng) ? 5.5 : Math.round(lng / 15);
+  }
 };
 
 /**

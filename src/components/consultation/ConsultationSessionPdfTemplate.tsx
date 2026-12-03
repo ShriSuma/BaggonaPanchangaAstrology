@@ -244,10 +244,10 @@ const PDF_I18N: Record<
     questionsCountLabel: "సమాధానమిచ్చిన ప్రశ్నలు"
   },
   ta: {
-    brandNative: "✦ பக்கவணா பஞ்சாங்கம் ✦",
+    brandNative: "✦ பக்கோண பஞ்சாங்கம் ✦",
     brandEnSub: "BAGGONA PANCHANGA ASTROLOGY • SRI KSHETRA GOKARNA",
     invocation: "✦ ௐ ஸ்ரீ கணேசாய நமஹ • ஸ்ரீ க்ஷேத்ர கோகர்ண மகாபலேஸ்வரர் துணை ✦",
-    runningFolio: "✦ பக்கவணா பஞ்சாங்கம் ✦  •  BAGGONA PANCHANGA  •  ஸ்ரீ க்ஷேத்ர கோகர்ணம்",
+    runningFolio: "✦ பக்கோண பஞ்சாங்கம் ✦  •  BAGGONA PANCHANGA  •  ஸ்ரீ க்ஷேத்ர கோகர்ணம்",
     reportTitle: "தனிப்பட்ட வேத ஜோதிட ஆலோசனை மற்றும் தசா வழிகாட்டல்",
     reportSubtitle: "நூற்றாண்டு வேத பஞ்சாங்க மரபின் துல்லிய ஜோதிட ஆய்வு & பரிகார சுருக்கம்",
     patrikaHeading: "ஜாதகர் பிறப்பு பஞ்சாங்க பத்திரிகை",
@@ -268,20 +268,20 @@ const PDF_I18N: Record<
     questionWord: "கேள்வி",
     openingBlessingLabel: "குருவின் ஆசி மற்றும் தொடக்க உரை",
     keyVerdictPill: "முக்கிய தீர்ப்பு",
-    oracleAnswerHeading: "பக்கவணா பஞ்சாங்கம் ஜோதிட அருள்வாக்கு",
+    oracleAnswerHeading: "பக்கோண பஞ்சாங்கம் ஜோதிட அருள்வாக்கு",
     doshaBoxHeading: "✦ ஜாதக தோஷம் மற்றும் கோகர்ண பரிகாரம் ✦",
     doshaAffliction: "தோஷம் / தடை",
     doshaCause: "கிரக காரணம்",
     doshaImpact: "தற்போதைய தாக்கம்",
     doshaRemedy: "கோகர்ண பரிகாரம்",
-    verifiedFooter: "பக்கவணா பஞ்சாங்கம் அங்கீகரிக்கப்பட்ட ஆலோசனை • ஸ்ரீராம் பண்டிட் (+91 9972339362)",
+    verifiedFooter: "பக்கோண பஞ்சாங்கம் அங்கீகரிக்கப்பட்ட ஆலோசனை • ஸ்ரீராம் பண்டிட் (+91 9972339362)",
     conclusionHeading: "✦ கோகர்ண ஈசனின் மங்கள ஆசிகள் ✦",
     conclusionBody:
       "ஸ்ரீ க்ஷேத்ர கோகர்ணம் மகா கணபதி மற்றும் மகாபலேஸ்வரரின் அருள் உங்கள் குடும்பத்திற்கு என்றென்றும் துணை நிற்கட்டும். நம்பிக்கையுடனும் தர்மத்துடனும் முன்னேறுங்கள்.",
     familyReferralHeading: "குடும்பத்தினர் மற்றும் நண்பர்களுக்கான தனிப்பட்ட ஆலோசனை",
     familyReferralBody:
-      "சாஸ்திர விதி: ஒவ்வொருவரின் லக்னம், நட்சத்திரம் மற்றும் தசா காலம் வேறுபட்டது. உங்கள் வாழ்க்கைத் துணை, குழந்தைகள் அல்லது பெற்றோருக்கு 100% துல்லியமான பக்கவணா பஞ்சாங்க ஆலோசனை பெற தலைமை அர்ச்சகரைத் தொடர்பு கொள்ளவும்.",
-    familyContactLine: "பக்கவணா பஞ்சாங்கம் • ஸ்ரீராம் பண்டிட் • அழைப்பு / வாட்ஸ்அப்: +91 9972339362",
+      "சாஸ்திர விதி: ஒவ்வொருவரின் லக்னம், நட்சத்திரம் மற்றும் தசா காலம் வேறுபட்டது. உங்கள் வாழ்க்கைத் துணை, குழந்தைகள் அல்லது பெற்றோருக்கு 100% துல்லியமான பக்கோண பஞ்சாங்க ஆலோசனை பெற தலைமை அர்ச்சகரைத் தொடர்பு கொள்ளவும்.",
+    familyContactLine: "பக்கோண பஞ்சாங்கம் • ஸ்ரீராம் பண்டிட் • அழைப்பு / வாட்ஸ்அப்: +91 9972339362",
     generatedOnLabel: "தயாரித்த தேதி",
     questionsCountLabel: "பதிலளிக்கப்பட்ட கேள்விகள்"
   },
@@ -432,7 +432,16 @@ export const ConsultationSessionPdfTemplate = forwardRef<
     }
   }
 
-  const todayDisplay = new Date().toLocaleDateString("en-IN", {
+  const pdfDateLocaleMap: Record<ConsultationLanguage, string> = {
+    kn: "kn-IN",
+    en: "en-IN",
+    hi: "hi-IN",
+    te: "te-IN",
+    ta: "ta-IN",
+    ml: "ml-IN",
+    mr: "mr-IN"
+  };
+  const todayDisplay = new Date().toLocaleDateString(pdfDateLocaleMap[lang] || "en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric"

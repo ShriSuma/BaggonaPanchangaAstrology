@@ -66,9 +66,9 @@ export default function HotelTableQrPage(): JSX.Element {
   };
 
   // Configuration State
-  const [hotelName, setHotelName] = useState("Pandit Palette (ಪಂಡಿತ್ ಪ್ಯಾಲೆಟ್)");
-  const [hotelTagline, setHotelTagline] = useState("ಅತ್ಯುತ್ತಮ ಉಪಹಾರ & ಸಸ್ಯಾಹಾರಿ ಭೋಜನ ಮಂದಿರ (Fine Dining Restaurant)");
-  const [generationMode, setGenerationMode] = useState<"single" | "batch">("batch");
+  const [hotelName, setHotelName] = useState("॥ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ॥ (Baggona Panchanga)");
+  const [hotelTagline, setHotelTagline] = useState("ಅಧಿಕೃತ ವೇದಿಕ ಜನ್ಮ ಕುಂಡಲಿ · ಪ್ರಸ್ತುತ ಸ್ಥಿತಿ · ೫-ವರ್ಷ ಮಹಾ ಭವಿಷ್ಯ");
+  const [generationMode, setGenerationMode] = useState<"public" | "single" | "batch">("public");
   const [singleTableNumber, setSingleTableNumber] = useState<string>("1");
   const [batchStart, setBatchStart] = useState<number>(1);
   const [batchEnd, setBatchEnd] = useState<number>(10);
@@ -117,7 +117,9 @@ export default function HotelTableQrPage(): JSX.Element {
     const baseUrl = getCustomerBaseUrl();
     const tables: (string | number)[] = [];
 
-    if (generationMode === "single") {
+    if (generationMode === "public") {
+      tables.push("PUBLIC");
+    } else if (generationMode === "single") {
       tables.push(singleTableNumber.trim() || "1");
     } else {
       const start = Math.max(1, batchStart);
@@ -134,7 +136,10 @@ export default function HotelTableQrPage(): JSX.Element {
       }
       const cards: TableCardData[] = [];
       for (const tableNum of tables) {
-        const targetUrl = `${baseUrl}?table=${encodeURIComponent(String(tableNum))}&hotel=${encodeURIComponent(hotelName.trim())}`;
+        const targetUrl =
+          generationMode === "public"
+            ? baseUrl
+            : `${baseUrl}?table=${encodeURIComponent(String(tableNum))}&hotel=${encodeURIComponent(hotelName.trim())}`;
         const qrDataUrl = await QRCode.toDataURL(targetUrl, {
           width: 320,
           margin: 1,
@@ -492,39 +497,54 @@ export default function HotelTableQrPage(): JSX.Element {
               </div>
             </div>
 
-            {/* Mode: Single vs Batch */}
+            {/* Mode: Public vs Single vs Batch */}
             <div>
               <label className="block text-xs text-stone-700 font-semibold mb-1">
                 ರಚನೆಯ ವಿಧಾನ (Generation Mode)
               </label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-3 gap-1.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setGenerationMode("public")}
+                  className={`py-2 px-2 rounded-xl border-2 font-bold transition cursor-pointer ${
+                    generationMode === "public"
+                      ? "bg-amber-400 text-stone-950 border-amber-500 shadow-sm"
+                      : "bg-white border-amber-200 text-stone-700 hover:border-amber-400"
+                  }`}
+                >
+                  🕉️ ಸಾರ್ವಜನಿಕ QR (Public)
+                </button>
                 <button
                   type="button"
                   onClick={() => setGenerationMode("single")}
-                  className={`py-2 px-3 rounded-xl border-2 font-bold transition cursor-pointer ${
+                  className={`py-2 px-2 rounded-xl border-2 font-bold transition cursor-pointer ${
                     generationMode === "single"
                       ? "bg-amber-400 text-stone-950 border-amber-500 shadow-sm"
                       : "bg-white border-amber-200 text-stone-700 hover:border-amber-400"
                   }`}
                 >
-                  ಒಂದೇ ಟೇಬಲ್ (Single Table)
+                  ಒಂದೇ ಟೇಬಲ್ (Single)
                 </button>
                 <button
                   type="button"
                   onClick={() => setGenerationMode("batch")}
-                  className={`py-2 px-3 rounded-xl border-2 font-bold transition cursor-pointer ${
+                  className={`py-2 px-2 rounded-xl border-2 font-bold transition cursor-pointer ${
                     generationMode === "batch"
                       ? "bg-amber-400 text-stone-950 border-amber-500 shadow-sm"
                       : "bg-white border-amber-200 text-stone-700 hover:border-amber-400"
                   }`}
                 >
-                  ಎಲ್ಲಾ ಟೇಬಲ್‌ಗಳು (Batch 1-N)
+                  ಬ್ಯಾಚ್ (Batch 1-N)
                 </button>
               </div>
             </div>
 
-            {/* Single Table Input */}
-            {generationMode === "single" ? (
+            {/* Public QR Info / Single Table / Batch Table Inputs */}
+            {generationMode === "public" ? (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-[11px] text-emerald-950 font-semibold">
+                ✅ ಸಾರ್ವಜನಿಕ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ QR (/antaranga): ಯಾವುದೇ ಹೋಟೆಲ್/ಟೇಬಲ್ ಹೆಸರಿಲ್ಲದೆ ನೇರವಾಗಿ ಜನ್ಮ ಕುಂಡಲಿ ಪೋರ್ಟಲ್ ತೆರೆಯುತ್ತದೆ.
+              </div>
+            ) : generationMode === "single" ? (
               <div>
                 <label className="block text-xs text-stone-700 font-semibold mb-1">
                   ಟೇಬಲ್ ಸಂಖ್ಯೆ (Table Number / Label)
@@ -714,33 +734,35 @@ export default function HotelTableQrPage(): JSX.Element {
                   )}
                 </div>
 
-                {/* Table Number Ribbon */}
+                {/* Table Number / Public Ribbon */}
                 <div className="text-center my-3">
                   <span className="inline-block px-4 py-1 rounded-full bg-amber-700 text-amber-50 text-xs sm:text-sm font-black tracking-wider uppercase shadow">
-                    ಟೇಬಲ್ ಸಂಖ್ಯೆ (Table No): {card.tableNumber}
+                    {card.tableNumber === "PUBLIC"
+                      ? "🕉️ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ • ಜನ್ಮ ಕುಂಡಲಿ ಸಾರ್ವಜನಿಕ QR"
+                      : `ಟೇಬಲ್ ಸಂಖ್ಯೆ (Table No): ${card.tableNumber}`}
                   </span>
                 </div>
 
-                {/* Main Enticing Hook Header (100% Free Invitation — Zero Price Mentioned) */}
+                {/* Main Enticing Hook Header (Janma Kundali Only — Free Preview -> Paid Upgrades) */}
                 <div className="text-center space-y-1.5 mb-3">
                   {(cardLang === "south4" || cardLang === "te_ta" || cardLang === "te") && (
                     <div className="text-base sm:text-lg font-black text-red-950 leading-snug">
-                      భోజనం వచ్చేలోపు ఉచితంగా మీ జాతక, హస్తరేఖ, ముఖ &amp; ప్రశ్న ఫలితం చూడండి!
+                      ఉచితంగా మీ జన్మ కుండలి &amp; ప్రస్తుత గ్రహ స్థితి ఫలితం తెలుసుకోండి!
                     </div>
                   )}
                   {(cardLang === "south4" || cardLang === "te_ta" || cardLang === "ta") && (
                     <div className="text-sm sm:text-base font-black text-amber-950 leading-snug">
-                      உணவு வருவதற்குள் இலவசமாக உங்கள் ஜாதகம், கைரேகை, முகம் &amp; பிரசன்ன பலன் அறியுங்கள்!
+                      இலவசமாக உங்கள் ஜென்ம குண்டலி &amp; தற்போதைய கிரக நிலையை அறியுங்கள்!
                     </div>
                   )}
                   {(cardLang === "south4" || cardLang === "bilingual" || cardLang === "kn") && (
                     <div className="text-sm font-bold text-red-950 font-serif leading-tight">
-                      ಊಟ ಬರುವಷ್ಟರಲ್ಲಿ ಉಚಿತವಾಗಿ ನಿಮ್ಮ ಅಂತರಂಗದ ಸತ್ಯ, ಹಸ್ತ, ಮುಖ &amp; ಪ್ರಶ್ನ ಫಲ ತಿಳಿಯಿರಿ!
+                      ಉಚಿತವಾಗಿ ನಿಮ್ಮ ಅಧಿಕೃತ ಬಗ್ಗೋಣ ಜನ್ಮ ಕುಂಡಲಿ &amp; ಪ್ರಸ್ತುತ ಸ್ಥಿತಿ ತಿಳಿಯಿರಿ!
                     </div>
                   )}
                   {(cardLang === "south4" || cardLang === "te_ta" || cardLang === "bilingual" || cardLang === "en") && (
                     <p className="text-[11px] text-amber-900 font-sans font-bold">
-                      100% FREE Live Preview while waiting • Palm • Face • 1–108 Question • Janma Kundali
+                      100% FREE Janma Kundali Preview • Current Status • 5-Year 25-Chapter PDF • 1-Month QR • 20-Min Live Link
                     </p>
                   )}
                 </div>
@@ -761,7 +783,7 @@ export default function HotelTableQrPage(): JSX.Element {
                 <div className="bg-amber-100/90 border border-amber-800/30 rounded-xl p-3 my-3 text-xs text-amber-950 font-sans space-y-1">
                   <div className="font-bold text-center text-amber-900 mb-1">
                     {cardLang === "south4" || cardLang === "te_ta"
-                      ? "3 సులభ దశలు • 3 எளிய படிகள் (Free Live Reading):"
+                      ? "3 సులభ దశలు • 3 எளிய படிகள் (Free Janma Kundali):"
                       : "೩ ಸುಲಭ ಹಂತಗಳಲ್ಲಿ (3 Simple Steps):"}
                   </div>
                   <div className="grid grid-cols-3 gap-1 text-center text-[10px] sm:text-[11px]">
@@ -770,12 +792,12 @@ export default function HotelTableQrPage(): JSX.Element {
                       <span className="text-stone-600">Scan QR &amp; Language</span>
                     </div>
                     <div className="p-1.5 rounded bg-white/80">
-                      <span className="block font-bold text-amber-900">2. ఎంపిక / தேர்வு</span>
-                      <span className="text-stone-600">Palm, Face, Question or Kundali</span>
+                      <span className="block font-bold text-amber-900">2. జన్మ వివరాలు</span>
+                      <span className="text-stone-600">Date &amp; Time (or Rough/Date)</span>
                     </div>
                     <div className="p-1.5 rounded bg-white/80">
                       <span className="block font-bold text-emerald-800">3. ఉచితం / Free</span>
-                      <span className="text-stone-600">Instant Live Answers!</span>
+                      <span className="text-stone-600">Instant Kundali Reading!</span>
                     </div>
                   </div>
                 </div>

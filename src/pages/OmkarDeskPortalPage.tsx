@@ -33,6 +33,7 @@ import {
 } from "../features/seva/icsCalendarGenerator";
 import { createConsultationSession, encodeSecureConsultationToken } from "../features/consultation/consultationDbService";
 import { resolvePlaceOrPincode } from "../services/locationApi";
+import { inferBirthTimezoneOffsetHours } from "../core/birthTime";
 import { transliterateName } from "../utils/transliterator";
 import { sendEmailNotification } from "../features/notifications/notificationService";
 import { type PackageLang } from "../components/packageDownload/packageDownloadLocale";
@@ -869,6 +870,12 @@ export default function OmkarDeskPortalPage(): JSX.Element {
   const handleGenerateLiveSession = async () => {
     setIsGeneratingLiveLink(true);
     try {
+      const resolvedTimezone = inferBirthTimezoneOffsetHours(
+        birthDate,
+        birthTime || "12:00",
+        latitude,
+        longitude
+      );
       const session = await createConsultationSession({
         name: effectiveDevoteeName,
         dob: birthDate,
@@ -876,8 +883,8 @@ export default function OmkarDeskPortalPage(): JSX.Element {
         place: resolvedPlaceName,
         lat: latitude,
         lng: longitude,
-        timezone: 5.5,
-        language: (["kn", "en", "hi", "te", "ta"].includes(selectedLang) ? selectedLang : "kn") as any
+        timezone: resolvedTimezone,
+        language: (["kn", "en", "hi", "te", "ta", "ml", "mr"].includes(selectedLang) ? selectedLang : "kn") as any
       });
 
       const secureToken = encodeSecureConsultationToken(session.id);

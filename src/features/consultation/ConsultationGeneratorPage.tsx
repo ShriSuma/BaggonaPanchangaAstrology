@@ -28,6 +28,7 @@ import {
   DEFAULT_PRIEST_CONTACT
 } from "./consultationTypes";
 import { resolvePlaceFromPincode, resolvePlaceOrPincode } from "../../services/locationApi";
+import { inferBirthTimezoneOffsetHours } from "../../core/birthTime";
 import { useAuthStore, SUPER_ADMIN_USERNAMES } from "../auth/authStore";
 import { useAppStore } from "../../stores/appStore";
 import { useKundliViewerStore } from "../../stores/kundliViewerStore";
@@ -344,6 +345,12 @@ export const ConsultationGeneratorPage: React.FC = () => {
         }
       } else {
         // Default 20-Min Astrologer Consultation Sanctum
+        const resolvedTimezone = inferBirthTimezoneOffsetHours(
+          dob,
+          tob || "12:00",
+          selectedLat,
+          selectedLng
+        );
         const input: CreateConsultationInput = {
           name: name.trim(),
           dob,
@@ -351,7 +358,7 @@ export const ConsultationGeneratorPage: React.FC = () => {
           place: place.trim(),
           lat: selectedLat,
           lng: selectedLng,
-          timezone: 5.5,
+          timezone: resolvedTimezone,
           language
         };
 

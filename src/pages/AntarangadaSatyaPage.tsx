@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import QRCode from "qrcode";
 import { calculateKundli } from "../core/KundliEngine";
-import type { KundliInput, KundliOutput } from "../core/AstroTypes";
+import { PlanetName, type KundliInput, type KundliOutput } from "../core/AstroTypes";
 import { resolvePlaceOrPincode } from "../services/locationApi";
 import {
   generateAntarangaSatya,
@@ -18,15 +18,20 @@ import {
   HOTEL_SAMUDRIKA_COMBO_INR,
   HOTEL_TRINETRA_ALL3_INR,
   HOTEL_EXPRESS_PRICE_INR,
+  HOTEL_CURRENT_PDF_PRICE_INR,
+  HOTEL_CURRENT_REMEDY_PRICE_INR,
   HOTEL_PDF_PRICE_INR,
   HOTEL_REMEDY_ADDON_INR,
   HOTEL_PREMIUM_REMEDY_PRICE_INR,
+  launchRazorpayCheckoutForOrder,
   type HotelPackageType,
   PRIEST_UPI_ID,
   PRIEST_UPI_NAME,
   PRIEST_NAME,
   PRIEST_PHONE,
   DEFAULT_HOTEL_FULL_NAME,
+  PUBLIC_PANCHANGA_BRAND_NAME,
+  PUBLIC_PANCHANGA_FULL_NAME,
   type AntarangaLang,
   type AntarangaSecretResult,
   ANTARANGA_LANGUAGES
@@ -72,9 +77,11 @@ import {
   updateHotelOrderDownloaded,
   subscribeHotelOrder,
   verifyHotelOrderPayment,
+  isOrderPackageCompatible,
   logPremiumPdfDownload,
   type HotelTableOrderDoc
 } from "../db/firestoreDb";
+import { HotelCurrentLifePdfTemplate } from "../components/hotelSecret/HotelCurrentLifePdfTemplate";
 import {
   notifyPremiumPdfDownloaded,
   triggerDailyPdfSummaryIfActive
@@ -95,7 +102,30 @@ import {
   type SampoornaMaster25Payload,
   type SevenLang
 } from "../services/sampoornaMaster25Service";
-import { HOTEL_FAMILY_UPSELL_PRICE_INR } from "../features/hotelSecret/antarangaService";
+import {
+  HOTEL_CALENDAR_30DAY_PRICE_INR,
+  HOTEL_CONSULTATION_20MIN_PRICE_INR,
+  HOTEL_FAMILY_UPSELL_PRICE_INR
+} from "../features/hotelSecret/antarangaService";
+import {
+  getHotelCategoryOfferingsI18n,
+  type HotelOfferCategoryFilter
+} from "../features/hotelSecret/hotelCategoryOfferings";
+import {
+  createConsultationSession,
+  encodeSecureConsultationToken
+} from "../features/consultation/consultationDbService";
+import { inferBirthTimezoneOffsetHours } from "../core/birthTime";
+import {
+  calculateDeterministicRhythmDay,
+  generate30DayDirectCalendarDownloadUrl,
+  generateQrPayloadByTarget,
+  generateSevaICalendarString,
+  downloadIcsFile,
+  getSafeProductionOrigin
+} from "../features/seva/icsCalendarGenerator";
+import { getUniversalBirthDetails } from "../utils/universalDevoteeKundli";
+import type { RhythmDay } from "../core/DailyRhythmEngine";
 
 
 // Core Kundli & Remedy PDF Imports
@@ -1714,9 +1744,13 @@ function renderPsychologicalAntarangaText(
 export type HotelServiceMode = "kundli" | "hasta_samudrika" | "mukha_samudrika" | "prashna_shastra";
 
 export default function AntarangadaSatyaPage(): JSX.Element {
-  // 1. Context from Table QR Code URL
+  // 1. Context from Table QR Code URL (pure Baggona Panchanga by default on public QR scans)
   const [tableNumber, setTableNumber] = useState<string>("");
   const [hotelName, setHotelName] = useState<string>("");
+  const isHotelTableContext = Boolean(tableNumber.trim() || hotelName.trim());
+  const activePortalBrandName = isHotelTableContext
+    ? hotelName || DEFAULT_HOTEL_FULL_NAME
+    : PUBLIC_PANCHANGA_FULL_NAME;
 
   // 2. Step 1 Gate: Language Selection First View
   const [isLanguageConfirmed, setIsLanguageConfirmed] = useState<boolean>(false);
@@ -1737,18 +1771,40 @@ export default function AntarangadaSatyaPage(): JSX.Element {
   const videoPreviewRef = useRef<HTMLVideoElement>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
 
-  // 3. Unique Order Session ID & Strict Single-Service Package Tier Selection (Separate PDF per Service)
+  // 3. Unique Order Session ID & Strict Single-Service Package Tier Selection (Separate PDF / Service Unlock per Purchase)
   const [activeOrderId, setActiveOrderId] = useState<string>(() => generateHotelOrderId("1"));
   const orderIdsByServiceModeRef = useRef<Partial<Record<HotelServiceMode, string>>>({});
+  const orderIdsByKundliPkgRef = useRef<Partial<Record<HotelPackageType, string>>>({});
   const [paidByServiceMode, setPaidByServiceMode] = useState<
     Partial<Record<HotelServiceMode, { orderId: string; txnId: string; pkg: HotelPackageType }>>
+  >({});
+  const [paidByKundliPkg, setPaidByKundliPkg] = useState<
+    Partial<Record<HotelPackageType, { orderId: string; txnId: string }>>
   >({});
   const [isPaidFamilyUpsell, setIsPaidFamilyUpsell] = useState<boolean>(false);
   const [familyPreviewCredits, setFamilyPreviewCredits] = useState<number>(0);
   const [paymentClaimStatus, setPaymentClaimStatus] = useState<"IDLE" | "PENDING_CASHIER" | "PENDING_UTR_REVIEW">("IDLE");
   const [claimNoticeMsg, setClaimNoticeMsg] = useState<string | null>(null);
   const [freeQuotaError, setFreeQuotaError] = useState<string | null>(null);
-  const [selectedPackage, setSelectedPackage] = useState<HotelPackageType>("standard_350");
+  const [selectedPackage, setSelectedPackage] = useState<HotelPackageType>("current_250");
+  const [offerCategoryFilter, setOfferCategoryFilter] = useState<HotelOfferCategoryFilter>("all");
+  const [razorpayNoticeMsg, setRazorpayNoticeMsg] = useState<string | null>(null);
+
+  // 3B. Post-Payment Fulfillment State for ₹250 20-Min Consultation Link & ₹250 1-Month (30-Day) QR
+  const [generatedConsultUrl, setGeneratedConsultUrl] = useState<string | null>(null);
+  const [generatedConsultQrDataUrl, setGeneratedConsultQrDataUrl] = useState<string | null>(null);
+  const [isPreparingConsultLink, setIsPreparingConsultLink] = useState<boolean>(false);
+  const [consultLinkError, setConsultLinkError] = useState<string | null>(null);
+  const [copiedConsultLink, setCopiedConsultLink] = useState<boolean>(false);
+  const consultCreatedForOrderRef = useRef<string | null>(null);
+
+  const [calendar30DirectUrl, setCalendar30DirectUrl] = useState<string | null>(null);
+  const [calendar30SanctumUrl, setCalendar30SanctumUrl] = useState<string | null>(null);
+  const [calendar30QrDataUrl, setCalendar30QrDataUrl] = useState<string | null>(null);
+  const [calendar30RhythmDays, setCalendar30RhythmDays] = useState<RhythmDay[]>([]);
+  const calendarCreatedForOrderRef = useRef<string | null>(null);
+  const notifiedSpecialUnlockOrderRef = useRef<string | null>(null);
+
   const packagePrice =
     selectedPackage === "palm_150"
       ? HOTEL_PALM_PRICE_INR
@@ -1756,11 +1812,23 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         ? HOTEL_FACE_PRICE_INR
         : selectedPackage === "prashna_200"
           ? HOTEL_PRASHNA_PRICE_INR
-          : selectedPackage === "remedy_450"
-            ? HOTEL_PREMIUM_REMEDY_PRICE_INR
-            : selectedPackage === "family_250"
-              ? HOTEL_FAMILY_UPSELL_PRICE_INR
-              : HOTEL_PDF_PRICE_INR;
+          : selectedPackage === "current_250"
+            ? HOTEL_CURRENT_PDF_PRICE_INR
+            : selectedPackage === "current_remedy_350"
+              ? HOTEL_CURRENT_REMEDY_PRICE_INR
+              : selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                ? selectedPackage === "calendar_300"
+                  ? 300
+                  : HOTEL_CALENDAR_30DAY_PRICE_INR
+                : selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                  ? selectedPackage === "consult_320"
+                    ? 320
+                    : HOTEL_CONSULTATION_20MIN_PRICE_INR
+                  : selectedPackage === "remedy_450"
+                    ? HOTEL_PREMIUM_REMEDY_PRICE_INR
+                    : selectedPackage === "family_250"
+                      ? HOTEL_FAMILY_UPSELL_PRICE_INR
+                      : HOTEL_PDF_PRICE_INR;
 
   const [hasClickedPaymentApp, setHasClickedPaymentApp] = useState<boolean>(false);
   const [returnedFromPaymentApp, setReturnedFromPaymentApp] = useState<boolean>(false);
@@ -1779,24 +1847,26 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         const initialTableOrderId = generateHotelOrderId(t);
         setActiveOrderId(initialTableOrderId);
         orderIdsByServiceModeRef.current = { kundli: initialTableOrderId };
+        orderIdsByKundliPkgRef.current = { current_250: initialTableOrderId };
       }
       if (h) setHotelName(h);
       if (l && ANTARANGA_LANGUAGES.some((item) => item.code === l)) {
         setSelectedLang(l as AntarangaLang);
       }
+      // Keep UI anchored strictly to Janma Kundali while preserving package query shortcuts
+      setServiceMode("kundli");
       if (rawMode) {
-        if (rawMode === "hasta_samudrika" || rawMode === "palm") {
-          setServiceMode("hasta_samudrika");
-          setSelectedPackage("palm_150");
-        } else if (rawMode === "mukha_samudrika" || rawMode === "face") {
-          setServiceMode("mukha_samudrika");
-          setSelectedPackage("face_150");
-        } else if (rawMode === "prashna_shastra" || rawMode === "prashna") {
-          setServiceMode("prashna_shastra");
-          setSelectedPackage("prashna_200");
-        } else if (rawMode === "kundli") {
-          setServiceMode("kundli");
+        if (rawMode === "consult" || rawMode === "consultation" || rawMode === "20min") {
+          setSelectedPackage("consult_250");
+          setOfferCategoryFilter("consult");
+        } else if (rawMode === "calendar" || rawMode === "1month" || rawMode === "30day") {
+          setSelectedPackage("calendar_250");
+          setOfferCategoryFilter("calendar");
+        } else if (rawMode === "fiveyear" || rawMode === "25ch") {
           setSelectedPackage("standard_350");
+          setOfferCategoryFilter("pdfs");
+        } else {
+          setSelectedPackage("current_250");
         }
       }
     }
@@ -1824,6 +1894,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
   const [master25Payload, setMaster25Payload] = useState<SampoornaMaster25Payload | null>(null);
   const master25PdfRef = useRef<HTMLDivElement>(null);
   const [downloadCounts, setDownloadCounts] = useState<{
+    currentLife?: number;
     fiveYear?: number;
     kundli?: number;
     remedy?: number;
@@ -1899,10 +1970,17 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       ...prev,
       [ownerMode]: { orderId: orderIdToMark, txnId: txnIdToMark, pkg: pkgToMark }
     }));
+    if (ownerMode === "kundli") {
+      setPaidByKundliPkg((prev) => ({
+        ...prev,
+        [pkgToMark]: { orderId: orderIdToMark, txnId: txnIdToMark }
+      }));
+    }
   };
 
   // Single-use Download Guard: track downloaded status to disable button once downloaded
   const [downloadedPdfs, setDownloadedPdfs] = useState<{
+    currentLife?: boolean;
     fiveYear?: boolean;
     kundli?: boolean;
     remedy?: boolean;
@@ -1910,6 +1988,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
     palm?: boolean;
     face?: boolean;
     prashna?: boolean;
+    consultationLink?: boolean;
+    calendar30Qr?: boolean;
     all?: boolean;
   }>(() => {
     if (typeof window === "undefined") return {};
@@ -1931,7 +2011,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       }
       const savedCounts = sessionStorage.getItem(`baggona_hotel_download_counts_${activeOrderId}`);
       setDownloadCounts(savedCounts ? JSON.parse(savedCounts) : {});
-    } catch {}
+    } catch { }
   }, [activeOrderId]);
 
   // 8. PDF Generation State & Refs
@@ -1941,11 +2021,13 @@ export default function AntarangadaSatyaPage(): JSX.Element {
   const [pdfDownloadReady, setPdfDownloadReady] = useState(false);
 
   // PDF blob URLs for iPhone / Safari
+  const [currentPdfUrl, setCurrentPdfUrl] = useState<string | null>(null);
   const [fiveYearPdfUrl, setFiveYearPdfUrl] = useState<string | null>(null);
   const [kundliPdfUrl, setKundliPdfUrl] = useState<string | null>(null);
   const [remedyPdfUrl, setRemedyPdfUrl] = useState<string | null>(null);
   const [expressPdfUrl, setExpressPdfUrl] = useState<string | null>(null);
 
+  const currentPdfRef = useRef<HTMLDivElement>(null);
   const fiveYearPdfRef = useRef<HTMLDivElement>(null);
   const kundliPdfRef = useRef<HTMLDivElement>(null);
   const remedyPdfRef = useRef<HTMLDivElement>(null);
@@ -1979,6 +2061,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
   };
 
   const m25SevenLang: SevenLang = normalizeSevenLang(selectedLang);
+  const offerCopy = getHotelCategoryOfferingsI18n(selectedLang);
 
   // Isolated Unknown-Time / Approximate-Window Mathematical Resolvers (zero effect when timePrecision === "exact")
   const lunarStability: DailyLunarStabilityReport | null = React.useMemo(() => {
@@ -2107,6 +2190,60 @@ export default function AntarangadaSatyaPage(): JSX.Element {
     setLiveCameraTarget(null);
   };
 
+  const switchKundliPackage = (
+    nextPkg:
+      | "current_250"
+      | "current_remedy_350"
+      | "standard_350"
+      | "remedy_450"
+      | "consult_250"
+      | "calendar_250"
+      | "consult_320"
+      | "calendar_300"
+      | "family_250"
+  ) => {
+    if (selectedPackage === nextPkg && serviceMode === "kundli") return;
+    if (nextPkg === "consult_250" || nextPkg === "consult_320") {
+      setOfferCategoryFilter((prev) => (prev === "all" ? "all" : "consult"));
+    } else if (nextPkg === "calendar_250" || nextPkg === "calendar_300") {
+      setOfferCategoryFilter((prev) => (prev === "all" ? "all" : "calendar"));
+    } else {
+      setOfferCategoryFilter((prev) => (prev === "all" ? "all" : "pdfs"));
+    }
+
+    triggerScreenLoader("package_switch", 350);
+    setSelectedPackage(nextPkg);
+    setPaymentError(null);
+    setRazorpayNoticeMsg(null);
+    setFreeQuotaError(null);
+
+    const paidRecord = paidByKundliPkg[nextPkg];
+    if (paidRecord) {
+      setActiveOrderId(paidRecord.orderId);
+      setIsPaymentVerified(true);
+      setVerifiedTxnId(paidRecord.txnId);
+      setPaymentClaimStatus("IDLE");
+      setClaimNoticeMsg(null);
+      setShowPaymentSection(false);
+      return;
+    }
+
+    // Strictly isolate EVERY offering onto its own collision-free Order ID so ₹250 Calendar / ₹250 Consult / ₹250 Current / ₹350 5-Year cannot bleed or escalate across categories
+    const targetOrderId =
+      orderIdsByKundliPkgRef.current[nextPkg] || generateHotelOrderId(tableNumber || "PUB");
+    orderIdsByKundliPkgRef.current[nextPkg] = targetOrderId;
+    orderIdsByServiceModeRef.current.kundli = targetOrderId;
+    setActiveOrderId(targetOrderId);
+    setIsPaymentVerified(false);
+    setPaymentClaimStatus("IDLE");
+    setClaimNoticeMsg(null);
+    setVerifiedTxnId("");
+    setEnteredUtr("");
+    setShowPaymentSection(false);
+    setHasClickedPaymentApp(false);
+    setReturnedFromPaymentApp(false);
+  };
+
   const switchServiceMode = (mode: HotelServiceMode) => {
     if (mode === serviceMode) return;
     setServiceMode(mode);
@@ -2160,13 +2297,13 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         setPalmValidationMsg(null);
         void validatePalmImageSlot(res, "front", activeGeminiKey, selectedLang).then((v) => {
           setPalmValidationMsg(selectedLang === "kn" ? v.messageKn : v.messageEn);
-        }).catch(() => {});
+        }).catch(() => { });
       } else {
         setFacePhotoDataUrl(res);
         setFaceValidationMsg(null);
         void validateFaceImage(res, activeGeminiKey, selectedLang).then((v) => {
           setFaceValidationMsg(selectedLang === "kn" ? v.messageKn : v.messageEn);
-        }).catch(() => {});
+        }).catch(() => { });
       }
     };
     reader.readAsDataURL(file);
@@ -2196,8 +2333,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       const orderDoc: HotelTableOrderDoc = {
         id: activeOrderId,
         orderId: activeOrderId,
-        tableNumber: tableNumber || "1",
-        hotelName: hotelName || "Pandit Palette",
+        tableNumber: tableNumber || "PUBLIC",
+        hotelName: isHotelTableContext ? hotelName || "Pandit Palette" : "Baggona Panchanga Public QR",
         devoteeName: devoteeName.trim(),
         amountInr: packagePrice,
         packageType: selectedPackage,
@@ -2217,7 +2354,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
     }
   }, [activeOrderId, devoteeName, packagePrice, selectedPackage, selectedLang, birthDate, birthTime, selectedCityName, latitude, longitude, gender, isPaymentVerified]);
 
-  // Real-time Firebase Firestore Order Subscription: Reactively unlock on Firestore update
+  // Real-time Firebase Firestore Order Subscription: Reactively unlock ONLY matching package & amount
   useEffect(() => {
     if (!activeOrderId) return;
     const unsubscribe = subscribeHotelOrder(activeOrderId, (order) => {
@@ -2226,7 +2363,11 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       } else if (order.status === "PENDING_UTR_REVIEW") {
         setPaymentClaimStatus("PENDING_UTR_REVIEW");
       }
-      if ((order.status === "PAID" || order.status === "VERIFIED") && order.amountInr >= packagePrice) {
+      if (
+        (order.status === "PAID" || order.status === "VERIFIED") &&
+        order.amountInr >= packagePrice &&
+        isOrderPackageCompatible(order.packageType, selectedPackage)
+      ) {
         const resolvedTxn = order.paymentId || order.transactionId || order.utr || `TXN_${activeOrderId}`;
         markServiceModePaid(activeOrderId, resolvedTxn, order.packageType || selectedPackage, serviceMode);
         if (order.downloadedFiles) {
@@ -2283,6 +2424,234 @@ export default function AntarangadaSatyaPage(): JSX.Element {
 
     return () => clearInterval(intervalId);
   }, [showPaymentSection, paymentClaimStatus, isPaymentVerified, activeOrderId, packagePrice, selectedPackage, serviceMode]);
+
+  // Helper: Resolve 30-Day Birth Nakshatra & Rashi indices cleanly even for unknown-time modes
+  const resolveCalendarMoonIndices = (): { nakIdx: number; rashiIdx: number } => {
+    const moonPlanet = computedKundli?.planets?.find(
+      (p) => p.name === PlanetName.Moon || String(p.name).toLowerCase().includes("moon")
+    );
+    let nakIdx = moonPlanet?.nakshatra?.index;
+    let rashiIdx = computedKundli?.moonSign?.index ?? moonPlanet?.rashi?.index;
+
+    if (timePrecision === "date_only_chandra" && lunarStability) {
+      const picked = lunarPickChoice === "early" ? lunarStability.earlyCandidate : lunarStability.lateCandidate;
+      nakIdx = picked.moonNakIdx;
+      rashiIdx = picked.moonRashiIdx;
+    }
+
+    if (typeof nakIdx !== "number" || typeof rashiIdx !== "number") {
+      const fallback = getUniversalBirthDetails({
+        dob: timePrecision === "no_dob_instant" ? undefined : birthDate,
+        tob: isTimeUnknown ? undefined : birthTime,
+        name: devoteeName.trim() || "Guest"
+      });
+      return {
+        nakIdx: typeof nakIdx === "number" ? nakIdx : (fallback.nakshatraIndex ?? 18),
+        rashiIdx: typeof rashiIdx === "number" ? rashiIdx : (fallback.rashiIndex ?? 8)
+      };
+    }
+
+    return { nakIdx, rashiIdx };
+  };
+
+  // Post-Payment Fulfillment: Auto-Provision ₹250 20-Min Consultation Link OR ₹250 1-Month (30-Day) Calendar QR
+  useEffect(() => {
+    if (!isPaymentVerified || !activeOrderId || serviceMode !== "kundli") return;
+
+    if (selectedPackage === "consult_250" || selectedPackage === "consult_320") {
+      if (consultCreatedForOrderRef.current === activeOrderId && generatedConsultUrl) return;
+      let cancelled = false;
+      const runConsultSetup = async () => {
+        setIsPreparingConsultLink(true);
+        setConsultLinkError(null);
+        try {
+          const check = await verifyHotelOrderPayment(activeOrderId, packagePrice, selectedPackage);
+          if (!check.verified || cancelled) return;
+
+          consultCreatedForOrderRef.current = activeOrderId;
+          const { effTime } = resolveEffectiveTimeAndFlags();
+          const effectiveDob =
+            timePrecision === "no_dob_instant"
+              ? getIndianStandardDateStr()
+              : birthDate || "1995-05-15";
+          const resolvedTz = inferBirthTimezoneOffsetHours(
+            effectiveDob,
+            effTime || "12:00",
+            latitude,
+            longitude
+          );
+
+          const session = await createConsultationSession({
+            name: devoteeName.trim() || (selectedLang === "kn" ? "ಭಕ್ತರು" : "Guest"),
+            dob: effectiveDob,
+            tob: effTime || "12:00",
+            place: selectedCityName || "Gokarna",
+            lat: latitude,
+            lng: longitude,
+            timezone: resolvedTz,
+            language: selectedLang
+          });
+
+          const secureToken = encodeSecureConsultationToken(session.id);
+          const origin =
+            typeof window !== "undefined" && window.location?.origin
+              ? window.location.origin
+              : "https://baggonapanchanga.com";
+          const fullUrl = `${origin}/consultation?id=${encodeURIComponent(secureToken)}&session=${session.id}`;
+          if (cancelled) return;
+          setGeneratedConsultUrl(fullUrl);
+
+          const qrTargetUrl = fullUrl.startsWith("http")
+            ? fullUrl
+            : `https://baggonapanchanga.com/consultation?id=${encodeURIComponent(secureToken)}&session=${session.id}`;
+          const qr = await QRCode.toDataURL(qrTargetUrl, {
+            errorCorrectionLevel: "L",
+            width: 260,
+            margin: 2,
+            color: { dark: "#78350f", light: "#fffdfa" }
+          }).catch(() => "");
+          if (!cancelled && qr) setGeneratedConsultQrDataUrl(qr);
+
+          if (notifiedSpecialUnlockOrderRef.current !== activeOrderId) {
+            notifiedSpecialUnlockOrderRef.current = activeOrderId;
+            void recordAndNotifyHotelDownload({
+              fileKey: "consultationLink",
+              pdfTypeLabel: `${isHotelTableContext ? (hotelName || "Pandit Palette") : "Baggona Panchanga"} 20-Min Live Consultation Link (₹${packagePrice})`,
+              pageCount: 1
+            });
+          }
+        } catch (err) {
+          console.warn("[Antaranga] 20-Min consultation setup warning:", err);
+          if (!cancelled) {
+            consultCreatedForOrderRef.current = null;
+            setConsultLinkError(offerCopy.consultErrorFallback);
+          }
+        } finally {
+          if (!cancelled) setIsPreparingConsultLink(false);
+        }
+      };
+      void runConsultSetup();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (selectedPackage === "calendar_250" || selectedPackage === "calendar_300") {
+      if (calendarCreatedForOrderRef.current === activeOrderId && calendar30QrDataUrl) return;
+      let cancelled = false;
+      const runCalendarSetup = async () => {
+        try {
+          const check = await verifyHotelOrderPayment(activeOrderId, packagePrice, selectedPackage);
+          if (!check.verified || cancelled) return;
+
+          calendarCreatedForOrderRef.current = activeOrderId;
+          const { nakIdx, rashiIdx } = resolveCalendarMoonIndices();
+          const startDateYmd = getIndianStandardDateStr();
+          const startBase = new Date(`${startDateYmd}T12:00:00Z`);
+
+          const rhythmDays: RhythmDay[] = Array.from({ length: 30 }, (_, i) => {
+            const d = new Date(startBase.getTime() + i * 86400000);
+            const ymd = d.toISOString().slice(0, 10);
+            return calculateDeterministicRhythmDay(ymd, nakIdx, rashiIdx, startDateYmd);
+          });
+
+          const sevaLang = (selectedLang === "mr" ? "hi" : selectedLang === "ml" ? "en" : selectedLang);
+          const calOptions = {
+            days: rhythmDays,
+            lang: sevaLang,
+            panditName: "Shreeram Pandit",
+            priestPhone: "9972339362",
+            overrideCalendarPhone: false,
+            notificationTime: "07:00",
+            personName: devoteeName.trim() || "Devotee",
+            pincode: "581326",
+            lat: latitude,
+            lng: longitude,
+            locationName: selectedCityName || "Gokarna",
+            dob: timePrecision === "no_dob_instant" ? undefined : birthDate,
+            tob: isTimeUnknown ? undefined : birthTime,
+            birthNakshatraIndex: nakIdx,
+            birthRashiIndex: rashiIdx,
+            daysCount: 30
+          };
+
+          const directQrUrl = generate30DayDirectCalendarDownloadUrl(calOptions);
+          const sanctumUrl = generateQrPayloadByTarget("sanctum", calOptions);
+
+          if (cancelled) return;
+          setCalendar30RhythmDays(rhythmDays);
+          setCalendar30DirectUrl(directQrUrl);
+          setCalendar30SanctumUrl(sanctumUrl);
+
+          let qrData = "";
+          try {
+            qrData = await QRCode.toDataURL(directQrUrl, {
+              errorCorrectionLevel: "L",
+              margin: 2,
+              width: 280,
+              color: { dark: "#78350f", light: "#fffdfa" }
+            });
+          } catch {
+            const fallback = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent("Baggona 30-Day Panchanga Calendar")}&ctz=Asia/Kolkata`;
+            qrData = await QRCode.toDataURL(fallback, {
+              errorCorrectionLevel: "L",
+              margin: 2,
+              width: 280,
+              color: { dark: "#78350f", light: "#fffdfa" }
+            }).catch(() => "");
+          }
+          if (!cancelled && qrData) setCalendar30QrDataUrl(qrData);
+
+          if (notifiedSpecialUnlockOrderRef.current !== activeOrderId) {
+            notifiedSpecialUnlockOrderRef.current = activeOrderId;
+            void recordAndNotifyHotelDownload({
+              fileKey: "calendar30Qr",
+              pdfTypeLabel: `${isHotelTableContext ? (hotelName || "Pandit Palette") : "Baggona Panchanga"} 1-Month (30-Day) Panchanga QR Code (₹${packagePrice})`,
+              pageCount: 1
+            });
+          }
+        } catch (err) {
+          console.warn("[Antaranga] 30-Day Calendar QR setup warning:", err);
+        }
+      };
+      void runCalendarSetup();
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [isPaymentVerified, activeOrderId, selectedPackage, serviceMode]);
+
+  const handleDownload30DayIcs = async () => {
+    if (!(await ensurePaymentVerified())) return;
+    const { nakIdx, rashiIdx } = resolveCalendarMoonIndices();
+    const startDateYmd = getIndianStandardDateStr();
+    const daysToExport =
+      calendar30RhythmDays.length >= 30
+        ? calendar30RhythmDays
+        : Array.from({ length: 30 }, (_, i) => {
+          const d = new Date(new Date(`${startDateYmd}T12:00:00Z`).getTime() + i * 86400000);
+          return calculateDeterministicRhythmDay(d.toISOString().slice(0, 10), nakIdx, rashiIdx, startDateYmd);
+        });
+    const sevaLang = (selectedLang === "mr" ? "hi" : selectedLang === "ml" ? "en" : selectedLang);
+    const icsContent = generateSevaICalendarString({
+      days: daysToExport,
+      lang: sevaLang,
+      panditName: "Shreeram Pandit",
+      priestPhone: "9972339362",
+      overrideCalendarPhone: false,
+      notificationTime: "07:00",
+      personName: devoteeName.trim() || "Devotee",
+      pincode: "581326",
+      lat: latitude,
+      lng: longitude,
+      locationName: selectedCityName || "Gokarna",
+      birthNakshatraIndex: nakIdx,
+      birthRashiIndex: rashiIdx,
+      daysCount: 30
+    });
+    const cleanName = (devoteeName.trim() || "Devotee").replace(/\s+/g, "_");
+    downloadIcsFile(`Baggona_Panchanga_30Day_${cleanName}.ics`, icsContent);
+  };
 
   // Quick City Selection
   const handleSelectQuickCity = (city: { name: string; lat: number; lng: number }) => {
@@ -2382,98 +2751,15 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       const kundli = calculateKundli(input);
       setComputedKundli(kundli);
 
-      // Compute Sankhya Numerology + Classical Deep Prashna Shastra (for all guests; primary for unknown/no-DOB!)
+      // Compute authentic Sankhya Numerology anchored cleanly to birth date & name
       const sankhya = buildChandraSankhyaProfile(devoteeName.trim(), effectiveBirthDate, kundli, m25SevenLang);
       setSankhyaProfile(sankhya);
       const sankhyaText = `Mulank ${toNativeDigits7L(sankhya.mulank, m25SevenLang)} • Bhagyank ${toNativeDigits7L(sankhya.bhagyank, m25SevenLang)} • ${sankhya.rulingPlanet}`;
 
-      const deepPrashna = computeDeepPrashnaHoraryReading({
-        devoteeName: devoteeName.trim(),
-        questionDomain: prashnaDomain,
-        horaryNumber: horarySeedNumber,
-        latitude,
-        longitude,
-        lang: m25SevenLang
-      });
-      setPrashnaResult(deepPrashna);
-
-      // Optional Palm / Face Biometric Samudrika analysis if uploaded
-      const activeGeminiKey = useAppStore.getState?.()?.geminiApiKey || "";
-      let activePalm: PalmReadingResult | null = null;
-      let activeFace: FaceReadingResult | null = null;
-      if (palmPhotoDataUrl) {
-        try {
-          activePalm = await executePalmReading(
-            palmPhotoDataUrl,
-            gender === "female" ? "left" : "right",
-            devoteeName.trim(),
-            selectedLang,
-            activeGeminiKey,
-            undefined,
-            undefined,
-            undefined,
-            gender === "female" ? "Female" : "Male"
-          );
-          setPalmResult(activePalm);
-        } catch (pErr) {
-          console.warn("Palm biometric fallback warning:", pErr);
-        }
-      } else {
-        setPalmResult(null);
-      }
-
-      if (facePhotoDataUrl) {
-        try {
-          activeFace = await executeFaceReading(
-            facePhotoDataUrl,
-            devoteeName.trim(),
-            selectedLang,
-            activeGeminiKey
-          );
-          setFaceResult(activeFace);
-        } catch (fErr) {
-          console.warn("Face biometric fallback warning:", fErr);
-        }
-      } else {
-        setFaceResult(null);
-      }
-
+      setPrashnaResult(null);
+      setPalmResult(null);
+      setFaceResult(null);
       setScreenLoaderProgress(70);
-
-      // Build ₹149 Express Walk-In Payload (Prashna + Sankhya + Optional Palm/Face)
-      const palmElemLabel = activePalm
-        ? (activePalm.chironomyHandType?.element?.[selectedLang] || activePalm.chironomyHandType?.element?.en || "")
-        : "";
-      const palmMountLabel = activePalm
-        ? (activePalm.mounts?.[0]?.mountName?.[selectedLang] || activePalm.mounts?.[0]?.mountName?.en || "")
-        : "";
-      const faceArchLabel = activeFace
-        ? (activeFace.facialConstitution?.mahapurushaArchetype?.[selectedLang] || activeFace.facialConstitution?.mahapurushaArchetype?.en || "")
-        : "";
-      const faceAuraLabel = activeFace
-        ? (activeFace.facialConstitution?.auraGlow?.[selectedLang] || activeFace.facialConstitution?.auraGlow?.en || "")
-        : "";
-      const expressAiParas = await generateExpressWalkInAiNarrative({
-        devoteeName: devoteeName.trim(),
-        lang: m25SevenLang,
-        prashna: deepPrashna,
-        sankhya,
-        palmSummary: activePalm ? `${palmElemLabel} / ${palmMountLabel}` : undefined,
-        faceSummary: activeFace ? `${faceArchLabel} / ${faceAuraLabel}` : undefined,
-        apiKey: activeGeminiKey
-      });
-      setExpressPdfPayload({
-        devoteeName: devoteeName.trim(),
-        lang: m25SevenLang,
-        tableNumber: tableNumber || "1",
-        hotelName: hotelName || DEFAULT_HOTEL_FULL_NAME,
-        generatedDateStr: new Date().toISOString().split("T")[0],
-        prashna: deepPrashna,
-        sankhya,
-        palmReading: activePalm,
-        faceReading: activeFace,
-        aiParagraphs: expressAiParas
-      });
 
       // 1. Generate Free Dark Secret & Complete 7-Language Free Revelation Suite
       const secret = generateAntarangaSatya(
@@ -2485,7 +2771,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         effTime,
         latitude,
         longitude,
-        unknownFlag
+        unknownFlag,
+        !isHotelTableContext
       );
       setSecretResult(secret);
 
@@ -2498,8 +2785,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
             ip: freeQuotaCheck.ip,
             deviceId: freeQuotaCheck.deviceId,
             serviceUsed: "kundli",
-            hotelName: hotelName || DEFAULT_HOTEL_FULL_NAME,
-            tableNumber: tableNumber || "1",
+            hotelName: activePortalBrandName,
+            tableNumber: tableNumber || "PUBLIC",
             guestName: devoteeName.trim(),
             personSignature: kundliPersonSignature
           });
@@ -2582,8 +2869,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       const initialOrder: HotelTableOrderDoc = {
         id: activeOrderId,
         orderId: activeOrderId,
-        tableNumber: tableNumber || "1",
-        hotelName: hotelName || "Pandit Palette",
+        tableNumber: tableNumber || "PUBLIC",
+        hotelName: isHotelTableContext ? hotelName || "Pandit Palette" : "Baggona Panchanga Public QR",
         devoteeName: devoteeName.trim(),
         amountInr: packagePrice,
         packageType: selectedPackage,
@@ -2637,7 +2924,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         effTime,
         latitude,
         longitude,
-        unknownFlag
+        unknownFlag,
+        !isHotelTableContext
       );
       setSecretResult(updatedSecret);
 
@@ -2692,7 +2980,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
             faceReading: faceResult,
             aiParagraphs: aiParas
           });
-        }).catch(() => {});
+        }).catch(() => { });
       } catch (uErr) {
         console.warn("Language switch prashna/sankhya warning:", uErr);
       }
@@ -2752,7 +3040,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         setPublicKundliProfile(profile);
         const insights = generateDynamicLifeInsights(profile, publicKundliLang);
         setPublicKundliInsights(insights);
-      } catch {}
+      } catch { }
     } else if (prashnaResult && devoteeName.trim()) {
       const m25Lang: SevenLang = normalizeSevenLang(selectedLang);
       const todayIso = new Date().toISOString().split("T")[0];
@@ -2769,26 +3057,97 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         setStandalonePrashnaPayload((prev) =>
           prev
             ? {
-                ...prev,
-                lang: m25Lang,
-                prashna: deepPrashna,
-                aiParagraphs: [deepPrashna.verdictSummary, deepPrashna.remedialAction]
-              }
+              ...prev,
+              lang: m25Lang,
+              prashna: deepPrashna,
+              aiParagraphs: [deepPrashna.verdictSummary, deepPrashna.remedialAction]
+            }
             : {
-                devoteeName: devoteeName.trim(),
-                lang: m25Lang,
-                tableNumber: tableNumber || "1",
-                hotelName: hotelName || DEFAULT_HOTEL_FULL_NAME,
-                generatedDateStr: todayIso,
-                placeName: selectedCityName,
-                prashna: deepPrashna,
-                sankhya: sankhyaProfile,
-                aiParagraphs: [deepPrashna.verdictSummary, deepPrashna.remedialAction]
-              }
+              devoteeName: devoteeName.trim(),
+              lang: m25Lang,
+              tableNumber: tableNumber || "1",
+              hotelName: hotelName || DEFAULT_HOTEL_FULL_NAME,
+              generatedDateStr: todayIso,
+              placeName: selectedCityName,
+              prashna: deepPrashna,
+              sankhya: sankhyaProfile,
+              aiParagraphs: [deepPrashna.verdictSummary, deepPrashna.remedialAction]
+            }
         );
       }
     }
   }, [selectedLang]);
+
+  // Counter Cash / Manual UPI UTR Payment Claim Handler (Zero self-unlock; confirmed via Cashier/Webhook)
+  const handleRazorpayPayment = async () => {
+    if (isPaymentVerified) return;
+    setIsVerifyingPayment(true);
+    setPaymentError(null);
+    setRazorpayNoticeMsg(null);
+    triggerScreenLoader("payment_init", undefined, {
+      title: "Razorpay",
+      message: offerCopy.razorpayVerifyingMsg,
+      progress: 35
+    });
+
+    try {
+      const desc =
+        selectedPackage === "consult_250" || selectedPackage === "consult_320"
+          ? offerCopy.consultTitle
+          : selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+            ? offerCopy.calendarTitle
+            : selectedPackage === "current_250" || selectedPackage === "current_remedy_350"
+              ? offerCopy.currentTitle
+              : "5-Year 25-Chapter Master Report & Janma Kundali";
+
+      const result = await launchRazorpayCheckoutForOrder({
+        orderId: activeOrderId,
+        amountInr: packagePrice,
+        packageType: selectedPackage,
+        devoteeName: devoteeName.trim() || "Devotee",
+        tableNumber: isHotelTableContext ? tableNumber || "1" : "PUBLIC",
+        description: desc
+      });
+
+      if (!result.configured) {
+        setRazorpayNoticeMsg(
+          pick7(
+            {
+              kn: "ಆನ್‌ಲೈನ್ Razorpay ಕೀಗಳನ್ನು ಇನ್ನೂ ಸೆಟ್ ಮಾಡಿಲ್ಲ — ದಯವಿಟ್ಟು ಕೆಳಗಿನ UPI QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ UTR ಸಂಖ್ಯೆ ಸಲ್ಲಿಸಿ.",
+              en: "Live Razorpay gateway keys are not yet set in server env — please complete payment via the verified UPI QR & 12-digit UTR below.",
+              hi: "सर्वर पर Razorpay कुंजी अभी सेट नहीं है — कृपया नीचे दिए गए UPI QR से भुगतान कर UTR दर्ज करें।",
+              mr: "Razorpay कीज अद्याप सेट नाहीत — कृपया खालील UPI QR ने पेमेंट करून UTR प्रविष्ट करा.",
+              te: "Razorpay కీలు సర్వర్‌లో సెట్ కాలేదు — దయచేసి క్రింది UPI QR ద్వారా చెల్లించి UTR నమోదు చేయండి.",
+              ta: "Razorpay விசைகள் இன்னும் அமைக்கப்படவில்லை — கீழே உள்ள UPI QR மூலம் செலுத்தி UTR உள்ளிடவும்.",
+              ml: "Razorpay കീകൾ സജ്ജമാക്കിയിട്ടില്ല — താഴെയുള്ള UPI QR വഴി പണമടച്ച് UTR നൽകുക."
+            },
+            m25SevenLang
+          )
+        );
+        return;
+      }
+
+      if (result.verified) {
+        setScreenLoaderProgress(100);
+        markServiceModePaid(
+          activeOrderId,
+          result.transactionId || result.paymentId || `RZP_${activeOrderId}`,
+          selectedPackage,
+          serviceMode
+        );
+        return;
+      }
+
+      if (result.error && !result.cancelled) {
+        setPaymentError(result.error);
+      }
+    } catch (err: any) {
+      setPaymentError(err?.message || "Razorpay checkout error.");
+    } finally {
+      setIsVerifyingPayment(false);
+      closeScreenLoader();
+    }
+  };
 
   // Counter Cash / Manual UPI UTR Payment Claim Handler (Zero self-unlock; confirmed via Cashier/Webhook)
   const handleVerifyManualPayment = async () => {
@@ -2820,9 +3179,9 @@ export default function AntarangadaSatyaPage(): JSX.Element {
 
       const res = await submitHotelPaymentClaimClient({
         orderId: activeOrderId,
-        tableNumber: tableNumber || "1",
-        hotelName: hotelName || DEFAULT_HOTEL_FULL_NAME,
-        devoteeName: devoteeName.trim() || "Hotel Devotee",
+        tableNumber: tableNumber || "PUBLIC",
+        hotelName: activePortalBrandName,
+        devoteeName: devoteeName.trim() || "Public Devotee",
         amountInr: packagePrice,
         packageType: selectedPackage,
         lang: selectedLang,
@@ -2863,9 +3222,9 @@ export default function AntarangadaSatyaPage(): JSX.Element {
 
       const res = await submitHotelPaymentClaimClient({
         orderId: activeOrderId,
-        tableNumber: tableNumber || "1",
-        hotelName: hotelName || DEFAULT_HOTEL_FULL_NAME,
-        devoteeName: devoteeName.trim() || "Hotel Devotee",
+        tableNumber: tableNumber || "PUBLIC",
+        hotelName: activePortalBrandName,
+        devoteeName: devoteeName.trim() || "Public Devotee",
         amountInr: packagePrice,
         packageType: selectedPackage,
         lang: selectedLang,
@@ -2915,25 +3274,29 @@ export default function AntarangadaSatyaPage(): JSX.Element {
     return true;
   };
 
-  // Shared Audit & Email Dispatch Helper to spshreepandit@gmail.com for EVERY Paid Download
+  // Shared Audit & Email Dispatch Helper to spshreepandit@gmail.com for EVERY Paid Download / Unlock
   const recordAndNotifyHotelDownload = async (params: {
-    fileKey: "fiveYear" | "kundli" | "remedy" | "express" | "palm" | "face" | "prashna" | "all";
+    fileKey: "currentLife" | "fiveYear" | "kundli" | "remedy" | "express" | "palm" | "face" | "prashna" | "consultationLink" | "calendar30Qr" | "all";
     pdfTypeLabel: string;
     pageCount: number;
   }) => {
     try {
       await updateHotelOrderDownloaded(activeOrderId, params.fileKey);
-    } catch {}
+    } catch { }
 
-    const paidAmt = packagePrice || 350;
-    const paidMethod = verifiedTxnId?.startsWith("CASH") ? "cash_counter" : "upi_qr";
+    const paidAmt = packagePrice || 250;
+    const paidMethod = verifiedTxnId?.startsWith("CASH")
+      ? "cash_counter"
+      : verifiedTxnId?.startsWith("pay_") || verifiedTxnId?.startsWith("RZP")
+        ? "razorpay"
+        : "upi_qr";
 
     try {
       await logPremiumPdfDownload({
         devoteeName: devoteeName || "Devotee",
         username: devoteeName || "Devotee",
         priestName: PRIEST_NAME || "Shreeram Pandit",
-        portalSource: "Pandit Palette",
+        portalSource: isHotelTableContext ? (hotelName || "Pandit Palette") : "Baggona Panchanga Public QR",
         language: selectedLang,
         coinsSpent: paidAmt * 10,
         amountInr: paidAmt,
@@ -2943,7 +3306,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         paymentUtr: verifiedTxnId || activeOrderId || "PAID_ORDER",
         paymentMethod: paidMethod
       });
-    } catch {}
+    } catch { }
 
     try {
       await notifyPremiumPdfDownloaded({
@@ -2955,7 +3318,12 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         amountInr: paidAmt,
         coinsSpent: paidAmt * 10,
         packageType: selectedPackage,
-        paymentMethod: paidMethod === "cash_counter" ? "Cash at Counter" : "PhonePe / GPay / UPI QR",
+        paymentMethod:
+          paidMethod === "cash_counter"
+            ? "Cash / Admin Desk"
+            : paidMethod === "razorpay"
+              ? "Razorpay Online Payment"
+              : "PhonePe / GPay / UPI QR",
         paymentUtr: verifiedTxnId || activeOrderId || "PAID_ORDER"
       });
     } catch (emailErr) {
@@ -2964,7 +3332,73 @@ export default function AntarangadaSatyaPage(): JSX.Element {
 
     try {
       void triggerDailyPdfSummaryIfActive();
-    } catch {}
+    } catch { }
+  };
+
+  // 0. Download Current Life Situation & Mahadasha PDF (₹250 Package, up to 3 downloads)
+  const handleDownloadCurrentLifePdf = async (isPartOfBatch = false) => {
+    if (!(await ensurePaymentVerified())) return;
+    const currentCount = downloadCounts.currentLife || 0;
+    if (currentCount >= 3 || downloadedPdfs.all) {
+      alert(ui.alreadyDownloadedAlert);
+      return;
+    }
+
+    setIsGeneratingPdf(true);
+    setPdfProgress(30);
+    setPdfStageText(PDF_STAGES[selectedLang]?.s1 || PDF_STAGES.en.s1);
+    if (!isPartOfBatch) {
+      triggerScreenLoader("pdf_download_kundli", undefined, { progress: 30 });
+    }
+
+    try {
+      const cleanName = (devoteeName || "Devotee").replace(/\s+/g, "_");
+      const fileName = `Baggona_Current_Life_Situation_${selectedLang.toUpperCase()}_${cleanName}.pdf`;
+      if (!isPartOfBatch) setScreenLoaderProgress(65);
+      const pdf = await generatePDFFromElement("hotel-current-life-pdf-render", fileName, true, {
+        skipAutoNotify: true
+      });
+      try {
+        const arrayBuf = pdf.output("arraybuffer");
+        const blob = new Blob([arrayBuf], { type: "application/pdf" });
+        setCurrentPdfUrl(URL.createObjectURL(blob));
+      } catch { }
+      setPdfDownloadReady(true);
+      setPdfProgress(100);
+      if (!isPartOfBatch) setScreenLoaderProgress(100);
+      setPdfStageText(PDF_STAGES[selectedLang]?.done || PDF_STAGES.en.done);
+
+      const nextCount = currentCount + 1;
+      setDownloadCounts((prev) => {
+        const next = { ...prev, currentLife: nextCount };
+        try {
+          sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next));
+        } catch { }
+        return next;
+      });
+      if (nextCount >= 3) {
+        setDownloadedPdfs((prev) => {
+          const next = { ...prev, currentLife: true };
+          try {
+            sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next));
+          } catch { }
+          return next;
+        });
+      }
+      await recordAndNotifyHotelDownload({
+        fileKey: "currentLife",
+        pdfTypeLabel: `${isHotelTableContext ? (hotelName || "Pandit Palette") : "Baggona Panchanga"} Current Life Situation PDF (₹${packagePrice})`,
+        pageCount: pdf ? pdf.getNumberOfPages() : 2
+      });
+    } catch (pdfErr: any) {
+      console.error("Current Life PDF Generation error:", pdfErr);
+      alert(`Current Life PDF download error: ${pdfErr?.message || "Please try again."}`);
+    } finally {
+      setIsGeneratingPdf(false);
+      if (!isPartOfBatch) {
+        closeScreenLoader();
+      }
+    }
   };
 
   // 1. Download 25-Chapter Sampoorna Master Report / 5-Year Destiny PDF (Up to 3 downloads per order)
@@ -3092,7 +3526,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         const next = { ...prev, fiveYear: nextCount };
         try {
           sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
 
@@ -3101,7 +3535,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
           const next = { ...prev, fiveYear: true };
           try {
             sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next));
-          } catch {}
+          } catch { }
           return next;
         });
       }
@@ -3151,7 +3585,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         const blob = new Blob([arrayBuf], { type: "application/pdf" });
         const blobUrl = URL.createObjectURL(blob);
         setKundliPdfUrl(blobUrl);
-      } catch {}
+      } catch { }
 
       setPdfDownloadReady(true);
       setPdfProgress(100);
@@ -3164,7 +3598,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         const next = { ...prev, kundli: nextCount };
         try {
           sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
 
@@ -3173,7 +3607,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
           const next = { ...prev, kundli: true };
           try {
             sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next));
-          } catch {}
+          } catch { }
           return next;
         });
       }
@@ -3223,7 +3657,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         const blob = new Blob([arrayBuf], { type: "application/pdf" });
         const blobUrl = URL.createObjectURL(blob);
         setRemedyPdfUrl(blobUrl);
-      } catch {}
+      } catch { }
 
       setPdfDownloadReady(true);
       setPdfProgress(100);
@@ -3236,7 +3670,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         const next = { ...prev, remedy: nextCount };
         try {
           sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
 
@@ -3245,7 +3679,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
           const next = { ...prev, remedy: true };
           try {
             sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next));
-          } catch {}
+          } catch { }
           return next;
         });
       }
@@ -3268,11 +3702,13 @@ export default function AntarangadaSatyaPage(): JSX.Element {
   // 4. Download Complete Package (All remaining PDFs sequentially, up to 3 downloads each)
   const handleDownloadAllPdfs = async () => {
     if (!(await ensurePaymentVerified())) return;
+    const isCurrentTier = selectedPackage === "current_250" || selectedPackage === "current_remedy_350";
+    const includesRemedy = selectedPackage === "remedy_450" || selectedPackage === "current_remedy_350";
     const isAllDone =
       Boolean(downloadedPdfs.all) ||
-      ((downloadCounts.fiveYear || 0) >= 3 &&
+      ((isCurrentTier ? (downloadCounts.currentLife || 0) >= 3 : (downloadCounts.fiveYear || 0) >= 3) &&
         (downloadCounts.kundli || 0) >= 3 &&
-        (selectedPackage !== "remedy_450" || (downloadCounts.remedy || 0) >= 3));
+        (!includesRemedy || (downloadCounts.remedy || 0) >= 3));
     if (isAllDone) {
       alert(ui.allAlreadyDownloadedAlert);
       return;
@@ -3280,7 +3716,11 @@ export default function AntarangadaSatyaPage(): JSX.Element {
 
     triggerScreenLoader("pdf_download_all", undefined, { progress: 10 });
     try {
-      if ((downloadCounts.fiveYear || 0) < 3) {
+      if (isCurrentTier) {
+        if ((downloadCounts.currentLife || 0) < 3) {
+          await handleDownloadCurrentLifePdf(true);
+        }
+      } else if ((downloadCounts.fiveYear || 0) < 3) {
         await handleDownload5YearPdf(true);
       }
       setScreenLoaderProgress(45);
@@ -3291,7 +3731,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       }
       setScreenLoaderProgress(75);
 
-      if (selectedPackage === "remedy_450" && (downloadCounts.remedy || 0) < 3) {
+      if (includesRemedy && (downloadCounts.remedy || 0) < 3) {
         await new Promise((r) => setTimeout(r, 600));
         await handleDownloadRemedyPdf(true);
         setScreenLoaderProgress(95);
@@ -3329,7 +3769,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         const arrayBuf = pdf.output("arraybuffer");
         const blob = new Blob([arrayBuf], { type: "application/pdf" });
         setExpressPdfUrl(URL.createObjectURL(blob));
-      } catch {}
+      } catch { }
       setPdfDownloadReady(true);
       setScreenLoaderProgress(100);
 
@@ -3338,7 +3778,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         const next = { ...prev, express: nextCount };
         try {
           sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
       if (nextCount >= 3) {
@@ -3346,7 +3786,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
           const next = { ...prev, express: true };
           try {
             sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next));
-          } catch {}
+          } catch { }
           return next;
         });
       }
@@ -3689,19 +4129,19 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       try {
         const blob = new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
         setPalmPdfUrl(URL.createObjectURL(blob));
-      } catch {}
+      } catch { }
       setPdfDownloadReady(true);
       setScreenLoaderProgress(100);
       const nextCount = currentCount + 1;
       setDownloadCounts((prev) => {
         const next = { ...prev, palm: nextCount };
-        try { sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next)); } catch {}
+        try { sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next)); } catch { }
         return next;
       });
       if (nextCount >= 3) {
         setDownloadedPdfs((prev) => {
           const next = { ...prev, palm: true };
-          try { sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next)); } catch {}
+          try { sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next)); } catch { }
           return next;
         });
       }
@@ -3740,19 +4180,19 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       try {
         const blob = new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
         setFacePdfUrl(URL.createObjectURL(blob));
-      } catch {}
+      } catch { }
       setPdfDownloadReady(true);
       setScreenLoaderProgress(100);
       const nextCount = currentCount + 1;
       setDownloadCounts((prev) => {
         const next = { ...prev, face: nextCount };
-        try { sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next)); } catch {}
+        try { sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next)); } catch { }
         return next;
       });
       if (nextCount >= 3) {
         setDownloadedPdfs((prev) => {
           const next = { ...prev, face: true };
-          try { sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next)); } catch {}
+          try { sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next)); } catch { }
           return next;
         });
       }
@@ -3789,19 +4229,19 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       try {
         const blob = new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
         setPrashnaPdfUrl(URL.createObjectURL(blob));
-      } catch {}
+      } catch { }
       setPdfDownloadReady(true);
       setScreenLoaderProgress(100);
       const nextCount = currentCount + 1;
       setDownloadCounts((prev) => {
         const next = { ...prev, prashna: nextCount };
-        try { sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next)); } catch {}
+        try { sessionStorage.setItem(`baggona_hotel_download_counts_${activeOrderId}`, JSON.stringify(next)); } catch { }
         return next;
       });
       if (nextCount >= 3) {
         setDownloadedPdfs((prev) => {
           const next = { ...prev, prashna: true };
-          try { sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next)); } catch {}
+          try { sessionStorage.setItem(`baggona_hotel_downloads_${activeOrderId}`, JSON.stringify(next)); } catch { }
           return next;
         });
       }
@@ -3820,11 +4260,14 @@ export default function AntarangadaSatyaPage(): JSX.Element {
 
   // 6. Open PDF in New Tab (Safe for iPhone Safari popup blocker & direct viewing)
   const handleOpenInNewTab = async (
-    pdfType: "fiveYear" | "kundli" | "remedy" | "express" | "palm" | "face" | "prashna"
+    pdfType: "currentLife" | "fiveYear" | "kundli" | "remedy" | "express" | "palm" | "face" | "prashna"
   ) => {
     if (!(await ensurePaymentVerified())) return;
 
-    if (pdfType === "palm") {
+    if (pdfType === "currentLife") {
+      if (currentPdfUrl) window.open(currentPdfUrl, "_blank");
+      else await handleDownloadCurrentLifePdf();
+    } else if (pdfType === "palm") {
       if (palmPdfUrl) window.open(palmPdfUrl, "_blank");
       else await handleDownloadPalmPdf();
     } else if (pdfType === "face") {
@@ -3898,11 +4341,22 @@ export default function AntarangadaSatyaPage(): JSX.Element {
 
     const newOrderId = generateHotelOrderId(tableNumber || "1");
     orderIdsByServiceModeRef.current.kundli = newOrderId;
+    orderIdsByKundliPkgRef.current = { family_250: newOrderId };
     setPaidByServiceMode((prev) => {
       const next = { ...prev };
       delete next.kundli;
       return next;
     });
+    setPaidByKundliPkg({});
+    consultCreatedForOrderRef.current = null;
+    calendarCreatedForOrderRef.current = null;
+    notifiedSpecialUnlockOrderRef.current = null;
+    setGeneratedConsultUrl(null);
+    setGeneratedConsultQrDataUrl(null);
+    setCalendar30DirectUrl(null);
+    setCalendar30SanctumUrl(null);
+    setCalendar30QrDataUrl(null);
+    setCalendar30RhythmDays([]);
     setActiveOrderId(newOrderId);
     setIsPaymentVerified(false);
     setPaymentClaimStatus("IDLE");
@@ -3952,11 +4406,11 @@ export default function AntarangadaSatyaPage(): JSX.Element {
             </div>
           </div>
 
-          {/* Hotel Identity */}
+          {/* Sanctuary Identity: Pure Baggona Panchanga by default on public QR scans */}
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100/90 border-2 border-amber-300/80 text-amber-950 text-xs font-bold shadow-sm">
-              <span>🍽️</span>
-              <span>{hotelName || DEFAULT_HOTEL_FULL_NAME}</span>
+              <span>{isHotelTableContext ? "🍽️" : "🕉️"}</span>
+              <span>{activePortalBrandName}</span>
               {tableNumber && (
                 <span className="bg-amber-600 text-white px-2 py-0.5 rounded-full font-black text-[10px]">
                   {ui.tableLabel} {tableNumber}
@@ -3990,11 +4444,10 @@ export default function AntarangadaSatyaPage(): JSX.Element {
                       setSelectedLang(l.code);
                     }
                   }}
-                  className={`p-3.5 rounded-2xl border-2 transition-all flex items-center justify-between cursor-pointer ${
-                    isSelected
-                      ? "bg-gradient-to-r from-amber-100/95 via-amber-50 to-amber-100/95 border-[#D4AF37] shadow-[0_6px_24px_rgba(217,119,6,0.18)] scale-[1.02]"
-                      : "bg-white/95 border-amber-200/80 hover:border-amber-400 hover:bg-amber-50/70 shadow-sm"
-                  }`}
+                  className={`p-3.5 rounded-2xl border-2 transition-all flex items-center justify-between cursor-pointer ${isSelected
+                    ? "bg-gradient-to-r from-amber-100/95 via-amber-50 to-amber-100/95 border-[#D4AF37] shadow-[0_6px_24px_rgba(217,119,6,0.18)] scale-[1.02]"
+                    : "bg-white/95 border-amber-200/80 hover:border-amber-400 hover:bg-amber-50/70 shadow-sm"
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-xl">
@@ -4010,9 +4463,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
                     </div>
                   </div>
 
-                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                    isSelected ? "border-[#D4AF37] bg-amber-500" : "border-stone-300 bg-stone-100"
-                  }`}>
+                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${isSelected ? "border-[#D4AF37] bg-amber-500" : "border-stone-300 bg-stone-100"
+                    }`}>
                     {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
                   </div>
                 </button>
@@ -4078,7 +4530,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
                 <span>{ui.topMantra}</span>
               </div>
               <h1 className="text-lg font-black text-amber-950 font-serif">
-                {hotelName ? hotelName : ui.defaultSanctuaryTitle}
+                {isHotelTableContext ? (hotelName ? hotelName : ui.defaultSanctuaryTitle) : PUBLIC_PANCHANGA_BRAND_NAME}
                 {tableNumber && (
                   <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
                     {ui.tableLabel} {tableNumber}
@@ -4111,11 +4563,10 @@ export default function AntarangadaSatyaPage(): JSX.Element {
                       setSelectedLang(l.code);
                     }
                   }}
-                  className={`px-2 py-1 rounded-lg font-medium transition cursor-pointer ${
-                    selectedLang === l.code
-                      ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-bold shadow-sm"
-                      : "text-stone-700 hover:text-amber-900"
-                  }`}
+                  className={`px-2 py-1 rounded-lg font-medium transition cursor-pointer ${selectedLang === l.code
+                    ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white font-bold shadow-sm"
+                    : "text-stone-700 hover:text-amber-900"
+                    }`}
                 >
                   {l.nativeName}
                 </button>
@@ -4131,7 +4582,22 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         <div className="text-center space-y-2 pt-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/90 border border-amber-300 text-amber-900 text-xs font-bold shadow-sm">
             <span className="inline-block animate-spin-slow text-amber-700">☸</span>
-            <span>{ui.freeBannerBadge}</span>
+            <span>
+              {isHotelTableContext
+                ? ui.freeBannerBadge
+                : pick7(
+                    {
+                      kn: "✨ ೧೦೦% ಉಚಿತ ಅಧಿಕೃತ ಬಗ್ಗೋಣ ಜನ್ಮ ಕುಂಡಲಿ & ಅಂತರಂಗ ಸತ್ಯ ದರ್ಶನ",
+                      en: "✨ Reveal Your Authentic Baggona Janma Kundali & Soul Truth • 100% Free",
+                      hi: "✨ प्रामाणिक बग्गोण जन्म कुंडली एवं अंतरंग सत्य जानें • 100% मुफ़्त",
+                      mr: "✨ अचूक बग्गोण जन्म कुंडली व अंतरंग सत्य जाणून घ्या • १००% मोफत",
+                      te: "✨ మీ అసలైన బగ్గోణ జన్మ కుండలి & అంతరంగ సత్యం • 100% ఉచితం",
+                      ta: "✨ உங்கள் உண்மையான பக்கோணா ஜென்ம குண்டலி & ஆத்ம ரகசியம் • 100% இலவசம்",
+                      ml: "✨ നിങ്ങളുടെ ആധികാരിക ബഗ്ഗോണ ജന്മകുണ്ഡലി & അന്തരംഗ സത്യം • 100% സൗജന്യം"
+                    },
+                    m25SevenLang
+                  )}
+            </span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-amber-950 font-serif">
             {ui.heroTitle}
@@ -4141,7 +4607,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
           </p>
         </div>
 
-        {/* ── MOBILE-FIRST 4-SERVICE SELECTOR HUB (All Services Show FREE Initially — Zero Upfront Price) ── */}
+        {/* ── JANMA KUNDALI ONLY: Samudrika & Prashna Shastra Modes Hidden/Commented Out Per Launch Spec ── */}
+        {false && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {([
             {
@@ -4179,11 +4646,10 @@ export default function AntarangadaSatyaPage(): JSX.Element {
                 key={svc.id}
                 type="button"
                 onClick={() => switchServiceMode(svc.id)}
-                className={`min-h-[82px] p-2.5 sm:p-3 rounded-2xl border-2 text-left flex flex-col justify-between transition-all cursor-pointer active:scale-[0.98] ${
-                  active
-                    ? "bg-gradient-to-br from-amber-500 via-amber-400 to-yellow-400 border-amber-700 text-stone-950 shadow-lg ring-2 ring-amber-400/60"
-                    : "bg-white/95 border-amber-200 hover:border-amber-400 text-stone-800 shadow-sm"
-                }`}
+                className={`min-h-[82px] p-2.5 sm:p-3 rounded-2xl border-2 text-left flex flex-col justify-between transition-all cursor-pointer active:scale-[0.98] ${active
+                  ? "bg-gradient-to-br from-amber-500 via-amber-400 to-yellow-400 border-amber-700 text-stone-950 shadow-lg ring-2 ring-amber-400/60"
+                  : "bg-white/95 border-amber-200 hover:border-amber-400 text-stone-800 shadow-sm"
+                  }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xl">{svc.icon}</span>
@@ -4201,6 +4667,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
             );
           })}
         </div>
+        )}
 
         {/* Live Camera Viewfinder Modal (Desktop + Mobile Browser Friendly) */}
         {liveCameraTarget && (
@@ -4245,18 +4712,8 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         <section className="bg-white/95 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 shadow-[0_8px_30px_rgba(217,119,6,0.12)] space-y-4">
           <div className="flex items-center justify-between border-b border-amber-200 pb-2">
             <h3 className="text-sm font-bold text-amber-950 flex items-center gap-1.5">
-              <span>
-                {serviceMode === "hasta_samudrika" ? "✋" : serviceMode === "mukha_samudrika" ? "👤" : serviceMode === "prashna_shastra" ? "🔮" : "📜"}
-              </span>
-              <span>
-                {serviceMode === "hasta_samudrika"
-                  ? pick7({ kn: "ಹಸ್ತ / ಕೈ ಸಾಮುದ್ರಿಕ ಶಾಸ್ತ್ರ ಪರೀಕ್ಷೆ", en: "Hasta Samudrika (Palm Reading)", hi: "हस्त सामुद्रिक परीक्षण", mr: "हस्तसामुद्रिक परीक्षण", te: "హస్త సాముద్రిక పరీక్ష", ta: "ஹஸ்த சாமுத்ரிகா சோதனை", ml: "ഹസ്തസാമുദ്രിക പരിശോധന" }, m25SevenLang)
-                  : serviceMode === "mukha_samudrika"
-                    ? pick7({ kn: "ಮುಖ ಸಾಮುದ್ರಿಕ ಶಾಸ್ತ್ರ ಪರೀಕ್ಷೆ", en: "Mukha Samudrika (Face Reading)", hi: "मुख सामुद्रिक परीक्षण", mr: "मुख सामुद्रिक परीक्षण", te: "ముఖ సాముద్రిక పరీక్ష", ta: "முக சாமுத்ரிகா சோதனை", ml: "മുഖസാമുദ്രിക പരിശോധന" }, m25SevenLang)
-                    : serviceMode === "prashna_shastra"
-                      ? pick7({ kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ (೧–೧೦೮ ಕೇರಳ & ತಾಜಿಕ)", en: "Prashna Shastra (1–108 Horary)", hi: "प्रश्न शास्त्र (१–१०८ केरल व ताजिक)", mr: "प्रश्न शास्त्र (१–१०८ केरळ व ताजिक)", te: "ప్రశ్న శాస్త్రం (1–108)", ta: "பிரசன்ன சாஸ்திரம் (1–108)", ml: "പ്രശ്നശാസ്ത്രം (1–108)" }, m25SevenLang)
-                      : ui.formHeader}
-              </span>
+              <span>📜</span>
+              <span>{ui.formHeader}</span>
             </h3>
             <span className="text-[11px] text-emerald-800 font-bold bg-emerald-50 border border-emerald-300 px-2.5 py-0.5 rounded-full shadow-sm">
               {ui.freeTag}
@@ -4467,11 +4924,10 @@ export default function AntarangadaSatyaPage(): JSX.Element {
                           key={c.name}
                           type="button"
                           onClick={() => handleSelectQuickCity(c)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] border-2 cursor-pointer ${
-                            selectedCityName === c.name
-                              ? "bg-amber-200 border-amber-500 text-amber-950 font-black"
-                              : "bg-white border-amber-200 text-stone-700"
-                          }`}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] border-2 cursor-pointer ${selectedCityName === c.name
+                            ? "bg-amber-200 border-amber-500 text-amber-950 font-black"
+                            : "bg-white border-amber-200 text-stone-700"
+                            }`}
                         >
                           {c.name}
                         </button>
@@ -4499,502 +4955,493 @@ export default function AntarangadaSatyaPage(): JSX.Element {
             )}
 
             {serviceMode === "kundli" && (
-            <>
+              <>
 
-            {/* Birth Timing Knowledge Selector (Preserves Exact Time 100%, adds Rough Window / Date-Only / No-DOB) */}
-            <div className="space-y-2.5 bg-amber-50/70 border border-amber-200 rounded-xl p-3">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-[11px] font-black uppercase tracking-wider text-amber-950">
-                  {pick7({
-                    kn: "ಜನನ ಸಮಯದ ನಿಖರತೆ ಆಯ್ಕೆಮಾಡಿ",
-                    en: "Do you know exact Birth Time?",
-                    hi: "क्या आपको सटीक जन्म समय पता है?",
-                    mr: "तुम्हाला अचूक जन्मवेळ माहित आहे का?",
-                    te: "మీకు ఖచ్చితమైన జన్మ సమయం తెలుసా?",
-                    ta: "சரியான பிறந்த நேரம் தெரியுமா?",
-                    ml: "കൃത്യമായ ജനന സമയം അറിയാമോ?"
-                  }, m25SevenLang)}
-                </label>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                {([
-                  {
-                    id: "exact" as HotelBirthTimePrecision,
-                    icon: "⏱️",
-                    label: pick7({ kn: "ನಿಖರ ಸಮಯ ಗೊತ್ತು", en: "Exact Time", hi: "सटीक समय", mr: "अचूक वेळ", te: "ఖచ్చిత సమయం", ta: "சரியான நேரம்", ml: "കൃത്യ സമയം" }, m25SevenLang)
-                  },
-                  {
-                    id: "approx_window" as HotelBirthTimePrecision,
-                    icon: "🌤️",
-                    label: pick7({ kn: "ಅಂದಾಜು ಸಮಯ", en: "Rough Window", hi: "अनुमानित समय", mr: "अंदाजे वेळ", te: "సుమారు సమయం", ta: "தோராய நேரம்", ml: "ഏകദേശ സമയം" }, m25SevenLang)
-                  },
-                  {
-                    id: "date_only_chandra" as HotelBirthTimePrecision,
-                    icon: "📅",
-                    label: pick7({ kn: "ದಿನಾಂಕ ಮಾತ್ರ", en: "Date Only", hi: "केवल तारीख", mr: "फक्त तारीख", te: "తేదీ మాత్రమే", ta: "தேதி மட்டும்", ml: "തീയതി മാത്രം" }, m25SevenLang)
-                  },
-                  {
-                    id: "no_dob_instant" as HotelBirthTimePrecision,
-                    icon: "🔮",
-                    label: pick7({ kn: "ದಿನಾಂಕ/ಸಮಯ ಇಲ್ಲ", en: "No Date/Time", hi: "जन्म विवरण नहीं", mr: "तारीख/वेळ नाही", te: "తేదీ/సమయం లేదు", ta: "தேதி/நேரம் இல்லை", ml: "വിവരങ്ങൾ ഇല്ല" }, m25SevenLang)
-                  }
-                ]).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setTimePrecision(opt.id);
-                      if (opt.id === "exact") {
-                        setIsTimeUnknown(false);
-                      } else if (opt.id === "approx_window") {
-                        setIsTimeUnknown(false);
-                      } else {
-                        setIsTimeUnknown(true);
-                      }
-                    }}
-                    className={`py-2 px-2 rounded-xl border-2 text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
-                      timePrecision === opt.id
-                        ? "bg-amber-500 text-stone-950 border-amber-600 shadow-sm"
-                        : "bg-white text-stone-700 border-amber-200 hover:border-amber-400"
-                    }`}
-                  >
-                    <span>{opt.icon}</span>
-                    <span className="truncate">{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Birth Date & Birth Time (Or Prashna No-DOB Instant Banner) */}
-            {timePrecision !== "no_dob_instant" ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-stone-700 font-semibold mb-1">
-                    {ui.dateLabel}
-                  </label>
-                  <input
-                    type="date"
-                    value={birthDate}
-                    onChange={(e) => setBirthDate(e.target.value)}
-                    className="w-full bg-white border-2 border-amber-300 rounded-xl px-3 py-2 text-stone-900 focus:outline-none focus:border-amber-500 font-medium shadow-sm"
-                  />
-                </div>
-                {timePrecision === "exact" ? (
-                  <div>
-                    <label className="block text-stone-700 font-semibold mb-1">
-                      {ui.timeLabel}
+                {/* Birth Timing Knowledge Selector (Preserves Exact Time 100%, adds Rough Window / Date-Only / No-DOB) */}
+                <div className="space-y-2.5 bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-black uppercase tracking-wider text-amber-950">
+                      {pick7({
+                        kn: "ಜನನ ಸಮಯದ ನಿಖರತೆ ಆಯ್ಕೆಮಾಡಿ",
+                        en: "Do you know exact Birth Time?",
+                        hi: "क्या आपको सटीक जन्म समय पता है?",
+                        mr: "तुम्हाला अचूक जन्मवेळ माहित आहे का?",
+                        te: "మీకు ఖచ్చితమైన జన్మ సమయం తెలుసా?",
+                        ta: "சரியான பிறந்த நேரம் தெரியுமா?",
+                        ml: "കൃത്യമായ ജനന സമയം അറിയാമോ?"
+                      }, m25SevenLang)}
                     </label>
-                    <input
-                      type="time"
-                      value={birthTime}
-                      onChange={(e) => setBirthTime(e.target.value)}
-                      disabled={isTimeUnknown}
-                      className={`w-full bg-white border-2 border-amber-300 rounded-xl px-3 py-2 text-stone-900 focus:outline-none focus:border-amber-500 font-medium shadow-sm ${
-                        isTimeUnknown ? "opacity-60 cursor-not-allowed bg-stone-100" : ""
-                      }`}
-                    />
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        id="time-unknown-check"
-                        checked={isTimeUnknown}
-                        onChange={(e) => {
-                          const chk = e.target.checked;
-                          setIsTimeUnknown(chk);
-                          if (chk) {
-                            setBirthTime("12:00");
-                            setTimePrecision("date_only_chandra");
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    {([
+                      {
+                        id: "exact" as HotelBirthTimePrecision,
+                        icon: "⏱️",
+                        label: pick7({ kn: "ನಿಖರ ಸಮಯ ಗೊತ್ತು", en: "Exact Time", hi: "सटीक समय", mr: "अचूक वेळ", te: "ఖచ్చిత సమయం", ta: "சரியான நேரம்", ml: "കൃത്യ സമയം" }, m25SevenLang)
+                      },
+                      {
+                        id: "approx_window" as HotelBirthTimePrecision,
+                        icon: "🌤️",
+                        label: pick7({ kn: "ಅಂದಾಜು ಸಮಯ", en: "Rough Window", hi: "अनुमानित समय", mr: "अंदाजे वेळ", te: "సుమారు సమయం", ta: "தோராய நேரம்", ml: "ഏകദേശ സമയം" }, m25SevenLang)
+                      },
+                      {
+                        id: "date_only_chandra" as HotelBirthTimePrecision,
+                        icon: "📅",
+                        label: pick7({ kn: "ದಿನಾಂಕ ಮಾತ್ರ", en: "Date Only", hi: "केवल तारीख", mr: "फक्त तारीख", te: "తేదీ మాత్రమే", ta: "தேதி மட்டும்", ml: "തീയതി മാത്രം" }, m25SevenLang)
+                      }
+                      // Commented out no_dob_instant per launch spec (Janma Kundali uses DOB with exact, rough window, or date-only):
+                      // { id: "no_dob_instant" as HotelBirthTimePrecision, ... }
+                    ]).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setTimePrecision(opt.id);
+                          if (opt.id === "exact") {
+                            setIsTimeUnknown(false);
+                          } else if (opt.id === "approx_window") {
+                            setIsTimeUnknown(false);
                           } else {
-                            setTimePrecision("exact");
+                            setIsTimeUnknown(true);
                           }
                         }}
-                        className="w-4 h-4 text-amber-600 rounded border-amber-300 focus:ring-amber-500 cursor-pointer"
-                      />
-                      <label htmlFor="time-unknown-check" className="text-[11px] text-stone-700 font-medium cursor-pointer select-none">
-                        {TIME_UNKNOWN_LABELS[selectedLang] || TIME_UNKNOWN_LABELS.en}
-                      </label>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 flex flex-col justify-center">
-                    <span className="text-[11px] font-black text-emerald-900">
-                      ✓ {pick7({
-                        kn: "ಚಂದ್ರ-ಸೂರ್ಯ-ಪ್ರಶ್ನ ೧೦೦% ಗಣಿತ ಆಧಾರಿತ ಲೆಕ್ಕಾಚಾರ ಸಕ್ರಿಯ",
-                        en: "100% Authentic Chandra + Surya + Prashna Math Active",
-                        hi: "१००% प्रामाणिक चंद्र + सूर्य + प्रश्न गणित सक्रिय",
-                        mr: "१००% अचूक चंद्र + सूर्य + प्रश्न गणित सक्रिय",
-                        te: "100% ఖచ్చితమైన చంద్ర + సూర్య + ప్రశ్న గణితం సిద్ధం",
-                        ta: "100% துல்லியமான சந்திர + சூரிய + பிரசன்ன கணிதம்",
-                        ml: "100% കൃത്യമായ ചന്ദ്ര + സൂര്യ + പ്രശ്ന ഗണിതം സജീവം"
-                      }, m25SevenLang)}
-                    </span>
-                    <span className="text-[10px] text-emerald-800 mt-0.5 leading-snug">
-                      {pick7({
-                        kn: "ನಕಲಿ ಮಧ್ಯಾಹ್ನ ೧೨ ಗಂಟೆಯ ಲಗ್ನವಲ್ಲ — ಚಂದ್ರ ರಾಶಿ & ಸಂಖ್ಯಾ ಶಾಸ್ತ್ರದಿಂದ ಶುದ್ಧ ಫಲಿತಾಂಶ.",
-                        en: "Never uses fake 12:00 noon Ascendant — anchored to verified Moon Rashi, Sun Axis & Sankhya.",
-                        hi: "नकली दोपहर १२ बजे का लग्न नहीं — शुद्ध चंद्र राशि और संख्या शास्त्र आधारित।",
-                        mr: "खोटे दुपारचे १२ चे लग्न नाही — शुद्ध चंद्र राशी व संख्याशास्त्र आधारित.",
-                        te: "నకిలీ మధ్యాహ్నం 12 గంటల లగ్నం కాదు — శుద్ధ చంద్ర రాశి & సంఖ్యా ఆధారితం.",
-                        ta: "போலி மதியம் 12 மணி லக்னம் அல்ல — துல்லிய சந்திர ராசி & எண் கணிதம்.",
-                        ml: "വ്യാജ ഉച്ചയ്ക്ക് 12 മണി ലഗ്നമല്ല — ശുദ്ധ ചന്ദ്ര രാശിയും സംഖ്യാശാസ്ത്രവും."
-                      }, m25SevenLang)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="bg-indigo-50 border-2 border-indigo-200 rounded-xl p-3 text-xs text-indigo-950 space-y-1">
-                <div className="font-black flex items-center gap-1.5">
-                  <span>🔮</span>
-                  <span>
-                    {pick7({
-                      kn: "ಜನ್ಮ ದಿನಾಂಕ/ಸಮಯ ಬೇಡ — ತಕ್ಷಣದ ಶ್ರೀ ಗೋಕರ್ಣ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ & ನಾಮ ಸಂಖ್ಯಾಶಾಸ್ತ್ರ",
-                      en: "No Date or Time Required — Instant Hotel Udaya Prashna (1–108) & Chaldean Numerology",
-                      hi: "जन्मतिथि आवश्यक नहीं — तत्काल उदय प्रश्न (१–१०८) एवं नाम संख्याशास्त्र",
-                      mr: "जन्मतारीख गरजेची नाही — तात्काळ उदय प्रश्न (१–१०८) व नाम संख्याशास्त्र",
-                      te: "జన్మ తేదీ అవసరం లేదు — తక్షణ ఉదయ ప్రశ్న (1–108) & నామ సంఖ్యాశాస్త్రం",
-                      ta: "பிறந்த தேதி தேவையில்லை — உடனடி உதய பிரசன்னம் (1–108) & எண் கணிதம்",
-                      ml: "ജനനത്തീയതി വേണ്ട — തൽക്ഷണ ഉദയ പ്രശ്നം (1–108) & നാമ സംഖ്യാശാസ്ത്രം"
-                    }, m25SevenLang)}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Sub-Panel 1: Solar-Anchored 2-Tap BTR when timePrecision === "approx_window" */}
-            {timePrecision === "approx_window" && (
-              <div className="bg-amber-50/90 border-2 border-amber-300 rounded-xl p-3 space-y-3">
-                <div className="text-xs font-black text-amber-950">
-                  🌤️ {pick7({
-                    kn: "ಹಂತ ೧: ಅಂದಾಜು ಸಮಯದ ವ್ಯಾಪ್ತಿ ಆರಿಸಿ",
-                    en: "Step 1: Choose Approximate Birth Window",
-                    hi: "चरण १: अनुमानित जन्म समय चुनें",
-                    mr: "पायरी १: अंदाजे जन्मवेळ निवडा",
-                    te: "దశ 1: సుమారు జనన సమయాన్ని ఎంచుకోండి",
-                    ta: "படி 1: தோராய பிறந்த நேரத்தைத் தேர்ந்தெடுக்கவும்",
-                    ml: "ഘട്ടം 1: ഏകദേശ ജനന സമയം തിരഞ്ഞെടുക്കുക"
-                  }, m25SevenLang)}
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                  {APPROX_TIME_WINDOWS.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => setApproxWindowId(w.id)}
-                      className={`py-2 px-2 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
-                        approxWindowId === w.id
-                          ? "bg-amber-500 text-stone-950 border-amber-700 shadow"
+                        className={`py-2 px-2 rounded-xl border-2 text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${timePrecision === opt.id
+                          ? "bg-amber-500 text-stone-950 border-amber-600 shadow-sm"
                           : "bg-white text-stone-700 border-amber-200 hover:border-amber-400"
-                      }`}
-                    >
-                      {w.labels[m25SevenLang] || w.labels.en}
-                    </button>
-                  ))}
+                          }`}
+                      >
+                        <span>{opt.icon}</span>
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {btrWindowResult?.requiresTwoTapTieBreak && btrWindowResult.questions && (
-                  <div className="bg-white border border-amber-300 rounded-xl p-2.5 space-y-2.5 text-xs">
-                    <div className="font-bold text-amber-950">
-                      ✨ {pick7({
-                        kn: "ನಿಖರ ಲಗ್ನ ನಿರ್ಧರಿಸಲು ೨ ಸಣ್ಣ ಪ್ರಶ್ನೆಗಳು:",
-                        en: "2 Quick Checks to Lock Your Exact Rising Lagna:",
-                        hi: "सटीक लग्न तय करने हेतु २ सरल प्रश्न:",
-                        mr: "अचूक लग्न ठरवण्यासाठी २ सोपे प्रश्न:",
-                        te: "ఖచ్చితమైన లగ్నాన్ని నిర్ణయించడానికి 2 చిన్న ప్రశ్నలు:",
-                        ta: "துல்லிய லக்னத்தைக் கணிக்க 2 சிறு கேள்விகள்:",
-                        ml: "കൃത്യമായ ലഗ്നം കണ്ടെത്താൻ 2 ചെറിയ ചോദ്യങ്ങൾ:"
-                      }, m25SevenLang)}
+                {/* Birth Date & Birth Time (Or Prashna No-DOB Instant Banner) */}
+                {timePrecision !== "no_dob_instant" ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-stone-700 font-semibold mb-1">
+                        {ui.dateLabel}
+                      </label>
+                      <input
+                        type="date"
+                        value={birthDate}
+                        onChange={(e) => setBirthDate(e.target.value)}
+                        className="w-full bg-white border-2 border-amber-300 rounded-xl px-3 py-2 text-stone-900 focus:outline-none focus:border-amber-500 font-medium shadow-sm"
+                      />
                     </div>
-                    <div className="space-y-1">
-                      <div className="text-[11px] font-semibold text-stone-800">{btrWindowResult.questions.q1Prompt}</div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setBtrQ1Choice("A")}
-                          className={`p-2 rounded-lg border text-left text-[11px] font-medium cursor-pointer ${btrQ1Choice === "A" ? "bg-amber-100 border-amber-600 text-amber-950 font-bold" : "bg-stone-50 border-stone-200 text-stone-700"}`}
-                        >
-                          {btrWindowResult.questions.q1OptionA}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setBtrQ1Choice("B")}
-                          className={`p-2 rounded-lg border text-left text-[11px] font-medium cursor-pointer ${btrQ1Choice === "B" ? "bg-amber-100 border-amber-600 text-amber-950 font-bold" : "bg-stone-50 border-stone-200 text-stone-700"}`}
-                        >
-                          {btrWindowResult.questions.q1OptionB}
-                        </button>
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <div className="text-[11px] font-semibold text-stone-800">{btrWindowResult.questions.q2Prompt}</div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setBtrQ2Choice("A")}
-                          className={`p-2 rounded-lg border text-left text-[11px] font-medium cursor-pointer ${btrQ2Choice === "A" ? "bg-amber-100 border-amber-600 text-amber-950 font-bold" : "bg-stone-50 border-stone-200 text-stone-700"}`}
-                        >
-                          {btrWindowResult.questions.q2OptionA}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setBtrQ2Choice("B")}
-                          className={`p-2 rounded-lg border text-left text-[11px] font-medium cursor-pointer ${btrQ2Choice === "B" ? "bg-amber-100 border-amber-600 text-amber-950 font-bold" : "bg-stone-50 border-stone-200 text-stone-700"}`}
-                        >
-                          {btrWindowResult.questions.q2OptionB}
-                        </button>
-                      </div>
-                    </div>
-                    {(() => {
-                      const resolved = resolveBtrSelection(btrWindowResult, btrQ1Choice, btrQ2Choice);
-                      return (
-                        <div className="bg-emerald-50 border border-emerald-300 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-emerald-900">
-                          ✓ ~{resolved.selected.sampleTime} • {resolved.selected.lagnaName} ({toNativeDigits7L(resolved.confidencePct, m25SevenLang)}%)
+                    {timePrecision === "exact" ? (
+                      <div>
+                        <label className="block text-stone-700 font-semibold mb-1">
+                          {ui.timeLabel}
+                        </label>
+                        <input
+                          type="time"
+                          value={birthTime}
+                          onChange={(e) => setBirthTime(e.target.value)}
+                          disabled={isTimeUnknown}
+                          className={`w-full bg-white border-2 border-amber-300 rounded-xl px-3 py-2 text-stone-900 focus:outline-none focus:border-amber-500 font-medium shadow-sm ${isTimeUnknown ? "opacity-60 cursor-not-allowed bg-stone-100" : ""
+                            }`}
+                        />
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            id="time-unknown-check"
+                            checked={isTimeUnknown}
+                            onChange={(e) => {
+                              const chk = e.target.checked;
+                              setIsTimeUnknown(chk);
+                              if (chk) {
+                                setBirthTime("12:00");
+                                setTimePrecision("date_only_chandra");
+                              } else {
+                                setTimePrecision("exact");
+                              }
+                            }}
+                            className="w-4 h-4 text-amber-600 rounded border-amber-300 focus:ring-amber-500 cursor-pointer"
+                          />
+                          <label htmlFor="time-unknown-check" className="text-[11px] text-stone-700 font-medium cursor-pointer select-none">
+                            {TIME_UNKNOWN_LABELS[selectedLang] || TIME_UNKNOWN_LABELS.en}
+                          </label>
                         </div>
-                      );
-                    })()}
+                      </div>
+                    ) : (
+                      <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 flex flex-col justify-center">
+                        <span className="text-[11px] font-black text-emerald-900">
+                          ✓ {pick7({
+                            kn: "ಚಂದ್ರ-ಸೂರ್ಯ-ಪ್ರಶ್ನ ೧೦೦% ಗಣಿತ ಆಧಾರಿತ ಲೆಕ್ಕಾಚಾರ ಸಕ್ರಿಯ",
+                            en: "100% Authentic Chandra + Surya + Prashna Math Active",
+                            hi: "१००% प्रामाणिक चंद्र + सूर्य + प्रश्न गणित सक्रिय",
+                            mr: "१००% अचूक चंद्र + सूर्य + प्रश्न गणित सक्रिय",
+                            te: "100% ఖచ్చితమైన చంద్ర + సూర్య + ప్రశ్న గణితం సిద్ధం",
+                            ta: "100% துல்லியமான சந்திர + சூரிய + பிரசன்ன கணிதம்",
+                            ml: "100% കൃത്യമായ ചന്ദ്ര + സൂര്യ + പ്രശ്ന ഗണിതം സജീവം"
+                          }, m25SevenLang)}
+                        </span>
+                        <span className="text-[10px] text-emerald-800 mt-0.5 leading-snug">
+                          {pick7({
+                            kn: "ನಕಲಿ ಮಧ್ಯಾಹ್ನ ೧೨ ಗಂಟೆಯ ಲಗ್ನವಲ್ಲ — ಚಂದ್ರ ರಾಶಿ & ಸಂಖ್ಯಾ ಶಾಸ್ತ್ರದಿಂದ ಶುದ್ಧ ಫಲಿತಾಂಶ.",
+                            en: "Never uses fake 12:00 noon Ascendant — anchored to verified Moon Rashi, Sun Axis & Sankhya.",
+                            hi: "नकली दोपहर १२ बजे का लग्न नहीं — शुद्ध चंद्र राशि और संख्या शास्त्र आधारित।",
+                            mr: "खोटे दुपारचे १२ चे लग्न नाही — शुद्ध चंद्र राशी व संख्याशास्त्र आधारित.",
+                            te: "నకిలీ మధ్యాహ్నం 12 గంటల లగ్నం కాదు — శుద్ధ చంద్ర రాశి & సంఖ్యా ఆధారితం.",
+                            ta: "போலி மதியம் 12 மணி லக்னம் அல்ல — துல்லிய சந்திர ராசி & எண் கணிதம்.",
+                            ml: "വ്യാജ ഉച്ചയ്ക്ക് 12 മണി ലഗ്നമല്ല — ശുദ്ധ ചന്ദ്ര രാശിയും സംഖ്യാശാസ്ത്രവും."
+                          }, m25SevenLang)}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* Sub-Panel 2: Daily Lunar Stability & Tie-Breaker when timePrecision === "date_only_chandra" */}
-            {timePrecision === "date_only_chandra" && lunarStability && (
-              <div className={`border-2 rounded-xl p-3 space-y-2 text-xs ${lunarStability.hasMoonShift ? "bg-amber-50 border-amber-400" : "bg-emerald-50 border-emerald-300"}`}>
-                {lunarStability.hasMoonShift ? (
-                  <>
-                    <div className="font-black text-amber-950">
-                      🌗 {lunarStability.tieBreakerPrompt}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setLunarPickChoice("early")}
-                        className={`p-2.5 rounded-lg border text-left cursor-pointer ${lunarPickChoice === "early" ? "bg-white border-amber-600 ring-2 ring-amber-400" : "bg-white/70 border-amber-200"}`}
-                      >
-                        <div className="font-bold text-amber-950">🌅 {lunarStability.earlyCandidate.moonRashiName} • {lunarStability.earlyCandidate.moonNakName}</div>
-                        <div className="text-[11px] text-stone-700 mt-0.5">{lunarStability.earlyCandidate.traitCue}</div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLunarPickChoice("late")}
-                        className={`p-2.5 rounded-lg border text-left cursor-pointer ${lunarPickChoice === "late" ? "bg-white border-amber-600 ring-2 ring-amber-400" : "bg-white/70 border-amber-200"}`}
-                      >
-                        <div className="font-bold text-amber-950">🌙 {lunarStability.lateCandidate.moonRashiName} • {lunarStability.lateCandidate.moonNakName}</div>
-                        <div className="text-[11px] text-stone-700 mt-0.5">{lunarStability.lateCandidate.traitCue}</div>
-                      </button>
-                    </div>
-                  </>
                 ) : (
-                  <div className="font-bold text-emerald-900">
-                    ✅ {lunarStability.earlyCandidate.moonRashiName} ({lunarStability.earlyCandidate.moonNakName}) — {lunarStability.tieBreakerPrompt}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Sub-Panel 3: Prashna Shastra Domain + 1-108 Seed + Optional Palm & Face Samudrika (when non-exact) */}
-            {timePrecision !== "exact" && (
-              <div className="bg-amber-50/70 border border-amber-300 rounded-xl p-3 space-y-3 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-amber-950 font-bold mb-1">
-                      🔮 {pick7({
-                        kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ ವಿಷಯ (ಹಣ/ವಿವಾಹ/ಉದ್ಯೋಗ)",
-                        en: "Urgent Prashna Topic",
-                        hi: "प्रश्न शास्त्र विषय",
-                        mr: "प्रश्न शास्त्र विषय",
-                        te: "ప్రశ్న శాస్త్ర అంశం",
-                        ta: "பிரசன்ன கேள்வி துறை",
-                        ml: "പ്രശ്നശാസ്ത്ര വിഷയം"
-                      }, m25SevenLang)}
-                    </label>
-                    <select
-                      value={prashnaDomain}
-                      onChange={(e) => setPrashnaDomain(e.target.value as PrashnaQuestionDomain)}
-                      className="w-full bg-white border-2 border-amber-300 rounded-xl px-2.5 py-2 text-stone-900 font-semibold focus:outline-none focus:border-amber-500"
-                    >
-                      {getPrashnaDomainOptions(m25SevenLang).map((d) => (
-                        <option key={d.id} value={d.id}>{d.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-amber-950 font-bold mb-1">
-                      🔢 {pick7({
-                        kn: "ಶುಭ ಸಂಖ್ಯೆ (೧ – ೧೦೮)",
-                        en: "Prashna Seed Number (1–108)",
-                        hi: "शुभ संख्या (१–१०८)",
-                        mr: "शुभ अंक (१–१०८)",
-                        te: "శుభ సంఖ్య (1–108)",
-                        ta: "பிரசன்ன எண் (1–108)",
-                        ml: "പ്രശ്ന സംഖ്യ (1–108)"
-                      }, m25SevenLang)}
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min={1}
-                        max={108}
-                        value={horarySeedNumber}
-                        onChange={(e) => setHorarySeedNumber(Math.max(1, Math.min(108, Number(e.target.value) || 1)))}
-                        className="w-24 bg-white border-2 border-amber-300 rounded-xl px-2.5 py-2 text-center font-black text-amber-950"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setHorarySeedNumber(Math.floor(Math.random() * 108) + 1)}
-                        className="flex-1 py-2 px-2.5 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold transition cursor-pointer"
-                      >
-                        🎲 {pick7({ kn: "ಆಕಸ್ಮಿಕ ಸಂಖ್ಯೆ", en: "Pick Intuitive #", hi: "नया अंक", mr: "नवीन अंक", te: "కొత్త సంఖ్య", ta: "புதிய எண்", ml: "പുതിയ സംഖ്യ" }, m25SevenLang)}
-                      </button>
+                  <div className="bg-indigo-50 border-2 border-indigo-200 rounded-xl p-3 text-xs text-indigo-950 space-y-1">
+                    <div className="font-black flex items-center gap-1.5">
+                      <span>🔮</span>
+                      <span>
+                        {pick7({
+                          kn: "ಜನ್ಮ ದಿನಾಂಕ/ಸಮಯ ಬೇಡ — ತಕ್ಷಣದ ಶ್ರೀ ಗೋಕರ್ಣ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ & ನಾಮ ಸಂಖ್ಯಾಶಾಸ್ತ್ರ",
+                          en: "No Date or Time Required — Instant Hotel Udaya Prashna (1–108) & Chaldean Numerology",
+                          hi: "जन्मतिथि आवश्यक नहीं — तत्काल उदय प्रश्न (१–१०८) एवं नाम संख्याशास्त्र",
+                          mr: "जन्मतारीख गरजेची नाही — तात्काळ उदय प्रश्न (१–१०८) व नाम संख्याशास्त्र",
+                          te: "జన్మ తేదీ అవసరం లేదు — తక్షణ ఉదయ ప్రశ్న (1–108) & నామ సంఖ్యాశాస్త్రం",
+                          ta: "பிறந்த தேதி தேவையில்லை — உடனடி உதய பிரசன்னம் (1–108) & எண் கணிதம்",
+                          ml: "ജനനത്തീയതി വേണ്ട — തൽക്ഷണ ഉദയ പ്രശ്നം (1–108) & നാമ സംഖ്യാശാസ്ത്രം"
+                        }, m25SevenLang)}
+                      </span>
                     </div>
                   </div>
-                </div>
+                )}
 
-                {/* Optional 1-Tap Palm & Selfie Biometric Upload */}
-                <div className="border-t border-amber-200 pt-2.5 space-y-1.5">
-                  <div className="text-[11px] font-bold text-stone-700">
-                    📸 {pick7({
-                      kn: "ಐಚ್ಛಿಕ: ಹಸ್ತ / ಮುಖ ಸಾಮುದ್ರಿಕ ಫೋಟೋ ಸೇರಿಸಿ (ನಿಖರತೆಗಾಗಿ)",
-                      en: "Optional Booster: Upload Palm or Selfie Photo (Hastarekha / Mukha Samudrika)",
-                      hi: "वैकल्पिक: हस्तरेखा या मुख सामुद्रिक फोटो अपलोड करें",
-                      mr: "ऐच्छिक: हस्तरेखा किंवा चेहरा सामुद्रिक फोटो जोडा",
-                      te: "ఐచ్ఛికం: హస్తసాముద్రికం లేదా ముఖ ఫోటో జతచేయండి",
-                      ta: "விருப்பத் தேர்வு: உள்ளங்கை / முக சாமுத்ரிகா புகைப்படம்",
-                      ml: "ഓപ്ഷണൽ: ഹസ്തരേഖ / മുഖ സാമുദ്രിക ഫോട്ടോ"
-                    }, m25SevenLang)}
+                {/* Sub-Panel 1: Solar-Anchored 2-Tap BTR when timePrecision === "approx_window" */}
+                {timePrecision === "approx_window" && (
+                  <div className="bg-amber-50/90 border-2 border-amber-300 rounded-xl p-3 space-y-3">
+                    <div className="text-xs font-black text-amber-950">
+                      🌤️ {pick7({
+                        kn: "ಹಂತ ೧: ಅಂದಾಜು ಸಮಯದ ವ್ಯಾಪ್ತಿ ಆರಿಸಿ",
+                        en: "Step 1: Choose Approximate Birth Window",
+                        hi: "चरण १: अनुमानित जन्म समय चुनें",
+                        mr: "पायरी १: अंदाजे जन्मवेळ निवडा",
+                        te: "దశ 1: సుమారు జనన సమయాన్ని ఎంచుకోండి",
+                        ta: "படி 1: தோராய பிறந்த நேரத்தைத் தேர்ந்தெடுக்கவும்",
+                        ml: "ഘട്ടം 1: ഏകദേശ ജനന സമയം തിരഞ്ഞെടുക്കുക"
+                      }, m25SevenLang)}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      {APPROX_TIME_WINDOWS.map((w) => (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => setApproxWindowId(w.id)}
+                          className={`py-2 px-2 rounded-lg border text-[11px] font-bold transition cursor-pointer ${approxWindowId === w.id
+                            ? "bg-amber-500 text-stone-950 border-amber-700 shadow"
+                            : "bg-white text-stone-700 border-amber-200 hover:border-amber-400"
+                            }`}
+                        >
+                          {w.labels[m25SevenLang] || w.labels.en}
+                        </button>
+                      ))}
+                    </div>
+
+                    {btrWindowResult?.requiresTwoTapTieBreak && btrWindowResult.questions && (
+                      <div className="bg-white border border-amber-300 rounded-xl p-2.5 space-y-2.5 text-xs">
+                        <div className="font-bold text-amber-950">
+                          ✨ {pick7({
+                            kn: "ನಿಖರ ಲಗ್ನ ನಿರ್ಧರಿಸಲು ೨ ಸಣ್ಣ ಪ್ರಶ್ನೆಗಳು:",
+                            en: "2 Quick Checks to Lock Your Exact Rising Lagna:",
+                            hi: "सटीक लग्न तय करने हेतु २ सरल प्रश्न:",
+                            mr: "अचूक लग्न ठरवण्यासाठी २ सोपे प्रश्न:",
+                            te: "ఖచ్చితమైన లగ్నాన్ని నిర్ణయించడానికి 2 చిన్న ప్రశ్నలు:",
+                            ta: "துல்லிய லக்னத்தைக் கணிக்க 2 சிறு கேள்விகள்:",
+                            ml: "കൃത്യമായ ലഗ്നം കണ്ടെത്താൻ 2 ചെറിയ ചോദ്യങ്ങൾ:"
+                          }, m25SevenLang)}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="text-[11px] font-semibold text-stone-800">{btrWindowResult.questions.q1Prompt}</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setBtrQ1Choice("A")}
+                              className={`p-2 rounded-lg border text-left text-[11px] font-medium cursor-pointer ${btrQ1Choice === "A" ? "bg-amber-100 border-amber-600 text-amber-950 font-bold" : "bg-stone-50 border-stone-200 text-stone-700"}`}
+                            >
+                              {btrWindowResult.questions.q1OptionA}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBtrQ1Choice("B")}
+                              className={`p-2 rounded-lg border text-left text-[11px] font-medium cursor-pointer ${btrQ1Choice === "B" ? "bg-amber-100 border-amber-600 text-amber-950 font-bold" : "bg-stone-50 border-stone-200 text-stone-700"}`}
+                            >
+                              {btrWindowResult.questions.q1OptionB}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <div className="text-[11px] font-semibold text-stone-800">{btrWindowResult.questions.q2Prompt}</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setBtrQ2Choice("A")}
+                              className={`p-2 rounded-lg border text-left text-[11px] font-medium cursor-pointer ${btrQ2Choice === "A" ? "bg-amber-100 border-amber-600 text-amber-950 font-bold" : "bg-stone-50 border-stone-200 text-stone-700"}`}
+                            >
+                              {btrWindowResult.questions.q2OptionA}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBtrQ2Choice("B")}
+                              className={`p-2 rounded-lg border text-left text-[11px] font-medium cursor-pointer ${btrQ2Choice === "B" ? "bg-amber-100 border-amber-600 text-amber-950 font-bold" : "bg-stone-50 border-stone-200 text-stone-700"}`}
+                            >
+                              {btrWindowResult.questions.q2OptionB}
+                            </button>
+                          </div>
+                        </div>
+                        {(() => {
+                          const resolved = resolveBtrSelection(btrWindowResult, btrQ1Choice, btrQ2Choice);
+                          return (
+                            <div className="bg-emerald-50 border border-emerald-300 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-emerald-900">
+                              ✓ ~{resolved.selected.sampleTime} • {resolved.selected.lagnaName} ({toNativeDigits7L(resolved.confidencePct, m25SevenLang)}%)
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label className={`flex items-center justify-between px-3 py-2 rounded-xl border-2 cursor-pointer transition ${palmPhotoDataUrl ? "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold" : "bg-white border-amber-200 text-stone-700 hover:border-amber-400"}`}>
-                      <span className="truncate">
-                        {palmPhotoDataUrl ? "✓ " : "✋ "}
-                        {pick7({ kn: "ಹಸ್ತದ ಫೋಟೋ (ಐಚ್ಛಿಕ)", en: "Palm Photo (Optional)", hi: "हथेली फोटो", mr: "तळहात फोटो", te: "అరచేయి ఫోటో", ta: "உள்ளங்கை படம்", ml: "കൈപ്പത്തി ഫോട്ടോ" }, m25SevenLang)}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handlePhotoUpload("palm", e.target.files?.[0])}
-                      />
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
-                        {palmPhotoDataUrl ? "✓" : "+"}
-                      </span>
-                    </label>
-                    <label className={`flex items-center justify-between px-3 py-2 rounded-xl border-2 cursor-pointer transition ${facePhotoDataUrl ? "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold" : "bg-white border-amber-200 text-stone-700 hover:border-amber-400"}`}>
-                      <span className="truncate">
-                        {facePhotoDataUrl ? "✓ " : "🤳 "}
-                        {pick7({ kn: "ಮುಖದ ಸೆಲ್ಫಿ (ಐಚ್ಛಿಕ)", en: "Face Selfie (Optional)", hi: "चेहरा सेल्फी", mr: "चेहरा सेल्फी", te: "ముఖ సెల్ఫీ", ta: "முக செல்ஃபி", ml: "മുഖം സെൽഫി" }, m25SevenLang)}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handlePhotoUpload("face", e.target.files?.[0])}
-                      />
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
-                        {facePhotoDataUrl ? "✓" : "+"}
-                      </span>
-                    </label>
+                )}
+
+                {/* Sub-Panel 2: Daily Lunar Stability & Tie-Breaker when timePrecision === "date_only_chandra" */}
+                {timePrecision === "date_only_chandra" && lunarStability && (
+                  <div className={`border-2 rounded-xl p-3 space-y-2 text-xs ${lunarStability.hasMoonShift ? "bg-amber-50 border-amber-400" : "bg-emerald-50 border-emerald-300"}`}>
+                    {lunarStability.hasMoonShift ? (
+                      <>
+                        <div className="font-black text-amber-950">
+                          🌗 {lunarStability.tieBreakerPrompt}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setLunarPickChoice("early")}
+                            className={`p-2.5 rounded-lg border text-left cursor-pointer ${lunarPickChoice === "early" ? "bg-white border-amber-600 ring-2 ring-amber-400" : "bg-white/70 border-amber-200"}`}
+                          >
+                            <div className="font-bold text-amber-950">🌅 {lunarStability.earlyCandidate.moonRashiName} • {lunarStability.earlyCandidate.moonNakName}</div>
+                            <div className="text-[11px] text-stone-700 mt-0.5">{lunarStability.earlyCandidate.traitCue}</div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setLunarPickChoice("late")}
+                            className={`p-2.5 rounded-lg border text-left cursor-pointer ${lunarPickChoice === "late" ? "bg-white border-amber-600 ring-2 ring-amber-400" : "bg-white/70 border-amber-200"}`}
+                          >
+                            <div className="font-bold text-amber-950">🌙 {lunarStability.lateCandidate.moonRashiName} • {lunarStability.lateCandidate.moonNakName}</div>
+                            <div className="text-[11px] text-stone-700 mt-0.5">{lunarStability.lateCandidate.traitCue}</div>
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="font-bold text-emerald-900">
+                        ✅ {lunarStability.earlyCandidate.moonRashiName} ({lunarStability.earlyCandidate.moonNakName}) — {lunarStability.tieBreakerPrompt}
+                      </div>
+                    )}
                   </div>
-                </div>
-              </div>
-            )}
+                )}
 
-            {/* Gender Selection */}
-            <div>
-              <label className="block text-stone-700 font-semibold mb-1">
-                {ui.genderLabel}
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setGender("male")}
-                  className={`py-2 rounded-xl border-2 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    gender === "male"
-                      ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white border-amber-600 shadow-md font-bold"
-                      : "bg-white border-amber-200 text-stone-700 hover:border-amber-400 hover:bg-amber-50"
-                  }`}
-                >
-                  <span>👨</span>
-                  <span>{ui.maleLabel}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGender("female")}
-                  className={`py-2 rounded-xl border-2 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    gender === "female"
-                      ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white border-amber-600 shadow-md font-bold"
-                      : "bg-white border-amber-200 text-stone-700 hover:border-amber-400 hover:bg-amber-50"
-                  }`}
-                >
-                  <span>👩</span>
-                  <span>{ui.femaleLabel}</span>
-                </button>
-              </div>
-            </div>
+                {/* Sub-Panel 3: Prashna Shastra & Optional Palm/Face Upload Hidden/Commented Out Per Launch Spec */}
+                {false && timePrecision !== "exact" && (
+                  <div className="bg-amber-50/70 border border-amber-300 rounded-xl p-3 space-y-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-amber-950 font-bold mb-1">
+                          🔮 {pick7({
+                            kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ ವಿಷಯ (ಹಣ/ವಿವಾಹ/ಉದ್ಯೋಗ)",
+                            en: "Urgent Prashna Topic",
+                            hi: "प्रश्न शास्त्र विषय",
+                            mr: "प्रश्न शास्त्र विषय",
+                            te: "ప్రశ్న శాస్త్ర అంశం",
+                            ta: "பிரசன்ன கேள்வி துறை",
+                            ml: "പ്രശ്നശാസ്ത്ര വിഷയം"
+                          }, m25SevenLang)}
+                        </label>
+                        <select
+                          value={prashnaDomain}
+                          onChange={(e) => setPrashnaDomain(e.target.value as PrashnaQuestionDomain)}
+                          className="w-full bg-white border-2 border-amber-300 rounded-xl px-2.5 py-2 text-stone-900 font-semibold focus:outline-none focus:border-amber-500"
+                        >
+                          {getPrashnaDomainOptions(m25SevenLang).map((d) => (
+                            <option key={d.id} value={d.id}>{d.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-amber-950 font-bold mb-1">
+                          🔢 {pick7({
+                            kn: "ಶುಭ ಸಂಖ್ಯೆ (೧ – ೧೦೮)",
+                            en: "Prashna Seed Number (1–108)",
+                            hi: "शुभ संख्या (१–१०८)",
+                            mr: "शुभ अंक (१–१०८)",
+                            te: "శుభ సంఖ్య (1–108)",
+                            ta: "பிரசன்ன எண் (1–108)",
+                            ml: "പ്രശ്ന സംഖ്യ (1–108)"
+                          }, m25SevenLang)}
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={1}
+                            max={108}
+                            value={horarySeedNumber}
+                            onChange={(e) => setHorarySeedNumber(Math.max(1, Math.min(108, Number(e.target.value) || 1)))}
+                            className="w-24 bg-white border-2 border-amber-300 rounded-xl px-2.5 py-2 text-center font-black text-amber-950"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setHorarySeedNumber(Math.floor(Math.random() * 108) + 1)}
+                            className="flex-1 py-2 px-2.5 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold transition cursor-pointer"
+                          >
+                            🎲 {pick7({ kn: "ಆಕಸ್ಮಿಕ ಸಂಖ್ಯೆ", en: "Pick Intuitive #", hi: "नया अंक", mr: "नवीन अंक", te: "కొత్త సంఖ్య", ta: "புதிய எண்", ml: "പുതിയ സംഖ്യ" }, m25SevenLang)}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
 
-            {/* Birth Place */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-stone-700 font-semibold">
-                  {ui.placeLabel}: <span className="text-amber-800 font-bold">{selectedCityName}</span>
-                </label>
-              </div>
+                    {/* Optional 1-Tap Palm & Selfie Biometric Upload */}
+                    <div className="border-t border-amber-200 pt-2.5 space-y-1.5">
+                      <div className="text-[11px] font-bold text-stone-700">
+                        📸 {pick7({
+                          kn: "ಐಚ್ಛಿಕ: ಹಸ್ತ / ಮುಖ ಸಾಮುದ್ರಿಕ ಫೋಟೋ ಸೇರಿಸಿ (ನಿಖರತೆಗಾಗಿ)",
+                          en: "Optional Booster: Upload Palm or Selfie Photo (Hastarekha / Mukha Samudrika)",
+                          hi: "वैकल्पिक: हस्तरेखा या मुख सामुद्रिक फोटो अपलोड करें",
+                          mr: "ऐच्छिक: हस्तरेखा किंवा चेहरा सामुद्रिक फोटो जोडा",
+                          te: "ఐచ్ఛికం: హస్తసాముద్రికం లేదా ముఖ ఫోటో జతచేయండి",
+                          ta: "விருப்பத் தேர்வு: உள்ளங்கை / முக சாமுத்ரிகா புகைப்படம்",
+                          ml: "ഓപ്ഷണൽ: ഹസ്തരേഖ / മുഖ സാമുദ്രിക ഫോട്ടോ"
+                        }, m25SevenLang)}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className={`flex items-center justify-between px-3 py-2 rounded-xl border-2 cursor-pointer transition ${palmPhotoDataUrl ? "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold" : "bg-white border-amber-200 text-stone-700 hover:border-amber-400"}`}>
+                          <span className="truncate">
+                            {palmPhotoDataUrl ? "✓ " : "✋ "}
+                            {pick7({ kn: "ಹಸ್ತದ ಫೋಟೋ (ಐಚ್ಛಿಕ)", en: "Palm Photo (Optional)", hi: "हथेली फोटो", mr: "तळहात फोटो", te: "అరచేయి ఫోటో", ta: "உள்ளங்கை படம்", ml: "കൈപ്പത്തി ഫോട്ടോ" }, m25SevenLang)}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handlePhotoUpload("palm", e.target.files?.[0])}
+                          />
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
+                            {palmPhotoDataUrl ? "✓" : "+"}
+                          </span>
+                        </label>
+                        <label className={`flex items-center justify-between px-3 py-2 rounded-xl border-2 cursor-pointer transition ${facePhotoDataUrl ? "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold" : "bg-white border-amber-200 text-stone-700 hover:border-amber-400"}`}>
+                          <span className="truncate">
+                            {facePhotoDataUrl ? "✓ " : "🤳 "}
+                            {pick7({ kn: "ಮುಖದ ಸೆಲ್ಫಿ (ಐಚ್ಛಿಕ)", en: "Face Selfie (Optional)", hi: "चेहरा सेल्फी", mr: "चेहरा सेल्फी", te: "ముఖ సెల్ఫీ", ta: "முக செல்ஃபி", ml: "മുഖം സെൽഫി" }, m25SevenLang)}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handlePhotoUpload("face", e.target.files?.[0])}
+                          />
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
+                            {facePhotoDataUrl ? "✓" : "+"}
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
-              {/* Quick Popular Cities */}
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {currentCities.map((c) => (
-                  <button
-                    key={c.name}
-                    type="button"
-                    onClick={() => handleSelectQuickCity(c)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] border-2 transition cursor-pointer ${
-                      selectedCityName === c.name
-                        ? "bg-amber-200/90 border-amber-500 text-amber-950 font-black shadow-sm"
+                {/* Gender Selection */}
+                <div>
+                  <label className="block text-stone-700 font-semibold mb-1">
+                    {ui.genderLabel}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGender("male")}
+                      className={`py-2 rounded-xl border-2 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${gender === "male"
+                        ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white border-amber-600 shadow-md font-bold"
                         : "bg-white border-amber-200 text-stone-700 hover:border-amber-400 hover:bg-amber-50"
-                    }`}
-                  >
-                    {c.name}
-                  </button>
-                ))}
-              </div>
+                        }`}
+                    >
+                      <span>👨</span>
+                      <span>{ui.maleLabel}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGender("female")}
+                      className={`py-2 rounded-xl border-2 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${gender === "female"
+                        ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white border-amber-600 shadow-md font-bold"
+                        : "bg-white border-amber-200 text-stone-700 hover:border-amber-400 hover:bg-amber-50"
+                        }`}
+                    >
+                      <span>👩</span>
+                      <span>{ui.femaleLabel}</span>
+                    </button>
+                  </div>
+                </div>
 
-              {/* Google-Style Pan-India Instant City Dropdown Autocomplete */}
-              <div className="relative">
-                <CityAutocompleteInput
-                  value={customCitySearch}
-                  placeholder={ui.customSearchPlaceholder}
-                  onSelectCity={(city) => {
-                    setSelectedCityName(city.name);
-                    setLatitude(city.lat);
-                    setLongitude(city.lng);
-                    setCustomCitySearch(city.name);
-                  }}
-                  currentSelectedCity={selectedCityName}
-                  currentLat={latitude}
-                  currentLng={longitude}
-                />
-              </div>
-            </div>
+                {/* Birth Place */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-stone-700 font-semibold">
+                      {ui.placeLabel}: <span className="text-amber-800 font-bold">{selectedCityName}</span>
+                    </label>
+                  </div>
 
-          {/* Big Golden Action Button */}
-          <button
-            type="button"
-            onClick={handleGetDarkSecret}
-            disabled={isCalculating}
-            className="w-full mt-2 py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 text-white font-black text-sm sm:text-base tracking-wide shadow-xl shadow-amber-600/30 hover:from-amber-600 hover:to-yellow-700 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {isCalculating ? (
-              <>
-                <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-                <span>{ui.calculatingCta}</span>
+                  {/* Quick Popular Cities */}
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {currentCities.map((c) => (
+                      <button
+                        key={c.name}
+                        type="button"
+                        onClick={() => handleSelectQuickCity(c)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] border-2 transition cursor-pointer ${selectedCityName === c.name
+                          ? "bg-amber-200/90 border-amber-500 text-amber-950 font-black shadow-sm"
+                          : "bg-white border-amber-200 text-stone-700 hover:border-amber-400 hover:bg-amber-50"
+                          }`}
+                      >
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Google-Style Pan-India Instant City Dropdown Autocomplete */}
+                  <div className="relative">
+                    <CityAutocompleteInput
+                      value={customCitySearch}
+                      placeholder={ui.customSearchPlaceholder}
+                      onSelectCity={(city) => {
+                        setSelectedCityName(city.name);
+                        setLatitude(city.lat);
+                        setLongitude(city.lng);
+                        setCustomCitySearch(city.name);
+                      }}
+                      currentSelectedCity={selectedCityName}
+                      currentLat={latitude}
+                      currentLng={longitude}
+                    />
+                  </div>
+                </div>
+
+                {/* Big Golden Action Button */}
+                <button
+                  type="button"
+                  onClick={handleGetDarkSecret}
+                  disabled={isCalculating}
+                  className="w-full mt-2 py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 text-white font-black text-sm sm:text-base tracking-wide shadow-xl shadow-amber-600/30 hover:from-amber-600 hover:to-yellow-700 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {isCalculating ? (
+                    <>
+                      <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                      <span>{ui.calculatingCta}</span>
+                    </>
+                  ) : (
+                    <span>{ui.revealSecretCta}</span>
+                  )}
+                </button>
               </>
-            ) : (
-              <span>{ui.revealSecretCta}</span>
-            )}
-          </button>
-            </>
             )}
           </div>
         </section>
@@ -5003,1701 +5450,2258 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         {((serviceMode === "kundli" && secretResult) ||
           (serviceMode !== "kundli" && (palmResult || faceResult || standalonePrashnaPayload)) ||
           Boolean(freeQuotaError)) && (
-          <section
-            id="antaranga-result-card"
-            className="bg-[#FFFDF7] border-2 border-[#D4AF37] rounded-2xl p-5 sm:p-6 shadow-[0_12px_45px_rgba(217,119,6,0.18)] space-y-4 animate-in fade-in duration-300"
-          >
-            {freeQuotaError && (
-              <div
-                id="hotel-free-quota-banner"
-                className="p-4 rounded-2xl bg-gradient-to-r from-rose-50 via-amber-50 to-rose-50 border-2 border-rose-400 text-rose-950 space-y-2.5 shadow-md"
-              >
-                <div className="text-xs sm:text-sm font-black flex items-center gap-2">
-                  <span>🛡️</span>
-                  <span>{freeQuotaError}</span>
-                </div>
-                {!isPaymentVerified && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowPaymentSection(true);
-                      setTimeout(() => {
-                        document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
-                      }, 80);
-                    }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-xs sm:text-sm shadow cursor-pointer"
-                  >
-                    {ui.payUnlockCta} (₹{packagePrice})
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Standalone Service Preview (Hasta / Mukha / Prashna -> First 2 Insights Free + Paid Separate Single PDF) */}
-            {serviceMode !== "kundli" && (palmResult || faceResult || standalonePrashnaPayload) && (
-              <div id="standalone-service-preview" className="space-y-4">
-                {serviceMode === "hasta_samudrika" && palmResult && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
-                      <h3 className="text-lg font-black text-amber-950 font-serif">
-                        ✋ {devoteeName.trim()} — {pick7({ kn: "ಹಸ್ತ ಸಾಮುದ್ರಿಕ ಪ್ರಥಮ ೨ ಉಚಿತ ದರ್ಶನ", en: "Hasta Samudrika (First 2 Insights Free)", hi: "हस्त सामुद्रिक (प्रथम २ फल मुफ़्त)", mr: "हस्तसामुद्रिक (पहिले २ फलादेश मोफत)", te: "హస్త సాముద్రికం (మొదటి 2 ఉచితం)", ta: "ஹஸ்த சாமுத்ரிகா (முதல் 2 இலவசம்)", ml: "ഹസ്തസാമുദ്രികം (ആദ്യ 2 സൗജന്യം)" }, m25SevenLang)}
-                      </h3>
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
-                        {toNativeDigits7L(palmResult.overallScore, m25SevenLang)}%
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                      <div className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-3 space-y-1">
-                        <div className="font-black text-emerald-950">
-                          ✓ 1. {palmResult.chironomyHandType?.element?.[selectedLang] || palmResult.chironomyHandType?.element?.en}
-                        </div>
-                        <p className="text-stone-700 leading-relaxed">
-                          {palmResult.chironomyHandType?.traits?.[selectedLang] || palmResult.chironomyHandType?.traits?.en}
-                        </p>
-                      </div>
-                      <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-1">
-                        <div className="font-black text-amber-950">
-                          ✓ 2. {palmResult.verdictTitle?.[selectedLang] || palmResult.verdictTitle?.en}
-                        </div>
-                        <p className="text-stone-700 leading-relaxed">
-                          {palmResult.lifeLine?.indication?.[selectedLang] || palmResult.lifeLine?.indication?.en}
-                        </p>
-                      </div>
-                    </div>
+            <section
+              id="antaranga-result-card"
+              className="bg-[#FFFDF7] border-2 border-[#D4AF37] rounded-2xl p-5 sm:p-6 shadow-[0_12px_45px_rgba(217,119,6,0.18)] space-y-4 animate-in fade-in duration-300"
+            >
+              {freeQuotaError && (
+                <div
+                  id="hotel-free-quota-banner"
+                  className="p-4 rounded-2xl bg-gradient-to-r from-rose-50 via-amber-50 to-rose-50 border-2 border-rose-400 text-rose-950 space-y-2.5 shadow-md"
+                >
+                  <div className="text-xs sm:text-sm font-black flex items-center gap-2">
+                    <span>🛡️</span>
+                    <span>{freeQuotaError}</span>
                   </div>
-                )}
-
-                {serviceMode === "mukha_samudrika" && faceResult && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
-                      <h3 className="text-lg font-black text-amber-950 font-serif">
-                        👤 {devoteeName.trim()} — {pick7({ kn: "ಮುಖ ಸಾಮುದ್ರಿಕ ಪ್ರಥಮ ೨ ಉಚಿತ ದರ್ಶನ", en: "Mukha Samudrika (First 2 Insights Free)", hi: "मुख सामुद्रिक (प्रथम २ फल मुफ़्त)", mr: "मुख सामुद्रिक (पहिले २ फलादेश मोफत)", te: "ముఖ సాముద్రికం (మొదటి 2 ఉచితం)", ta: "முக சாமுத்ரிகா (முதல் 2 இலவசம்)", ml: "മുഖസാമുദ്രികം (ആദ്യ 2 സൗജന്യം)" }, m25SevenLang)}
-                      </h3>
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
-                        {toNativeDigits7L(faceResult.overallTejasScore, m25SevenLang)}% Tejas
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                      <div className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-3 space-y-1">
-                        <div className="font-black text-emerald-950">
-                          ✓ 1. {faceResult.facialConstitution?.mahapurushaArchetype?.[selectedLang] || faceResult.facialConstitution?.mahapurushaArchetype?.en}
-                        </div>
-                        <p className="text-stone-700 leading-relaxed">
-                          {faceResult.facialConstitution?.auraGlow?.[selectedLang] || faceResult.facialConstitution?.auraGlow?.en}
-                        </p>
-                      </div>
-                      <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-1">
-                        <div className="font-black text-amber-950">
-                          ✓ 2. {faceResult.features?.[0]?.name?.[selectedLang] || faceResult.features?.[0]?.name?.en}
-                        </div>
-                        <p className="text-stone-700 leading-relaxed">
-                          {faceResult.features?.[0]?.vedicIndication?.[selectedLang] || faceResult.features?.[0]?.vedicIndication?.en}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {serviceMode === "prashna_shastra" && prashnaResult && (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
-                      <h3 className="text-lg font-black text-amber-950 font-serif">
-                        🔮 {devoteeName.trim()} — {pick7({ kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ ಪ್ರಥಮ ೨ ಉಚಿತ ಉತ್ತರಗಳು", en: "Prashna Shastra (First 2 Answers Free)", hi: "प्रश्न शास्त्र (प्रथम २ उत्तर मुफ़्त)", mr: "प्रश्न शास्त्र (पहिले २ उत्तरे मोफत)", te: "ప్రశ్న శాస్త్రం (మొదటి 2 ఉచితం)", ta: "பிரசன்ன சாஸ்திரம் (முதல் 2 இலவசம்)", ml: "പ്രശ്നശാസ്ത്രം (ആദ്യ 2 സൗജന്യം)" }, m25SevenLang)}
-                      </h3>
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
-                        {toNativeDigits7L(prashnaResult.ithasalaHarmonyScore, m25SevenLang)}%
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                      <div className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-3 space-y-1">
-                        <div className="font-black text-emerald-950">
-                          ✓ 1. {prashnaResult.verdictTitle}
-                        </div>
-                        <p className="text-stone-700 leading-relaxed">
-                          {prashnaResult.tajikaYogaLabel} • {prashnaResult.udayaLagnaName} ({prashnaResult.udayaLagnaLordName})
-                        </p>
-                      </div>
-                      <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-1">
-                        <div className="font-black text-amber-950">
-                          ✓ 2. ⏳ {prashnaResult.timingForecast}
-                        </div>
-                        <p className="text-stone-700 leading-relaxed">
-                          #{toNativeDigits7L(prashnaResult.horaryNumber, m25SevenLang)} ({prashnaResult.seedLagnaName} / {prashnaResult.seedNakshatraName})
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Locked Standalone PDF Unlock Card (No Combining Services — Separate PDF Only) */}
-                <div className="bg-amber-50/90 border-2 border-[#D4AF37] rounded-2xl p-4 space-y-3">
-                  <div className="text-xs font-black text-amber-950 flex items-center gap-1.5">
-                    <span>🔒</span>
-                    <span>
-                      {serviceMode === "hasta_samudrika"
-                        ? pick7({ kn: "ಸಂಪೂರ್ಣ ಹಸ್ತ ಸಾಮುದ್ರಿಕ PDF ನಲ್ಲಿ: ಸಪ್ತ ಪರ್ವತ, ಪಂಚ ರೇಖೆ, ವಿವಾಹ & ಗೋಕರ್ಣ ಪರಿಹಾರ", en: "Unlock Full Hasta PDF: 7 Mounts, 5 Lines, Marriage Line, 100-Yr Milestones & Remedy", hi: "पूर्ण हस्त PDF में: ७ पर्वत, ५ रेखाएं, विवाह समय एवं गोकर्ण उपाय", mr: "पूर्ण हस्त PDF मध्ये: ७ पर्वत, ५ रेषा, विवाह काळ व उपाय", te: "పూర్తి హస్త PDF: 7 పర్వతాలు, 5 రేఖలు & గోకర్ణ పరిహారం", ta: "முழு ஹஸ்த PDF: 7 மேடுகள், 5 ரேகைகள் & பரிகாரம்", ml: "പൂർണ്ണ ഹസ്ത PDF: 7 മണ്ഡലങ്ങൾ, 5 രേഖകൾ & പരിഹാരം" }, m25SevenLang)
-                        : serviceMode === "mukha_samudrika"
-                          ? pick7({ kn: "ಸಂಪೂರ್ಣ ಮುಖ ಸಾಮುದ್ರಿಕ PDF ನಲ್ಲಿ: ಸಪ್ತ ಲಲಾಟ ರೇಖೆ, ೧೦೦-ವರ್ಷ ಕಾಲಚಕ್ರ, ತಿಲಕ ಫಲ & ಪರಿಹಾರ", en: "Unlock Full Mukha PDF: 7 Forehead Lines, Vertical Thirds, 100-Yr Milestones & Remedy", hi: "पूर्ण मुख PDF में: ७ ललाट रेखाएं, त्रिवर्ग, तिल फल एवं उपाय", mr: "पूर्ण मुख PDF मध्ये: ७ ललाट रेषा, वय-टप्पे व उपाय", te: "పూర్తి ముఖ PDF: 7 లలాట రేఖలు, తిలక ఫలం & పరిహారం", ta: "முழு முக PDF: 7 நெற்றி ரேகைகள், மச்ச பலன் & பரிகாரம்", ml: "പൂർണ്ണ മുഖ PDF: 7 നെറ്റി രേഖകൾ, കാലചക്രം & പരിഹാരം" }, m25SevenLang)
-                          : pick7({ kn: "ಸಂಪೂರ್ಣ ಪ್ರಶ್ನ PDF ನಲ್ಲಿ: ತ್ರಿಸ್ಫುಟ, ಚತುಃಸ್ಫುಟ, ಛತ್ರ ರಾಶಿ, ಪಂಚಪಕ್ಷಿ ಬಲ & ಶಾಂತಿ ಪರಿಹಾರ", en: "Unlock Full Prashna PDF: Trisphuta, Chatusphuta, Chatra Rashi, Pancha Pakshi & Remedy", hi: "पूर्ण प्रश्न PDF में: त्रिस्फुट, चतुःस्फुट, छत्र राशि, पंचपक्षी व उपाय", mr: "पूर्ण प्रश्न PDF मध्ये: त्रिस्फुट, चतुःस्फुट, छत्र राशी व पंचपक्षी", te: "పూర్తి ప్రశ్న PDF: త్రిస్ఫుట, ఛత్ర రాశి & పంచపక్షి", ta: "முழு பிரசன்ன PDF: திரிஸ்புடம், சத்ர ராசி & பஞ்சபட்சி", ml: "പൂർണ്ണ പ്രശ്ന PDF: ത്രിസ്ഫുടം, ഛത്രരാശി & പഞ്ചപക്ഷി" }, m25SevenLang)}
-                    </span>
-                  </div>
-
-                  <div className="bg-white/95 border border-emerald-300 rounded-xl p-3 text-xs space-y-1.5">
-                    <div className="font-black text-emerald-950 flex items-center justify-between gap-2">
-                      <span>
-                        📄{" "}
-                        {serviceMode === "hasta_samudrika"
-                          ? pick7({ kn: "ಪ್ರತ್ಯೇಕ ಹಸ್ತ ಸಾಮುದ್ರಿಕ PDF", en: "Separate Hasta Samudrika PDF", hi: "पृथक हस्त सामुद्रिक PDF", mr: "स्वतंत्र हस्तसामुद्रिक PDF", te: "ప్రత్యేక హస్త సాముద్రిక PDF", ta: "தனி ஹஸ்த சாமுத்ரிகா PDF", ml: "പ്രത്യേക ഹസ്തസാമുദ്രിക PDF" }, m25SevenLang)
-                          : serviceMode === "mukha_samudrika"
-                            ? pick7({ kn: "ಪ್ರತ್ಯೇಕ ಮುಖ ಸಾಮುದ್ರಿಕ PDF", en: "Separate Mukha Samudrika PDF", hi: "पृथक मुख सामुद्रिक PDF", mr: "स्वतंत्र मुख सामुद्रिक PDF", te: "ప్రత్యేక ముఖ సాముద్రిక PDF", ta: "தனி முக சாமுத்ரிகா PDF", ml: "പ്രത്യേക മുഖസാമുദ്രിക PDF" }, m25SevenLang)
-                            : pick7({ kn: "ಪ್ರತ್ಯೇಕ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ PDF", en: "Separate Prashna Shastra PDF", hi: "पृथक प्रश्न शास्त्र PDF", mr: "स्वतंत्र प्रश्न शास्त्र PDF", te: "ప్రత్యేక ప్రశ్న శాస్త్ర PDF", ta: "தனி பிரசன்ன சாஸ்திர PDF", ml: "പ്രത്യേക പ്രശ്നശാസ്ത്ര PDF" }, m25SevenLang)}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-black">
-                        {pick7({ kn: "ಪ್ರತ್ಯೇಕ PDF", en: "Separate PDF", hi: "पृथक PDF", mr: "स्वतंत्र PDF", te: "ప్రత్యేక PDF", ta: "தனி PDF", ml: "പ്രത്യേക PDF" }, m25SevenLang)}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-stone-700 leading-relaxed font-semibold">
-                      ✨{" "}
-                      {pick7({
-                        kn: "೨–೩ ಸುದೀರ್ಘ ವಿವರಣಾತ್ಮಕ ಪ್ಯಾರಾಗ್ರಾಫ್‌ಗಳು + ಕುಟುಂಬ, ಧನ/ಹಣ, ಆರೋಗ್ಯ ಮತ್ತು ವೃತ್ತಿ/ಉದ್ಯೋಗ ವಿಭಾಗಗಳನ್ನು ಒಳಗೊಂಡಿದೆ.",
-                        en: "Includes 2–3 Detailed Narrative Paragraphs + Dedicated Family, Money, Health & Profession Sections.",
-                        hi: "इसमें २–३ विस्तृत पैराग्राफ + परिवार, धन, स्वास्थ्य एवं व्यवसाय के समर्पित खंड शामिल हैं।",
-                        mr: "यामध्ये २–३ सविस्तर परिच्छेद + कुटुंब, धन, आरोग्य आणि व्यवसाय यांचे स्वतंत्र विभाग समाविष्ट आहेत.",
-                        te: "ఇందులో 2–3 వివరమైన పేరాలు + కుటుంబం, ధనం, ఆరోగ్యం మరియు వృత్తి ప్రత్యేక విభాగాలు ఉంటాయి.",
-                        ta: "2–3 விரிவான பத்திகள் + குடும்பம், பணம், ஆரோக்கியம் & தொழில் சிறப்புப் பிரிவுகள் இதில் உள்ளன.",
-                        ml: "2–3 വിശദമായ ഖണ്ഡികകളും + കുടുംബം, ധനം, ആരോഗ്യം, തൊഴിൽ എന്നീ പ്രത്യേക വിഭാഗങ്ങളും ഇതിൽ ഉൾപ്പെടുന്നു."
-                      }, m25SevenLang)}
-                    </p>
-                    <p className="text-[11px] text-amber-900 leading-relaxed">
-                      💬{" "}
-                      {pick7({
-                        kn: "ಹೆಚ್ಚಿನ ಪ್ರಶ್ನೆಗಳು ಮತ್ತು ಸಂಪೂರ್ಣ ಉತ್ತರಗಳಿಗಾಗಿ ಕೆಳಗೆ ಈ ಪ್ರತ್ಯೇಕ PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.",
-                        en: "To ask further questions and receive complete answers, scroll below and download this separate PDF.",
-                        hi: "आगे के प्रश्नों और पूर्ण उत्तरों के लिए नीचे जाकर यह पृथक PDF डाउनलोड करें।",
-                        mr: "पुढील प्रश्न आणि संपूर्ण उत्तरांसाठी खाली जाऊन ही स्वतंत्र PDF डाउनलोड करा.",
-                        te: "తదుపరి ప్రశ్నలు & పూర్తి సమాధానాల కోసం క్రిందికి వెళ్లి ఈ ప్రత్యేక PDF డൗన్‌లోడ్ చేయండి.",
-                        ta: "மேலும் கேள்விகள் & முழு பதில்களுக்கு கீழே சென்று இந்தத் தனி PDF-ஐ பதிவிறக்கவும்.",
-                        ml: "കൂടുതൽ ചോദ്യങ്ങൾക്കും പൂർണ്ണ ഉത്തരങ്ങൾക്കുമായി താഴെ ഈ പ്രത്യേക PDF ഡൗൺലോഡ് ചെയ്യുക."
-                      }, m25SevenLang)}
-                    </p>
-                  </div>
-
-                  {!showPaymentSection && !isPaymentVerified && (
+                  {!isPaymentVerified && (
                     <button
                       type="button"
                       onClick={() => {
-                        const pkg: HotelPackageType =
-                          serviceMode === "hasta_samudrika"
-                            ? "palm_150"
-                            : serviceMode === "mukha_samudrika"
-                              ? "face_150"
-                              : "prashna_200";
-                        setSelectedPackage(pkg);
                         setShowPaymentSection(true);
                         setTimeout(() => {
                           document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
-                        }, 100);
+                        }, 80);
                       }}
-                      className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-sm shadow-lg cursor-pointer"
+                      className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-xs sm:text-sm shadow cursor-pointer"
                     >
-                      📥{" "}
-                      {pick7({
-                        kn: "ಸಂಪೂರ್ಣ ಪ್ರತ್ಯೇಕ PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
-                        en: "Download Complete Separate PDF Report",
-                        hi: "सम्पूर्ण पृथक PDF रिपोर्ट डाउनलोड करें",
-                        mr: "संपूर्ण स्वतंत्र PDF अहवाल डाउनलोड करा",
-                        te: "సంపూర్ణ ప్రత్యేక PDF రిపోర్ట్ డౌన్‌లోడ్ చేయండి",
-                        ta: "முழு தனி PDF அறிக்கையை பதிவிறக்கவும்",
-                        ml: "സമ്പൂർണ്ണ പ്രത്യേക PDF റിപ്പോർട്ട് ഡൗൺലോഡ് ചെയ്യൂ"
-                      }, m25SevenLang)}
+                      {ui.payUnlockCta} (₹{packagePrice})
                     </button>
                   )}
                 </div>
-              </div>
-            )}
+              )}
 
-            {serviceMode === "kundli" && secretResult && (
-            <>
-            {/* Header Badge */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
-              <div>
-                <span className="text-[11px] font-bold tracking-wider text-amber-800 uppercase flex items-center gap-1">
-                  <span className="inline-block animate-spin-slow text-amber-600">☸</span>
-                  <span>{ui.resultBadge}</span>
-                </span>
-                <h3 className="text-xl font-black text-amber-950 font-serif">
-                  {secretResult.devoteeName} {ui.resultHeading}
-                </h3>
-              </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold shadow-sm">
-                {ui.authenticTruthBadge}
-              </span>
-            </div>
-
-            {/* ── STAGE 1: Today's Live Tarabala & Table-Side Energy Hook ── */}
-            {secretResult.todayLiveTarabala && (
-              <div className="bg-gradient-to-r from-amber-500/10 via-yellow-500/15 to-amber-500/10 border-2 border-amber-400/80 rounded-xl p-3.5 space-y-1.5 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base">📍</span>
-                    <span className="text-[11px] uppercase font-bold text-amber-950 tracking-wider">
-                      {selectedLang === "kn" ? "ಇಂದಿನ ಲೈವ್ ತಾರಾಬಲ & ಟೇಬಲ್ ಚೈತನ್ಯ"
-                        : selectedLang === "hi" ? "आज का लाइव ताराबल एवं टेबल ऊर्जा"
-                        : selectedLang === "mr" ? "आजचे थेट ताराबल व टेबल ऊर्जा"
-                        : selectedLang === "te" ? "నేటి లైవ్ తారాబలం & టేబుల్ ఎనర్జీ"
-                        : selectedLang === "ta" ? "இன்றைய நேரடி தாரபலன் & மேஜை ஆற்றல்"
-                        : selectedLang === "ml" ? "ഇന്നത്തെ ലൈവ് താരാബലവും ടേബിൾ ഊർജ്ജവും"
-                        : "Today's Live Tarabala & Dining Table Energy"}
-                    </span>
-                  </div>
-                  <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950 border border-amber-400 shadow-xs">
-                    ✨ {secretResult.todayLiveTarabala.energyBadge}
-                  </span>
-                </div>
-                <div className="text-xs sm:text-sm font-black text-amber-950 font-serif">
-                  {secretResult.todayLiveTarabala.headline} — <span className="font-medium text-stone-700">{secretResult.todayLiveTarabala.guidanceText}</span>
-                </div>
-                {secretResult.todayLiveTarabala.chandrashtamaAlert && (
-                  <div className="text-[11px] font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1">
-                    {secretResult.todayLiveTarabala.chandrashtamaAlert}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ── STAGE 2: Past 24-Month Mathematical Verification Box ── */}
-            {secretResult.pastVerification && (
-              <div className="bg-[#FAF7F0] border-2 border-[#8B263E] rounded-xl p-4 space-y-2 shadow-sm">
-                <div className="flex items-center justify-between gap-2 border-b border-rose-200 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base">🔍</span>
-                    <h4 className="text-xs sm:text-sm font-black text-[#5C1D24] uppercase tracking-wide font-serif">
-                      {selectedLang === "kn" ? "ಕಳೆದ ೧೮-೨೪ ತಿಂಗಳ ಗಣಿತ ಸತ್ಯ ಪರಿಶೀಲನೆ"
-                        : selectedLang === "hi" ? "विगत १८-२४ माह का गणितीय सत्यापन"
-                        : selectedLang === "mr" ? "मागील १८-२४ महिन्यांची गणितीय पडताळणी"
-                        : selectedLang === "te" ? "గత 18-24 నెలల ఖచ్చితమైన గణిత పరిశీలన"
-                        : selectedLang === "ta" ? "கடந்த 18-24 மாத கணித உண்மை சரிபார்ப்பு"
-                        : selectedLang === "ml" ? "കഴിഞ്ഞ 18-24 മാസങ്ങളിലെ ഗണിത പരിശോധന"
-                        : "Past 18-24 Month Mathematical Verification"}
-                    </h4>
-                  </div>
-                  <span className="text-[10px] font-bold text-stone-500">
-                    {secretResult.pastVerification.periodLabel}
-                  </span>
-                </div>
-                <div className="text-xs font-bold text-[#8B263E]">
-                  ⚡ {secretResult.pastVerification.headline}
-                </div>
-                <p className="text-[11px] text-stone-700 italic">
-                  {secretResult.pastVerification.proofText}
-                </p>
-                <ul className="text-xs text-stone-800 space-y-1 list-disc list-inside">
-                  {secretResult.pastVerification.symptoms.map((symptom, sIdx) => (
-                    <li key={sIdx} className="leading-relaxed">
-                      {symptom}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Astrological Coordinates Ribbon */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-amber-50/80 border-2 border-amber-200 rounded-xl p-2.5">
-              <div>
-                <span className="text-stone-500 block text-[10px]">{ui.moonSignLabel}:</span>
-                <span className="font-bold text-amber-950">{secretResult.moonSignName}</span>
-              </div>
-              <div>
-                <span className="text-stone-500 block text-[10px]">{ui.starLabel}:</span>
-                <span className="font-bold text-amber-950">
-                  {secretResult.nakshatraName} ({secretResult.moonPada})
-                </span>
-              </div>
-              <div>
-                <span className="text-stone-500 block text-[10px]">{ui.lagnaLabel}:</span>
-                <span className="font-bold text-amber-950">{secretResult.lagnaSignName}</span>
-              </div>
-              <div>
-                <span className="text-stone-500 block text-[10px]">{ui.h8LordLabel}:</span>
-                <span className="font-bold text-amber-950">{secretResult.h8LordName}</span>
-              </div>
-            </div>
-
-            {/* Paragraph 1: Outward Composure vs Hidden Inner Dilemma */}
-            <div className="bg-gradient-to-r from-amber-50/90 via-[#FFFDF7] to-amber-50/40 border-l-4 border-amber-500 rounded-r-xl p-4 text-xs sm:text-sm text-stone-800 leading-relaxed font-serif space-y-2 shadow-sm">
-              <div className="text-xs font-bold text-amber-900 flex items-center gap-1">
-                <span>{ui.paragraph1Title}</span>
-              </div>
-              <div className="text-stone-800 text-justify leading-relaxed">
-                {renderPsychologicalAntarangaText(secretResult.paragraph1, selectedLang, 1)}
-              </div>
-            </div>
-
-            {/* Paragraph 2: Subconscious Solitude & The Unspoken Truth */}
-            <div className="bg-gradient-to-r from-amber-50/90 via-[#FFFDF7] to-amber-50/40 border-l-4 border-amber-400 rounded-r-xl p-4 text-xs sm:text-sm text-stone-800 leading-relaxed font-serif space-y-2 shadow-sm">
-              <div className="text-xs font-bold text-amber-900 flex items-center gap-1">
-                <span>{ui.paragraph2Title}</span>
-              </div>
-              <div className="text-stone-800 text-justify leading-relaxed">
-                {renderPsychologicalAntarangaText(secretResult.paragraph2, selectedLang, 2)}
-              </div>
-            </div>
-
-            {/* Sacred Kshetra Blessing */}
-            <div className="bg-amber-100/70 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950 leading-relaxed font-serif shadow-sm">
-              {secretResult.kshetraBlessing}
-            </div>
-
-            {/* ── STAGE 4: Two High-Curiosity Mini-Cards (Maandi Knot & Yogi/Avayogi) ── */}
-            {secretResult.curiosityMiniCards && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                {/* Card A: Maandi 99% Knot */}
-                <div className="bg-gradient-to-br from-amber-50 to-orange-50/70 border-2 border-amber-300 rounded-xl p-3.5 space-y-2 shadow-sm">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base">⏳</span>
-                    <h5 className="text-xs sm:text-sm font-black text-amber-950 font-serif">
-                      {secretResult.curiosityMiniCards.maandiCard.title}
-                    </h5>
-                  </div>
-                  <p className="text-[11px] text-stone-700 leading-relaxed font-serif">
-                    {secretResult.curiosityMiniCards.maandiCard.desc}
-                  </p>
-                  <div className="text-[10px] font-bold text-amber-950 bg-amber-200/80 border border-amber-300 rounded-lg px-2.5 py-1 text-center">
-                    {secretResult.curiosityMiniCards.maandiCard.lockedCta}
-                  </div>
-                </div>
-
-                {/* Card B: Yogi vs Avayogi */}
-                <div className="bg-gradient-to-br from-yellow-50 to-amber-50/70 border-2 border-yellow-300 rounded-xl p-3.5 space-y-2 shadow-sm">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-base">🧲</span>
-                    <h5 className="text-xs sm:text-sm font-black text-amber-950 font-serif">
-                      {secretResult.curiosityMiniCards.yogiCard.title}
-                    </h5>
-                  </div>
-                  <p className="text-[11px] text-stone-700 leading-relaxed font-serif">
-                    {secretResult.curiosityMiniCards.yogiCard.desc}
-                  </p>
-                  <div className="text-[10px] font-bold text-amber-950 bg-yellow-200/80 border border-yellow-300 rounded-lg px-2.5 py-1 text-center">
-                    {secretResult.curiosityMiniCards.yogiCard.lockedCta}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* ═══════════════════════════════════════════════════════════════ */}
-            {/* 🌟 FREE FEATURE SUITE: COSMIC VOLTAGE, MOORTHY NIRNAYA,        */}
-            {/*    LUCKY BLUEPRINT, 5-YEAR TEASER & DINING SOCIAL PROOF        */}
-            {/* ═══════════════════════════════════════════════════════════════ */}
-
-            {/* 1. ⚡ COSMIC LIFE VOLTAGE & GOCHARA NIRNAYA */}
-            {secretResult.cosmicVoltage && (
-              <div className="bg-white/95 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">⚡</span>
-                    <div>
-                      <h4 className="text-sm sm:text-base font-black text-amber-950 font-serif">
-                        {ui.gocharaSectionTitle}
-                      </h4>
-                      <p className="text-[11px] text-stone-600">
-                        {secretResult.cosmicVoltage.energyLabel}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl font-black text-amber-700">
-                      {secretResult.cosmicVoltage.energyScore}%
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                      {ui.gocharaSectionBadge}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Animated Energy Progress Meter */}
-                <div className="w-full bg-amber-100 rounded-full h-3 overflow-hidden border border-amber-300 p-0.5">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-amber-500 to-yellow-500 transition-all duration-1000 shadow-md"
-                    style={{ width: `${secretResult.cosmicVoltage.energyScore}%` }}
-                  />
-                </div>
-                <p className="text-xs text-stone-800 leading-relaxed font-serif">
-                  {secretResult.cosmicVoltage.energyDesc}
-                </p>
-
-                {/* 3-Pillar Gochara & Dasha Ribbon */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
-                  {/* Shani Transit Status */}
-                  <div className="bg-gradient-to-b from-[#FFFDF7] to-amber-50/50 border border-amber-200 rounded-xl p-2.5 space-y-1 shadow-sm">
-                    <span className="text-[10px] uppercase font-bold text-stone-600 block">
-                      🪐 {ui.shaniTransitTitle}
-                    </span>
-                    <span className="font-bold text-amber-950 block">
-                      {secretResult.cosmicVoltage.shaniGocharaStatus}
-                    </span>
-                    <p className="text-[10px] text-stone-600 leading-tight">
-                      {secretResult.cosmicVoltage.shaniGocharaImpact}
-                    </p>
-                  </div>
-
-                  {/* Guru Bala Status */}
-                  <div className="bg-gradient-to-b from-[#FFFDF7] to-amber-50/50 border border-amber-200 rounded-xl p-2.5 space-y-1 shadow-sm">
-                    <span className="text-[10px] uppercase font-bold text-stone-600 block">
-                      🌟 {ui.guruBalaTitle}
-                    </span>
-                    <span className="font-bold text-amber-900 block">
-                      {secretResult.cosmicVoltage.guruGocharaStatus}
-                    </span>
-                    <p className="text-[10px] text-stone-600 leading-tight">
-                      {secretResult.cosmicVoltage.guruGocharaImpact}
-                    </p>
-                  </div>
-
-                  {/* Running Dasha & Bhukti */}
-                  <div className="bg-gradient-to-b from-[#FFFDF7] to-amber-50/50 border border-amber-200 rounded-xl p-2.5 space-y-1 shadow-sm">
-                    <span className="text-[10px] uppercase font-bold text-stone-600 block">
-                      ⏳ {ui.runningDashaTitle}
-                    </span>
-                    <span className="font-bold text-amber-950 block">
-                      {secretResult.cosmicVoltage.activeMahadasha} - {secretResult.cosmicVoltage.activeBhukti}
-                    </span>
-                    <span className="text-[10px] text-stone-600 block">
-                      {secretResult.cosmicVoltage.dashaPeriodText}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Turning Point Verdict Card */}
-                <div className="bg-amber-50/90 border-l-4 border-amber-500 rounded-r-xl p-3 text-xs text-amber-950 font-serif leading-relaxed shadow-sm">
-                  <span className="font-bold text-amber-900 block mb-0.5">
-                    ⚖️ {ui.turningPointVerdictTitle}
-                  </span>
-                  {secretResult.cosmicVoltage.turningPointVerdict}
-                </div>
-              </div>
-            )}
-
-            {/* 2. 🏆 CLASSICAL MOORTHY NIRNAYA (ಮೂರ್ತಿ ನಿರ್ಣಯ) */}
-            {secretResult.moorthyNirnaya && (
-              <div className="bg-gradient-to-r from-amber-50 via-[#FFFDF7] to-amber-50 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 shadow-xl space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">
-                      {secretResult.moorthyNirnaya.tier === "swarna" ? "🥇"
-                        : secretResult.moorthyNirnaya.tier === "rajata" ? "🥈"
-                        : secretResult.moorthyNirnaya.tier === "tamra" ? "🥉"
-                        : "🛡️"}
-                    </span>
-                    <div>
-                      <h4 className="text-sm sm:text-base font-black text-amber-950 font-serif">
-                        {secretResult.moorthyNirnaya.title}: {secretResult.moorthyNirnaya.moorthyName}
-                      </h4>
-                      <span className="text-[11px] font-bold text-amber-800">
-                        {secretResult.moorthyNirnaya.badge}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                    {ui.moorthyClassicalBadge}
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-stone-800 leading-relaxed font-serif">
-                  {secretResult.moorthyNirnaya.description}
-                </p>
-              </div>
-            )}
-
-            {/* 3. 💎 FREE DIVINE LUCKY BLUEPRINT */}
-            {secretResult.luckyElements && (
-              <div className="bg-white/95 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-                <div className="flex items-center justify-between border-b border-amber-200 pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">💎</span>
-                    <h4 className="text-xs sm:text-sm font-black text-amber-950 uppercase tracking-wider font-serif">
-                      {ui.luckyBlueprintTitle}
-                    </h4>
-                  </div>
-                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                    {ui.luckyBlueprintBadge}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  {/* Gemstone */}
-                  <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3 space-y-0.5 shadow-sm">
-                    <span className="text-[10px] text-stone-600 block font-medium">
-                      💍 {ui.luckyGemstoneLabel}
-                    </span>
-                    <span className="font-bold text-amber-950 text-xs sm:text-sm block truncate">
-                      {secretResult.luckyElements.gemstone}
-                    </span>
-                  </div>
-
-                  {/* Auspicious Direction & Color */}
-                  <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3 space-y-0.5 shadow-sm">
-                    <span className="text-[10px] text-stone-600 block font-medium">
-                      🧭 {ui.luckyDirectionColorLabel}
-                    </span>
-                    <span className="font-bold text-amber-950 text-xs sm:text-sm block truncate">
-                      {secretResult.luckyElements.luckyDirection} • {secretResult.luckyElements.luckyColor}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Ishta Devata Banner */}
-                <div className="bg-amber-100/70 border border-amber-300 rounded-xl px-3 py-2 flex items-center gap-2 text-xs text-amber-950 font-serif shadow-sm">
-                  <span className="text-base">🕉️</span>
-                  <span>
-                    <strong className="text-amber-900">{ui.ishtaDevataLabel}</strong>{" "}
-                    {secretResult.luckyElements.ishtaDevata}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* 4. 🔮 NEXT 5-YEAR HORIZON SNEAK PREVIEW & LOCKED TEASERS */}
-            {secretResult.fiveYearPreview && (
-              <div className="bg-gradient-to-b from-[#FFFDF7] to-amber-50/50 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">🔮</span>
-                    <div>
-                      <h4 className="text-sm sm:text-base font-black text-amber-950 font-serif">
-                        {ui.fiveYearPreviewTitle}
-                      </h4>
-                      <p className="text-[11px] text-stone-600">
-                        {ui.fiveYearPreviewSubtitle}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-400 text-stone-950 uppercase tracking-wider">
-                    {ui.year1FreeBadge}
-                  </span>
-                </div>
-
-                {/* YEAR 1 (2026 - 2027) UNLOCKED FREE CARD */}
-                <div className="bg-gradient-to-br from-amber-50 via-white to-amber-100/60 border-2 border-amber-400 rounded-xl p-3.5 sm:p-4 space-y-2 shadow-md">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-amber-200 pb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-black text-stone-950 bg-amber-400 px-2 py-0.5 rounded-full">
-                        {secretResult.fiveYearPreview.year1.gregorianRange}
-                      </span>
-                      <span className="text-xs font-bold text-amber-900">
-                        {secretResult.fiveYearPreview.year1.samvatsaraName}
-                      </span>
-                    </div>
-                    <span className="text-xs font-bold text-emerald-700">
-                      ⚡ {ui.vitalityScoreLabel}: {secretResult.fiveYearPreview.year1.vitalityScore}%
-                    </span>
-                  </div>
-
-                  <h5 className="text-xs sm:text-sm font-bold text-amber-950 font-serif">
-                    {secretResult.fiveYearPreview.year1.headline}
-                  </h5>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    <div className="bg-white border border-amber-300 rounded-lg p-2.5 shadow-sm">
-                      <span className="text-amber-900 font-bold block mb-0.5">
-                        🍂 {ui.turningPointSeasonLabel}
-                      </span>
-                      <span className="text-stone-800">
-                        {secretResult.fiveYearPreview.year1.turningPointSeason}
-                      </span>
-                    </div>
-
-                    <div className="bg-white border border-emerald-300 rounded-lg p-2.5 shadow-sm">
-                      <span className="text-emerald-800 font-bold block mb-0.5">
-                        🌟 {ui.goldenOpportunityLabel}
-                      </span>
-                      <span className="text-stone-800">
-                        {secretResult.fiveYearPreview.year1.goldenOpportunity}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="bg-amber-100/80 border border-amber-300 rounded-lg p-2.5 text-xs text-amber-950 font-serif shadow-sm">
-                    <span className="font-bold text-amber-900 block mb-0.5">
-                      ⚠️ {ui.cautionAlertLabel}
-                    </span>
-                    {secretResult.fiveYearPreview.year1.cautionAlert}
-                  </div>
-                </div>
-
-                {/* YEARS 2 TO 5: 4 LOCKED CLIFFHANGER TEASERS */}
-                <div className="space-y-2 pt-1">
-                  <div className="text-center">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
-                      {ui.lockedYearsNotice}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {secretResult.fiveYearPreview.lockedYears.map((item) => (
-                      <div
-                        key={item.yearNum}
-                        onClick={() => {
-                          const target = document.getElementById("package-select-section");
-                          if (target) target.scrollIntoView({ behavior: "smooth" });
-                        }}
-                        className="bg-white border-2 border-amber-200 hover:border-amber-500 rounded-xl p-3 space-y-1.5 cursor-pointer transition hover:bg-amber-50/60 group shadow-sm"
-                      >
-                        <div className="flex items-center justify-between text-xs pb-1 border-b border-amber-100">
-                          <span className="font-bold text-amber-950">
-                            {ui.yearNumLabel} {item.yearNum} ({item.gregorianRange})
-                          </span>
-                          <span className="text-amber-600 text-sm group-hover:scale-110 transition">🔒</span>
+              {/* Standalone Service Preview (Hasta / Mukha / Prashna -> First 2 Insights Free + Paid Separate Single PDF) */}
+              {serviceMode !== "kundli" && (palmResult || faceResult || standalonePrashnaPayload) && (
+                <div id="standalone-service-preview" className="space-y-4">
+                  {serviceMode === "hasta_samudrika" && palmResult && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
+                        <h3 className="text-lg font-black text-amber-950 font-serif">
+                          ✋ {devoteeName.trim()} — {pick7({ kn: "ಹಸ್ತ ಸಾಮುದ್ರಿಕ ಪ್ರಥಮ ೨ ಉಚಿತ ದರ್ಶನ", en: "Hasta Samudrika (First 2 Insights Free)", hi: "हस्त सामुद्रिक (प्रथम २ फल मुफ़्त)", mr: "हस्तसामुद्रिक (पहिले २ फलादेश मोफत)", te: "హస్త సాముద్రికం (మొదటి 2 ఉచితం)", ta: "ஹஸ்த சாமுத்ரிகா (முதல் 2 இலவசம்)", ml: "ഹസ്തസാമുദ്രികം (ആദ്യ 2 സൗജന്യം)" }, m25SevenLang)}
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
+                          {toNativeDigits7L(palmResult.overallScore, m25SevenLang)}%
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-3 space-y-1">
+                          <div className="font-black text-emerald-950">
+                            ✓ 1. {palmResult.chironomyHandType?.element?.[selectedLang] || palmResult.chironomyHandType?.element?.en}
+                          </div>
+                          <p className="text-stone-700 leading-relaxed">
+                            {palmResult.chironomyHandType?.traits?.[selectedLang] || palmResult.chironomyHandType?.traits?.en}
+                          </p>
                         </div>
-                        <p className="text-xs text-stone-800 font-serif leading-relaxed">
-                          {item.headlineQuestion}
-                        </p>
-                        <div className="flex items-center justify-between text-[11px] pt-1">
-                          <span className="text-stone-600 text-[10px]">{item.keyTheme}</span>
-                          <span className="text-amber-800 font-bold group-hover:underline text-[10px]">
-                            {item.teaserCta} &rarr;
-                          </span>
+                        <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-1">
+                          <div className="font-black text-amber-950">
+                            ✓ 2. {palmResult.verdictTitle?.[selectedLang] || palmResult.verdictTitle?.en}
+                          </div>
+                          <p className="text-stone-700 leading-relaxed">
+                            {palmResult.lifeLine?.indication?.[selectedLang] || palmResult.lifeLine?.indication?.en}
+                          </p>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 4B. 🔮 LIVE PRASHNA SHASTRA, SANKHYA NUMEROLOGY & BIOMETRIC ACCURACY CARD */}
-            {(prashnaResult || sankhyaProfile) && (
-              <div className="bg-[#FFFDF7] border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 space-y-3 shadow-lg">
-                {timePrecision !== "exact" && (
-                  <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-3 space-y-1 text-xs">
-                    <div className="font-black text-emerald-950 flex items-center justify-between flex-wrap gap-1">
-                      <span>
-                        🛡️{" "}
-                        {timePrecision === "approx_window" && resolvedBtrLabel
-                          ? resolvedBtrLabel
-                          : timePrecision === "date_only_chandra"
-                          ? pick7({
-                              kn: "೧೦೦% ಅಧಿಕೃತ ಚಂದ್ರ ಲಗ್ನ + ಸೂರ್ಯ + ಸಂಖ್ಯಾ ಶಾಸ್ತ್ರ ವಿಶ್ಲೇಷಣೆ",
-                              en: "100% Authentic Chandra Lagna + Surya + Sankhya Anchor",
-                              hi: "१००% प्रामाणिक चंद्र लग्न + सूर्य + संख्या शास्त्र विश्लेषण",
-                              mr: "१००% अचूक चंद्र लग्न + सूर्य + संख्याशास्त्र विश्लेषण",
-                              te: "100% ఖచ్చితమైన చంద్ర లగ్నం + సూర్య + సంఖ్యాశాస్త్రం",
-                              ta: "100% துல்லிய சந்திர லக்னம் + சூரிய + எண் கணிதம்",
-                              ml: "100% കൃത്യമായ ചന്ദ്രലഗ്ന + സൂര്യ + സംഖ്യാശാസ്ത്ര ഫലം"
-                            }, m25SevenLang)
-                          : pick7({
-                              kn: "೧೦೦% ತಕ್ಷಣದ ಶ್ರೀ ಗೋಕರ್ಣ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ & ನಾಮ ಸಂಖ್ಯಾಶಾಸ್ತ್ರ",
-                              en: "100% Authentic Table Udaya Prashna (1–108) & Chaldean Numerology",
-                              hi: "१००% प्रामाणिक उदय प्रश्न (१–१०८) एवं चाल्डियन अंकशास्त्र",
-                              mr: "१००% अचूक उदय प्रश्न (१–१०८) व चाल्डियन अंकशास्त्र",
-                              te: "100% ఖచ్చితమైన ఉదయ ప్రశ్న (1–108) & చాల్డియన్ సంఖ్యాశాస్త్రం",
-                              ta: "100% துல்லிய உதய பிரசன்னம் (1–108) & எண் கணிதம்",
-                              ml: "100% കൃത്യമായ ഉദയ പ്രശ്നം (1–108) & ചാൽഡിയൻ സംഖ്യാശാസ്ത്രം"
-                            }, m25SevenLang)}
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-950">
-                        {pick7({ kn: "ಶುದ್ಧ ಗಣಿತ", en: "Zero Fake Noon Time", hi: "शुद्ध गणित", mr: "शुद्ध गणित", te: "శుద్ధ గణితం", ta: "துல்லிய கணிதம்", ml: "ശുദ്ധ ഗണിതം" }, m25SevenLang)}
-                      </span>
                     </div>
-                    <p className="text-[11px] text-emerald-900 leading-snug">
-                      {pick7({
-                        kn: "ಮುಂದೆ ಪೋಷಕರಿಂದ ನಿಖರ ಸಮಯ ತಿಳಿದರೆ, ಇದೇ ಲಿಂಕ್ ಮೂಲಕ ಪುನಃ ಉಚಿತವಾಗಿ ಪರಿಶೀಲಿಸಬಹುದು.",
-                        en: "If your family confirms exact birth time later, you can return to this QR link anytime for an instant exact-Lagna verification.",
-                        hi: "यदि बाद में सही जन्म समय पता चले, तो इसी QR लिंक से सटीक लग्न पुनः देख सकते हैं।",
-                        mr: "नंतर अचूक जन्मवेळ कळल्यास, याच QR लिंकवर येऊन अचूक लग्न तपासू शकता.",
-                        te: "తర్వాత ఖచ్చితమైన సమయం తెలిస్తే, ఇదే QR లింక్ ద్వారా మళ్లీ సరిచూసుకోవచ్చు.",
-                        ta: "பின்னர் சரியான நேரம் தெரிந்தால், இதே QR இணைப்பில் மீண்டும் சரிபார்க்கலாம்.",
-                        ml: "പിന്നീട് കൃത്യസമയം അറിഞ്ഞാൽ ഇതേ QR ലിങ്കിൽ വീണ്ടും പരിശോധിക്കാം."
-                      }, m25SevenLang)}
-                    </p>
-                  </div>
-                )}
+                  )}
 
-                {prashnaResult && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
-                      <div className="font-black text-amber-950 flex items-center justify-between">
-                        <span>🔮 {prashnaResult.questionLabel}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">
+                  {serviceMode === "mukha_samudrika" && faceResult && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
+                        <h3 className="text-lg font-black text-amber-950 font-serif">
+                          👤 {devoteeName.trim()} — {pick7({ kn: "ಮುಖ ಸಾಮುದ್ರಿಕ ಪ್ರಥಮ ೨ ಉಚಿತ ದರ್ಶನ", en: "Mukha Samudrika (First 2 Insights Free)", hi: "मुख सामुद्रिक (प्रथम २ फल मुफ़्त)", mr: "मुख सामुद्रिक (पहिले २ फलादेश मोफत)", te: "ముఖ సాముద్రికం (మొదటి 2 ఉచితం)", ta: "முக சாமுத்ரிகா (முதல் 2 இலவசம்)", ml: "മുഖസാമുദ്രികം (ആദ്യ 2 സൗജന്യം)" }, m25SevenLang)}
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
+                          {toNativeDigits7L(faceResult.overallTejasScore, m25SevenLang)}% Tejas
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-3 space-y-1">
+                          <div className="font-black text-emerald-950">
+                            ✓ 1. {faceResult.facialConstitution?.mahapurushaArchetype?.[selectedLang] || faceResult.facialConstitution?.mahapurushaArchetype?.en}
+                          </div>
+                          <p className="text-stone-700 leading-relaxed">
+                            {faceResult.facialConstitution?.auraGlow?.[selectedLang] || faceResult.facialConstitution?.auraGlow?.en}
+                          </p>
+                        </div>
+                        <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-1">
+                          <div className="font-black text-amber-950">
+                            ✓ 2. {faceResult.features?.[0]?.name?.[selectedLang] || faceResult.features?.[0]?.name?.en}
+                          </div>
+                          <p className="text-stone-700 leading-relaxed">
+                            {faceResult.features?.[0]?.vedicIndication?.[selectedLang] || faceResult.features?.[0]?.vedicIndication?.en}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {serviceMode === "prashna_shastra" && prashnaResult && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
+                        <h3 className="text-lg font-black text-amber-950 font-serif">
+                          🔮 {devoteeName.trim()} — {pick7({ kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ ಪ್ರಥಮ ೨ ಉಚಿತ ಉತ್ತರಗಳು", en: "Prashna Shastra (First 2 Answers Free)", hi: "प्रश्न शास्त्र (प्रथम २ उत्तर मुफ़्त)", mr: "प्रश्न शास्त्र (पहिले २ उत्तरे मोफत)", te: "ప్రశ్న శాస్త్రం (మొదటి 2 ఉచితం)", ta: "பிரசன்ன சாஸ்திரம் (முதல் 2 இலவசம்)", ml: "പ്രശ്നശാസ്ത്രം (ആദ്യ 2 സൗജന്യം)" }, m25SevenLang)}
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
                           {toNativeDigits7L(prashnaResult.ithasalaHarmonyScore, m25SevenLang)}%
                         </span>
                       </div>
-                      <div className="text-[11px] font-bold text-amber-900">
-                        {prashnaResult.verdictTitle}
-                      </div>
-                      <div className="text-[11px] text-stone-700 leading-snug">
-                        {prashnaResult.udayaLagnaName} ({prashnaResult.udayaLagnaLordName}) • #{toNativeDigits7L(prashnaResult.horaryNumber, m25SevenLang)} ({prashnaResult.seedLagnaName})
-                      </div>
-                      <div className="text-[11px] font-semibold text-emerald-800">
-                        ⏳ {prashnaResult.timingForecast}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-3 space-y-1">
+                          <div className="font-black text-emerald-950">
+                            ✓ 1. {prashnaResult.verdictTitle}
+                          </div>
+                          <p className="text-stone-700 leading-relaxed">
+                            {prashnaResult.tajikaYogaLabel} • {prashnaResult.udayaLagnaName} ({prashnaResult.udayaLagnaLordName})
+                          </p>
+                        </div>
+                        <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-1">
+                          <div className="font-black text-amber-950">
+                            ✓ 2. ⏳ {prashnaResult.timingForecast}
+                          </div>
+                          <p className="text-stone-700 leading-relaxed">
+                            #{toNativeDigits7L(prashnaResult.horaryNumber, m25SevenLang)} ({prashnaResult.seedLagnaName} / {prashnaResult.seedNakshatraName})
+                          </p>
+                        </div>
                       </div>
                     </div>
+                  )}
 
-                    {sankhyaProfile && (
-                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
-                        <div className="font-black text-amber-950">
-                          🔢 {pick7({
-                            kn: "ಸಂಖ್ಯಾ ಶಾಸ್ತ್ರ & ಸೂರ್ಯ ರಾಶಿ",
-                            en: "Chaldean Sankhya & Surya Axis",
-                            hi: "संख्या शास्त्र एवं सूर्य राशि",
-                            mr: "अंकशास्त्र व सूर्य राशी",
-                            te: "సంఖ్యాశాస్త్రం & సూర్య రాశి",
-                            ta: "எண் கணிதம் & சூரிய ராசி",
-                            ml: "സംഖ്യാശാസ്ത്രവും സൂര്യരാശിയും"
-                          }, m25SevenLang)}
-                        </div>
-                        <div className="text-[11px] font-bold text-amber-900">
-                          {pick7({ kn: "ಮೂಲಾಂಕ", en: "Mulank", hi: "मूलांक", mr: "मूलांक", te: "మూలాంకం", ta: "மூல எண்", ml: "മൂലാംകം" }, m25SevenLang)}: {toNativeDigits7L(sankhyaProfile.mulank, m25SevenLang)} •{" "}
-                          {pick7({ kn: "ಭಾಗ್ಯಾಂಕ", en: "Bhagyank", hi: "भाग्यांक", mr: "भाग्यांक", te: "భాగ్యాంకం", ta: "விதி எண்", ml: "ഭാഗ്യാംകം" }, m25SevenLang)}: {toNativeDigits7L(sankhyaProfile.bhagyank, m25SevenLang)}
-                        </div>
-                        <div className="text-[11px] text-stone-700">
-                          {sankhyaProfile.rulingPlanet} • {sankhyaProfile.luckyColor} • {sankhyaProfile.suryaLagnaName}
-                        </div>
-                        <div className="text-[11px] text-stone-700 leading-snug">
-                          ✨ {sankhyaProfile.coreStrengths}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {(palmResult || faceResult) && (
-                  <div className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-2.5 text-[11px] text-emerald-950 flex flex-wrap items-center gap-3">
-                    {palmResult && (
+                  {/* Locked Standalone PDF Unlock Card (No Combining Services — Separate PDF Only) */}
+                  <div className="bg-amber-50/90 border-2 border-[#D4AF37] rounded-2xl p-4 space-y-3">
+                    <div className="text-xs font-black text-amber-950 flex items-center gap-1.5">
+                      <span>🔒</span>
                       <span>
-                        ✋ {palmResult.chironomyHandType?.element?.[selectedLang] || palmResult.chironomyHandType?.element?.en} • {palmResult.mounts?.[0]?.mountName?.[selectedLang] || palmResult.mounts?.[0]?.mountName?.en}
+                        {serviceMode === "hasta_samudrika"
+                          ? pick7({ kn: "ಸಂಪೂರ್ಣ ಹಸ್ತ ಸಾಮುದ್ರಿಕ PDF ನಲ್ಲಿ: ಸಪ್ತ ಪರ್ವತ, ಪಂಚ ರೇಖೆ, ವಿವಾಹ & ಗೋಕರ್ಣ ಪರಿಹಾರ", en: "Unlock Full Hasta PDF: 7 Mounts, 5 Lines, Marriage Line, 100-Yr Milestones & Remedy", hi: "पूर्ण हस्त PDF में: ७ पर्वत, ५ रेखाएं, विवाह समय एवं गोकर्ण उपाय", mr: "पूर्ण हस्त PDF मध्ये: ७ पर्वत, ५ रेषा, विवाह काळ व उपाय", te: "పూర్తి హస్త PDF: 7 పర్వతాలు, 5 రేఖలు & గోకర్ణ పరిహారం", ta: "முழு ஹஸ்த PDF: 7 மேடுகள், 5 ரேகைகள் & பரிகாரம்", ml: "പൂർണ്ണ ഹസ്ത PDF: 7 മണ്ഡലങ്ങൾ, 5 രേഖകൾ & പരിഹാരം" }, m25SevenLang)
+                          : serviceMode === "mukha_samudrika"
+                            ? pick7({ kn: "ಸಂಪೂರ್ಣ ಮುಖ ಸಾಮುದ್ರಿಕ PDF ನಲ್ಲಿ: ಸಪ್ತ ಲಲಾಟ ರೇಖೆ, ೧೦೦-ವರ್ಷ ಕಾಲಚಕ್ರ, ತಿಲಕ ಫಲ & ಪರಿಹಾರ", en: "Unlock Full Mukha PDF: 7 Forehead Lines, Vertical Thirds, 100-Yr Milestones & Remedy", hi: "पूर्ण मुख PDF में: ७ ललाट रेखाएं, त्रिवर्ग, तिल फल एवं उपाय", mr: "पूर्ण मुख PDF मध्ये: ७ ललाट रेषा, वय-टप्पे व उपाय", te: "పూర్తి ముఖ PDF: 7 లలాట రేఖలు, తిలక ఫలం & పరిహారం", ta: "முழு முக PDF: 7 நெற்றி ரேகைகள், மச்ச பலன் & பரிகாரம்", ml: "പൂർണ്ണ മുഖ PDF: 7 നെറ്റി രേഖകൾ, കാലചക്രം & പരിഹാരം" }, m25SevenLang)
+                            : pick7({ kn: "ಸಂಪೂರ್ಣ ಪ್ರಶ್ನ PDF ನಲ್ಲಿ: ತ್ರಿಸ್ಫುಟ, ಚತುಃಸ್ಫುಟ, ಛತ್ರ ರಾಶಿ, ಪಂಚಪಕ್ಷಿ ಬಲ & ಶಾಂತಿ ಪರಿಹಾರ", en: "Unlock Full Prashna PDF: Trisphuta, Chatusphuta, Chatra Rashi, Pancha Pakshi & Remedy", hi: "पूर्ण प्रश्न PDF में: त्रिस्फुट, चतुःस्फुट, छत्र राशि, पंचपक्षी व उपाय", mr: "पूर्ण प्रश्न PDF मध्ये: त्रिस्फुट, चतुःस्फुट, छत्र राशी व पंचपक्षी", te: "పూర్తి ప్రశ్న PDF: త్రిస్ఫుట, ఛత్ర రాశి & పంచపక్షి", ta: "முழு பிரசன்ன PDF: திரிஸ்புடம், சத்ர ராசி & பஞ்சபட்சி", ml: "പൂർണ്ണ പ്രശ്ന PDF: ത്രിസ്ഫുടം, ഛത്രരാശി & പഞ്ചപക്ഷി" }, m25SevenLang)}
                       </span>
-                    )}
-                    {faceResult && (
-                      <span>
-                        👤 {faceResult.facialConstitution?.mahapurushaArchetype?.[selectedLang] || faceResult.facialConstitution?.mahapurushaArchetype?.en} • {faceResult.facialConstitution?.auraGlow?.[selectedLang] || faceResult.facialConstitution?.auraGlow?.en}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {/* 1-Tap WhatsApp Free Preview Share */}
-                <div className="flex justify-end">
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(
-                      `🕉️ ${devoteeName.trim()} — ${hotelName || DEFAULT_HOTEL_FULL_NAME}\n🔮 ${prashnaResult?.verdictTitle || secretResult.moonSignName}\n🔢 ${sankhyaProfile ? `${sankhyaProfile.rulingPlanet} (${sankhyaProfile.luckyColor})` : ""}\n✨ ${typeof window !== "undefined" ? window.location.href : "https://baggonapanchanga.com/antaranga"}`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow transition"
-                  >
-                    <span>💬</span>
-                    <span>
-                      {pick7({
-                        kn: "ಉಚಿತ ಫಲಿತಾಂಶ WhatsApp ಹಂಚಿಕೊಳ್ಳಿ",
-                        en: "Share Free Preview on WhatsApp",
-                        hi: "व्हाट्सऐप पर निःशुल्क झलक साझा करें",
-                        mr: "व्हॉट्सॲपवर मोफत झलक शेअर करा",
-                        te: "ఉచిత ఫలితాన్ని WhatsApp లో షేర్ చేయండి",
-                        ta: "இலவச பலனை WhatsApp-இல் பகிரவும்",
-                        ml: "സൗജന്യ ഫലം WhatsApp വഴി പങ്കിടുക"
-                      }, m25SevenLang)}
-                    </span>
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {/* 5. 🔥 PANDIT PALETTE DINING CONVERSION OFFER (SOCIAL PROOF & 10-SEC DELIVERY) */}
-            {secretResult.diningOffer && (
-              <div className="bg-gradient-to-r from-amber-100/90 via-[#FFF9EC] to-amber-100/90 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 text-center space-y-3 shadow-xl">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D4AF37] text-stone-950 text-xs font-black uppercase tracking-wider shadow">
-                  <span>🍽️</span>
-                  <span>{ui.dinerSpecialBadge}</span>
-                </div>
-                <h4 className="text-base sm:text-lg font-black text-amber-950 font-serif">
-                  {secretResult.diningOffer.headline}
-                </h4>
-                <p className="text-xs text-stone-800 max-w-md mx-auto">
-                  {secretResult.diningOffer.subheadline}
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left text-xs text-stone-800 pt-1">
-                  {secretResult.diningOffer.features.map((feat, i) => (
-                    <div key={i} className="flex items-start gap-1.5 bg-white/90 p-2 rounded-lg border border-amber-300 shadow-sm">
-                      <span className="text-emerald-700 font-black">✓</span>
-                      <span className="text-[11px] leading-snug">{feat}</span>
                     </div>
-                  ))}
-                </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = document.getElementById("package-select-section");
-                    if (target) target.scrollIntoView({ behavior: "smooth" });
-                  }}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-stone-950 font-black text-xs sm:text-sm tracking-wide shadow-lg shadow-amber-500/20 active:scale-95 transition cursor-pointer"
-                >
-                  {ui.unlockFiveYearCtaBtn}
-                </button>
-              </div>
-            )}
-
-            {/* ── STEP 3: PACKAGE SELECTION (₹350 Standard vs ₹450 with Sacred Remedy) ── */}
-            <div id="package-select-section" className="pt-2 space-y-3 scroll-mt-6">
-              <div className="text-center space-y-1">
-                <span className="inline-block px-3 py-1 rounded-full bg-amber-400 text-stone-950 text-xs font-black tracking-wide uppercase">
-                  {ui.specialOfferBadge}
-                </span>
-                <h4 className="text-lg sm:text-xl font-black text-amber-950 font-serif">
-                  {ui.packageSelectTitle}
-                </h4>
-                <p className="text-xs text-stone-700 max-w-lg mx-auto">
-                  {ui.specialOfferDesc}
-                </p>
-              </div>
-
-                            {/* Extra Free Bonus & ₹300 Cash Desk Upsell Card */}
-              <div className="rounded-2xl border-2 border-amber-500/80 bg-gradient-to-r from-amber-100 via-orange-50 to-amber-100 p-4 shadow-md text-left space-y-2">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">🎁</span>
-                    <span className="text-xs font-black uppercase tracking-wider text-amber-950 bg-amber-400/80 px-2.5 py-0.5 rounded-full border border-amber-600/30">
-                      {ui.calendarBonusBadge}
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-bold text-amber-900 bg-amber-200/60 px-2 py-0.5 rounded-md border border-amber-700/20">
-                    {ui.calendarBonusFreeLabel}
-                  </span>
-                </div>
-                <h5 className="text-sm font-black text-amber-950 font-serif leading-snug">
-                  {ui.calendarBonusTitle}
-                </h5>
-                <p className="text-[11px] text-stone-800 leading-relaxed font-serif">
-                  {ui.calendarBonusDesc}
-                </p>
-                <div className="pt-2 border-t border-amber-400/40 flex items-center justify-between flex-wrap gap-2 text-[11px] text-amber-900 font-serif">
-                  <span className="font-bold flex items-center gap-1">
-                    <span>💡</span>
-                    <span>{ui.calendarBonusCashDeskUpsell}</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Comparative Package Selector Cards (Kundali Standard ₹350 vs Sacred Remedy ₹450) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-
-                {/* Package 1: Standard Vedic Destiny (₹350) */}
-                <div
-                  onClick={() => {
-                    if (selectedPackage !== "standard_350") {
-                      triggerScreenLoader("package_switch", 450);
-                      setSelectedPackage("standard_350");
-                    }
-                  }}
-                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
-                    selectedPackage === "standard_350"
-                      ? "bg-gradient-to-b from-amber-50 to-white border-[#D4AF37] shadow-xl shadow-amber-500/10 ring-2 ring-[#D4AF37]"
-                      : "bg-white/95 border-amber-200 hover:border-amber-400 shadow-sm"
-                  }`}
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-amber-100">
-                    <span className="text-xs font-bold text-amber-950">{ui.packageStandardTitle}</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-stone-500 line-through">₹1,500</span>
-                      <span className="text-lg font-black text-amber-800">₹350</span>
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-stone-700 mt-2 leading-relaxed">
-                    {ui.packageStandardDesc}
-                  </p>
-                  <ul className="mt-3 space-y-1.5 text-[11px] text-stone-800">
-                    <li className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                      <span>✓</span>
-                      <span>5-Year Master Destiny PDF (2026–2031)</span>
-                    </li>
-                    <li className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                      <span>✓</span>
-                      <span>Baggona Panchanga Janma Kundali PDF</span>
-                    </li>
-                    <li className="flex items-center gap-1.5 text-amber-900 font-bold">
-                      <span>✨</span>
-                      <span>{ui.calendarBonusBullet}</span>
-                    </li>
-                  </ul>
-                  <div className="mt-3 text-right">
-                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                      selectedPackage === "standard_350" ? "bg-amber-400 text-stone-950" : "text-stone-500"
-                    }`}>
-                      {selectedPackage === "standard_350" ? "✓ Selected" : "Select"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Package 2: Premium Destiny + Sacred Remedy (₹450) */}
-                <div
-                  onClick={() => {
-                    if (selectedPackage !== "remedy_450") {
-                      triggerScreenLoader("package_switch", 450);
-                      setSelectedPackage("remedy_450");
-                    }
-                  }}
-                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all relative ${
-                    selectedPackage === "remedy_450"
-                      ? "bg-gradient-to-b from-amber-100/70 via-amber-50 to-white border-amber-500 shadow-xl shadow-amber-500/15 ring-2 ring-amber-500"
-                      : "bg-white/95 border-amber-200 hover:border-amber-400 shadow-sm"
-                  }`}
-                >
-                  <div className="absolute -top-2.5 right-4 bg-gradient-to-r from-amber-500 to-yellow-500 text-stone-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow">
-                    {ui.packageRemedyBadge}
-                  </div>
-                  <div className="flex items-center justify-between pb-2 border-b border-amber-100">
-                    <span className="text-xs font-bold text-amber-950">{ui.packageRemedyTitle}</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-stone-500 line-through">₹2,100</span>
-                      <span className="text-lg font-black text-amber-900">₹450</span>
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-stone-700 mt-2 leading-relaxed">
-                    {ui.packageRemedyDesc}
-                  </p>
-                  <ul className="mt-3 space-y-1.5 text-[11px] text-stone-800">
-                    <li className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                      <span>✓</span>
-                      <span>5-Year Master Destiny PDF (2026–2031)</span>
-                    </li>
-                    <li className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                      <span>✓</span>
-                      <span>Baggona Panchanga Janma Kundali PDF</span>
-                    </li>
-                    <li className="flex items-center gap-1.5 text-amber-900 font-bold">
-                      <span>✓</span>
-                      <span>Sacred Gokarna Remedy & Japa Mantra PDF (+₹100)</span>
-                    </li>
-                    <li className="flex items-center gap-1.5 text-amber-900 font-bold">
-                      <span>✨</span>
-                      <span>{ui.calendarBonusBullet}</span>
-                    </li>
-                  </ul>
-                  <div className="mt-3 text-right">
-                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                      selectedPackage === "remedy_450" ? "bg-amber-500 text-stone-950" : "text-stone-500"
-                    }`}>
-                      {selectedPackage === "remedy_450" ? "✓ Selected" : "Select"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Price Summary & CTA to Open Payment */}
-              <div className="bg-[#FFFDF7] border-2 border-[#D4AF37] rounded-2xl p-4 text-center space-y-3 shadow-md">
-                {selectedPackage === "family_250" && (
-                  <div className="p-3 bg-amber-100/90 border-2 border-amber-500 rounded-xl flex items-center justify-between text-left">
-                    <div>
-                      <span className="text-xs font-black text-amber-950">👨‍👩‍👧‍👦 Family Member Special Offer Active</span>
-                      <p className="text-[11px] text-stone-700">Special table discount applied (₹250 for 25-Chapter Master Kundli & Report)</p>
-                    </div>
-                    <span className="text-lg font-black text-amber-900">₹250</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-center gap-3">
-                  <span className="text-xs text-stone-700 font-medium">
-                    {selectedPackage === "remedy_450"
-                      ? "5-Year PDF + Kundali + Remedy Dossier"
-                      : selectedPackage === "family_250"
-                        ? "Family 25-Chapter Master Report + Janma Kundali"
-                        : "25-Chapter Master PDF + Janma Kundali"}
-                  </span>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl sm:text-3xl font-black text-amber-900">₹{packagePrice}</span>
-                    <span className="text-xs text-stone-500">
-                      ({selectedPackage === "remedy_450" ? "INR 450 Only" : selectedPackage === "family_250" ? "INR 250 Only" : "INR 350 Only"})
-                    </span>
-                  </div>
-                </div>
-
-                {!showPaymentSection && !isPaymentVerified && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowPaymentSection(true);
-                      setTimeout(() => {
-                        const payEl = document.getElementById("hotel-payment-box");
-                        if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
-                      }, 100);
-                    }}
-                    className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-stone-950 font-black text-sm tracking-wide shadow-lg shadow-amber-500/20 hover:brightness-105 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <span>{ui.payUnlockCta} (₹{packagePrice})</span>
-                  </button>
-                )}
-              </div>
-            </div>
-            </>
-            )}
-
-            {/* ── STEP 4: STRICT PAYMENT GATE SECTION (₹350 or ₹450) ── */}
-            {showPaymentSection && (
-              <div
-                id="hotel-payment-box"
-                className="bg-[#FFFDF7] border-2 border-[#D4AF37] rounded-2xl p-5 space-y-4 shadow-xl animate-in fade-in duration-300"
-              >
-                <div className="flex items-center justify-between border-b border-amber-200 pb-2">
-                  <h4 className="text-sm font-bold text-amber-950 flex items-center gap-2">
-                    <span>{ui.upiSectionTitle}</span>
-                  </h4>
-                  <span className="text-xs text-amber-900 font-mono font-bold">
-                    UPI: {PRIEST_UPI_ID} (₹{packagePrice})
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                  {/* Dynamic QR Code for chosen package (₹350 or ₹450) */}
-                  <div className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-md border-2 border-amber-200">
-                    {paymentQrDataUrl ? (
-                      <img
-                        src={paymentQrDataUrl}
-                        alt={`Pay ₹${packagePrice} UPI QR`}
-                        className="w-48 h-48 object-contain"
-                      />
-                    ) : (
-                      <div className="w-48 h-48 flex items-center justify-center text-stone-500 text-xs">
-                        Loading QR...
-                      </div>
-                    )}
-                    <div className="text-center mt-2 text-stone-900 space-y-0.5">
-                      <div className="text-xs font-bold font-serif text-amber-950">{PRIEST_NAME}</div>
-                      <div className="text-[10px] text-stone-500 font-medium">
-                        UPI Payee: <span className="font-semibold text-stone-700">{PRIEST_UPI_NAME}</span>
-                      </div>
-                      <div className="text-[11px] text-stone-600 font-mono">
-                        UPI ID: <span className="font-semibold text-stone-700">{PRIEST_UPI_ID}</span> · <span className="text-emerald-700 font-bold text-sm">₹{packagePrice}</span>
-                        <span className="ml-1 text-[10px] text-stone-500">
-                          ({selectedPackage === "palm_150"
-                            ? "Hasta Samudrika"
-                            : selectedPackage === "face_150"
-                              ? "Mukha Samudrika"
-                              : selectedPackage === "prashna_200"
-                                ? "Prashna Shastra"
-                                : selectedPackage === "remedy_450"
-                                  ? "Destiny + Remedy"
-                                  : selectedPackage === "family_250"
-                                    ? "Family Special"
-                                    : "Standard"})
+                    <div className="bg-white/95 border border-emerald-300 rounded-xl p-3 text-xs space-y-1.5">
+                      <div className="font-black text-emerald-950 flex items-center justify-between gap-2">
+                        <span>
+                          📄{" "}
+                          {serviceMode === "hasta_samudrika"
+                            ? pick7({ kn: "ಪ್ರತ್ಯೇಕ ಹಸ್ತ ಸಾಮುದ್ರಿಕ PDF", en: "Separate Hasta Samudrika PDF", hi: "पृथक हस्त सामुद्रिक PDF", mr: "स्वतंत्र हस्तसामुद्रिक PDF", te: "ప్రత్యేక హస్త సాముద్రిక PDF", ta: "தனி ஹஸ்த சாமுத்ரிகா PDF", ml: "പ്രത്യേക ഹസ്തസാമുദ്രിക PDF" }, m25SevenLang)
+                            : serviceMode === "mukha_samudrika"
+                              ? pick7({ kn: "ಪ್ರತ್ಯೇಕ ಮುಖ ಸಾಮುದ್ರಿಕ PDF", en: "Separate Mukha Samudrika PDF", hi: "पृथक मुख सामुद्रिक PDF", mr: "स्वतंत्र मुख सामुद्रिक PDF", te: "ప్రత్యేక ముఖ సాముద్రిక PDF", ta: "தனி முக சாமுத்ரிகா PDF", ml: "പ്രത്യേക മുഖസാമുദ്രിക PDF" }, m25SevenLang)
+                              : pick7({ kn: "ಪ್ರತ್ಯೇಕ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ PDF", en: "Separate Prashna Shastra PDF", hi: "पृथक प्रश्न शास्त्र PDF", mr: "स्वतंत्र प्रश्न शास्त्र PDF", te: "ప్రత్యేక ప్రశ్న శాస్త్ర PDF", ta: "தனி பிரசன்ன சாஸ்திர PDF", ml: "പ്രത്യേക പ്രശ്നശാസ്ത്ര PDF" }, m25SevenLang)}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-black">
+                          {pick7({ kn: "ಪ್ರತ್ಯೇಕ PDF", en: "Separate PDF", hi: "पृथक PDF", mr: "स्वतंत्र PDF", te: "ప్రత్యేక PDF", ta: "தனி PDF", ml: "പ്രത്യേക PDF" }, m25SevenLang)}
                         </span>
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Payment Instructions & Mobile 1-Tap Buttons */}
-                  <div className="space-y-3 text-xs">
-                    <p className="text-stone-700 leading-relaxed">
-                      {ui.paymentInstructions}
-                    </p>
-
-                    {/* Mobile 1-Tap Deep Link Buttons */}
-                    <div className="space-y-2">
-                      <a
-                        href={getHotelPhonePeUri(packagePrice, activeOrderId)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setHasClickedPaymentApp(true);
-                          triggerScreenLoader("payment_init", 1200, {
-                            title: ui.launchingPhonePeTitle,
-                            message: `${ui.launchingPhonePeMsg} (₹${packagePrice})`
-                          });
-                          setTimeout(() => {
-                            window.location.href = getHotelPhonePeUri(packagePrice, activeOrderId);
-                          }, 350);
-                        }}
-                        className="w-full py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold flex items-center justify-center gap-2 shadow cursor-pointer active:scale-[0.99] transition"
-                      >
-                        <span>🟣</span>
-                        <span>{ui.phonePeBtn} (₹{packagePrice})</span>
-                      </a>
-                      <a
-                        href={getHotelGPayUri(packagePrice, activeOrderId)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setHasClickedPaymentApp(true);
-                          triggerScreenLoader("payment_init", 1200, {
-                            title: ui.launchingGPayTitle,
-                            message: `${ui.launchingGPayMsg} (₹${packagePrice})`
-                          });
-                          setTimeout(() => {
-                            window.location.href = getHotelGPayUri(packagePrice, activeOrderId);
-                          }, 350);
-                        }}
-                        className="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold flex items-center justify-center gap-2 shadow cursor-pointer active:scale-[0.99] transition"
-                      >
-                        <span>🔵</span>
-                        <span>{ui.gpayBtn} (₹{packagePrice})</span>
-                      </a>
-                      <a
-                        href={getHotelPaytmUri(packagePrice, activeOrderId)}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setHasClickedPaymentApp(true);
-                          triggerScreenLoader("payment_init", 1200, {
-                            title: ui.launchingPaytmTitle,
-                            message: `${ui.launchingPaytmMsg} (₹${packagePrice})`
-                          });
-                          setTimeout(() => {
-                            window.location.href = getHotelPaytmUri(packagePrice, activeOrderId);
-                          }, 350);
-                        }}
-                        className="w-full py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold flex items-center justify-center gap-2 shadow cursor-pointer active:scale-[0.99] transition"
-                      >
-                        <span>💠</span>
-                        <span>{ui.paytmBtn} (₹{packagePrice})</span>
-                      </a>
+                      <p className="text-[11px] text-stone-700 leading-relaxed font-semibold">
+                        ✨{" "}
+                        {pick7({
+                          kn: "೨–೩ ಸುದೀರ್ಘ ವಿವರಣಾತ್ಮಕ ಪ್ಯಾರಾಗ್ರಾಫ್‌ಗಳು + ಕುಟುಂಬ, ಧನ/ಹಣ, ಆರೋಗ್ಯ ಮತ್ತು ವೃತ್ತಿ/ಉದ್ಯೋಗ ವಿಭಾಗಗಳನ್ನು ಒಳಗೊಂಡಿದೆ.",
+                          en: "Includes 2–3 Detailed Narrative Paragraphs + Dedicated Family, Money, Health & Profession Sections.",
+                          hi: "इसमें २–३ विस्तृत पैराग्राफ + परिवार, धन, स्वास्थ्य एवं व्यवसाय के समर्पित खंड शामिल हैं।",
+                          mr: "यामध्ये २–३ सविस्तर परिच्छेद + कुटुंब, धन, आरोग्य आणि व्यवसाय यांचे स्वतंत्र विभाग समाविष्ट आहेत.",
+                          te: "ఇందులో 2–3 వివరమైన పేరాలు + కుటుంబం, ధనం, ఆరోగ్యం మరియు వృత్తి ప్రత్యేక విభాగాలు ఉంటాయి.",
+                          ta: "2–3 விரிவான பத்திகள் + குடும்பம், பணம், ஆரோக்கியம் & தொழில் சிறப்புப் பிரிவுகள் இதில் உள்ளன.",
+                          ml: "2–3 വിശദമായ ഖണ്ഡികകളും + കുടുംബം, ധനം, ആരോഗ്യം, തൊഴിൽ എന്നീ പ്രത്യേക വിഭാഗങ്ങളും ഇതിൽ ഉൾപ്പെടുന്നു."
+                        }, m25SevenLang)}
+                      </p>
+                      <p className="text-[11px] text-amber-900 leading-relaxed">
+                        💬{" "}
+                        {pick7({
+                          kn: "ಹೆಚ್ಚಿನ ಪ್ರಶ್ನೆಗಳು ಮತ್ತು ಸಂಪೂರ್ಣ ಉತ್ತರಗಳಿಗಾಗಿ ಕೆಳಗೆ ಈ ಪ್ರತ್ಯೇಕ PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.",
+                          en: "To ask further questions and receive complete answers, scroll below and download this separate PDF.",
+                          hi: "आगे के प्रश्नों और पूर्ण उत्तरों के लिए नीचे जाकर यह पृथक PDF डाउनलोड करें।",
+                          mr: "पुढील प्रश्न आणि संपूर्ण उत्तरांसाठी खाली जाऊन ही स्वतंत्र PDF डाउनलोड करा.",
+                          te: "తదుపరి ప్రశ్నలు & పూర్తి సమాధానాల కోసం క్రిందికి వెళ్లి ఈ ప్రత్యేక PDF డൗన్‌లోడ్ చేయండి.",
+                          ta: "மேலும் கேள்விகள் & முழு பதில்களுக்கு கீழே சென்று இந்தத் தனி PDF-ஐ பதிவிறக்கவும்.",
+                          ml: "കൂടുതൽ ചോദ്യങ്ങൾക്കും പൂർണ്ണ ഉത്തരങ്ങൾക്കുമായി താഴെ ഈ പ്രത്യേക PDF ഡൗൺലോഡ് ചെയ്യുക."
+                        }, m25SevenLang)}
+                      </p>
                     </div>
 
-                    {/* Copy UPI ID */}
-                    <div className="flex items-center justify-between p-2 rounded-xl bg-amber-50 border border-amber-200">
-                      <span className="font-mono text-amber-950 text-[11px] font-bold">{PRIEST_UPI_ID}</span>
+                    {!showPaymentSection && !isPaymentVerified && (
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(PRIEST_UPI_ID);
-                          setCopiedUpi(true);
-                          setTimeout(() => setCopiedUpi(false), 2000);
+                          const pkg: HotelPackageType =
+                            serviceMode === "hasta_samudrika"
+                              ? "palm_150"
+                              : serviceMode === "mukha_samudrika"
+                                ? "face_150"
+                                : "prashna_200";
+                          setSelectedPackage(pkg);
+                          setShowPaymentSection(true);
+                          setTimeout(() => {
+                            document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
+                          }, 100);
                         }}
-                        className="text-[11px] text-amber-800 hover:underline font-semibold"
+                        className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-sm shadow-lg cursor-pointer"
                       >
-                        {copiedUpi ? ui.copiedUpiBtn : ui.copyUpiBtn}
+                        📥{" "}
+                        {pick7({
+                          kn: "ಸಂಪೂರ್ಣ ಪ್ರತ್ಯೇಕ PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
+                          en: "Download Complete Separate PDF Report",
+                          hi: "सम्पूर्ण पृथक PDF रिपोर्ट डाउनलोड करें",
+                          mr: "संपूर्ण स्वतंत्र PDF अहवाल डाउनलोड करा",
+                          te: "సంపూర్ణ ప్రత్యేక PDF రిపోర్ట్ డౌన్‌లోడ్ చేయండి",
+                          ta: "முழு தனி PDF அறிக்கையை பதிவிறக்கவும்",
+                          ml: "സമ്പൂർണ്ണ പ്രത്യേക PDF റിപ്പോർട്ട് ഡൗൺലോഡ് ചെയ്യൂ"
+                        }, m25SevenLang)}
                       </button>
-                    </div>
+                    )}
                   </div>
                 </div>
+              )}
 
-                {/* ── ORDER TOKEN + MANDATORY PAYMENT CONFIRMATION (UTR / CASH AT COUNTER) ── */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50 via-[#FFFDF7] to-amber-50 border-2 border-amber-400 space-y-3 shadow-md">
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs">
-                    <span className="font-bold text-amber-950">
-                      🎟️ {pick7({ kn: "ಆರ್ಡರ್ ಟೋಕನ್ (Order ID):", en: "Order Token (Show at Counter):", hi: "ऑर्डर टोकन:", mr: "ऑर्डर टोकन:", te: "ఆర్డర్ టోకెన్:", ta: "ஆர்டர் எண்:", ml: "ഓർഡർ ടോക്കൺ:" }, m25SevenLang)}
-                    </span>
-                    <code className="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-950 font-black tracking-wide">
-                      {activeOrderId}
-                    </code>
-                  </div>
-
-                  <div className="text-amber-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
-                    <span>🛡️</span>
-                    <span>{ui.utrSectionTitle}</span>
-                  </div>
-                  <p className="text-[11px] sm:text-xs text-stone-700 max-w-md mx-auto text-center leading-relaxed">
-                    {ui.utrLabel}
-                  </p>
-
-                  <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto">
-                    <input
-                      type="text"
-                      maxLength={22}
-                      value={enteredUtr}
-                      onChange={(e) => {
-                        setEnteredUtr(e.target.value);
-                        setPaymentError(null);
-                      }}
-                      placeholder={ui.utrPlaceholder}
-                      className="flex-1 bg-white border-2 border-amber-300 rounded-xl px-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 font-mono tracking-wider focus:outline-none focus:border-amber-500 shadow-inner"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleVerifyManualPayment()}
-                      disabled={isVerifyingPayment || isPaymentVerified}
-                      className="py-2.5 px-5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-black text-xs sm:text-sm tracking-wide shadow flex items-center justify-center gap-1.5 transition disabled:opacity-50 cursor-pointer shrink-0"
-                    >
-                      {isVerifyingPayment ? (
-                        <>
-                          <svg className="animate-spin h-4 w-4 text-stone-950" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                          </svg>
-                          <span>{ui.verifyingUtrBtn}</span>
-                        </>
-                      ) : isPaymentVerified ? (
-                        <span>{ui.verifiedUtrBtn}</span>
-                      ) : (
-                        <span>{ui.verifyUtrBtn}</span>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Counter Cash Payment Option (Real-Time Cashier Desk Confirmation) */}
-                  {!isPaymentVerified && (
-                    <div className="pt-2 border-t border-amber-200/80 text-center space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleRequestCashCounterPayment()}
-                        disabled={isVerifyingPayment || paymentClaimStatus === "PENDING_CASHIER"}
-                        className="w-full max-w-md mx-auto py-2.5 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-300 font-bold text-xs flex items-center justify-center gap-2 shadow cursor-pointer disabled:opacity-60 transition"
-                      >
-                        <span>💵</span>
-                        <span>
-                          {pick7({
-                            kn: `ಕ್ಯಾಶ್ ಕೌಂಟರ್‌ನಲ್ಲಿ ₹${packagePrice} ಪಾವತಿಸಿ — ಅನ್‌ಲಾಕ್ ವಿನಂತಿಸಿ`,
-                            en: `Paying ₹${packagePrice} Cash at Counter — Request Instant Desk Unlock`,
-                            hi: `काउंटर पर ₹${packagePrice} नकद दें — त्वरित अनलॉक अनुरोध करें`,
-                            mr: `काउंटरवर ₹${packagePrice} रोख भरा — त्वरित अनलॉक विनंती करा`,
-                            te: `కౌంటర్‌లో ₹${packagePrice} నగదు చెల్లించండి — డెస్క్ అన్‌లాక్ అభ్యర్థించండి`,
-                            ta: `கவுண்டரில் ₹${packagePrice} ரொக்கம் செலுத்தவும் — உடனடி திறப்பு`,
-                            ml: `കൗണ്ടറിൽ ₹${packagePrice} പണമായി നൽകുക — അൺലോക്ക് അഭ്യർത്ഥിക്കുക`
-                          }, m25SevenLang)}
-                        </span>
-                      </button>
+              {serviceMode === "kundli" && secretResult && (
+                <>
+                  {/* Header Badge */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
+                    <div>
+                      <span className="text-[11px] font-bold tracking-wider text-amber-800 uppercase flex items-center gap-1">
+                        <span className="inline-block animate-spin-slow text-amber-600">☸</span>
+                        <span>{ui.resultBadge}</span>
+                      </span>
+                      <h3 className="text-xl font-black text-amber-950 font-serif">
+                        {secretResult.devoteeName} {ui.resultHeading}
+                      </h3>
                     </div>
-                  )}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold shadow-sm">
+                      {ui.authenticTruthBadge}
+                    </span>
+                  </div>
 
-                  {/* Live Pending Auto-Unlock Status Banner */}
-                  {!isPaymentVerified && paymentClaimStatus !== "IDLE" && (
-                    <div className="p-3 rounded-xl bg-amber-100/90 border-2 border-amber-500 text-amber-950 text-xs space-y-1 shadow-sm animate-pulse">
-                      <div className="font-black flex items-center gap-1.5">
-                        <span>⏳</span>
-                        <span>
-                          {paymentClaimStatus === "PENDING_CASHIER"
-                            ? pick7({ kn: "ಕೌಂಟರ್ ಕ್ಯಾಶ್ ದೃಢೀಕರಣಕ್ಕಾಗಿ ಕಾಯುತ್ತಿದೆ (ಲೈವ್ ಅನ್‌ಲಾಕ್ ಸಕ್ರಿಯ)", en: "Awaiting Cashier Cash Confirmation (Live Auto-Unlock Active)", hi: "कैशियर पुष्टि की प्रतीक्षा (लाइव ऑटो-अनलॉक सक्रिय)", mr: "कॅशियर पुष्टीची प्रतीक्षा (लाइव्ह अनलॉक सक्रिय)", te: "క్యాషియర్ నిర్ధారణ కోసం వేచి ఉంది (లైవ్ ఆటో-అన్‌లాక్)", ta: "காசாளர் உறுதிப்படுத்தலுக்காகக் காத்திருக்கிறது", ml: "കാഷ്യർ സ്ഥിരീകരണത്തിനായി കാത്തിരിക്കുന്നു" }, m25SevenLang)
-                            : pick7({ kn: "UTR ಬ್ಯಾಂಕ್ / ಕೌಂಟರ್ ಪರಿಶೀಲನೆ ನಡೆಯುತ್ತಿದೆ (ಲೈವ್ ಅನ್‌ಲಾಕ್ ಸಕ್ರಿಯ)", en: "UPI UTR Verification Pending (Live Auto-Unlock Active)", hi: "UTR सत्यापन प्रगति पर है (लाइव ऑटो-अनलॉक सक्रिय)", mr: "UTR पडताळणी सुरू आहे (लाइव्ह अनलॉक सक्रिय)", te: "UTR పరిశీలన జరుగుతోంది (లైవ్ ఆటో-అన్‌లాక్)", ta: "UTR சரிபார்ப்பு நடந்து கொண்டிருக்கிறது", ml: "UTR പരിശോധന പുരോഗമിക്കുന്നു" }, m25SevenLang)}
+                  {/* ── STAGE 1: Today's Live Tarabala & Table-Side Energy Hook ── */}
+                  {secretResult.todayLiveTarabala && (
+                    <div className="bg-gradient-to-r from-amber-500/10 via-yellow-500/15 to-amber-500/10 border-2 border-amber-400/80 rounded-xl p-3.5 space-y-1.5 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-base">📍</span>
+                          <span className="text-[11px] uppercase font-bold text-amber-950 tracking-wider">
+                            {isHotelTableContext
+                              ? (selectedLang === "kn" ? "ಇಂದಿನ ಲೈವ್ ತಾರಾಬಲ & ಟೇಬಲ್ ಚೈತನ್ಯ"
+                                : selectedLang === "hi" ? "आज का लाइव ताराबल एवं टेबल ऊर्जा"
+                                  : selectedLang === "mr" ? "आजचे थेट ताराबल व टेबल ऊर्जा"
+                                    : selectedLang === "te" ? "నేటి లైవ్ తారాబలం & టేబుల్ ఎనర్జీ"
+                                      : selectedLang === "ta" ? "இன்றைய நேரடி தாரபலன் & மேஜை ஆற்றல்"
+                                        : selectedLang === "ml" ? "ഇന്നത്തെ ലൈവ് താരാബലവും ടേബിൾ ഊർജ്ജവും"
+                                          : "Today's Live Tarabala & Dining Table Energy")
+                              : pick7({
+                                  kn: "ಇಂದಿನ ಲೈವ್ ತಾರಾಬಲ & ಗ್ರಹ ಚೈತನ್ಯ",
+                                  en: "Today's Live Tarabala & Cosmic Energy",
+                                  hi: "आज का लाइव ताराबल एवं ग्रह ऊर्जा",
+                                  mr: "आजचे थेट ताराबल व ग्रह ऊर्जा",
+                                  te: "నేటి లైవ్ తారాబలం & గ్రహ శక్తి",
+                                  ta: "இன்றைய நேரடி தாரபலன் & கிரக ஆற்றல்",
+                                  ml: "ഇന്നത്തെ ലൈവ് താരാബലവും ഗ്രഹ ഊർജ്ജവും"
+                                }, m25SevenLang)}
+                          </span>
+                        </div>
+                        <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950 border border-amber-400 shadow-xs">
+                          ✨ {secretResult.todayLiveTarabala.energyBadge}
                         </span>
                       </div>
-                      {claimNoticeMsg && <p className="text-[11px] text-stone-800">{claimNoticeMsg}</p>}
+                      <div className="text-xs sm:text-sm font-black text-amber-950 font-serif">
+                        {secretResult.todayLiveTarabala.headline} — <span className="font-medium text-stone-700">{secretResult.todayLiveTarabala.guidanceText}</span>
+                      </div>
+                      {secretResult.todayLiveTarabala.chandrashtamaAlert && (
+                        <div className="text-[11px] font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1">
+                          {secretResult.todayLiveTarabala.chandrashtamaAlert}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ── STAGE 2: Past 24-Month Mathematical Verification Box ── */}
+                  {secretResult.pastVerification && (
+                    <div className="bg-[#FAF7F0] border-2 border-[#8B263E] rounded-xl p-4 space-y-2 shadow-sm">
+                      <div className="flex items-center justify-between gap-2 border-b border-rose-200 pb-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-base">🔍</span>
+                          <h4 className="text-xs sm:text-sm font-black text-[#5C1D24] uppercase tracking-wide font-serif">
+                            {selectedLang === "kn" ? "ಕಳೆದ ೧೮-೨೪ ತಿಂಗಳ ಗಣಿತ ಸತ್ಯ ಪರಿಶೀಲನೆ"
+                              : selectedLang === "hi" ? "विगत १८-२४ माह का गणितीय सत्यापन"
+                                : selectedLang === "mr" ? "मागील १८-२४ महिन्यांची गणितीय पडताळणी"
+                                  : selectedLang === "te" ? "గత 18-24 నెలల ఖచ్చితమైన గణిత పరిశీలన"
+                                    : selectedLang === "ta" ? "கடந்த 18-24 மாத கணித உண்மை சரிபார்ப்பு"
+                                      : selectedLang === "ml" ? "കഴിഞ്ഞ 18-24 മാസങ്ങളിലെ ഗണിത പരിശോധന"
+                                        : "Past 18-24 Month Mathematical Verification"}
+                          </h4>
+                        </div>
+                        <span className="text-[10px] font-bold text-stone-500">
+                          {secretResult.pastVerification.periodLabel}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-[#8B263E]">
+                        ⚡ {secretResult.pastVerification.headline}
+                      </div>
+                      <p className="text-[11px] text-stone-700 italic">
+                        {secretResult.pastVerification.proofText}
+                      </p>
+                      <ul className="text-xs text-stone-800 space-y-1 list-disc list-inside">
+                        {secretResult.pastVerification.symptoms.map((symptom, sIdx) => (
+                          <li key={sIdx} className="leading-relaxed">
+                            {symptom}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Astrological Coordinates Ribbon */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-amber-50/80 border-2 border-amber-200 rounded-xl p-2.5">
+                    <div>
+                      <span className="text-stone-500 block text-[10px]">{ui.moonSignLabel}:</span>
+                      <span className="font-bold text-amber-950">{secretResult.moonSignName}</span>
+                    </div>
+                    <div>
+                      <span className="text-stone-500 block text-[10px]">{ui.starLabel}:</span>
+                      <span className="font-bold text-amber-950">
+                        {secretResult.nakshatraName} ({secretResult.moonPada})
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-stone-500 block text-[10px]">{ui.lagnaLabel}:</span>
+                      <span className="font-bold text-amber-950">{secretResult.lagnaSignName}</span>
+                    </div>
+                    <div>
+                      <span className="text-stone-500 block text-[10px]">{ui.h8LordLabel}:</span>
+                      <span className="font-bold text-amber-950">{secretResult.h8LordName}</span>
+                    </div>
+                  </div>
+
+                  {/* Paragraph 1: Outward Composure vs Hidden Inner Dilemma */}
+                  <div className="bg-gradient-to-r from-amber-50/90 via-[#FFFDF7] to-amber-50/40 border-l-4 border-amber-500 rounded-r-xl p-4 text-xs sm:text-sm text-stone-800 leading-relaxed font-serif space-y-2 shadow-sm">
+                    <div className="text-xs font-bold text-amber-900 flex items-center gap-1">
+                      <span>{ui.paragraph1Title}</span>
+                    </div>
+                    <div className="text-stone-800 text-justify leading-relaxed">
+                      {renderPsychologicalAntarangaText(secretResult.paragraph1, selectedLang, 1)}
+                    </div>
+                  </div>
+
+                  {/* Paragraph 2: Subconscious Solitude & The Unspoken Truth */}
+                  <div className="bg-gradient-to-r from-amber-50/90 via-[#FFFDF7] to-amber-50/40 border-l-4 border-amber-400 rounded-r-xl p-4 text-xs sm:text-sm text-stone-800 leading-relaxed font-serif space-y-2 shadow-sm">
+                    <div className="text-xs font-bold text-amber-900 flex items-center gap-1">
+                      <span>{ui.paragraph2Title}</span>
+                    </div>
+                    <div className="text-stone-800 text-justify leading-relaxed">
+                      {renderPsychologicalAntarangaText(secretResult.paragraph2, selectedLang, 2)}
+                    </div>
+                  </div>
+
+                  {/* Sacred Kshetra Blessing */}
+                  <div className="bg-amber-100/70 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950 leading-relaxed font-serif shadow-sm">
+                    {secretResult.kshetraBlessing}
+                  </div>
+
+                  {/* ── STAGE 4: Two High-Curiosity Mini-Cards (Maandi Knot & Yogi/Avayogi) ── */}
+                  {secretResult.curiosityMiniCards && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      {/* Card A: Maandi 99% Knot */}
+                      <div className="bg-gradient-to-br from-amber-50 to-orange-50/70 border-2 border-amber-300 rounded-xl p-3.5 space-y-2 shadow-sm">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-base">⏳</span>
+                          <h5 className="text-xs sm:text-sm font-black text-amber-950 font-serif">
+                            {secretResult.curiosityMiniCards.maandiCard.title}
+                          </h5>
+                        </div>
+                        <p className="text-[11px] text-stone-700 leading-relaxed font-serif">
+                          {secretResult.curiosityMiniCards.maandiCard.desc}
+                        </p>
+                        <div className="text-[10px] font-bold text-amber-950 bg-amber-200/80 border border-amber-300 rounded-lg px-2.5 py-1 text-center">
+                          {secretResult.curiosityMiniCards.maandiCard.lockedCta}
+                        </div>
+                      </div>
+
+                      {/* Card B: Yogi vs Avayogi */}
+                      <div className="bg-gradient-to-br from-yellow-50 to-amber-50/70 border-2 border-yellow-300 rounded-xl p-3.5 space-y-2 shadow-sm">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-base">🧲</span>
+                          <h5 className="text-xs sm:text-sm font-black text-amber-950 font-serif">
+                            {secretResult.curiosityMiniCards.yogiCard.title}
+                          </h5>
+                        </div>
+                        <p className="text-[11px] text-stone-700 leading-relaxed font-serif">
+                          {secretResult.curiosityMiniCards.yogiCard.desc}
+                        </p>
+                        <div className="text-[10px] font-bold text-amber-950 bg-yellow-200/80 border border-yellow-300 rounded-lg px-2.5 py-1 text-center">
+                          {secretResult.curiosityMiniCards.yogiCard.lockedCta}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ═══════════════════════════════════════════════════════════════ */}
+                  {/* 🌟 FREE FEATURE SUITE: COSMIC VOLTAGE, MOORTHY NIRNAYA,        */}
+                  {/*    LUCKY BLUEPRINT, 5-YEAR TEASER & DINING SOCIAL PROOF        */}
+                  {/* ═══════════════════════════════════════════════════════════════ */}
+
+                  {/* 1. ⚡ COSMIC LIFE VOLTAGE & GOCHARA NIRNAYA */}
+                  {secretResult.cosmicVoltage && (
+                    <div className="bg-white/95 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl">⚡</span>
+                          <div>
+                            <h4 className="text-sm sm:text-base font-black text-amber-950 font-serif">
+                              {ui.gocharaSectionTitle}
+                            </h4>
+                            <p className="text-[11px] text-stone-600">
+                              {secretResult.cosmicVoltage.energyLabel}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl font-black text-amber-700">
+                            {secretResult.cosmicVoltage.energyScore}%
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                            {ui.gocharaSectionBadge}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Animated Energy Progress Meter */}
+                      <div className="w-full bg-amber-100 rounded-full h-3 overflow-hidden border border-amber-300 p-0.5">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-amber-500 to-yellow-500 transition-all duration-1000 shadow-md"
+                          style={{ width: `${secretResult.cosmicVoltage.energyScore}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-stone-800 leading-relaxed font-serif">
+                        {secretResult.cosmicVoltage.energyDesc}
+                      </p>
+
+                      {/* 3-Pillar Gochara & Dasha Ribbon */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
+                        {/* Shani Transit Status */}
+                        <div className="bg-gradient-to-b from-[#FFFDF7] to-amber-50/50 border border-amber-200 rounded-xl p-2.5 space-y-1 shadow-sm">
+                          <span className="text-[10px] uppercase font-bold text-stone-600 block">
+                            🪐 {ui.shaniTransitTitle}
+                          </span>
+                          <span className="font-bold text-amber-950 block">
+                            {secretResult.cosmicVoltage.shaniGocharaStatus}
+                          </span>
+                          <p className="text-[10px] text-stone-600 leading-tight">
+                            {secretResult.cosmicVoltage.shaniGocharaImpact}
+                          </p>
+                        </div>
+
+                        {/* Guru Bala Status */}
+                        <div className="bg-gradient-to-b from-[#FFFDF7] to-amber-50/50 border border-amber-200 rounded-xl p-2.5 space-y-1 shadow-sm">
+                          <span className="text-[10px] uppercase font-bold text-stone-600 block">
+                            🌟 {ui.guruBalaTitle}
+                          </span>
+                          <span className="font-bold text-amber-900 block">
+                            {secretResult.cosmicVoltage.guruGocharaStatus}
+                          </span>
+                          <p className="text-[10px] text-stone-600 leading-tight">
+                            {secretResult.cosmicVoltage.guruGocharaImpact}
+                          </p>
+                        </div>
+
+                        {/* Running Dasha & Bhukti */}
+                        <div className="bg-gradient-to-b from-[#FFFDF7] to-amber-50/50 border border-amber-200 rounded-xl p-2.5 space-y-1 shadow-sm">
+                          <span className="text-[10px] uppercase font-bold text-stone-600 block">
+                            ⏳ {ui.runningDashaTitle}
+                          </span>
+                          <span className="font-bold text-amber-950 block">
+                            {secretResult.cosmicVoltage.activeMahadasha} - {secretResult.cosmicVoltage.activeBhukti}
+                          </span>
+                          <span className="text-[10px] text-stone-600 block">
+                            {secretResult.cosmicVoltage.dashaPeriodText}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Turning Point Verdict Card */}
+                      <div className="bg-amber-50/90 border-l-4 border-amber-500 rounded-r-xl p-3 text-xs text-amber-950 font-serif leading-relaxed shadow-sm">
+                        <span className="font-bold text-amber-900 block mb-0.5">
+                          ⚖️ {ui.turningPointVerdictTitle}
+                        </span>
+                        {secretResult.cosmicVoltage.turningPointVerdict}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 2. 🏆 CLASSICAL MOORTHY NIRNAYA (ಮೂರ್ತಿ ನಿರ್ಣಯ) */}
+                  {secretResult.moorthyNirnaya && (
+                    <div className="bg-gradient-to-r from-amber-50 via-[#FFFDF7] to-amber-50 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 shadow-xl space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-2xl">
+                            {secretResult.moorthyNirnaya.tier === "swarna" ? "🥇"
+                              : secretResult.moorthyNirnaya.tier === "rajata" ? "🥈"
+                                : secretResult.moorthyNirnaya.tier === "tamra" ? "🥉"
+                                  : "🛡️"}
+                          </span>
+                          <div>
+                            <h4 className="text-sm sm:text-base font-black text-amber-950 font-serif">
+                              {secretResult.moorthyNirnaya.title}: {secretResult.moorthyNirnaya.moorthyName}
+                            </h4>
+                            <span className="text-[11px] font-bold text-amber-800">
+                              {secretResult.moorthyNirnaya.badge}
+                            </span>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                          {ui.moorthyClassicalBadge}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-stone-800 leading-relaxed font-serif">
+                        {secretResult.moorthyNirnaya.description}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 3. 💎 FREE DIVINE LUCKY BLUEPRINT */}
+                  {secretResult.luckyElements && (
+                    <div className="bg-white/95 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
+                      <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg">💎</span>
+                          <h4 className="text-xs sm:text-sm font-black text-amber-950 uppercase tracking-wider font-serif">
+                            {ui.luckyBlueprintTitle}
+                          </h4>
+                        </div>
+                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
+                          {ui.luckyBlueprintBadge}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        {/* Gemstone */}
+                        <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3 space-y-0.5 shadow-sm">
+                          <span className="text-[10px] text-stone-600 block font-medium">
+                            💍 {ui.luckyGemstoneLabel}
+                          </span>
+                          <span className="font-bold text-amber-950 text-xs sm:text-sm block truncate">
+                            {secretResult.luckyElements.gemstone}
+                          </span>
+                        </div>
+
+                        {/* Auspicious Direction & Color */}
+                        <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3 space-y-0.5 shadow-sm">
+                          <span className="text-[10px] text-stone-600 block font-medium">
+                            🧭 {ui.luckyDirectionColorLabel}
+                          </span>
+                          <span className="font-bold text-amber-950 text-xs sm:text-sm block truncate">
+                            {secretResult.luckyElements.luckyDirection} • {secretResult.luckyElements.luckyColor}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Ishta Devata Banner */}
+                      <div className="bg-amber-100/70 border border-amber-300 rounded-xl px-3 py-2 flex items-center gap-2 text-xs text-amber-950 font-serif shadow-sm">
+                        <span className="text-base">🕉️</span>
+                        <span>
+                          <strong className="text-amber-900">{ui.ishtaDevataLabel}</strong>{" "}
+                          {secretResult.luckyElements.ishtaDevata}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4. 🔮 NEXT 5-YEAR HORIZON SNEAK PREVIEW & LOCKED TEASERS */}
+                  {secretResult.fiveYearPreview && (
+                    <div className="bg-gradient-to-b from-[#FFFDF7] to-amber-50/50 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl">🔮</span>
+                          <div>
+                            <h4 className="text-sm sm:text-base font-black text-amber-950 font-serif">
+                              {ui.fiveYearPreviewTitle}
+                            </h4>
+                            <p className="text-[11px] text-stone-600">
+                              {ui.fiveYearPreviewSubtitle}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-400 text-stone-950 uppercase tracking-wider">
+                          {ui.year1FreeBadge}
+                        </span>
+                      </div>
+
+                      {/* YEAR 1 (2026 - 2027) UNLOCKED FREE CARD */}
+                      <div className="bg-gradient-to-br from-amber-50 via-white to-amber-100/60 border-2 border-amber-400 rounded-xl p-3.5 sm:p-4 space-y-2 shadow-md">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-amber-200 pb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-stone-950 bg-amber-400 px-2 py-0.5 rounded-full">
+                              {secretResult.fiveYearPreview.year1.gregorianRange}
+                            </span>
+                            <span className="text-xs font-bold text-amber-900">
+                              {secretResult.fiveYearPreview.year1.samvatsaraName}
+                            </span>
+                          </div>
+                          <span className="text-xs font-bold text-emerald-700">
+                            ⚡ {ui.vitalityScoreLabel}: {secretResult.fiveYearPreview.year1.vitalityScore}%
+                          </span>
+                        </div>
+
+                        <h5 className="text-xs sm:text-sm font-bold text-amber-950 font-serif">
+                          {secretResult.fiveYearPreview.year1.headline}
+                        </h5>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          <div className="bg-white border border-amber-300 rounded-lg p-2.5 shadow-sm">
+                            <span className="text-amber-900 font-bold block mb-0.5">
+                              🍂 {ui.turningPointSeasonLabel}
+                            </span>
+                            <span className="text-stone-800">
+                              {secretResult.fiveYearPreview.year1.turningPointSeason}
+                            </span>
+                          </div>
+
+                          <div className="bg-white border border-emerald-300 rounded-lg p-2.5 shadow-sm">
+                            <span className="text-emerald-800 font-bold block mb-0.5">
+                              🌟 {ui.goldenOpportunityLabel}
+                            </span>
+                            <span className="text-stone-800">
+                              {secretResult.fiveYearPreview.year1.goldenOpportunity}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="bg-amber-100/80 border border-amber-300 rounded-lg p-2.5 text-xs text-amber-950 font-serif shadow-sm">
+                          <span className="font-bold text-amber-900 block mb-0.5">
+                            ⚠️ {ui.cautionAlertLabel}
+                          </span>
+                          {secretResult.fiveYearPreview.year1.cautionAlert}
+                        </div>
+                      </div>
+
+                      {/* YEARS 2 TO 5: 4 LOCKED CLIFFHANGER TEASERS */}
+                      <div className="space-y-2 pt-1">
+                        <div className="text-center">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                            {ui.lockedYearsNotice}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {secretResult.fiveYearPreview.lockedYears.map((item) => (
+                            <div
+                              key={item.yearNum}
+                              onClick={() => {
+                                const target = document.getElementById("package-select-section");
+                                if (target) target.scrollIntoView({ behavior: "smooth" });
+                              }}
+                              className="bg-white border-2 border-amber-200 hover:border-amber-500 rounded-xl p-3 space-y-1.5 cursor-pointer transition hover:bg-amber-50/60 group shadow-sm"
+                            >
+                              <div className="flex items-center justify-between text-xs pb-1 border-b border-amber-100">
+                                <span className="font-bold text-amber-950">
+                                  {ui.yearNumLabel} {item.yearNum} ({item.gregorianRange})
+                                </span>
+                                <span className="text-amber-600 text-sm group-hover:scale-110 transition">🔒</span>
+                              </div>
+                              <p className="text-xs text-stone-800 font-serif leading-relaxed">
+                                {item.headlineQuestion}
+                              </p>
+                              <div className="flex items-center justify-between text-[11px] pt-1">
+                                <span className="text-stone-600 text-[10px]">{item.keyTheme}</span>
+                                <span className="text-amber-800 font-bold group-hover:underline text-[10px]">
+                                  {item.teaserCta} &rarr;
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4B. 🔮 LIVE PRASHNA SHASTRA, SANKHYA NUMEROLOGY & BIOMETRIC ACCURACY CARD */}
+                  {(prashnaResult || sankhyaProfile) && (
+                    <div className="bg-[#FFFDF7] border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 space-y-3 shadow-lg">
+                      {timePrecision !== "exact" && (
+                        <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-3 space-y-1 text-xs">
+                          <div className="font-black text-emerald-950 flex items-center justify-between flex-wrap gap-1">
+                            <span>
+                              🛡️{" "}
+                              {timePrecision === "approx_window" && resolvedBtrLabel
+                                ? resolvedBtrLabel
+                                : timePrecision === "date_only_chandra"
+                                  ? pick7({
+                                    kn: "೧೦೦% ಅಧಿಕೃತ ಚಂದ್ರ ಲಗ್ನ + ಸೂರ್ಯ + ಸಂಖ್ಯಾ ಶಾಸ್ತ್ರ ವಿಶ್ಲೇಷಣೆ",
+                                    en: "100% Authentic Chandra Lagna + Surya + Sankhya Anchor",
+                                    hi: "१००% प्रामाणिक चंद्र लग्न + सूर्य + संख्या शास्त्र विश्लेषण",
+                                    mr: "१००% अचूक चंद्र लग्न + सूर्य + संख्याशास्त्र विश्लेषण",
+                                    te: "100% ఖచ్చితమైన చంద్ర లగ్నం + సూర్య + సంఖ్యాశాస్త్రం",
+                                    ta: "100% துல்லிய சந்திர லக்னம் + சூரிய + எண் கணிதம்",
+                                    ml: "100% കൃത്യമായ ചന്ദ്രലഗ്ന + സൂര്യ + സംഖ്യാശാസ്ത്ര ഫലം"
+                                  }, m25SevenLang)
+                                  : pick7({
+                                    kn: "೧೦೦% ತಕ್ಷಣದ ಶ್ರೀ ಗೋಕರ್ಣ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ & ನಾಮ ಸಂಖ್ಯಾಶಾಸ್ತ್ರ",
+                                    en: "100% Authentic Table Udaya Prashna (1–108) & Chaldean Numerology",
+                                    hi: "१००% प्रामाणिक उदय प्रश्न (१–१०८) एवं चाल्डियन अंकशास्त्र",
+                                    mr: "१००% अचूक उदय प्रश्न (१–१०८) व चाल्डियन अंकशास्त्र",
+                                    te: "100% ఖచ్చితమైన ఉదయ ప్రశ్న (1–108) & చాల్డియన్ సంఖ్యాశాస్త్రం",
+                                    ta: "100% துல்லிய உதய பிரசன்னம் (1–108) & எண் கணிதம்",
+                                    ml: "100% കൃത്യമായ ഉദയ പ്രശ്നം (1–108) & ചാൽഡിയൻ സംഖ്യാശാസ്ത്രം"
+                                  }, m25SevenLang)}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-950">
+                              {pick7({ kn: "ಶುದ್ಧ ಗಣಿತ", en: "Zero Fake Noon Time", hi: "शुद्ध गणित", mr: "शुद्ध गणित", te: "శుద్ధ గణితం", ta: "துல்லிய கணிதம்", ml: "ശുദ്ധ ഗണിതം" }, m25SevenLang)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-emerald-900 leading-snug">
+                            {pick7({
+                              kn: "ಮುಂದೆ ಪೋಷಕರಿಂದ ನಿಖರ ಸಮಯ ತಿಳಿದರೆ, ಇದೇ ಲಿಂಕ್ ಮೂಲಕ ಪುನಃ ಉಚಿತವಾಗಿ ಪರಿಶೀಲಿಸಬಹುದು.",
+                              en: "If your family confirms exact birth time later, you can return to this QR link anytime for an instant exact-Lagna verification.",
+                              hi: "यदि बाद में सही जन्म समय पता चले, तो इसी QR लिंक से सटीक लग्न पुनः देख सकते हैं।",
+                              mr: "नंतर अचूक जन्मवेळ कळल्यास, याच QR लिंकवर येऊन अचूक लग्न तपासू शकता.",
+                              te: "తర్వాత ఖచ్చితమైన సమయం తెలిస్తే, ఇదే QR లింక్ ద్వారా మళ్లీ సరిచూసుకోవచ్చు.",
+                              ta: "பின்னர் சரியான நேரம் தெரிந்தால், இதே QR இணைப்பில் மீண்டும் சரிபார்க்கலாம்.",
+                              ml: "പിന്നീട് കൃത്യസമയം അറിഞ്ഞാൽ ഇതേ QR ലിങ്കിൽ വീണ്ടും പരിശോധിക്കാം."
+                            }, m25SevenLang)}
+                          </p>
+                        </div>
+                      )}
+
+                      {sankhyaProfile && (
+                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1 text-xs">
+                          <div className="font-black text-amber-950">
+                            🔢 {pick7({
+                              kn: "ಸಂಖ್ಯಾ ಶಾಸ್ತ್ರ & ಸೂರ್ಯ ರಾಶಿ",
+                              en: "Chaldean Sankhya & Surya Axis",
+                              hi: "संख्या शास्त्र एवं सूर्य राशि",
+                              mr: "अंकशास्त्र व सूर्य राशी",
+                              te: "సంఖ్యాశాస్త్రం & సూర్య రాశి",
+                              ta: "எண் கணிதம் & சூரிய ராசி",
+                              ml: "സംഖ്യാശാസ്ത്രവും സൂര്യരാശിയും"
+                            }, m25SevenLang)}
+                          </div>
+                          <div className="text-[11px] font-bold text-amber-900">
+                            {pick7({ kn: "ಮೂಲಾಂಕ", en: "Mulank", hi: "मूलांक", mr: "मूलांक", te: "మూలాంకం", ta: "மூல எண்", ml: "മൂലാംകം" }, m25SevenLang)}: {toNativeDigits7L(sankhyaProfile.mulank, m25SevenLang)} •{" "}
+                            {pick7({ kn: "ಭಾಗ್ಯಾಂಕ", en: "Bhagyank", hi: "भाग्यांक", mr: "भाग्यांक", te: "భాగ్యాంకం", ta: "விதி எண்", ml: "ഭാഗ്യാംകം" }, m25SevenLang)}: {toNativeDigits7L(sankhyaProfile.bhagyank, m25SevenLang)}
+                          </div>
+                          <div className="text-[11px] text-stone-700">
+                            {sankhyaProfile.rulingPlanet} • {sankhyaProfile.luckyColor} • {sankhyaProfile.suryaLagnaName}
+                          </div>
+                          <div className="text-[11px] text-stone-700 leading-snug">
+                            ✨ {sankhyaProfile.coreStrengths}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 1-Tap WhatsApp Free Preview Share */}
+                      <div className="flex justify-end">
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(
+                            `🕉️ ${devoteeName.trim()} — ${activePortalBrandName}\n🌙 ${secretResult.moonSignName}\n🔢 ${sankhyaProfile ? `${sankhyaProfile.rulingPlanet} (${sankhyaProfile.luckyColor})` : ""}\n✨ ${typeof window !== "undefined" ? window.location.href : "https://baggonapanchanga.com/antaranga"}`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow transition"
+                        >
+                          <span>💬</span>
+                          <span>
+                            {pick7({
+                              kn: "ಉಚಿತ ಫಲಿತಾಂಶ WhatsApp ಹಂಚಿಕೊಳ್ಳಿ",
+                              en: "Share Free Preview on WhatsApp",
+                              hi: "व्हाट्सऐप पर निःशुल्क झलक साझा करें",
+                              mr: "व्हॉट्सॲपवर मोफत झलक शेअर करा",
+                              te: "ఉచిత ఫలితాన్ని WhatsApp లో షేర్ చేయండి",
+                              ta: "இலவச பலனை WhatsApp-இல் பகிரவும்",
+                              ml: "സൗജന്യ ഫലം WhatsApp വഴി പങ്കിടുക"
+                            }, m25SevenLang)}
+                          </span>
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 5. CONVERSION OFFER CARD (Pure Baggona Panchanga by default; Dining badge only if table/hotel params) */}
+                  {secretResult.diningOffer && (
+                    <div className="bg-gradient-to-r from-amber-100/90 via-[#FFF9EC] to-amber-100/90 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 text-center space-y-3 shadow-xl">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D4AF37] text-stone-950 text-xs font-black uppercase tracking-wider shadow">
+                        <span>{isHotelTableContext ? "🍽️" : "🕉️"}</span>
+                        <span>{isHotelTableContext ? ui.dinerSpecialBadge : PUBLIC_PANCHANGA_BRAND_NAME}</span>
+                      </div>
+                      <h4 className="text-base sm:text-lg font-black text-amber-950 font-serif">
+                        {secretResult.diningOffer.headline}
+                      </h4>
+                      <p className="text-xs text-stone-800 max-w-md mx-auto">
+                        {secretResult.diningOffer.subheadline}
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left text-xs text-stone-800 pt-1">
+                        {secretResult.diningOffer.features.map((feat, i) => (
+                          <div key={i} className="flex items-start gap-1.5 bg-white/90 p-2 rounded-lg border border-amber-300 shadow-sm">
+                            <span className="text-emerald-700 font-black">✓</span>
+                            <span className="text-[11px] leading-snug">{feat}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="pt-2 space-y-2">
+                        <div className="text-[11px] font-bold text-amber-950">{offerCopy.quickStripTitle}</div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              switchKundliPackage("consult_250");
+                              setOfferCategoryFilter("consult");
+                              setTimeout(() => {
+                                document.getElementById("package-select-section")?.scrollIntoView({ behavior: "smooth" });
+                              }, 80);
+                            }}
+                            className="px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:brightness-105 text-stone-950 font-black text-xs shadow-md active:scale-95 transition cursor-pointer"
+                          >
+                            {offerCopy.quickPillConsult}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              switchKundliPackage("calendar_250");
+                              setOfferCategoryFilter("calendar");
+                              setTimeout(() => {
+                                document.getElementById("package-select-section")?.scrollIntoView({ behavior: "smooth" });
+                              }, 80);
+                            }}
+                            className="px-3 py-2.5 rounded-xl bg-white hover:bg-amber-50 border-2 border-amber-500 text-amber-950 font-black text-xs shadow-sm active:scale-95 transition cursor-pointer"
+                          >
+                            {offerCopy.quickPillCalendar}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              switchKundliPackage("current_250");
+                              setOfferCategoryFilter("pdfs");
+                              setTimeout(() => {
+                                document.getElementById("package-select-section")?.scrollIntoView({ behavior: "smooth" });
+                              }, 80);
+                            }}
+                            className="px-3 py-2.5 rounded-xl bg-amber-950 hover:bg-stone-900 text-amber-200 font-bold text-xs shadow-md active:scale-95 transition cursor-pointer"
+                          >
+                            {offerCopy.quickPillPdf}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ── STEP 3: CATEGORY-WISE UPGRADES HUB (20-Min ₹320 Link • 1-Month ₹300 QR • PDFs ₹350/₹450 • Express) ── */}
+                  <div id="package-select-section" className="pt-2 space-y-4 scroll-mt-6">
+                    <div className="text-center space-y-1.5">
+                      <span className="inline-block px-3 py-1 rounded-full bg-amber-400 text-stone-950 text-xs font-black tracking-wide uppercase shadow-sm">
+                        {offerCopy.hubBadge}
+                      </span>
+                      <h4 className="text-lg sm:text-xl font-black text-amber-950 font-serif">
+                        {offerCopy.hubTitle}
+                      </h4>
+                      <p className="text-xs text-stone-700 max-w-xl mx-auto leading-relaxed">
+                        {offerCopy.hubSubtitle}
+                      </p>
+                    </div>
+
+                    {/* Category Filter Navigation Pills (Samudrika/Prashna Express hidden per public QR launch spec) */}
+                    <div
+                      id="category-filter-bar"
+                      className="flex flex-wrap items-center justify-center gap-1.5 bg-amber-50/80 border border-amber-200 rounded-2xl p-2"
+                    >
+                      {(["all", "consult", "calendar", "pdfs"] as HotelOfferCategoryFilter[]).map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setOfferCategoryFilter(cat)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${offerCategoryFilter === cat
+                            ? "bg-amber-950 text-amber-200 shadow-sm"
+                            : "bg-white text-stone-700 border border-amber-200 hover:border-amber-400"
+                            }`}
+                        >
+                          {offerCopy.tabs[cat]}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* CATEGORY 1: 💬 20-MINUTE PRIVATE CONSULTATION LINK (₹250) */}
+                    {(offerCategoryFilter === "all" || offerCategoryFilter === "consult") && (
+                      <div
+                        id="category-card-consult-250"
+                        onClick={() => switchKundliPackage("consult_250")}
+                        className={`p-4 sm:p-5 rounded-2xl border-2 cursor-pointer transition-all text-left space-y-3 relative ${selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                          ? "bg-gradient-to-b from-amber-100/80 via-[#FFFDF7] to-white border-amber-600 shadow-xl ring-2 ring-amber-500"
+                          : "bg-white/95 border-amber-300 hover:border-amber-500 shadow-md"
+                          }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-200">
+                            {offerCopy.consultCatTag}
+                          </span>
+                          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-stone-950 shadow-sm">
+                            {offerCopy.consultBadge}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
+                          <div className="space-y-1 flex-1 min-w-[210px]">
+                            <h5 className="text-base sm:text-lg font-black text-amber-950 font-serif flex items-center gap-1.5">
+                              <span>💬</span>
+                              <span>{offerCopy.consultTitle}</span>
+                            </h5>
+                            <p className="text-xs text-stone-700 leading-relaxed">
+                              {offerCopy.consultSubtitle}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span className="text-xs text-stone-500 line-through block">{offerCopy.consultOldPrice}</span>
+                            <span className="text-2xl font-black text-amber-900">{offerCopy.consultPriceLabel}</span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="text-xs font-black text-amber-900">{offerCopy.consultDetailsHeader}</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {offerCopy.consultBreakdown.map((item, idx) => (
+                              <div
+                                key={idx}
+                                className="bg-amber-50/70 border border-amber-200 rounded-xl p-2.5 space-y-1"
+                              >
+                                <div className="text-xs font-black text-amber-950 flex items-center gap-1.5">
+                                  <span>{item.icon}</span>
+                                  <span>{item.categoryLabel}</span>
+                                </div>
+                                <p className="text-[11px] text-stone-700 leading-relaxed">{item.description}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="pt-1 flex items-center justify-end">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (selectedPackage === "consult_250" || selectedPackage === "consult_320") {
+                                if (!isPaymentVerified) {
+                                  setShowPaymentSection(true);
+                                  setTimeout(() => {
+                                    document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
+                                  }, 80);
+                                } else {
+                                  document.getElementById("consult-250-unlock-center")?.scrollIntoView({ behavior: "smooth" });
+                                }
+                                return;
+                              }
+                              switchKundliPackage("consult_250");
+                            }}
+                            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                              ? "bg-emerald-600 text-white shadow"
+                              : "bg-amber-400 hover:bg-amber-300 text-stone-950"
+                              }`}
+                          >
+                            {selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                              ? offerCopy.consultSelectedBtn
+                              : offerCopy.consultSelectBtn}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* CATEGORY 2: 📅 ONE-MONTH (30-DAY) PERSONAL PANCHANGA QR CODE (₹250) */}
+                    {(offerCategoryFilter === "all" || offerCategoryFilter === "calendar") && (
+                      <div
+                        id="category-card-calendar-250"
+                        onClick={() => switchKundliPackage("calendar_250")}
+                        className={`p-4 sm:p-5 rounded-2xl border-2 cursor-pointer transition-all text-left space-y-3 relative ${selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                          ? "bg-gradient-to-b from-emerald-50/80 via-[#FFFDF7] to-white border-emerald-600 shadow-xl ring-2 ring-emerald-500"
+                          : "bg-white/95 border-amber-300 hover:border-emerald-500 shadow-md"
+                          }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-900 text-emerald-100">
+                            {offerCopy.calendarCatTag}
+                          </span>
+                          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-950 border border-emerald-300">
+                            {offerCopy.calendarBadge}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2.5">
+                          <div className="space-y-1 flex-1 min-w-[210px]">
+                            <h5 className="text-base sm:text-lg font-black text-amber-950 font-serif flex items-center gap-1.5">
+                              <span>📅</span>
+                              <span>{offerCopy.calendarTitle}</span>
+                            </h5>
+                            <p className="text-xs text-stone-700 leading-relaxed">
+                              {offerCopy.calendarSubtitle}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span className="text-xs text-stone-500 line-through block">{offerCopy.calendarOldPrice}</span>
+                            <span className="text-2xl font-black text-emerald-800">{offerCopy.calendarPriceLabel}</span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="text-xs font-black text-amber-900">{offerCopy.calendarDetailsHeader}</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {offerCopy.calendarBreakdown.map((item, idx) => (
+                              <div
+                                key={idx}
+                                className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-2.5 space-y-1"
+                              >
+                                <div className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                                  <span>{item.icon}</span>
+                                  <span>{item.categoryLabel}</span>
+                                </div>
+                                <p className="text-[11px] text-stone-700 leading-relaxed">{item.description}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="pt-1 flex items-center justify-between flex-wrap gap-2">
+                          <span className="text-[11px] font-semibold text-amber-900">
+                            🎁 {ui.calendarBonusBullet}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (selectedPackage === "calendar_250" || selectedPackage === "calendar_300") {
+                                if (!isPaymentVerified) {
+                                  setShowPaymentSection(true);
+                                  setTimeout(() => {
+                                    document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
+                                  }, 80);
+                                } else {
+                                  document.getElementById("calendar-250-unlock-center")?.scrollIntoView({ behavior: "smooth" });
+                                }
+                                return;
+                              }
+                              switchKundliPackage("calendar_250");
+                            }}
+                            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                              ? "bg-emerald-600 text-white shadow"
+                              : "bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-400"
+                              }`}
+                          >
+                            {selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                              ? offerCopy.calendarSelectedBtn
+                              : offerCopy.calendarSelectBtn}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* CATEGORY 3: 📜 COMPLETE HOROSCOPE & REMEDY PDF DOSSIERS (₹350 vs ₹450) */}
+                    {(offerCategoryFilter === "all" || offerCategoryFilter === "pdfs") && (
+                      <div className="space-y-3 pt-1">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <span className="text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950 border border-amber-400">
+                            {offerCopy.pdfCatTag}
+                          </span>
+                          <span className="text-xs font-bold text-amber-950 font-serif">
+                            {offerCopy.pdfCategoryHeader}
+                          </span>
+                        </div>
+
+                        {/* Extra Free Bonus 15-Day PDF Preview Notice */}
+                        <div className="rounded-2xl border-2 border-amber-500/70 bg-gradient-to-r from-amber-100 via-orange-50 to-amber-100 p-3.5 shadow-sm text-left space-y-1.5">
+                          <div className="flex items-center justify-between flex-wrap gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-lg">🎁</span>
+                              <span className="text-xs font-black uppercase tracking-wider text-amber-950 bg-amber-400/80 px-2.5 py-0.5 rounded-full">
+                                {ui.calendarBonusBadge}
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-bold text-amber-900 bg-amber-200/60 px-2 py-0.5 rounded-md">
+                              {ui.calendarBonusFreeLabel}
+                            </span>
+                          </div>
+                          <h5 className="text-xs sm:text-sm font-black text-amber-950 font-serif leading-snug">
+                            {ui.calendarBonusTitle}
+                          </h5>
+                          <p className="text-[11px] text-stone-800 leading-relaxed font-serif">
+                            {ui.calendarBonusDesc}
+                          </p>
+                        </div>
+
+                        {/* Comparative Package Selector Cards: Tier 1 Current + Kundali (₹250, +₹100 Remedy = ₹350) vs Tier 2 5-Year 25-Ch + Kundali (₹350, +₹100 Remedy = ₹450) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                          {/* Package 1: Currently What Is Happening + Janma Kundali PDF (₹250 + optional ₹100 Remedy) */}
+                          <div
+                            id="category-card-current-250"
+                            onClick={() => switchKundliPackage(selectedPackage === "current_remedy_350" ? "current_remedy_350" : "current_250")}
+                            className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${selectedPackage === "current_250" || selectedPackage === "current_remedy_350"
+                              ? "bg-gradient-to-b from-amber-50 to-white border-[#D4AF37] shadow-xl shadow-amber-500/10 ring-2 ring-[#D4AF37]"
+                              : "bg-white/95 border-amber-200 hover:border-amber-400 shadow-sm"
+                              }`}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between pb-2 border-b border-amber-100 gap-2">
+                                <span className="text-xs font-bold text-amber-950">{offerCopy.currentTitle}</span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="text-xs text-stone-500 line-through">₹999</span>
+                                  <span className="text-lg font-black text-amber-800">
+                                    {selectedPackage === "current_remedy_350" ? "₹350" : "₹250"}
+                                  </span>
+                                </div>
+                              </div>
+                              <p className="text-[11px] text-stone-700 mt-2 leading-relaxed">
+                                {offerCopy.currentSubtitle}
+                              </p>
+                              <ul className="mt-3 space-y-1.5 text-[11px] text-stone-800">
+                                <li className="flex items-center gap-1.5 text-emerald-700 font-medium">
+                                  <span>✓</span>
+                                  <span>{offerCopy.currentTitle}</span>
+                                </li>
+                                <li className="flex items-center gap-1.5 text-emerald-700 font-medium">
+                                  <span>✓</span>
+                                  <span>{ui.downloadKundliPdfBtn}</span>
+                                </li>
+                                <li className="flex items-center gap-1.5 text-amber-900 font-bold">
+                                  <span>✨</span>
+                                  <span>{ui.calendarBonusBullet}</span>
+                                </li>
+                              </ul>
+                            </div>
+
+                            <div className="mt-3 space-y-2">
+                              <label
+                                onClick={(e) => e.stopPropagation()}
+                                className={`flex items-start gap-2 p-2.5 rounded-xl border text-[11px] cursor-pointer transition ${selectedPackage === "current_remedy_350"
+                                  ? "bg-emerald-50 border-emerald-400 text-emerald-950 font-bold"
+                                  : "bg-amber-50/60 border-amber-200 text-stone-700 hover:border-amber-400"
+                                  }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPackage === "current_remedy_350"}
+                                  onChange={(e) =>
+                                    switchKundliPackage(e.target.checked ? "current_remedy_350" : "current_250")
+                                  }
+                                  className="mt-0.5 w-4 h-4 accent-amber-600 cursor-pointer shrink-0"
+                                />
+                                <span>
+                                  <span className="block font-bold">{offerCopy.remedyAddonLabel}</span>
+                                  <span className="block text-[10px] font-normal text-stone-600">{offerCopy.remedyAddonDesc}</span>
+                                </span>
+                              </label>
+
+                              <div className="text-right">
+                                <span
+                                  className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${selectedPackage === "current_250" || selectedPackage === "current_remedy_350"
+                                    ? "bg-amber-400 text-stone-950"
+                                    : "text-stone-500"
+                                    }`}
+                                >
+                                  {selectedPackage === "current_250" || selectedPackage === "current_remedy_350"
+                                    ? offerCopy.currentSelectedBtn
+                                    : offerCopy.currentSelectBtn}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Package 2: Next 5 Years 25-Chapter Master + Janma Kundali PDF (₹350 + optional ₹100 Remedy = ₹450) */}
+                          <div
+                            id="category-card-fiveyear-350"
+                            onClick={() => switchKundliPackage(selectedPackage === "remedy_450" ? "remedy_450" : "standard_350")}
+                            className={`p-4 rounded-2xl border-2 cursor-pointer transition-all relative flex flex-col justify-between ${selectedPackage === "standard_350" || selectedPackage === "remedy_450"
+                              ? "bg-gradient-to-b from-amber-100/70 via-amber-50 to-white border-amber-500 shadow-xl shadow-amber-500/15 ring-2 ring-amber-500"
+                              : "bg-white/95 border-amber-200 hover:border-amber-400 shadow-sm"
+                              }`}
+                          >
+                            <div className="absolute -top-2.5 right-4 bg-gradient-to-r from-amber-500 to-yellow-500 text-stone-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow">
+                              {ui.packageRemedyBadge}
+                            </div>
+                            <div>
+                              <div className="flex items-center justify-between pb-2 border-b border-amber-100 gap-2">
+                                <span className="text-xs font-bold text-amber-950">{ui.packageStandardTitle}</span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="text-xs text-stone-500 line-through">₹1,500</span>
+                                  <span className="text-lg font-black text-amber-900">
+                                    {selectedPackage === "remedy_450" ? "₹450" : "₹350"}
+                                  </span>
+                                </div>
+                              </div>
+                              <p className="text-[11px] text-stone-700 mt-2 leading-relaxed">
+                                {ui.packageStandardDesc}
+                              </p>
+                              <ul className="mt-3 space-y-1.5 text-[11px] text-stone-800">
+                                <li className="flex items-center gap-1.5 text-emerald-700 font-medium">
+                                  <span>✓</span>
+                                  <span>25-Chapter 5-Year Master Report PDF (2026–2031)</span>
+                                </li>
+                                <li className="flex items-center gap-1.5 text-emerald-700 font-medium">
+                                  <span>✓</span>
+                                  <span>Baggona Panchanga Janma Kundali PDF</span>
+                                </li>
+                                <li className="flex items-center gap-1.5 text-amber-900 font-bold">
+                                  <span>✨</span>
+                                  <span>{ui.calendarBonusBullet}</span>
+                                </li>
+                              </ul>
+                            </div>
+
+                            <div className="mt-3 space-y-2">
+                              <label
+                                onClick={(e) => e.stopPropagation()}
+                                className={`flex items-start gap-2 p-2.5 rounded-xl border text-[11px] cursor-pointer transition ${selectedPackage === "remedy_450"
+                                  ? "bg-emerald-50 border-emerald-400 text-emerald-950 font-bold"
+                                  : "bg-white/80 border-amber-200 text-stone-700 hover:border-amber-400"
+                                  }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedPackage === "remedy_450"}
+                                  onChange={(e) =>
+                                    switchKundliPackage(e.target.checked ? "remedy_450" : "standard_350")
+                                  }
+                                  className="mt-0.5 w-4 h-4 accent-amber-600 cursor-pointer shrink-0"
+                                />
+                                <span>
+                                  <span className="block font-bold">{offerCopy.remedyAddonLabel}</span>
+                                  <span className="block text-[10px] font-normal text-stone-600">{offerCopy.remedyAddonDesc}</span>
+                                </span>
+                              </label>
+
+                              <div className="text-right">
+                                <span
+                                  className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${selectedPackage === "standard_350" || selectedPackage === "remedy_450"
+                                    ? "bg-amber-500 text-stone-950"
+                                    : "text-stone-500"
+                                    }`}
+                                >
+                                  {selectedPackage === "remedy_450"
+                                    ? "✓ ₹450 (25-Ch + Kundali + Remedy)"
+                                    : selectedPackage === "standard_350"
+                                      ? "✓ Selected (₹350)"
+                                      : "Select ₹350"}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* CATEGORY 4: QUICK STANDALONE SAMUDRIKA & PRASHNA Hidden/Commented Out Per Launch Spec */}
+                    {false && (offerCategoryFilter === "all" || offerCategoryFilter === "express") && (
+                      <div className="space-y-2.5 pt-1 text-left">
+                        <div>
+                          <span className="inline-block text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-stone-800 text-amber-200 mb-1">
+                            {offerCopy.expressCatTag}
+                          </span>
+                          <h5 className="text-xs sm:text-sm font-black text-amber-950 font-serif">
+                            {offerCopy.expressCategoryHeader}
+                          </h5>
+                          <p className="text-[11px] text-stone-600">{offerCopy.expressCategorySubtitle}</p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          {offerCopy.expressItems.map((ex) => (
+                            <div
+                              key={ex.mode}
+                              onClick={() => {
+                                switchServiceMode(ex.mode);
+                                window.scrollTo({ top: 0, behavior: "smooth" });
+                              }}
+                              className="p-3 rounded-xl bg-white border border-amber-300 hover:border-amber-500 shadow-sm cursor-pointer flex flex-col justify-between gap-2 transition hover:bg-amber-50/40"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-base">{ex.icon}</span>
+                                  <span className="text-xs font-black text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full">
+                                    {ex.price}
+                                  </span>
+                                </div>
+                                <div className="text-xs font-black text-amber-950">{ex.title}</div>
+                                <p className="text-[11px] text-stone-600 leading-snug">{ex.summary}</p>
+                              </div>
+                              <span className="text-[11px] font-black text-amber-800 hover:underline">{ex.cta}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Price Summary & CTA to Open Payment */}
+                    <div className="bg-[#FFFDF7] border-2 border-[#D4AF37] rounded-2xl p-4 text-center space-y-3 shadow-md">
+                      {selectedPackage === "family_250" && (
+                        <div className="p-3 bg-amber-100/90 border-2 border-amber-500 rounded-xl flex items-center justify-between text-left">
+                          <div>
+                            <span className="text-xs font-black text-amber-950">👨‍👩‍👧‍👦 Family Member Special Offer Active</span>
+                            <p className="text-[11px] text-stone-700">Special table discount applied (₹250 for 25-Chapter Master Kundli & Report)</p>
+                          </div>
+                          <span className="text-lg font-black text-amber-900">₹250</span>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center justify-center gap-3">
+                        <span className="text-xs text-stone-700 font-semibold">
+                          {selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                            ? offerCopy.consultTitle
+                            : selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                              ? offerCopy.calendarTitle
+                              : selectedPackage === "current_250"
+                                ? offerCopy.currentTitle
+                                : selectedPackage === "current_remedy_350"
+                                  ? `${offerCopy.currentTitle} + Remedy Dossier`
+                                  : selectedPackage === "remedy_450"
+                                    ? "25-Chapter 5-Year Master + Kundali + Remedy Dossier"
+                                    : selectedPackage === "family_250"
+                                      ? "Family 25-Chapter Master Report + Janma Kundali"
+                                      : "25-Chapter 5-Year Master PDF + Janma Kundali"}
+                        </span>
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl sm:text-3xl font-black text-amber-900">₹{packagePrice}</span>
+                          <span className="text-xs text-stone-500">
+                            (INR {packagePrice} Only)
+                          </span>
+                        </div>
+                      </div>
+
+                      {!showPaymentSection && !isPaymentVerified && (
+                        <button
+                          id="hotel-open-payment-btn"
+                          type="button"
+                          onClick={() => {
+                            setShowPaymentSection(true);
+                            setTimeout(() => {
+                              const payEl = document.getElementById("hotel-payment-box");
+                              if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
+                            }, 100);
+                          }}
+                          className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-stone-950 font-black text-sm tracking-wide shadow-lg shadow-amber-500/20 hover:brightness-105 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <span>
+                            {selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                              ? pick7({
+                                kn: `💳 ₹${packagePrice} ಪಾವತಿಸಿ — ೨೦ ನಿಮಿಷ ಲಿಂಕ್ ಅನ್‌ಲಾಕ್ ಮಾಡಿ`,
+                                en: `💳 Pay ₹${packagePrice} & Unlock 20-Minute Live Link`,
+                                hi: `💳 ₹${packagePrice} भुगतान करें — 20-मिनट लाइव लिंक अनलॉक करें`,
+                                mr: `💳 ₹${packagePrice} भरा — २०-मिनिट थेट लिंक अनलॉक करा`,
+                                te: `💳 ₹${packagePrice} చెల్లించి 20-నిమిషాల లైవ్ లింక్ అన్‌లాక్ చేయండి`,
+                                ta: `💳 ₹${packagePrice} செலுத்தி 20-நிமிட இணைப்பைத் திறக்கவும்`,
+                                ml: `💳 ₹${packagePrice} നൽകി 20-മിനിറ്റ് ലൈവ് ലിങ്ക് അൺലോക്ക് ചെയ്യൂ`
+                              }, m25SevenLang)
+                              : selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                                ? pick7({
+                                  kn: `💳 ₹${packagePrice} ಪಾವತಿಸಿ — ೧ ತಿಂಗಳ QR ಕೋಡ್ ಅನ್‌ಲಾಕ್ ಮಾಡಿ`,
+                                  en: `💳 Pay ₹${packagePrice} & Unlock 1-Month (30-Day) QR Code`,
+                                  hi: `💳 ₹${packagePrice} भुगतान करें — 1-माह पंचांग QR कोड अनलॉक करें`,
+                                  mr: `💳 ₹${packagePrice} भरा — १-महिना पंचांग QR कोड अनलॉक करा`,
+                                  te: `💳 ₹${packagePrice} చెల్లించి 1-నెల పంచాంగం QR కోడ్ అన్‌లాక్ చేయండి`,
+                                  ta: `💳 ₹${packagePrice} செலுத்தி 1-மாத QR குறியீட்டைத் திறக்கவும்`,
+                                  ml: `💳 ₹${packagePrice} നൽകി 1-മാസം QR കോഡ് അൺലോക്ക് ചെയ്യൂ`
+                                }, m25SevenLang)
+                                : `${ui.payUnlockCta} (₹${packagePrice})`}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ── STEP 4: STRICT PAYMENT GATE SECTION (₹350 or ₹450) ── */}
+              {showPaymentSection && (
+                <div
+                  id="hotel-payment-box"
+                  className="bg-[#FFFDF7] border-2 border-[#D4AF37] rounded-2xl p-5 space-y-4 shadow-xl animate-in fade-in duration-300"
+                >
+                  <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                    <h4 className="text-sm font-bold text-amber-950 flex items-center gap-2">
+                      <span>{ui.upiSectionTitle}</span>
+                    </h4>
+                    <span className="text-xs text-amber-900 font-mono font-bold">
+                      INR ₹{packagePrice}
+                    </span>
+                  </div>
+
+                  {/* Primary Third-Party Razorpay Standard Checkout Button */}
+                  {!isPaymentVerified && (
+                    <div className="space-y-2">
+                      <button
+                        id="razorpay-pay-now-btn"
+                        type="button"
+                        onClick={() => void handleRazorpayPayment()}
+                        disabled={isVerifyingPayment}
+                        className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-indigo-700 via-blue-700 to-indigo-800 hover:brightness-110 text-white font-black text-xs sm:text-sm tracking-wide shadow-lg border border-indigo-400 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition"
+                      >
+                        <span>
+                          {offerCopy.razorpayPayBtn.replace("{amount}", String(packagePrice))}
+                        </span>
+                      </button>
+                      {razorpayNoticeMsg && (
+                        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-[11px] font-medium">
+                          {razorpayNoticeMsg}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                    {/* Dynamic QR Code for chosen package */}
+                    <div className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl shadow-md border-2 border-amber-200">
+                      {paymentQrDataUrl ? (
+                        <img
+                          src={paymentQrDataUrl}
+                          alt={`Pay ₹${packagePrice} UPI QR`}
+                          className="w-48 h-48 object-contain"
+                        />
+                      ) : (
+                        <div className="w-48 h-48 flex items-center justify-center text-stone-500 text-xs">
+                          Loading QR...
+                        </div>
+                      )}
+                      <div className="text-center mt-2 text-stone-900 space-y-0.5">
+                        <div className="text-xs font-bold font-serif text-amber-950">{PRIEST_NAME}</div>
+                        <div className="text-[10px] text-stone-500 font-medium">
+                          UPI Payee: <span className="font-semibold text-stone-700">{PRIEST_UPI_NAME}</span>
+                        </div>
+                        <div className="text-[11px] text-stone-600 font-mono">
+                          UPI ID: <span className="font-semibold text-stone-700">{PRIEST_UPI_ID}</span> · <span className="text-emerald-700 font-bold text-sm">₹{packagePrice}</span>
+                          <span className="ml-1 text-[10px] text-stone-500">
+                            ({selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                              ? "20-Min Live Consultation"
+                              : selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                                ? "1-Month 30-Day QR"
+                                : selectedPackage === "current_250"
+                                  ? "Current Life + Kundali"
+                                  : selectedPackage === "current_remedy_350"
+                                    ? "Current + Kundali + Remedy"
+                                    : selectedPackage === "remedy_450"
+                                      ? "5-Year 25-Ch + Remedy"
+                                      : selectedPackage === "family_250"
+                                        ? "Family Special"
+                                        : "5-Year 25-Ch + Kundali"})
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Payment Instructions & Mobile 1-Tap Buttons */}
+                    <div className="space-y-3 text-xs">
+                      <p className="text-stone-700 leading-relaxed">
+                        {ui.paymentInstructions}
+                      </p>
+
+                      {/* Mobile 1-Tap Deep Link Buttons */}
+                      <div className="space-y-2">
+                        <a
+                          href={getHotelPhonePeUri(packagePrice, activeOrderId)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setHasClickedPaymentApp(true);
+                            triggerScreenLoader("payment_init", 1200, {
+                              title: ui.launchingPhonePeTitle,
+                              message: `${ui.launchingPhonePeMsg} (₹${packagePrice})`
+                            });
+                            setTimeout(() => {
+                              window.location.href = getHotelPhonePeUri(packagePrice, activeOrderId);
+                            }, 350);
+                          }}
+                          className="w-full py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold flex items-center justify-center gap-2 shadow cursor-pointer active:scale-[0.99] transition"
+                        >
+                          <span>🟣</span>
+                          <span>{ui.phonePeBtn} (₹{packagePrice})</span>
+                        </a>
+                        <a
+                          href={getHotelGPayUri(packagePrice, activeOrderId)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setHasClickedPaymentApp(true);
+                            triggerScreenLoader("payment_init", 1200, {
+                              title: ui.launchingGPayTitle,
+                              message: `${ui.launchingGPayMsg} (₹${packagePrice})`
+                            });
+                            setTimeout(() => {
+                              window.location.href = getHotelGPayUri(packagePrice, activeOrderId);
+                            }, 350);
+                          }}
+                          className="w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold flex items-center justify-center gap-2 shadow cursor-pointer active:scale-[0.99] transition"
+                        >
+                          <span>🔵</span>
+                          <span>{ui.gpayBtn} (₹{packagePrice})</span>
+                        </a>
+                        <a
+                          href={getHotelPaytmUri(packagePrice, activeOrderId)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setHasClickedPaymentApp(true);
+                            triggerScreenLoader("payment_init", 1200, {
+                              title: ui.launchingPaytmTitle,
+                              message: `${ui.launchingPaytmMsg} (₹${packagePrice})`
+                            });
+                            setTimeout(() => {
+                              window.location.href = getHotelPaytmUri(packagePrice, activeOrderId);
+                            }, 350);
+                          }}
+                          className="w-full py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold flex items-center justify-center gap-2 shadow cursor-pointer active:scale-[0.99] transition"
+                        >
+                          <span>💠</span>
+                          <span>{ui.paytmBtn} (₹{packagePrice})</span>
+                        </a>
+                      </div>
+
+                      {/* Copy UPI ID */}
+                      <div className="flex items-center justify-between p-2 rounded-xl bg-amber-50 border border-amber-200">
+                        <span className="font-mono text-amber-950 text-[11px] font-bold">{PRIEST_UPI_ID}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(PRIEST_UPI_ID);
+                            setCopiedUpi(true);
+                            setTimeout(() => setCopiedUpi(false), 2000);
+                          }}
+                          className="text-[11px] text-amber-800 hover:underline font-semibold"
+                        >
+                          {copiedUpi ? ui.copiedUpiBtn : ui.copyUpiBtn}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ── ORDER TOKEN + MANDATORY PAYMENT CONFIRMATION (UTR / CASH AT COUNTER) ── */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50 via-[#FFFDF7] to-amber-50 border-2 border-amber-400 space-y-3 shadow-md">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs">
+                      <span className="font-bold text-amber-950">
+                        🎟️ {pick7({ kn: "ಆರ್ಡರ್ ಟೋಕನ್ (Order ID):", en: "Order Token (Show at Counter):", hi: "ऑर्डर टोकन:", mr: "ऑर्डर टोकन:", te: "ఆర్డర్ టోకెన్:", ta: "ஆர்டர் எண்:", ml: "ഓർഡർ ടോക്കൺ:" }, m25SevenLang)}
+                      </span>
+                      <code className="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-950 font-black tracking-wide">
+                        {activeOrderId}
+                      </code>
+                    </div>
+
+                    <div className="text-amber-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                      <span>🛡️</span>
+                      <span>{ui.utrSectionTitle}</span>
+                    </div>
+                    <p className="text-[11px] sm:text-xs text-stone-700 max-w-md mx-auto text-center leading-relaxed">
+                      {ui.utrLabel}
+                    </p>
+
+                    <div className="flex flex-col sm:flex-row gap-2 max-w-md mx-auto">
+                      <input
+                        type="text"
+                        maxLength={22}
+                        value={enteredUtr}
+                        onChange={(e) => {
+                          setEnteredUtr(e.target.value);
+                          setPaymentError(null);
+                        }}
+                        placeholder={ui.utrPlaceholder}
+                        className="flex-1 bg-white border-2 border-amber-300 rounded-xl px-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 font-mono tracking-wider focus:outline-none focus:border-amber-500 shadow-inner"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleVerifyManualPayment()}
+                        disabled={isVerifyingPayment || isPaymentVerified}
+                        className="py-2.5 px-5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-black text-xs sm:text-sm tracking-wide shadow flex items-center justify-center gap-1.5 transition disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        {isVerifyingPayment ? (
+                          <>
+                            <svg className="animate-spin h-4 w-4 text-stone-950" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                            </svg>
+                            <span>{ui.verifyingUtrBtn}</span>
+                          </>
+                        ) : isPaymentVerified ? (
+                          <span>{ui.verifiedUtrBtn}</span>
+                        ) : (
+                          <span>{ui.verifyUtrBtn}</span>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Counter Cash Payment Option (Real-Time Cashier Desk Confirmation) */}
+                    {!isPaymentVerified && (
+                      <div className="pt-2 border-t border-amber-200/80 text-center space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleRequestCashCounterPayment()}
+                          disabled={isVerifyingPayment || paymentClaimStatus === "PENDING_CASHIER"}
+                          className="w-full max-w-md mx-auto py-2.5 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-amber-300 font-bold text-xs flex items-center justify-center gap-2 shadow cursor-pointer disabled:opacity-60 transition"
+                        >
+                          <span>💵</span>
+                          <span>
+                            {pick7({
+                              kn: `ಕ್ಯಾಶ್ ಕೌಂಟರ್‌ನಲ್ಲಿ ₹${packagePrice} ಪಾವತಿಸಿ — ಅನ್‌ಲಾಕ್ ವಿನಂತಿಸಿ`,
+                              en: `Paying ₹${packagePrice} Cash at Counter — Request Instant Desk Unlock`,
+                              hi: `काउंटर पर ₹${packagePrice} नकद दें — त्वरित अनलॉक अनुरोध करें`,
+                              mr: `काउंटरवर ₹${packagePrice} रोख भरा — त्वरित अनलॉक विनंती करा`,
+                              te: `కౌంటర్‌లో ₹${packagePrice} నగదు చెల్లించండి — డెస్క్ అన్‌లాక్ అభ్యర్థించండి`,
+                              ta: `கவுண்டரில் ₹${packagePrice} ரொக்கம் செலுத்தவும் — உடனடி திறப்பு`,
+                              ml: `കൗണ്ടറിൽ ₹${packagePrice} പണമായി നൽകുക — അൺലോക്ക് അഭ്യർത്ഥിക്കുക`
+                            }, m25SevenLang)}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Live Pending Auto-Unlock Status Banner */}
+                    {!isPaymentVerified && paymentClaimStatus !== "IDLE" && (
+                      <div className="p-3 rounded-xl bg-amber-100/90 border-2 border-amber-500 text-amber-950 text-xs space-y-1 shadow-sm animate-pulse">
+                        <div className="font-black flex items-center gap-1.5">
+                          <span>⏳</span>
+                          <span>
+                            {paymentClaimStatus === "PENDING_CASHIER"
+                              ? pick7({ kn: "ಕೌಂಟರ್ ಕ್ಯಾಶ್ ದೃಢೀಕರಣಕ್ಕಾಗಿ ಕಾಯುತ್ತಿದೆ (ಲೈವ್ ಅನ್‌ಲಾಕ್ ಸಕ್ರಿಯ)", en: "Awaiting Cashier Cash Confirmation (Live Auto-Unlock Active)", hi: "कैशियर पुष्टि की प्रतीक्षा (लाइव ऑटो-अनलॉक सक्रिय)", mr: "कॅशियर पुष्टीची प्रतीक्षा (लाइव्ह अनलॉक सक्रिय)", te: "క్యాషియర్ నిర్ధారణ కోసం వేచి ఉంది (లైవ్ ఆటో-అన్‌లాక్)", ta: "காசாளர் உறுதிப்படுத்தலுக்காகக் காத்திருக்கிறது", ml: "കാഷ്യർ സ്ഥിരീകരണത്തിനായി കാത്തിരിക്കുന്നു" }, m25SevenLang)
+                              : pick7({ kn: "UTR ಬ್ಯಾಂಕ್ / ಕೌಂಟರ್ ಪರಿಶೀಲನೆ ನಡೆಯುತ್ತಿದೆ (ಲೈವ್ ಅನ್‌ಲಾಕ್ ಸಕ್ರಿಯ)", en: "UPI UTR Verification Pending (Live Auto-Unlock Active)", hi: "UTR सत्यापन प्रगति पर है (लाइव ऑटो-अनलॉक सक्रिय)", mr: "UTR पडताळणी सुरू आहे (लाइव्ह अनलॉक सक्रिय)", te: "UTR పరిశీలన జరుగుతోంది (లైవ్ ఆటో-అన్‌లాక్)", ta: "UTR சரிபார்ப்பு நடந்து கொண்டிருக்கிறது", ml: "UTR പരിശോധന പുരോഗമിക്കുന്നു" }, m25SevenLang)}
+                          </span>
+                        </div>
+                        {claimNoticeMsg && <p className="text-[11px] text-stone-800">{claimNoticeMsg}</p>}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Payment Error */}
+                  {paymentError && (
+                    <div className="p-2.5 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs">
+                      {paymentError}
+                    </div>
+                  )}
+
+                  {/* Payment Success Confirmation */}
+                  {isPaymentVerified && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border-2 border-emerald-500 text-emerald-900 text-xs space-y-1 shadow-sm">
+                      <div className="font-bold flex items-center gap-1.5">
+                        <span>✓</span>
+                        <span>
+                          ₹{packagePrice} {ui.paymentVerifiedSuccess} (Txn ID: {verifiedTxnId})
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-emerald-800">
+                        {selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                          ? offerCopy.consultUnlockedHeader
+                          : selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                            ? offerCopy.calendarUnlockedHeader
+                            : PDF_STAGES[selectedLang]?.s1 || PDF_STAGES.en.s1}
+                      </p>
                     </div>
                   )}
                 </div>
+              )}
 
-                {/* Payment Error */}
-                {paymentError && (
-                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs">
-                    {paymentError}
+              {/* ── STEP 5: PDF Progress ── */}
+              {isGeneratingPdf && (
+                <div className="p-4 rounded-2xl bg-[#FFFDF7] border-2 border-amber-300 rounded-2xl space-y-2 shadow-md">
+                  <div className="flex items-center justify-between text-xs text-amber-950 font-bold">
+                    <span>{pdfStageText}</span>
+                    <span>{pdfProgress}%</span>
                   </div>
-                )}
-
-                {/* Payment Success Confirmation */}
-                {isPaymentVerified && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border-2 border-emerald-500 text-emerald-900 text-xs space-y-1 shadow-sm">
-                    <div className="font-bold flex items-center gap-1.5">
-                      <span>✓</span>
-                      <span>
-                        ₹{packagePrice} {ui.paymentVerifiedSuccess} (Txn ID: {verifiedTxnId})
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-emerald-800">
-                      {PDF_STAGES[selectedLang]?.s1 || PDF_STAGES.en.s1}
-                    </p>
+                  <div className="w-full bg-amber-100 h-2.5 rounded-full overflow-hidden border border-amber-300">
+                    <div
+                      className="bg-gradient-to-r from-amber-500 to-yellow-500 h-full transition-all duration-300"
+                      style={{ width: `${pdfProgress}%` }}
+                    />
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* ── STEP 5: PDF Progress ── */}
-            {isGeneratingPdf && (
-              <div className="p-4 rounded-2xl bg-[#FFFDF7] border-2 border-amber-300 rounded-2xl space-y-2 shadow-md">
-                <div className="flex items-center justify-between text-xs text-amber-950 font-bold">
-                  <span>{pdfStageText}</span>
-                  <span>{pdfProgress}%</span>
                 </div>
-                <div className="w-full bg-amber-100 h-2.5 rounded-full overflow-hidden border border-amber-300">
-                  <div
-                    className="bg-gradient-to-r from-amber-500 to-yellow-500 h-full transition-all duration-300"
-                    style={{ width: `${pdfProgress}%` }}
-                  />
-                </div>
-              </div>
-            )}
+              )}
 
-            {/* ── STEP 6: DEVOTEE MULTI-PDF DOWNLOAD CENTER (Strict Payment Gate & Single-use per file) ── */}
-            <div
-              id="hotel-download-center"
-              className={`p-5 sm:p-6 rounded-2xl border-2 space-y-4 text-center shadow-xl transition-all duration-300 ${
-                isPaymentVerified
+              {/* ── STEP 6: DEVOTEE UNLOCK & DOWNLOAD CENTER (PDFs / 20-Min Link / 1-Month QR) ── */}
+              <div
+                id="hotel-download-center"
+                className={`p-5 sm:p-6 rounded-2xl border-2 space-y-4 text-center shadow-xl transition-all duration-300 ${isPaymentVerified
                   ? "bg-gradient-to-r from-emerald-50 via-[#FFFDF7] to-emerald-50 border-emerald-500 animate-in fade-in"
                   : "bg-gradient-to-r from-amber-50/70 via-[#FFFDF7] to-amber-50/70 border-amber-400"
-              }`}
-            >
-              <div className="space-y-1">
-                <div
-                  className={`text-sm sm:text-base font-bold flex items-center justify-center gap-2 ${
-                    isPaymentVerified ? "text-emerald-900" : "text-amber-950"
                   }`}
-                >
-                  <span>
+              >
+                <div className="space-y-1">
+                  <div
+                    className={`text-sm sm:text-base font-bold flex items-center justify-center gap-2 ${isPaymentVerified ? "text-emerald-900" : "text-amber-950"
+                      }`}
+                  >
+                    <span>
+                      {isPaymentVerified
+                        ? selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                          ? offerCopy.consultUnlockedHeader
+                          : selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                            ? offerCopy.calendarUnlockedHeader
+                            : ui.pdfReadyHeader
+                        : ui.paymentRequiredLock.replace("{amount}", String(packagePrice))}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-600 max-w-md mx-auto">
                     {isPaymentVerified
-                      ? ui.pdfReadyHeader
-                      : ui.paymentRequiredLock.replace("{amount}", String(packagePrice))}
-                  </span>
+                      ? selectedPackage === "consult_250" || selectedPackage === "consult_320"
+                        ? offerCopy.consultUnlockedSub
+                        : selectedPackage === "calendar_250" || selectedPackage === "calendar_300"
+                          ? offerCopy.calendarUnlockedSub
+                          : ui.singleUseNotice
+                      : ui.lockedPdfNotice.replace("{amount}", String(packagePrice))}
+                  </p>
                 </div>
-                <p className="text-[11px] text-stone-600 max-w-md mx-auto">
-                  {isPaymentVerified
-                    ? ui.singleUseNotice
-                    : ui.lockedPdfNotice.replace("{amount}", String(packagePrice))}
-                </p>
-              </div>
 
-              {serviceMode === "hasta_samudrika" ? (
-                <div className="flex flex-col gap-3 max-w-lg mx-auto">
-                  <div className="flex flex-col gap-1.5">
-                    {palmResult ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!isPaymentVerified) {
-                              setSelectedPackage("palm_150");
-                              setShowPaymentSection(true);
-                              setTimeout(() => {
-                                document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
-                              }, 80);
-                              return;
-                            }
-                            void handleDownloadPalmPdf();
-                          }}
-                          disabled={isGeneratingPdf || (downloadCounts.palm || 0) >= 3 || Boolean(downloadedPdfs.palm)}
-                          className={`py-3.5 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${
-                            !isPaymentVerified
+                {serviceMode === "hasta_samudrika" ? (
+                  <div className="flex flex-col gap-3 max-w-lg mx-auto">
+                    <div className="flex flex-col gap-1.5">
+                      {palmResult ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isPaymentVerified) {
+                                setSelectedPackage("palm_150");
+                                setShowPaymentSection(true);
+                                setTimeout(() => {
+                                  document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
+                                }, 80);
+                                return;
+                              }
+                              void handleDownloadPalmPdf();
+                            }}
+                            disabled={isGeneratingPdf || (downloadCounts.palm || 0) >= 3 || Boolean(downloadedPdfs.palm)}
+                            className={`py-3.5 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${!isPaymentVerified
                               ? "bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-400 cursor-pointer"
                               : "bg-gradient-to-r from-emerald-600 to-teal-600 text-white cursor-pointer"
-                          }`}
-                        >
-                          <span>
-                            ✋{" "}
-                            {!isPaymentVerified
-                              ? `${pick7({ kn: "ಸಂಪೂರ್ಣ ಹಸ್ತ ಸಾಮುದ್ರಿಕ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Hasta Samudrika PDF", hi: "संपूर्ण हस्त सामुद्रिक PDF डाउनलोड", mr: "संपूर्ण हस्तसामुद्रिक PDF डाउनलोड", te: "హస్త సాముద్రిక PDF డౌన్‌లోడ్", ta: "முழு ஹஸ்த சாமுத்ரிகா PDF", ml: "ഹസ്തസാമുദ്രിക PDF ഡൗൺലോഡ്" }, m25SevenLang)} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
-                              : `${pick7({ kn: "ಸಂಪೂರ್ಣ ಹಸ್ತ ಸಾಮುದ್ರಿಕ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Hasta Samudrika PDF", hi: "संपूर्ण हस्त सामुद्रिक PDF डाउनलोड", mr: "संपूर्ण हस्तसामुद्रिक PDF डाउनलोड", te: "హస్త సాముద్రిక PDF డౌన్‌లోడ్", ta: "முழு ஹஸ்த சாமுத்ரிகா PDF", ml: "ഹസ്തസാമുദ്രിക PDF ഡൗൺലോഡ്" }, m25SevenLang)}${downloadCounts.palm ? ` (${downloadCounts.palm}/3)` : ""}`}
-                          </span>
-                        </button>
-                        {isPaymentVerified && (
-                          <button
-                            type="button"
-                            onClick={() => void handleOpenInNewTab("palm")}
-                            disabled={isGeneratingPdf}
-                            className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-950 border border-emerald-300 cursor-pointer"
+                              }`}
                           >
-                            {SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}
+                            <span>
+                              ✋{" "}
+                              {!isPaymentVerified
+                                ? `${pick7({ kn: "ಸಂಪೂರ್ಣ ಹಸ್ತ ಸಾಮುದ್ರಿಕ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Hasta Samudrika PDF", hi: "संपूर्ण हस्त सामुद्रिक PDF डाउनलोड", mr: "संपूर्ण हस्तसामुद्रिक PDF डाउनलोड", te: "హస్త సాముద్రిక PDF డౌన్‌లోడ్", ta: "முழு ஹஸ்த சாமுத்ரிகா PDF", ml: "ഹസ്തസാമുദ്രിക PDF ഡൗൺലോഡ്" }, m25SevenLang)} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
+                                : `${pick7({ kn: "ಸಂಪೂರ್ಣ ಹಸ್ತ ಸಾಮುದ್ರಿಕ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Hasta Samudrika PDF", hi: "संपूर्ण हस्त सामुद्रिक PDF डाउनलोड", mr: "संपूर्ण हस्तसामुद्रिक PDF डाउनलोड", te: "హస్త సాముద్రిక PDF డౌన్‌లోడ్", ta: "முழு ஹஸ்த சாமுத்ரிகா PDF", ml: "ഹസ്തസാമുദ്രിക PDF ഡൗൺലോഡ്" }, m25SevenLang)}${downloadCounts.palm ? ` (${downloadCounts.palm}/3)` : ""}`}
+                            </span>
                           </button>
-                        )}
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }}
-                        className="py-3 px-4 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-bold text-xs cursor-pointer"
-                      >
-                        ✋ {pick7({ kn: "ಹಸ್ತದ ಫೋಟೋ ಸೇರಿಸಿ PDF ಪಡೆಯಿರಿ", en: "Tap to Capture Palm Photo for Hasta PDF", hi: "हथेली की फोटो लेकर PDF पाएं", mr: "तळहाताचा फोटो घेऊन PDF मिळवा", te: "అరచేతి ఫోటో తీయండి", ta: "கை படம் எடுக்க தட்டவும்", ml: "കൈപ്പത്തി ഫോട്ടോ എടുക്കുക" }, m25SevenLang)}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : serviceMode === "mukha_samudrika" ? (
-                <div className="flex flex-col gap-3 max-w-lg mx-auto">
-                  <div className="flex flex-col gap-1.5">
-                    {faceResult ? (
-                      <>
+                          {isPaymentVerified && (
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenInNewTab("palm")}
+                              disabled={isGeneratingPdf}
+                              className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-950 border border-emerald-300 cursor-pointer"
+                            >
+                              {SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}
+                            </button>
+                          )}
+                        </>
+                      ) : (
                         <button
                           type="button"
                           onClick={() => {
-                            if (!isPaymentVerified) {
-                              setSelectedPackage("face_150");
-                              setShowPaymentSection(true);
-                              setTimeout(() => {
-                                document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
-                              }, 80);
-                              return;
-                            }
-                            void handleDownloadFacePdf();
+                            window.scrollTo({ top: 0, behavior: "smooth" });
                           }}
-                          disabled={isGeneratingPdf || (downloadCounts.face || 0) >= 3 || Boolean(downloadedPdfs.face)}
-                          className={`py-3.5 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${
-                            !isPaymentVerified
+                          className="py-3 px-4 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-bold text-xs cursor-pointer"
+                        >
+                          ✋ {pick7({ kn: "ಹಸ್ತದ ಫೋಟೋ ಸೇರಿಸಿ PDF ಪಡೆಯಿರಿ", en: "Tap to Capture Palm Photo for Hasta PDF", hi: "हथेली की फोटो लेकर PDF पाएं", mr: "तळहाताचा फोटो घेऊन PDF मिळवा", te: "అరచేతి ఫోటో తీయండి", ta: "கை படம் எடுக்க தட்டவும்", ml: "കൈപ്പത്തി ഫോട്ടോ എടുക്കുക" }, m25SevenLang)}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : serviceMode === "mukha_samudrika" ? (
+                  <div className="flex flex-col gap-3 max-w-lg mx-auto">
+                    <div className="flex flex-col gap-1.5">
+                      {faceResult ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isPaymentVerified) {
+                                setSelectedPackage("face_150");
+                                setShowPaymentSection(true);
+                                setTimeout(() => {
+                                  document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
+                                }, 80);
+                                return;
+                              }
+                              void handleDownloadFacePdf();
+                            }}
+                            disabled={isGeneratingPdf || (downloadCounts.face || 0) >= 3 || Boolean(downloadedPdfs.face)}
+                            className={`py-3.5 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${!isPaymentVerified
                               ? "bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-400 cursor-pointer"
                               : "bg-gradient-to-r from-amber-600 to-yellow-600 text-white cursor-pointer"
-                          }`}
+                              }`}
+                          >
+                            <span>
+                              👤{" "}
+                              {!isPaymentVerified
+                                ? `${pick7({ kn: "ಸಂಪೂರ್ಣ ಮುಖ ಸಾಮುದ್ರಿಕ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Mukha Samudrika PDF", hi: "संपूर्ण मुख सामुद्रिक PDF डाउनलोड", mr: "संपूर्ण मुख सामुद्रिक PDF डाउनलोड", te: "ముఖ సాముద్రిక PDF డౌన్‌లోడ్", ta: "முழு முக சாமுத்ரிகா PDF", ml: "മുഖസാമുദ്രിക PDF ഡൗൺലോഡ്" }, m25SevenLang)} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
+                                : `${pick7({ kn: "ಸಂಪೂರ್ಣ ಮುಖ ಸಾಮುದ್ರಿಕ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Mukha Samudrika PDF", hi: "संपूर्ण मुख सामुद्रिक PDF डाउनलोड", mr: "संपूर्ण मुख सामुद्रिक PDF डाउनलोड", te: "ముఖ సాముద్రిక PDF డౌన్‌లోడ్", ta: "முழு முக சாமுத்ரிகா PDF", ml: "മുഖസാമുദ്രിക PDF ഡൗൺലോഡ്" }, m25SevenLang)}${downloadCounts.face ? ` (${downloadCounts.face}/3)` : ""}`}
+                            </span>
+                          </button>
+                          {isPaymentVerified && (
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenInNewTab("face")}
+                              disabled={isGeneratingPdf}
+                              className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-950 border border-amber-300 cursor-pointer"
+                            >
+                              {SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="py-3 px-4 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-bold text-xs cursor-pointer"
                         >
-                          <span>
-                            👤{" "}
-                            {!isPaymentVerified
-                              ? `${pick7({ kn: "ಸಂಪೂರ್ಣ ಮುಖ ಸಾಮುದ್ರಿಕ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Mukha Samudrika PDF", hi: "संपूर्ण मुख सामुद्रिक PDF डाउनलोड", mr: "संपूर्ण मुख सामुद्रिक PDF डाउनलोड", te: "ముఖ సాముద్రిక PDF డౌన్‌లోడ్", ta: "முழு முக சாமுத்ரிகா PDF", ml: "മുഖസാമുദ്രിക PDF ഡൗൺലോഡ്" }, m25SevenLang)} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
-                              : `${pick7({ kn: "ಸಂಪೂರ್ಣ ಮುಖ ಸಾಮುದ್ರಿಕ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Mukha Samudrika PDF", hi: "संपूर्ण मुख सामुद्रिक PDF डाउनलोड", mr: "संपूर्ण मुख सामुद्रिक PDF डाउनलोड", te: "ముఖ సాముద్రిక PDF డౌన్‌లోడ్", ta: "முழு முக சாமுத்ரிகா PDF", ml: "മുഖസാമുദ്രിക PDF ഡൗൺലോഡ്" }, m25SevenLang)}${downloadCounts.face ? ` (${downloadCounts.face}/3)` : ""}`}
-                          </span>
+                          🤳 {pick7({ kn: "ಮುಖದ ಸೆಲ್ಫಿ ಸೇರಿಸಿ PDF ಪಡೆಯಿರಿ", en: "Tap to Capture Face Selfie for Mukha PDF", hi: "चेहरा सेल्फी लेकर PDF पाएं", mr: "चेहरा सेल्फी घेऊन PDF मिळवा", te: "ముఖం ఫోటో తీయండి", ta: "முக செல்ஃபி எடுக்க தட்டவும்", ml: "മുഖം സെൽഫി എടുക്കുക" }, m25SevenLang)}
                         </button>
-                        {isPaymentVerified && (
+                      )}
+                    </div>
+                  </div>
+                ) : serviceMode === "prashna_shastra" ? (
+                  <div className="flex flex-col gap-3 max-w-lg mx-auto">
+                    <div className="flex flex-col gap-1.5">
+                      {standalonePrashnaPayload ? (
+                        <>
                           <button
                             type="button"
-                            onClick={() => void handleOpenInNewTab("face")}
-                            disabled={isGeneratingPdf}
-                            className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-950 border border-amber-300 cursor-pointer"
+                            onClick={() => {
+                              if (!isPaymentVerified) {
+                                setSelectedPackage("prashna_200");
+                                setShowPaymentSection(true);
+                                setTimeout(() => {
+                                  document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
+                                }, 80);
+                                return;
+                              }
+                              void handleDownloadPrashnaPdf();
+                            }}
+                            disabled={isGeneratingPdf || (downloadCounts.prashna || 0) >= 3 || Boolean(downloadedPdfs.prashna)}
+                            className={`py-3.5 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${!isPaymentVerified
+                              ? "bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border-2 border-indigo-400 cursor-pointer"
+                              : "bg-gradient-to-r from-indigo-600 to-purple-600 text-white cursor-pointer"
+                              }`}
                           >
-                            {SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}
+                            <span>
+                              🔮{" "}
+                              {!isPaymentVerified
+                                ? `${pick7({ kn: "ಸಂಪೂರ್ಣ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Prashna Shastra PDF", hi: "संपूर्ण प्रश्न शास्त्र PDF डाउनलोड", mr: "संपूर्ण प्रश्न शास्त्र PDF डाउनलोड", te: "సంపూర్ణ ప్రశ్న శాస్త్ర PDF డౌన్‌లోడ్", ta: "முழு பிரசன்ன சாஸ்திர PDF", ml: "പ്രശ്നശാസ്ത്ര PDF ഡൗൺലോഡ്" }, m25SevenLang)} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
+                                : `${pick7({ kn: "ಸಂಪೂರ್ಣ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Prashna Shastra PDF", hi: "संपूर्ण प्रश्न शास्त्र PDF डाउनलोड", mr: "संपूर्ण प्रश्न शास्त्र PDF डाउनलोड", te: "సంపూర్ణ ప్రశ్న శాస్త్ర PDF డౌన్‌లోడ్", ta: "முழு பிரசன்ன சாஸ்திர PDF", ml: "പ്രശ്നശാസ്ത്ര PDF ഡൗൺലോഡ്" }, m25SevenLang)}${downloadCounts.prashna ? ` (${downloadCounts.prashna}/3)` : ""}`}
+                            </span>
                           </button>
-                        )}
-                      </>
-                    ) : (
+                          {isPaymentVerified && (
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenInNewTab("prashna")}
+                              disabled={isGeneratingPdf}
+                              className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-indigo-100 text-indigo-950 border border-indigo-300 cursor-pointer"
+                            >
+                              {SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="py-3 px-4 rounded-xl bg-indigo-50 border-2 border-indigo-300 text-indigo-950 font-bold text-xs cursor-pointer"
+                        >
+                          🔮 {pick7({ kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ ಗಣಿಸಿ PDF ಪಡೆಯಿರಿ", en: "Tap to Generate Prashna Shastra PDF", hi: "प्रश्न शास्त्र PDF तैयार करें", mr: "प्रश्न शास्त्र PDF तयार करा", te: "ప్రశ్న శాస్త్రం లెక్కించండి", ta: "பிரசன்ன PDF உருவாக்கவும்", ml: "പ്രശ്നശാസ്ത്ര PDF തയ്യാറാക്കുക" }, m25SevenLang)}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : selectedPackage === "consult_250" || selectedPackage === "consult_320" ? (
+                  <div id="consult-250-unlock-center" className="max-w-lg mx-auto space-y-4">
+                    {!isPaymentVerified ? (
                       <button
                         type="button"
                         onClick={() => {
-                          window.scrollTo({ top: 0, behavior: "smooth" });
+                          setShowPaymentSection(true);
+                          setTimeout(() => {
+                            document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
+                          }, 80);
                         }}
-                        className="py-3 px-4 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-bold text-xs cursor-pointer"
+                        className="w-full py-3.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-amber-400 font-black text-xs sm:text-sm cursor-pointer shadow-md"
                       >
-                        🤳 {pick7({ kn: "ಮುಖದ ಸೆಲ್ಫಿ ಸೇರಿಸಿ PDF ಪಡೆಯಿರಿ", en: "Tap to Capture Face Selfie for Mukha PDF", hi: "चेहरा सेल्फी लेकर PDF पाएं", mr: "चेहरा सेल्फी घेऊन PDF मिळवा", te: "ముఖం ఫోటో తీయండి", ta: "முக செல்ஃபி எடுக்க தட்டவும்", ml: "മുഖം സെൽഫി എടുക്കുക" }, m25SevenLang)}
+                        🔒 {offerCopy.consultTitle} ({ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})
                       </button>
+                    ) : isPreparingConsultLink ? (
+                      <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-950">
+                        {offerCopy.consultGeneratingMsg}
+                      </div>
+                    ) : generatedConsultUrl ? (
+                      <div className="space-y-3">
+                        <a
+                          href={generatedConsultUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-105 text-white font-black text-sm shadow-lg transition"
+                        >
+                          {offerCopy.consultOpenBtn}
+                        </a>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                void navigator.clipboard.writeText(generatedConsultUrl);
+                              }
+                              setCopiedConsultLink(true);
+                              setTimeout(() => setCopiedConsultLink(false), 2000);
+                            }}
+                            className="py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 font-bold text-xs cursor-pointer"
+                          >
+                            {copiedConsultLink ? offerCopy.consultCopiedBtn : offerCopy.consultCopyBtn}
+                          </button>
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(
+                              `🕉️ ${devoteeName.trim() || "Devotee"} — ${offerCopy.consultTitle}\n${generatedConsultUrl}`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center"
+                          >
+                            {offerCopy.consultWhatsappBtn}
+                          </a>
+                        </div>
+
+                        {generatedConsultQrDataUrl && (
+                          <div className="inline-flex flex-col items-center p-3 bg-white rounded-2xl border-2 border-amber-300 shadow-sm">
+                            <img
+                              src={generatedConsultQrDataUrl}
+                              alt="20-Minute Consultation Link QR"
+                              className="w-40 h-40 object-contain"
+                            />
+                            <span className="text-[11px] font-bold text-amber-900 mt-1">
+                              {offerCopy.consultQrCaption}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-rose-700 font-semibold">
+                        {consultLinkError || offerCopy.consultErrorFallback}
+                      </div>
                     )}
                   </div>
-                </div>
-              ) : serviceMode === "prashna_shastra" ? (
-                <div className="flex flex-col gap-3 max-w-lg mx-auto">
-                  <div className="flex flex-col gap-1.5">
-                    {standalonePrashnaPayload ? (
-                      <>
+                ) : selectedPackage === "calendar_250" || selectedPackage === "calendar_300" ? (
+                  <div id="calendar-250-unlock-center" className="max-w-lg mx-auto space-y-4">
+                    {!isPaymentVerified ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowPaymentSection(true);
+                          setTimeout(() => {
+                            document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
+                          }, 80);
+                        }}
+                        className="w-full py-3.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border-2 border-emerald-400 font-black text-xs sm:text-sm cursor-pointer shadow-md"
+                      >
+                        🔒 {offerCopy.calendarTitle} ({ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})
+                      </button>
+                    ) : (
+                      <div className="space-y-3">
+                        {calendar30QrDataUrl && (
+                          <div className="inline-flex flex-col items-center p-4 bg-white rounded-2xl border-2 border-emerald-400 shadow-md">
+                            <img
+                              src={calendar30QrDataUrl}
+                              alt="1-Month 30-Day Panchanga Calendar QR Code"
+                              className="w-48 h-48 object-contain"
+                            />
+                            <span className="text-xs font-black text-emerald-950 mt-2">
+                              {offerCopy.calendarQrCaption}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold">
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            {offerCopy.calendarLegendGreen}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                            {offerCopy.calendarLegendYellow}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300">
+                            {offerCopy.calendarLegendRed}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <a
+                            href={
+                              typeof window !== "undefined" &&
+                                (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
+                                calendar30SanctumUrl
+                                ? calendar30SanctumUrl.replace("https://baggonapanchanga.com", window.location.origin)
+                                : calendar30SanctumUrl || calendar30DirectUrl || "#"
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="py-3 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-stone-950 font-black text-xs shadow flex items-center justify-center"
+                          >
+                            {offerCopy.calendarOpenDailyBtn}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => void handleDownload30DayIcs()}
+                            className="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow cursor-pointer"
+                          >
+                            {offerCopy.calendarDownloadIcsBtn}
+                          </button>
+                        </div>
+
+                        {calendar30SanctumUrl && (
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(
+                              `🕉️ ${devoteeName.trim() || "Devotee"} — ${offerCopy.calendarTitle}\n${calendar30SanctumUrl}`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-400 font-bold text-xs"
+                          >
+                            {offerCopy.calendarWhatsappBtn}
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto">
+                    {/* Button 1: Current Life Situation PDF (₹250 tier) OR 25-Chapter 5-Year Master Report PDF (₹350 tier) */}
+                    {selectedPackage === "current_250" || selectedPackage === "current_remedy_350" ? (
+                      <div className="flex flex-col gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
                             if (!isPaymentVerified) {
-                              setSelectedPackage("prashna_200");
-                              setShowPaymentSection(true);
-                              setTimeout(() => {
-                                document.getElementById("hotel-payment-box")?.scrollIntoView({ behavior: "smooth" });
-                              }, 80);
+                              alert(ui.unpaidWarning);
+                              const payEl = document.getElementById("hotel-payment-box");
+                              if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
                               return;
                             }
-                            void handleDownloadPrashnaPdf();
+                            void handleDownloadCurrentLifePdf();
                           }}
-                          disabled={isGeneratingPdf || (downloadCounts.prashna || 0) >= 3 || Boolean(downloadedPdfs.prashna)}
-                          className={`py-3.5 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${
-                            !isPaymentVerified
-                              ? "bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border-2 border-indigo-400 cursor-pointer"
-                              : "bg-gradient-to-r from-indigo-600 to-purple-600 text-white cursor-pointer"
-                          }`}
+                          disabled={!isPaymentVerified || isGeneratingPdf || (downloadCounts.currentLife || 0) >= 3 || Boolean(downloadedPdfs.all)}
+                          className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${!isPaymentVerified
+                            ? "bg-stone-100 text-stone-500 border-2 border-dashed border-amber-300/80 cursor-not-allowed opacity-90"
+                            : (downloadCounts.currentLife || 0) >= 3 || downloadedPdfs.all
+                              ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
+                              : "bg-amber-500 hover:bg-amber-400 text-stone-950 active:scale-[0.99] cursor-pointer"
+                            }`}
                         >
                           <span>
-                            🔮{" "}
                             {!isPaymentVerified
-                              ? `${pick7({ kn: "ಸಂಪೂರ್ಣ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Prashna Shastra PDF", hi: "संपूर्ण प्रश्न शास्त्र PDF डाउनलोड", mr: "संपूर्ण प्रश्न शास्त्र PDF डाउनलोड", te: "సంపూర్ణ ప్రశ్న శాస్త్ర PDF డౌన్‌లోడ్", ta: "முழு பிரசன்ன சாஸ்திர PDF", ml: "പ്രശ്നശാസ്ത്ര PDF ഡൗൺലോഡ്" }, m25SevenLang)} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
-                              : `${pick7({ kn: "ಸಂಪೂರ್ಣ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ PDF ಡೌನ್‌ಲೋಡ್", en: "Download Complete Prashna Shastra PDF", hi: "संपूर्ण प्रश्न शास्त्र PDF डाउनलोड", mr: "संपूर्ण प्रश्न शास्त्र PDF डाउनलोड", te: "సంపూర్ణ ప్రశ్న శాస్త్ర PDF డౌన్‌లోడ్", ta: "முழு பிரசன்ன சாஸ்திர PDF", ml: "പ്രശ്നശാസ്ത്ര PDF ഡൗൺലോഡ്" }, m25SevenLang)}${downloadCounts.prashna ? ` (${downloadCounts.prashna}/3)` : ""}`}
+                              ? `${offerCopy.currentTitle} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
+                              : (downloadCounts.currentLife || 0) >= 3 || downloadedPdfs.all
+                                ? ui.downloadedBtn
+                                : `📥 ${offerCopy.currentTitle}${downloadCounts.currentLife ? ` (${downloadCounts.currentLife}/3)` : ""}`}
                           </span>
                         </button>
                         {isPaymentVerified && (
                           <button
                             type="button"
-                            onClick={() => void handleOpenInNewTab("prashna")}
+                            onClick={() => void handleOpenInNewTab("currentLife")}
                             disabled={isGeneratingPdf}
-                            className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-indigo-100 text-indigo-950 border border-indigo-300 cursor-pointer"
+                            className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 flex items-center justify-center gap-1 transition shadow-sm active:scale-95 cursor-pointer"
+                            title="iPhone Safari Safe Preview"
                           >
-                            {SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}
+                            <span>{SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}</span>
                           </button>
                         )}
-                      </>
+                      </div>
                     ) : (
+                      <div className="flex flex-col gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isPaymentVerified) {
+                              alert(ui.unpaidWarning);
+                              const payEl = document.getElementById("hotel-payment-box");
+                              if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
+                              return;
+                            }
+                            void handleDownload5YearPdf();
+                          }}
+                          disabled={!isPaymentVerified || isGeneratingPdf || (downloadCounts.fiveYear || 0) >= 3 || Boolean(downloadedPdfs.all)}
+                          className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${!isPaymentVerified
+                            ? "bg-stone-100 text-stone-500 border-2 border-dashed border-amber-300/80 cursor-not-allowed opacity-90"
+                            : (downloadCounts.fiveYear || 0) >= 3 || downloadedPdfs.all
+                              ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
+                              : "bg-amber-500 hover:bg-amber-400 text-stone-950 active:scale-[0.99] cursor-pointer"
+                            }`}
+                        >
+                          <span>
+                            {!isPaymentVerified
+                              ? `${ui.downloadFiveYearPdfBtn} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
+                              : (downloadCounts.fiveYear || 0) >= 3 || downloadedPdfs.all
+                                ? ui.downloadedBtn
+                                : `${ui.downloadFiveYearPdfBtn}${downloadCounts.fiveYear ? ` (${downloadCounts.fiveYear}/3)` : ""}`}
+                          </span>
+                        </button>
+                        {isPaymentVerified && (
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenInNewTab("fiveYear")}
+                            disabled={isGeneratingPdf}
+                            className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 flex items-center justify-center gap-1 transition shadow-sm active:scale-95 cursor-pointer"
+                            title="iPhone Safari Safe Preview"
+                          >
+                            <span>{SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Button 2: Baggona Panchanga Janma Kundali PDF */}
+                    <div className="flex flex-col gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
-                          window.scrollTo({ top: 0, behavior: "smooth" });
+                          if (!isPaymentVerified) {
+                            alert(ui.unpaidWarning);
+                            const payEl = document.getElementById("hotel-payment-box");
+                            if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
+                            return;
+                          }
+                          void handleDownloadKundliPdf();
                         }}
-                        className="py-3 px-4 rounded-xl bg-indigo-50 border-2 border-indigo-300 text-indigo-950 font-bold text-xs cursor-pointer"
-                      >
-                        🔮 {pick7({ kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ ಗಣಿಸಿ PDF ಪಡೆಯಿರಿ", en: "Tap to Generate Prashna Shastra PDF", hi: "प्रश्न शास्त्र PDF तैयार करें", mr: "प्रश्न शास्त्र PDF तयार करा", te: "ప్రశ్న శాస్త్రం లెక్కించండి", ta: "பிரசன்ன PDF உருவாக்கவும்", ml: "പ്രശ്നശാസ്ത്ര PDF തയ്യാറാക്കുക" }, m25SevenLang)}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto">
-                {/* Button 1: 25-Chapter Sampoorna Master Report / 5-Year Destiny PDF */}
-                <div className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!isPaymentVerified) {
-                        alert(ui.unpaidWarning);
-                        const payEl = document.getElementById("hotel-payment-box");
-                        if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
-                        return;
-                      }
-                      void handleDownload5YearPdf();
-                    }}
-                    disabled={!isPaymentVerified || isGeneratingPdf || (downloadCounts.fiveYear || 0) >= 3 || Boolean(downloadedPdfs.all)}
-                    className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${
-                      !isPaymentVerified
-                        ? "bg-stone-100 text-stone-500 border-2 border-dashed border-amber-300/80 cursor-not-allowed opacity-90"
-                        : (downloadCounts.fiveYear || 0) >= 3 || downloadedPdfs.all
-                        ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
-                        : "bg-amber-500 hover:bg-amber-400 text-stone-950 active:scale-[0.99] cursor-pointer"
-                    }`}
-                  >
-                    <span>
-                      {!isPaymentVerified
-                        ? `${ui.downloadFiveYearPdfBtn} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
-                        : (downloadCounts.fiveYear || 0) >= 3 || downloadedPdfs.all
-                        ? ui.downloadedBtn
-                        : `${ui.downloadFiveYearPdfBtn}${downloadCounts.fiveYear ? ` (${downloadCounts.fiveYear}/3)` : ""}`}
-                    </span>
-                  </button>
-                  {isPaymentVerified && (
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenInNewTab("fiveYear")}
-                      disabled={isGeneratingPdf}
-                      className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 flex items-center justify-center gap-1 transition shadow-sm active:scale-95 cursor-pointer"
-                      title="iPhone Safari Safe Preview"
-                    >
-                      <span>{SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Button 2: Baggona Panchanga Janma Kundali PDF */}
-                <div className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!isPaymentVerified) {
-                        alert(ui.unpaidWarning);
-                        const payEl = document.getElementById("hotel-payment-box");
-                        if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
-                        return;
-                      }
-                      void handleDownloadKundliPdf();
-                    }}
-                    disabled={!isPaymentVerified || isGeneratingPdf || (downloadCounts.kundli || 0) >= 3 || Boolean(downloadedPdfs.all)}
-                    className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${
-                      !isPaymentVerified
-                        ? "bg-stone-100 text-stone-500 border-2 border-dashed border-amber-300/80 cursor-not-allowed opacity-90"
-                        : (downloadCounts.kundli || 0) >= 3 || downloadedPdfs.all
-                        ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
-                        : "bg-yellow-500 hover:bg-yellow-400 text-stone-950 active:scale-[0.99] cursor-pointer"
-                    }`}
-                  >
-                    <span>
-                      {!isPaymentVerified
-                        ? `${ui.downloadKundliPdfBtn} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
-                        : (downloadCounts.kundli || 0) >= 3 || downloadedPdfs.all
-                        ? ui.downloadedBtn
-                        : `${ui.downloadKundliPdfBtn}${downloadCounts.kundli ? ` (${downloadCounts.kundli}/3)` : ""}`}
-                    </span>
-                  </button>
-                  {isPaymentVerified && (
-                    <button
-                      type="button"
-                      onClick={() => void handleOpenInNewTab("kundli")}
-                      disabled={isGeneratingPdf}
-                      className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-yellow-100 hover:bg-yellow-200 text-yellow-950 border border-yellow-300 flex items-center justify-center gap-1 transition shadow-sm active:scale-95 cursor-pointer"
-                      title="iPhone Safari Safe Preview"
-                    >
-                      <span>{SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Button 3: Sacred Gokarna Remedy PDF (Only if ₹450 package chosen) */}
-                {selectedPackage === "remedy_450" && (
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!isPaymentVerified) {
-                          alert(ui.unpaidWarning);
-                          const payEl = document.getElementById("hotel-payment-box");
-                          if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
-                          return;
-                        }
-                        void handleDownloadRemedyPdf();
-                      }}
-                      disabled={!isPaymentVerified || isGeneratingPdf || (downloadCounts.remedy || 0) >= 3 || Boolean(downloadedPdfs.all)}
-                      className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${
-                        !isPaymentVerified
+                        disabled={!isPaymentVerified || isGeneratingPdf || (downloadCounts.kundli || 0) >= 3 || Boolean(downloadedPdfs.all)}
+                        className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${!isPaymentVerified
                           ? "bg-stone-100 text-stone-500 border-2 border-dashed border-amber-300/80 cursor-not-allowed opacity-90"
-                          : (downloadCounts.remedy || 0) >= 3 || downloadedPdfs.all
-                          ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
-                          : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-105 text-white active:scale-[0.99] cursor-pointer"
-                      }`}
-                    >
-                      <span>
-                        {!isPaymentVerified
-                          ? `${ui.downloadRemedyPdfBtn} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
-                          : (downloadCounts.remedy || 0) >= 3 || downloadedPdfs.all
-                          ? ui.downloadedBtn
-                          : `${ui.downloadRemedyPdfBtn}${downloadCounts.remedy ? ` (${downloadCounts.remedy}/3)` : ""}`}
-                      </span>
-                    </button>
-                    {isPaymentVerified && (
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenInNewTab("remedy")}
-                        disabled={isGeneratingPdf}
-                        className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 flex items-center justify-center gap-1 transition shadow-sm active:scale-95 cursor-pointer"
-                        title="iPhone Safari Safe Preview"
+                          : (downloadCounts.kundli || 0) >= 3 || downloadedPdfs.all
+                            ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
+                            : "bg-yellow-500 hover:bg-yellow-400 text-stone-950 active:scale-[0.99] cursor-pointer"
+                          }`}
                       >
-                        <span>{SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}</span>
+                        <span>
+                          {!isPaymentVerified
+                            ? `${ui.downloadKundliPdfBtn} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
+                            : (downloadCounts.kundli || 0) >= 3 || downloadedPdfs.all
+                              ? ui.downloadedBtn
+                              : `${ui.downloadKundliPdfBtn}${downloadCounts.kundli ? ` (${downloadCounts.kundli}/3)` : ""}`}
+                        </span>
                       </button>
+                      {isPaymentVerified && (
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenInNewTab("kundli")}
+                          disabled={isGeneratingPdf}
+                          className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-yellow-100 hover:bg-yellow-200 text-yellow-950 border border-yellow-300 flex items-center justify-center gap-1 transition shadow-sm active:scale-95 cursor-pointer"
+                          title="iPhone Safari Safe Preview"
+                        >
+                          <span>{SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Button 3: Sacred Gokarna Remedy PDF (Unlocked ONLY when +₹100 Remedy option purchased) */}
+                    {(selectedPackage === "remedy_450" || selectedPackage === "current_remedy_350") && (
+                      <div className="flex flex-col gap-1.5 sm:col-span-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isPaymentVerified) {
+                              alert(ui.unpaidWarning);
+                              const payEl = document.getElementById("hotel-payment-box");
+                              if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
+                              return;
+                            }
+                            void handleDownloadRemedyPdf();
+                          }}
+                          disabled={!isPaymentVerified || isGeneratingPdf || (downloadCounts.remedy || 0) >= 3 || Boolean(downloadedPdfs.all)}
+                          className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition ${!isPaymentVerified
+                            ? "bg-stone-100 text-stone-500 border-2 border-dashed border-amber-300/80 cursor-not-allowed opacity-90"
+                            : (downloadCounts.remedy || 0) >= 3 || downloadedPdfs.all
+                              ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
+                              : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-105 text-white active:scale-[0.99] cursor-pointer"
+                            }`}
+                        >
+                          <span>
+                            {!isPaymentVerified
+                              ? `${ui.downloadRemedyPdfBtn} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
+                              : (downloadCounts.remedy || 0) >= 3 || downloadedPdfs.all
+                                ? ui.downloadedBtn
+                                : `${ui.downloadRemedyPdfBtn}${downloadCounts.remedy ? ` (${downloadCounts.remedy}/3)` : ""}`}
+                          </span>
+                        </button>
+                        {isPaymentVerified && (
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenInNewTab("remedy")}
+                            disabled={isGeneratingPdf}
+                            className="py-1.5 px-3 rounded-lg text-[11px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 flex items-center justify-center gap-1 transition shadow-sm active:scale-95 cursor-pointer"
+                            title="iPhone Safari Safe Preview"
+                          >
+                            <span>{SAFARI_OPEN_LABELS[selectedLang] || SAFARI_OPEN_LABELS.en}</span>
+                          </button>
+                        )}
+                      </div>
                     )}
+
+                    {/* Button 4: Download Complete All-in-One Package */}
+                    {(() => {
+                      const isCurrentTier = selectedPackage === "current_250" || selectedPackage === "current_remedy_350";
+                      const includesRemedy = selectedPackage === "remedy_450" || selectedPackage === "current_remedy_350";
+                      const isAllDone =
+                        Boolean(downloadedPdfs.all) ||
+                        ((isCurrentTier ? (downloadCounts.currentLife || 0) >= 3 : (downloadCounts.fiveYear || 0) >= 3) &&
+                          (downloadCounts.kundli || 0) >= 3 &&
+                          (!includesRemedy || (downloadCounts.remedy || 0) >= 3));
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isPaymentVerified) {
+                              alert(ui.unpaidWarning);
+                              const payEl = document.getElementById("hotel-payment-box");
+                              if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
+                              return;
+                            }
+                            void handleDownloadAllPdfs();
+                          }}
+                          disabled={!isPaymentVerified || isGeneratingPdf || isAllDone}
+                          className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md sm:col-span-2 transition ${!isPaymentVerified
+                            ? "bg-stone-100 text-stone-500 border-2 border-dashed border-amber-300/80 cursor-not-allowed opacity-90"
+                            : isAllDone
+                              ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
+                              : "bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-amber-400 cursor-pointer"
+                            }`}
+                        >
+                          <span>
+                            {!isPaymentVerified
+                              ? `${ui.downloadAllPdfsBtn} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
+                              : isAllDone
+                                ? ui.downloadAllCompletedBtn
+                                : ui.downloadAllPdfsBtn}
+                          </span>
+                        </button>
+                      );
+                    })()}
                   </div>
                 )}
 
-                {/* Button 4: Download Complete All-in-One Package */}
-                {(() => {
-                  const isAllDone =
-                    Boolean(downloadedPdfs.all) ||
-                    ((downloadCounts.fiveYear || 0) >= 3 &&
-                      (downloadCounts.kundli || 0) >= 3 &&
-                      (selectedPackage !== "remedy_450" || (downloadCounts.remedy || 0) >= 3));
-                  return (
+                {/* iPhone Safari Tip */}
+                {isPaymentVerified && (
+                  <p className="text-[11px] text-stone-600 max-w-md mx-auto leading-relaxed">
+                    {ui.iphoneSafariTip}
+                  </p>
+                )}
+
+                {/* ₹250 Family Member at This Table Upsell Banner */}
+                {isPaymentVerified && (
+                  <div className="mt-5 p-4 rounded-xl border-2 border-dashed border-amber-500 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 text-center shadow-md space-y-2 animate-in fade-in max-w-lg mx-auto">
+                    <div className="text-sm font-black text-amber-950 flex items-center justify-center gap-2">
+                      <span>{(FAMILY_UPSELL_LABELS[selectedLang] || FAMILY_UPSELL_LABELS.en).title}</span>
+                    </div>
+                    <p className="text-xs text-stone-700 max-w-md mx-auto leading-relaxed">
+                      {(FAMILY_UPSELL_LABELS[selectedLang] || FAMILY_UPSELL_LABELS.en).desc}
+                    </p>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!isPaymentVerified) {
-                          alert(ui.unpaidWarning);
-                          const payEl = document.getElementById("hotel-payment-box");
-                          if (payEl) payEl.scrollIntoView({ behavior: "smooth" });
-                          return;
-                        }
-                        void handleDownloadAllPdfs();
-                      }}
-                      disabled={!isPaymentVerified || isGeneratingPdf || isAllDone}
-                      className={`py-3 px-4 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md sm:col-span-2 transition ${
-                        !isPaymentVerified
-                          ? "bg-stone-100 text-stone-500 border-2 border-dashed border-amber-300/80 cursor-not-allowed opacity-90"
-                          : isAllDone
-                          ? "bg-stone-200 text-stone-500 border border-stone-300 cursor-not-allowed opacity-80"
-                          : "bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-amber-400 cursor-pointer"
-                      }`}
+                      onClick={handleStartFamilyUpsell}
+                      className="mt-2 py-2.5 px-5 bg-gradient-to-r from-amber-600 to-yellow-500 hover:from-amber-500 hover:to-yellow-400 text-stone-950 font-black text-xs sm:text-sm rounded-xl shadow-lg border border-amber-300 active:scale-95 transition cursor-pointer inline-flex items-center gap-2"
                     >
-                      <span>
-                        {!isPaymentVerified
-                          ? `${ui.downloadAllPdfsBtn} (${ui.lockedPdfBtn.replace("{amount}", String(packagePrice))})`
-                          : isAllDone
-                          ? ui.downloadAllCompletedBtn
-                          : ui.downloadAllPdfsBtn}
-                      </span>
+                      <span>{(FAMILY_UPSELL_LABELS[selectedLang] || FAMILY_UPSELL_LABELS.en).btn}</span>
                     </button>
-                  );
-                })()}
-              </div>
-              )}
-
-              {/* iPhone Safari Tip */}
-              {isPaymentVerified && (
-                <p className="text-[11px] text-stone-600 max-w-md mx-auto leading-relaxed">
-                  {ui.iphoneSafariTip}
-                </p>
-              )}
-
-              {/* ₹250 Family Member at This Table Upsell Banner */}
-              {isPaymentVerified && (
-                <div className="mt-5 p-4 rounded-xl border-2 border-dashed border-amber-500 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 text-center shadow-md space-y-2 animate-in fade-in max-w-lg mx-auto">
-                  <div className="text-sm font-black text-amber-950 flex items-center justify-center gap-2">
-                    <span>{(FAMILY_UPSELL_LABELS[selectedLang] || FAMILY_UPSELL_LABELS.en).title}</span>
                   </div>
-                  <p className="text-xs text-stone-700 max-w-md mx-auto leading-relaxed">
-                    {(FAMILY_UPSELL_LABELS[selectedLang] || FAMILY_UPSELL_LABELS.en).desc}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleStartFamilyUpsell}
-                    className="mt-2 py-2.5 px-5 bg-gradient-to-r from-amber-600 to-yellow-500 hover:from-amber-500 hover:to-yellow-400 text-stone-950 font-black text-xs sm:text-sm rounded-xl shadow-lg border border-amber-300 active:scale-95 transition cursor-pointer inline-flex items-center gap-2"
-                  >
-                    <span>{(FAMILY_UPSELL_LABELS[selectedLang] || FAMILY_UPSELL_LABELS.en).btn}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
+                )}
+              </div>
+            </section>
+          )}
       </main>
 
       {/* ═══════════════════════════════════════════════════════════════════════ */}
@@ -6717,6 +7721,21 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         }}
         aria-hidden="true"
       >
+        {/* 0. Current Life Situation & Mahadasha PDF Template */}
+        <div>
+          <HotelCurrentLifePdfTemplate
+            ref={currentPdfRef}
+            secretResult={secretResult}
+            devoteeName={devoteeName.trim() || "Devotee"}
+            birthDate={birthDate}
+            birthTime={resolveEffectiveTimeAndFlags().effTime}
+            placeName={selectedCityName}
+            lang={selectedLang}
+            sankhyaProfile={sankhyaProfile}
+            resolvedBtrLabel={resolvedBtrLabel}
+          />
+        </div>
+
         {/* 1. 5-Year Master Destiny PDF Template */}
         <div ref={fiveYearPdfRef}>
           <FiveYearPredictionPdfTemplate data={fiveYearPayload} />

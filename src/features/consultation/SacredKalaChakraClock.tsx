@@ -49,6 +49,11 @@ interface ClockLocale {
   padaNames: [string, string, string, string];
   expandText: string;
   collapseText: string;
+  elapsedMinLabel: string;
+  remainingMinLabel: string;
+  currentSecLabel: string;
+  detailsTooltip: string;
+  toggleTooltip: string;
 }
 
 const CLOCK_I18N: Record<ConsultationLanguage, ClockLocale> = {
@@ -79,7 +84,12 @@ const CLOCK_I18N: Record<ConsultationLanguage, ClockLocale> = {
       "ಪರಿಹಾರ & ಆಶೀರ್ವಾದ"
     ],
     expandText: "ಕಾಲಚಕ್ರ ವಿಸ್ತರಿಸಿ ▾",
-    collapseText: "ಸಂಕ್ಷಿಪ್ತ ▴"
+    collapseText: "ಸಂಕ್ಷಿಪ್ತ ▴",
+    elapsedMinLabel: "ನಿಮಿಷ ಕಳೆದಿದೆ",
+    remainingMinLabel: "ನಿಮಿಷ ಬಾಕಿ",
+    currentSecLabel: "ಪ್ರಸ್ತುತ ನಿಮಿಷದ ಸೆಕೆಂಡು:",
+    detailsTooltip: "ಕಾಲಚಕ್ರ ಪಾದ ವಿವರಗಳನ್ನು ನೋಡಲು ಸ್ಪರ್ಶಿಸಿ",
+    toggleTooltip: "ಕಾಲಚಕ್ರ ವಿವರ ವಿಸ್ತರಿಸಿ / ಕುಗ್ಗಿಸಿ"
   },
   en: {
     sessionTitle: "॥ Sri Baggona Kala Chakra Timepiece ॥",
@@ -108,7 +118,12 @@ const CLOCK_I18N: Record<ConsultationLanguage, ClockLocale> = {
       "Parihara & Blessings"
     ],
     expandText: "Expand Timepiece ▾",
-    collapseText: "Compact ▴"
+    collapseText: "Compact ▴",
+    elapsedMinLabel: "min elapsed",
+    remainingMinLabel: "min remaining",
+    currentSecLabel: "Current minute seconds:",
+    detailsTooltip: "Tap to see Kala Chakra Pada Details",
+    toggleTooltip: "Toggle Kala Chakra Details"
   },
   hi: {
     sessionTitle: "॥ श्री बग्गोण कालचक्र मुहूर्त ॥",
@@ -137,7 +152,12 @@ const CLOCK_I18N: Record<ConsultationLanguage, ClockLocale> = {
       "परिहार व आशीर्वाद"
     ],
     expandText: "कालचक्र विस्तार ▾",
-    collapseText: "संक्षिप्त ▴"
+    collapseText: "संक्षिप्त ▴",
+    elapsedMinLabel: "मिनट बीत चुके",
+    remainingMinLabel: "मिनट शेष",
+    currentSecLabel: "वर्तमान मिनट के सेकंड:",
+    detailsTooltip: "कालचक्र पाद विवरण देखने के लिए टैप करें",
+    toggleTooltip: "कालचक्र विवरण दिखाएं / छुपाएं"
   },
   te: {
     sessionTitle: "॥ శ్రీ బగ్గోణ కాలచక్ర ముహూర్తం ॥",
@@ -166,10 +186,15 @@ const CLOCK_I18N: Record<ConsultationLanguage, ClockLocale> = {
       "పరిహారం & ఆశీస్సులు"
     ],
     expandText: "కాలచక్రం విస్తరించు ▾",
-    collapseText: "సంక్షిప్తం ▴"
+    collapseText: "సంక్షిప్తం ▴",
+    elapsedMinLabel: "నిమిషాలు గడిచాయి",
+    remainingMinLabel: "నిమిషాలు మిగిలాయి",
+    currentSecLabel: "ప్రస్తుత నిమిషం సెకన్లు:",
+    detailsTooltip: "కాలచక్ర పాద వివరాల కోసం నొక్కండి",
+    toggleTooltip: "కాలచక్ర వివరాలను మార్చండి"
   },
   ta: {
-    sessionTitle: "॥ ஸ்ரீ பக்கவணா காலசக்கரம் ॥",
+    sessionTitle: "॥ ஸ்ரீ பக்கோண காலசக்கரம் ॥",
     readyToStart: "20 நிமிட பிரத்யேக ஆலோசனை (தொடங்க தயார்)",
     startBtn: "தொடங்கு (20 நிமிடம்)",
     startingBtn: "தொடங்குகிறது...",
@@ -195,7 +220,12 @@ const CLOCK_I18N: Record<ConsultationLanguage, ClockLocale> = {
       "பரிகாரம் & ஆசி"
     ],
     expandText: "காலசக்கரம் விரி ▾",
-    collapseText: "சுருக்கு ▴"
+    collapseText: "சுருக்கு ▴",
+    elapsedMinLabel: "நிமிடங்கள் முடிந்தன",
+    remainingMinLabel: "நிமிடங்கள் மீதம்",
+    currentSecLabel: "தற்போதைய நிமிட விநாடிகள்:",
+    detailsTooltip: "காலசக்கர பாத விவரங்களைப் பார்க்க தட்டவும்",
+    toggleTooltip: "காலசக்கர விவரங்களைக் காட்டு / மறை"
   },
   ml: {
     sessionTitle: "॥ ശ്രീ ബഗ്ഗോണ കാലചക്രം ॥",
@@ -224,7 +254,12 @@ const CLOCK_I18N: Record<ConsultationLanguage, ClockLocale> = {
       "പരിഹാരവും അനുഗ്രഹവും"
     ],
     expandText: "കാലചക്രം വികസിപ്പിക്കുക ▾",
-    collapseText: "ലഘുരൂപം ▴"
+    collapseText: "ലഘുരൂപം ▴",
+    elapsedMinLabel: "മിനിറ്റ് കഴിഞ്ഞു",
+    remainingMinLabel: "മിനിറ്റ് ബാക്കി",
+    currentSecLabel: "നിലവിലെ മിനിറ്റിലെ സെക്കൻഡ്:",
+    detailsTooltip: "കാലചക്ര പാദ വിശദാംശങ്ങൾ കാണാൻ ടാപ്പ് ചെയ്യുക",
+    toggleTooltip: "കാലചക്ര വിശദാംശങ്ങൾ കാണിക്കുക / മറയ്ക്കുക"
   },
   mr: {
     sessionTitle: "॥ श्री बग्गोण कालचक्र मुहूर्त ॥",
@@ -253,7 +288,12 @@ const CLOCK_I18N: Record<ConsultationLanguage, ClockLocale> = {
       "उपाय व आशीर्वाद"
     ],
     expandText: "कालचक्र उघडा ▾",
-    collapseText: "संक्षिप्त ▴"
+    collapseText: "संक्षिप्त ▴",
+    elapsedMinLabel: "मिनिटे झाली",
+    remainingMinLabel: "मिनिटे शिल्लक",
+    currentSecLabel: "चालू मिनिटाचे सेकंद:",
+    detailsTooltip: "कालचक्र पाद तपशील पाहण्यासाठी टॅप करा",
+    toggleTooltip: "कालचक्र तपशील दाखवा / लपवा"
   }
 };
 
@@ -463,7 +503,7 @@ export const SacredKalaChakraClock: React.FC<SacredKalaChakraClockProps> = ({
               <div 
                 onClick={() => setIsExpanded(!isExpanded)}
                 className="flex items-center gap-2 cursor-pointer active:scale-95 transition"
-                title="Tap to see Kala Chakra Pada Details"
+                title={locale.detailsTooltip}
               >
                 <MiniSandGlassTimer
                   remainingSeconds={remainingSeconds}
@@ -503,7 +543,7 @@ export const SacredKalaChakraClock: React.FC<SacredKalaChakraClockProps> = ({
                   type="button"
                   onClick={() => setIsExpanded(!isExpanded)}
                   className="bg-amber-900/50 hover:bg-amber-800 text-amber-300 border border-amber-600/40 px-1.5 py-1 rounded-md text-[10px] font-bold transition flex items-center justify-center shrink-0"
-                  title="Toggle Kala Chakra Details"
+                  title={locale.toggleTooltip}
                 >
                   {isExpanded ? locale.collapseText : locale.expandText}
                 </button>
@@ -645,7 +685,7 @@ export const SacredKalaChakraClock: React.FC<SacredKalaChakraClockProps> = ({
                       {/* Luminous beacon spark at needle tip */}
                       <circle
                         cx="50"
-                        y="17"
+                        cy="17"
                         r="2.8"
                         fill="#f59e0b"
                         stroke="#fff"
@@ -718,7 +758,7 @@ export const SacredKalaChakraClock: React.FC<SacredKalaChakraClockProps> = ({
                 <button
                   onClick={() => setIsExpanded(!isExpanded)}
                   className="bg-amber-900/40 hover:bg-amber-800/60 text-amber-300 border border-amber-600/40 px-2 py-1.5 rounded-lg text-[10px] font-bold transition flex items-center gap-1 shrink-0"
-                  title="Toggle Kala Chakra Details"
+                  title={locale.toggleTooltip}
                 >
                   {isExpanded ? locale.collapseText : locale.expandText}
                 </button>
@@ -804,7 +844,7 @@ export const SacredKalaChakraClock: React.FC<SacredKalaChakraClockProps> = ({
                         {remainingSeconds} {locale.secondsRemaining} ({locale.secondsTotal})
                       </p>
                       <p className="text-[10px] text-amber-300/70">
-                        {Math.floor(elapsedSeconds / 60)} ನಿಮಿಷ ಕಳೆದಿದೆ • {mins} ನಿಮಿಷ ಬಾಕಿ
+                        {Math.floor(elapsedSeconds / 60)} {locale.elapsedMinLabel} • {mins} {locale.remainingMinLabel}
                       </p>
                     </div>
                   </div>
@@ -812,7 +852,7 @@ export const SacredKalaChakraClock: React.FC<SacredKalaChakraClockProps> = ({
                   {/* 60-second micro-cycle pulse bar */}
                   <div className="w-full sm:w-40 flex flex-col gap-0.5">
                     <div className="flex justify-between text-[9px] text-amber-400/80">
-                      <span>ಪ್ರಸ್ತುತ ನಿಮಿಷದ ಸೆಕೆಂಡು:</span>
+                      <span>{locale.currentSecLabel}</span>
                       <span className="font-mono font-bold">{secs}s</span>
                     </div>
                     <div className="w-full h-1.5 bg-amber-900/60 rounded-full overflow-hidden">

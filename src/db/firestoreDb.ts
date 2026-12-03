@@ -3765,7 +3765,7 @@ export interface HotelTableOrderDoc {
   tableNumber: string;
   hotelName: string;
   devoteeName: string;
-  amountInr: number; // 149, 150, 200, 249, 250, 349, 350, or 450
+  amountInr: number; // 149, 150, 200, 249, 250, 300, 320, 349, 350, or 450
   packageType:
     | "palm_150"
     | "face_150"
@@ -3773,6 +3773,12 @@ export interface HotelTableOrderDoc {
     | "samudrika_combo_249"
     | "trinetra_all3_349"
     | "express_149"
+    | "current_250"
+    | "current_remedy_350"
+    | "calendar_250"
+    | "consult_250"
+    | "calendar_300"
+    | "consult_320"
     | "standard_350"
     | "remedy_450"
     | "family_250";
@@ -3798,6 +3804,7 @@ export interface HotelTableOrderDoc {
   createdAt: string;
   verifiedAt?: string;
   downloadedFiles?: {
+    currentLife?: boolean;
     fiveYear?: boolean;
     kundli?: boolean;
     remedy?: boolean;
@@ -3805,6 +3812,8 @@ export interface HotelTableOrderDoc {
     palm?: boolean;
     face?: boolean;
     prashna?: boolean;
+    consultationLink?: boolean;
+    calendar30Qr?: boolean;
     all?: boolean;
   };
 }
@@ -3816,7 +3825,13 @@ export const CANONICAL_HOTEL_PACKAGE_PRICES: Record<HotelTableOrderDoc["packageT
   prashna_200: 200,
   samudrika_combo_249: 249,
   family_250: 250,
+  current_250: 250,
+  calendar_250: 250,
+  consult_250: 250,
+  calendar_300: 300,
+  consult_320: 320,
   trinetra_all3_349: 349,
+  current_remedy_350: 350,
   standard_350: 350,
   remedy_450: 450
 };
@@ -4025,9 +4040,11 @@ function inferPackageTypeFromAmountStatic(amt: number): HotelTableOrderDoc["pack
   if (amt === 150) return "palm_150";
   if (amt === 200) return "prashna_200";
   if (amt === 249) return "samudrika_combo_249";
+  if (amt === 300) return "calendar_300";
+  if (amt === 320) return "consult_320";
   if (amt === 349) return "trinetra_all3_349";
   if (amt === 149) return "express_149";
-  if (amt === 250) return "family_250";
+  if (amt === 250) return "current_250";
   if (amt >= 450) return "remedy_450";
   return "standard_350";
 }
@@ -4086,7 +4103,7 @@ export async function updateHotelOrderVerified(
 
 export async function updateHotelOrderDownloaded(
   orderId: string,
-  fileKey: "fiveYear" | "kundli" | "remedy" | "express" | "palm" | "face" | "prashna" | "all"
+  fileKey: "currentLife" | "fiveYear" | "kundli" | "remedy" | "express" | "palm" | "face" | "prashna" | "consultationLink" | "calendar30Qr" | "all"
 ): Promise<HotelTableOrderDoc | null> {
   const normId = orderId.toUpperCase();
   const existing = await getHotelOrder(orderId);
@@ -4221,12 +4238,13 @@ export async function getHotelOrder(orderId: string): Promise<HotelTableOrderDoc
   return null;
 }
 
-function isOrderPackageCompatible(
+export function isOrderPackageCompatible(
   paidPkg: HotelTableOrderDoc["packageType"] | undefined,
   requestedPkg: HotelTableOrderDoc["packageType"] | undefined
 ): boolean {
   if (!requestedPkg || !paidPkg) return true;
   if (paidPkg === requestedPkg) return true;
+  if (paidPkg === "current_remedy_350" && requestedPkg === "current_250") return true;
   if (paidPkg === "remedy_450" && requestedPkg === "standard_350") return true;
   if (paidPkg === "trinetra_all3_349" && ["palm_150", "face_150", "prashna_200", "samudrika_combo_249"].includes(requestedPkg)) {
     return true;

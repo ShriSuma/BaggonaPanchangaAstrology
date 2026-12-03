@@ -200,6 +200,10 @@ export const HOTEL_PRASHNA_PRICE_INR = 200;
 export const HOTEL_SAMUDRIKA_COMBO_INR = 249;
 export const HOTEL_TRINETRA_ALL3_INR = 349;
 export const HOTEL_EXPRESS_PRICE_INR = 149;
+export const HOTEL_CURRENT_PDF_PRICE_INR = 250;
+export const HOTEL_CURRENT_REMEDY_PRICE_INR = 350;
+export const HOTEL_CALENDAR_30DAY_PRICE_INR = 250;
+export const HOTEL_CONSULTATION_20MIN_PRICE_INR = 250;
 export const HOTEL_PDF_PRICE_INR = 350;
 export const HOTEL_REMEDY_ADDON_INR = 100;
 export const HOTEL_PREMIUM_REMEDY_PRICE_INR = 450;
@@ -211,6 +215,12 @@ export type HotelPackageType =
   | "samudrika_combo_249"
   | "trinetra_all3_349"
   | "express_149"
+  | "current_250"
+  | "current_remedy_350"
+  | "calendar_250"
+  | "consult_250"
+  | "calendar_300"
+  | "consult_320"
   | "standard_350"
   | "remedy_450"
   | "family_250";
@@ -220,6 +230,8 @@ export const PRIEST_UPI_NAME = DEFAULT_PRIEST_UPI_NAME; // "Sumana Ranganath Maa
 export const PRIEST_NAME = DEFAULT_PRIEST_NAME; // "Shreeram Pandit"
 export const PRIEST_PHONE = "9108135387";
 
+export const PUBLIC_PANCHANGA_BRAND_NAME = "॥ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ॥";
+export const PUBLIC_PANCHANGA_FULL_NAME = "॥ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ॥ (Baggona Panchanga)";
 export const DEFAULT_HOTEL_NAME = "Pandit Palette";
 export const DEFAULT_HOTEL_FULL_NAME = "Pandit Palette (ಪಂಡಿತ್ ಪ್ಯಾಲೆಟ್)";
 export const DEFAULT_HOTEL_TAGLINE = "ಅತ್ಯುತ್ತಮ ಉಪಹಾರ & ಸಸ್ಯಾಹಾರಿ ಭೋಜನ ಮಂದಿರ (Fine Dining Restaurant)";
@@ -785,7 +797,8 @@ export function generateAntarangaSatya(
   birthTime?: string,
   lat?: number,
   lng?: number,
-  isTimeUnknown: boolean = false
+  isTimeUnknown: boolean = false,
+  isPublicMode: boolean = false
 ): AntarangaSecretResult {
   const baseLang = lang || "kn";
   const localizedName = getLocalizedDevoteeName(devoteeName, baseLang) || devoteeName;
@@ -1037,8 +1050,8 @@ export function generateAntarangaSatya(
     baseLang
   );
 
-  // 5. Pandit Palette Dining Conversion Offer (೮೪% ಅತಿಥಿಗಳ ನಂಬಿಕೆ & ೧೦ ಸೆಕೆಂಡ್ ಡೌನ್‌ಲೋಡ್)
-  const diningOffer = getDiningConversionOffer(baseLang);
+  // 5. Conversion Offer (Pure Baggona Panchanga for Public QR; Hotel copy when dining table context active)
+  const diningOffer = isPublicMode ? getPublicConversionOffer(baseLang) : getDiningConversionOffer(baseLang);
 
   // 6. Live Today's Tarabala & Chandrashtama (Table-Side Psychic Hook)
   const todayLiveTarabala = calculateLiveTodayTarabalaAndChandrashtama(
@@ -2102,7 +2115,102 @@ export function calculateFreeLuckyElements(
 }
 
 /**
- * 5. Pandit Palette Dining Conversion Offer Block
+ * 5A. Pure Public Baggona Panchanga Conversion Offer Block (Zero Hotel/Dining Copy)
+ */
+export function getPublicConversionOffer(lang: AntarangaLang = "kn"): DiningConversionOfferData {
+  if (lang === "kn") {
+    return {
+      headline: "ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿ, ಪ್ರಸ್ತುತ ಸ್ಥಿತಿ & ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಸಂಪೂರ್ಣ ದೈವಿಕ ಮಾರ್ಗದರ್ಶನ!",
+      subheadline: "ಪಾವತಿ ದೃಢೀಕರಣದ ತಕ್ಷಣವೇ ನಿಮ್ಮ ಆಯ್ಕೆಯ ಅಧಿಕೃತ ಜನ್ಮ ಕುಂಡಲಿ PDF, ೧ ತಿಂಗಳ ಪಂಚಾಂಗ QR ಅಥವಾ ೨೦ ನಿಮಿಷದ ಲೈವ್ ಸಮಾಲೋಚನೆ ಅನ್‌ಲಾಕ್ ಆಗುತ್ತದೆ.",
+      socialProof: "ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಬಗ್ಗೋಣ ಪಂಚಾಂಗದ ೧೦೦% ಅಧಿಕೃತ ವೇದಿಕ ಗಣನೆ",
+      instantDeliveryText: "ಕೆಳಗಿನ ವರ್ಗಗಳಿಂದ ನಿಮ್ಮ ಅಗತ್ಯಕ್ಕೆ ತಕ್ಕ ಸೇವೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ (+₹೧೦೦ ಶ್ರೀ ಗೋಕರ್ಣ ಪರಿಹಾರ ಸೌಲಭ್ಯದೊಂದಿಗೆ):",
+      features: [
+        "ಪ್ರಸ್ತುತ ದಶಾ-ಗೋಚಾರ ಫಲ & ಮುಂದಿನ ೫ ವರ್ಷಗಳ ೨೫-ಅಧ್ಯಾಯ ಮಹಾ ವರದಿ (ಜನ್ಮ ಕುಂಡಲಿ ಸಹಿತ)",
+        "೧ ತಿಂಗಳ (೩೦ ದಿನ) ವೈಯಕ್ತಿಕ ಶುಭ-ಅಶುಭ ಪಂಚಾಂಗ QR ಕೋಡ್ (₹೨೫೦ ಮಾತ್ರ)",
+        "೨೦ ನಿಮಿಷಗಳ ನೇರ ಪ್ರಶ್ನೋತ್ತರ ಸಮಾಲೋಚನಾ ಲಿಂಕ್ (+₹೧೦೦ ಪರಿಹಾರ ಆಯ್ಕೆ ಲಭ್ಯ)"
+      ]
+    };
+  }
+  if (lang === "hi") {
+    return {
+      headline: "आपकी जन्म कुंडली, वर्तमान स्थिति और आगामी ५ वर्षों का सम्पूर्ण वैदिक मार्गदर्शन!",
+      subheadline: "भुगतान सफल होने के तुरंत बाद आपकी जन्म कुंडली PDF, १-माह पंचांग QR या २०-मिनट लाइव परामर्श अनलॉक होता है।",
+      socialProof: "बग्गोण पंचांग गोकर्ण की १००% प्रामाणिक वैदिक गणना",
+      instantDeliveryText: "नीचे दी गई श्रेणियों से अपनी सेवा चुनें (+₹१०० विशेष उपाय विकल्प के साथ):",
+      features: [
+        "वर्तमान दशा-गोचर PDF एवं २५-अध्याय ५-वर्षीय महा कुंडली (जन्म पत्रिका सहित)",
+        "१ माह (३० दिन) व्यक्तिगत शुभ-अशुभ पंचांग QR कोड (₹२५०)",
+        "२० मिनट लाइव प्रश्नोत्तर परामर्श लिंक (+₹१०० वैदिक उपाय जोड़ें)"
+      ]
+    };
+  }
+  if (lang === "mr") {
+    return {
+      headline: "तुमची जन्म कुंडली, सध्याची स्थिती आणि पुढील ५ वर्षांचे संपूर्ण वैदिक मार्गदर्शन!",
+      subheadline: "पेमेंट यशस्वी होताच तुमची जन्म कुंडली PDF, १-महिना पंचांग QR किंवा २०-मिनिट थेट सल्ला लिंक त्वरित उघडते.",
+      socialProof: "बग्गोण पंचांग गोकर्णची १००% अचूक वैदिक गणना",
+      instantDeliveryText: "खालील विभागातून तुमची आवडती सेवा निवडा (+₹१०० पवित्र उपाय पर्यायासह):",
+      features: [
+        "सध्याची स्थिती व २५-अध्याय ५-वर्षीय महा अहवाल (जन्म कुंडलीसह PDF)",
+        "१ महिना (३० दिवस) वैयक्तिक शुभ-अशुभ पंचांग QR कोड (₹२५०)",
+        "२० मिनिटे थेट प्रश्नोत्तर सल्ला लिंक (+₹१०० उपाय पर्याय उपलब्ध)"
+      ]
+    };
+  }
+  if (lang === "te") {
+    return {
+      headline: "మీ జన్మ కుండలి, ప్రస్తుత పరిస్థితి మరియు రాబోయే 5 సంవత్సరాల సంపూర్ణ జ్యోతిష్య మార్గదర్శనం!",
+      subheadline: "చెల్లింపు పూర్తయిన వెంటనే మీ జన్మ కుండలి PDF, 1-నెల పంచాంగం QR లేదా 20-నిమిషాల లైవ్ లింక్ అన్‌లాక్ అవుతుంది.",
+      socialProof: "బగ్గోణ పంచాంగం గోకర్ణ 100% ఖచ్చితమైన వేద జ్యోతిష్య గణన",
+      instantDeliveryText: "క్రింది విభాగాల నుండి మీకు కావాల్సిన సేవను ఎంచుకోండి (+₹100 పరిహార ఆప్షన్‌తో):",
+      features: [
+        "ప్రస్తుత దశా-గోచార నివేదిక & 25-అధ్యాయాల 5-సంవత్సరాల మహా కుండలి PDF",
+        "1 నెల (30 రోజుల) వ్యక్తిగత శుభ-అశుభ పంచాంగం QR కోడ్ (₹250)",
+        "20 నిమిషాల లైవ్ ప్రశ్నోత్తర సంప్రదింపు లింక్ (+₹100 పరిహారం జతచేయండి)"
+      ]
+    };
+  }
+  if (lang === "ta") {
+    return {
+      headline: "உங்கள் ஜென்ம குண்டலி, தற்போதைய நிலை & அடுத்த 5 ஆண்டுகளுக்கான முழுமையான ஜோதிட வழிகாட்டல்!",
+      subheadline: "கட்டணம் வெற்றிகரமாக முடிந்தவுடன் உங்கள் ஜென்ம குண்டலி PDF, 1-மாத பஞ்சாங்க QR அல்லது 20-நிமிட நேரடி இணைப்பு திறக்கப்படும்.",
+      socialProof: "பக்கோணா பஞ்சாங்கம் கோகர்ணம் 100% துல்லிய வேத கணிப்பு",
+      instantDeliveryText: "கீழே உள்ள பிரிவுகளில் இருந்து உங்கள் சேவையைத் தேர்ந்தெடுக்கவும் (+₹100 பரிகார விருப்பத்துடன்):",
+      features: [
+        "தற்போதைய தசா-கோசார பலன் & 25-அத்தியாய 5-ஆண்டு மகா ஜாதக PDF",
+        "1 மாதம் (30 நாட்கள்) தனிப்பட்ட சுப-அசுப பஞ்சாங்க QR குறியீடு (₹250)",
+        "20 நிமிட நேரடி கேள்வி-பதில் ஆலோசனை இணைப்பு (+₹100 பரிகாரம் சேர்க்கலாம்)"
+      ]
+    };
+  }
+  if (lang === "ml") {
+    return {
+      headline: "നിങ്ങളുടെ ജന്മ കുണ്ഡലി, ഇപ്പോഴത്തെ അവസ്ഥ & അടുത്ത 5 വർഷത്തെ സമ്പൂർണ്ണ ജ്യോതിഷ മാർഗ്ഗരേഖ!",
+      subheadline: "പേയ്‌മെന്റ് വിജയിച്ച ഉടൻ തന്നെ നിങ്ങളുടെ ജന്മ കുണ്ഡലി PDF, 1-മാസത്തെ പഞ്ചാംഗ QR അല്ലെങ്കിൽ 20-മിനിറ്റ് ലൈവ് ലിങ്ക് അൺലോക്ക് ആകും.",
+      socialProof: "ബഗ്ഗോണ പഞ്ചാംഗം ഗോകർണം 100% കൃത്യമായ വേദ ജ്യോതിഷ ഗണനം",
+      instantDeliveryText: "താഴെയുള്ള വിഭാഗങ്ങളിൽ നിന്ന് നിങ്ങളുടെ സേവനം തിരഞ്ഞെടുക്കൂ (+₹100 പരിഹാര ഓപ്ഷനോടൊപ്പം):",
+      features: [
+        "ഇപ്പോഴത്തെ ദശാ-ഗോചാര റിപ്പോർട്ട് & 25-അധ്യായ 5-വർഷത്തെ മഹാ ജാതക PDF",
+        "1 മാസം (30 ദിവസം) വ്യക്തിഗത ശുഭ-അശുഭ പഞ്ചാംഗ QR കോഡ് (₹250)",
+        "20 മിനിറ്റ് ലൈവ് ചോദ്യോത്തര കൺസൾട്ടേഷൻ ലിങ്ക് (+₹100 പരിഹാരം ചേർക്കാം)"
+      ]
+    };
+  }
+  return {
+    headline: "Your Authentic Janma Kundali, Current Life Situation & Next 5-Year Roadmap!",
+    subheadline: "Instant verified unlock right after payment: Current & 5-Year 25-Chapter Kundali PDFs, 1-Month Personal Calendar QR, or 20-Minute Live Consultation Link.",
+    socialProof: "100% Authentic Baggona Panchanga Sri Kshetra Gokarna Computation",
+    instantDeliveryText: "Choose your exact category below (optional +₹100 Sacred Remedy Dossier available with PDFs):",
+    features: [
+      "Currently What Is Happening (₹250) or 5-Year 25-Chapter Master Report (₹350) + Janma Kundali PDF",
+      "1-Month (30-Day) Personalized Panchanga Calendar QR Code (₹250)",
+      "20-Minute Private Live Astrologer Q&A Link — Ask Anything (₹250)"
+    ]
+  };
+}
+
+/**
+ * 5B. Pandit Palette Dining Conversion Offer Block
  */
 export function getDiningConversionOffer(lang: AntarangaLang = "kn"): DiningConversionOfferData {
   if (lang === "kn") {
@@ -2266,15 +2374,19 @@ export async function verifyHotelPaymentInstant(
         ? "prashna_200"
         : amountInr === 249
           ? "samudrika_combo_249"
-          : amountInr === 349
-            ? "trinetra_all3_349"
-            : amountInr === 149
-              ? "express_149"
-              : amountInr >= 450
-                ? "remedy_450"
-                : amountInr === 250
-                  ? "family_250"
-                  : "standard_350",
+          : amountInr === 300
+            ? "calendar_300"
+            : amountInr === 320
+              ? "consult_320"
+              : amountInr === 349
+                ? "trinetra_all3_349"
+                : amountInr === 149
+                  ? "express_149"
+                  : amountInr >= 450
+                    ? "remedy_450"
+                    : amountInr === 250
+                      ? "family_250"
+                      : "standard_350",
   options?: PaymentAuthorizationOptions
 ): Promise<PaymentVerificationResult> {
   const cleanOrderId = (orderId || `ORD_${Date.now()}`).trim();
@@ -2316,76 +2428,108 @@ export async function verifyHotelPaymentInstant(
   const isPalm = packageType === "palm_150";
   const isFace = packageType === "face_150";
   const isPrashna = packageType === "prashna_200" || amountInr === 200;
+  const isCalendar30 = packageType === "calendar_300" || amountInr === 300;
+  const isConsult20Min = packageType === "consult_320" || amountInr === 320;
 
-  const reportNameByLang: Record<AntarangaLang, string> = isPalm
+  const reportNameByLang: Record<AntarangaLang, string> = isConsult20Min
     ? {
-      kn: "ಸಂಪೂರ್ಣ ಹಸ್ತ ಸಾಮುದ್ರಿಕ ಶಾಸ್ತ್ರ",
-      en: "Complete Hasta Samudrika",
-      hi: "संपूर्ण हस्त सामुद्रिक",
-      te: "సంపూర్ణ హస్త సాముద్రికం",
-      ta: "முழு ஹஸ்த சாமுத்ரிகா",
-      ml: "സമ്പൂർണ്ണ ഹസ്തസാമുദ്രികം",
-      mr: "संपूर्ण हस्तसामुद्रिक"
+      kn: "೨೦ ನಿಮಿಷಗಳ ಲೈವ್ ದೈವಜ್ಞ ಸಮಾಲೋಚನಾ ಲಿಂಕ್",
+      en: "20-Minute Live Vedic Consultation Link",
+      hi: "20-मिनट लाइव वैदिक ज्योतिष परामर्श लिंक",
+      te: "20 నిమిషాల లైవ్ జ్యోతిష్య సంప్రదింపు లింక్",
+      ta: "20 நிமிட நேரடி ஜோதிட ஆலோசனை இணைப்பு",
+      ml: "20 മിനിറ്റ് ലൈവ് ജ്യോതിഷ കൺസൾട്ടേഷൻ ലിങ്ക്",
+      mr: "२० मिनिटांची थेट वैदिक ज्योतिष सल्ला लिंक"
     }
-    : isFace
+    : isCalendar30
       ? {
-        kn: "ಸಂಪೂರ್ಣ ಮುಖ ಸಾಮುದ್ರಿಕ ಶಾಸ್ತ್ರ",
-        en: "Complete Mukha Samudrika",
-        hi: "संपूर्ण मुख सामुद्रिक",
-        te: "సంపూర్ణ ముఖ సాముద్రికం",
-        ta: "முழு முக சாமுத்ரிகா",
-        ml: "സമ്പൂർണ്ണ മുഖസാമുദ്രികം",
-        mr: "संपूर्ण मुख सामुद्रिक"
+        kn: "೧ ತಿಂಗಳ (೩೦ ದಿನಗಳ) ವೈಯಕ್ತಿಕ ಪಂಚಾಂಗ QR ಕೋಡ್",
+        en: "1-Month (30-Day) Personal Panchanga QR Code",
+        hi: "1 माह (30-दिवसीय) व्यक्तिगत पंचांग QR कोड",
+        te: "1 నెల (30 రోజుల) వ్యక్తిగత పంచాంగం QR కోడ్",
+        ta: "1 மாத (30-நாள்) தனிப்பட்ட பஞ்சாங்க QR குறியீடு",
+        ml: "1 മാസത്തെ (30-ദിവസം) വ്യക്തിഗത പഞ്ചാംഗ QR കോഡ്",
+        mr: "१ महिना (३० दिवस) वैयक्तिक पंचांग QR कोड"
       }
-      : isPrashna
+      : isPalm
         ? {
-          kn: "ಸಂಪೂರ್ಣ ಕೇರಳ & ತಾಜಿಕ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ",
-          en: "Complete Prashna Shastra",
-          hi: "संपूर्ण प्रश्न शास्त्र",
-          te: "సంపూర్ణ ప్రశ్న శాస్త్రం",
-          ta: "முழு பிரசன்ன சாஸ்திரம்",
-          ml: "സമ്പൂർണ്ണ പ്രശ്നശാസ്ത്രം",
-          mr: "संपूर्ण प्रश्न शास्त्र"
+          kn: "ಸಂಪೂರ್ಣ ಹಸ್ತ ಸಾಮುದ್ರಿಕ ಶಾಸ್ತ್ರ",
+          en: "Complete Hasta Samudrika",
+          hi: "संपूर्ण हस्त सामुद्रिक",
+          te: "సంపూర్ణ హస్త సాముద్రికం",
+          ta: "முழு ஹஸ்த சாமுத்ரிகா",
+          ml: "സമ്പൂർണ്ണ ഹസ്തസാമുദ്രികം",
+          mr: "संपूर्ण हस्तसामुद्रिक"
         }
-        : isExpress
+        : isFace
           ? {
-            kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ, ಸಂಖ್ಯಾ ಶಾಸ್ತ್ರ & ಸಾಮುದ್ರಿಕ ವಿಶೇಷ",
-            en: "Prashna Shastra, Sankhya & Samudrika Express Walk-In",
-            hi: "प्रश्न शास्त्र, संख्या शास्त्र एवं सामुद्रिक एक्सप्रेस",
-            te: "ప్రశ్న శాస్త్రం, సంఖ్యా శాస్త్రం & సాముద్రిక ఎక్స్‌ప్రెస్",
-            ta: "பிரஸ்ன சாஸ்திரம், எண் கணிதம் & சாமுத்திரிகா விரைவு",
-            ml: "പ്രശ്ന ശാസ്ത്രം, സംഖ്യാ ശാസ്ത്രം & സാമുദ്രിക എക്സ്പ്രസ്",
-            mr: "प्रश्न शास्त्र, संख्या शास्त्र व सामुद्रिक एक्सप्रेस"
+            kn: "ಸಂಪೂರ್ಣ ಮುಖ ಸಾಮುದ್ರಿಕ ಶಾಸ್ತ್ರ",
+            en: "Complete Mukha Samudrika",
+            hi: "संपूर्ण मुख सामुद्रिक",
+            te: "సంపూర్ణ ముఖ సాముద్రికం",
+            ta: "முழு முக சாமுத்ரிகா",
+            ml: "സമ്പൂർണ്ണ മുഖസാമുദ്രികം",
+            mr: "संपूर्ण मुख सामुद्रिक"
           }
-          : amountInr === 450
+          : isPrashna
             ? {
-              kn: "೫-ವರ್ಷಗಳ ಮಹಾ ಜಾತಕ, ಜನ್ಮ ಕುಂಡಲಿ & ದೈವಿಕ ಪರಿಹಾರ",
-              en: "5-Year Master Horoscope, Janma Kundali & Sacred Remedy",
-              hi: "5-वर्षीय महा कुंडली, जन्म कुंडली एवं दैविक उपाय",
-              te: "5 సంవత్సరాల జాతకం, జన్మ కుండలి మరియు దైవిక పరిహార",
-              ta: "5 ஆண்டு ஜாதகம், ஜென்ம குண்டலி & பரிகார",
-              ml: "5 വർഷത്തെ ജാതകം, ജന്മ കുണ്ഡലി & ദൈവിക പരിഹാര",
-              mr: "५-वर्षांची महा पत्रिका, जन्म पत्रिका व दैवी उपाय"
+              kn: "ಸಂಪೂರ್ಣ ಕೇರಳ & ತಾಜಿಕ ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ",
+              en: "Complete Prashna Shastra",
+              hi: "संपूर्ण प्रश्न शास्त्र",
+              te: "సంపూర్ణ ప్రశ్న శాస్త్రం",
+              ta: "முழு பிரசன்ன சாஸ்திரம்",
+              ml: "സമ്പൂർണ്ണ പ്രശ്നശാസ്ത്രം",
+              mr: "संपूर्ण प्रश्न शास्त्र"
             }
-            : {
-              kn: "೫-ವರ್ಷಗಳ ಮಹಾ ಜಾತಕ & ಬಗ್ಗೋಣ ಜನ್ಮ ಕುಂಡಲಿ",
-              en: "5-Year Master Horoscope & Baggona Janma Kundali",
-              hi: "5-वर्षीय महा कुंडली एवं जन्म पत्रिका",
-              te: "5 సంవత్సరాల జాతకం మరియు జన్మ కుండలి",
-              ta: "5 ஆண்டு ஜாதகம் & ஜென்ம குண்டலி",
-              ml: "5 വർഷത്തെ ജാതകം & ജന്മ കുണ്ഡലി",
-              mr: "५-वर्षांची महा पत्रिका व जन्म पत्रिका"
-            };
+            : isExpress
+              ? {
+                kn: "ಪ್ರಶ್ನ ಶಾಸ್ತ್ರ, ಸಂಖ್ಯಾ ಶಾಸ್ತ್ರ & ಸಾಮುದ್ರಿಕ ವಿಶೇಷ",
+                en: "Prashna Shastra, Sankhya & Samudrika Express Walk-In",
+                hi: "प्रश्न शास्त्र, संख्या शास्त्र एवं सामुद्रिक एक्सप्रेस",
+                te: "ప్రశ్న శాస్త్రం, సంఖ్యా శాస్త్రం & సాముద్రిక ఎక్స్‌ప్రెస్",
+                ta: "பிரஸ்ன சாஸ்திரம், எண் கணிதம் & சாமுத்திரிகா விரைவு",
+                ml: "പ്രശ്ന ശാസ്ത്രം, സംഖ്യാ ശാസ്ത്രം & സാമുദ്രിക എക്സ്പ്രസ്",
+                mr: "प्रश्न शास्त्र, संख्या शास्त्र व सामुद्रिक एक्सप्रेस"
+              }
+              : amountInr === 450
+                ? {
+                  kn: "೫-ವರ್ಷಗಳ ಮಹಾ ಜಾತಕ, ಜನ್ಮ ಕುಂಡಲಿ & ದೈವಿಕ ಪರಿಹಾರ",
+                  en: "5-Year Master Horoscope, Janma Kundali & Sacred Remedy",
+                  hi: "5-वर्षीय महा कुंडली, जन्म कुंडली एवं दैविक उपाय",
+                  te: "5 సంవత్సరాల జాతకం, జన్మ కుండలి మరియు దైవిక పరిహార",
+                  ta: "5 ஆண்டு ஜாதகம், ஜென்ம குண்டலி & பரிகார",
+                  ml: "5 വർഷത്തെ ജാതകം, ജന്മ കുണ്ഡലി & ദൈവിക പരിഹാര",
+                  mr: "५-वर्षांची महा पत्रिका, जन्म पत्रिका व दैवी उपाय"
+                }
+                : {
+                  kn: "೫-ವರ್ಷಗಳ ಮಹಾ ಜಾತಕ & ಬಗ್ಗೋಣ ಜನ್ಮ ಕುಂಡಲಿ",
+                  en: "5-Year Master Horoscope & Baggona Janma Kundali",
+                  hi: "5-वर्षीय महा कुंडली एवं जन्म पत्रिका",
+                  te: "5 సంవత్సరాల జాతకం మరియు జన్మ కుండలి",
+                  ta: "5 ஆண்டு ஜாதகம் & ஜென்ம குண்டலி",
+                  ml: "5 വർഷത്തെ ജാതകം & ജന്മ കുണ്ഡലി",
+                  mr: "५-वर्षांची महा पत्रिका व जन्म पत्रिका"
+                };
 
-  const instantSuccessMsgs: Record<AntarangaLang, string> = {
-    kn: `✓ ₹${knAmt} ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ! (ಆರ್ಡರ್: ${cleanOrderId}) ನಿಮ್ಮ ${reportNameByLang.kn} PDF ಸಿದ್ಧವಾಗುತ್ತಿದೆ...`,
-    en: `✓ ₹${amountInr} Payment confirmed successfully! (Order: ${cleanOrderId}) Generating your ${reportNameByLang.en} PDF...`,
-    hi: `✓ ₹${amountInr} भुगतान सफलतापूर्वक स्वीकृत! (ऑर्डर: ${cleanOrderId}) आपकी ${reportNameByLang.hi} PDF तैयार हो रही है...`,
-    te: `✓ ₹${amountInr} చెల్లింపు విజయవంతంగా స్వీకరించబడింది! (ఆర్డర్: ${cleanOrderId}) మీ ${reportNameByLang.te} PDF సిద్ధమవుతోంది...`,
-    ta: `✓ ₹${amountInr} கட்டணம் வெற்றிகரமாக பெறப்பட்டது! (ஆர்டர்: ${cleanOrderId}) உங்கள் ${reportNameByLang.ta} PDF தயாராகிறது...`,
-    ml: `✓ ₹${amountInr} പേയ്‌മെന്റ് വിജയകരമായി സ്വീകരിച്ചു! (ഓർഡർ: ${cleanOrderId}) നിങ്ങളുടെ ${reportNameByLang.ml} PDF തയ്യാറാകുന്നു...`,
-    mr: `✓ ₹${mrAmt} पेमेंट यशस्वीरीत्या प्राप्त झाले! (ऑर्डर: ${cleanOrderId}) आपली ${reportNameByLang.mr} PDF तयार होत आहे...`
-  };
+  const instantSuccessMsgs: Record<AntarangaLang, string> = isConsult20Min || isCalendar30
+    ? {
+      kn: `✓ ₹${knAmt} ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ! (ಆರ್ಡರ್: ${cleanOrderId}) ನಿಮ್ಮ ${reportNameByLang.kn} ಅನ್‌ಲಾಕ್ ಆಗಿದೆ!`,
+      en: `✓ ₹${amountInr} Payment confirmed successfully! (Order: ${cleanOrderId}) Your ${reportNameByLang.en} is unlocked!`,
+      hi: `✓ ₹${amountInr} भुगतान सफलतापूर्वक स्वीकृत! (ऑर्डर: ${cleanOrderId}) आपका ${reportNameByLang.hi} अनलॉक हो गया है!`,
+      te: `✓ ₹${amountInr} చెల్లింపు విజయవంతంగా స్వీకరించబడింది! (ఆర్డర్: ${cleanOrderId}) మీ ${reportNameByLang.te} అన్‌లాక్ అయింది!`,
+      ta: `✓ ₹${amountInr} கட்டணம் வெற்றிகரமாக பெறப்பட்டது! (ஆர்டர்: ${cleanOrderId}) உங்கள் ${reportNameByLang.ta} திறக்கப்பட்டது!`,
+      ml: `✓ ₹${amountInr} പേയ്‌മെന്റ് വിജയകരമായി സ്വീകരിച്ചു! (ഓർഡർ: ${cleanOrderId}) നിങ്ങളുടെ ${reportNameByLang.ml} അൺലോക്ക് ചെയ്തു!`,
+      mr: `✓ ₹${mrAmt} पेमेंट यशस्वीरीत्या प्राप्त झाले! (ऑर्डर: ${cleanOrderId}) आपली ${reportNameByLang.mr} अनलॉक झाली आहे!`
+    }
+    : {
+      kn: `✓ ₹${knAmt} ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ! (ಆರ್ಡರ್: ${cleanOrderId}) ನಿಮ್ಮ ${reportNameByLang.kn} PDF ಸಿದ್ಧವಾಗುತ್ತಿದೆ...`,
+      en: `✓ ₹${amountInr} Payment confirmed successfully! (Order: ${cleanOrderId}) Generating your ${reportNameByLang.en} PDF...`,
+      hi: `✓ ₹${amountInr} भुगतान सफलतापूर्वक स्वीकृत! (ऑर्डर: ${cleanOrderId}) आपकी ${reportNameByLang.hi} PDF तैयार हो रही है...`,
+      te: `✓ ₹${amountInr} చెల్లింపు విజయవంతంగా స్వీకరించబడింది! (ఆర్డర్: ${cleanOrderId}) మీ ${reportNameByLang.te} PDF సిద్ధమవుతోంది...`,
+      ta: `✓ ₹${amountInr} கட்டணம் வெற்றிகரமாக பெறப்பட்டது! (ஆர்டர்: ${cleanOrderId}) உங்கள் ${reportNameByLang.ta} PDF தயாராகிறது...`,
+      ml: `✓ ₹${amountInr} പേയ്‌മെന്റ് വിജയകരമായി സ്വീകരിച്ചു! (ഓർഡർ: ${cleanOrderId}) നിങ്ങളുടെ ${reportNameByLang.ml} PDF തയ്യാറാകുന്നു...`,
+      mr: `✓ ₹${mrAmt} पेमेंट यशस्वीरीत्या प्राप्त झाले! (ऑर्डर: ${cleanOrderId}) आपली ${reportNameByLang.mr} PDF तयार होत आहे...`
+    };
 
   try {
     await approveHotelOrderByCashier({
@@ -2448,7 +2592,7 @@ export async function checkHotelPaymentWebhookStatus(
               data?.paymentId || `PAY_WH_${orderId}`,
               (data?.verificationSource as HotelOrderVerificationSource) || "INTERNAL_SIGNED_WEBHOOK"
             );
-          } catch {}
+          } catch { }
           return true;
         }
       }
@@ -2502,7 +2646,7 @@ export async function submitHotelPaymentClaimClient(params: {
         timestamp: new Date().toISOString()
       });
       localStorage.setItem(STORAGE_KEY_PAID_UTRS, JSON.stringify(storedList));
-    } catch {}
+    } catch { }
   }
 
   const pendingDoc = await submitHotelPaymentClaim({
@@ -2540,29 +2684,29 @@ export async function submitHotelPaymentClaimClient(params: {
           </div>
         `
       })
-    }).catch(() => {});
-  } catch {}
+    }).catch(() => { });
+  } catch { }
 
   const pendingMsgs: Record<AntarangaLang, string> =
     claimedMethod === "cash_counter"
       ? {
-          kn: `💵 ₹${amountInr} ನಗದು ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ! ಟೋಕನ್: ${orderId}. ದಯವಿಟ್ಟು ಕೌಂಟರ್‌ನಲ್ಲಿ ನಗದು ಪಾವತಿಸಿ — ದೃಢೀಕರಣವಾದ ತಕ್ಷಣ ನಿಮ್ಮ PDF ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅನ್‌ಲಾಕ್ ಆಗುತ್ತದೆ.`,
-          en: `💵 Counter Cash request submitted! Order Token: ${orderId}. Please pay ₹${amountInr} Cash at counter — this screen will auto-unlock your PDF immediately once Cashier confirms.`,
-          hi: `💵 नकद भुगतान अनुरोध भेजा गया! ऑर्डर टोकन: ${orderId}। कृपया काउंटर पर ₹${amountInr} नकद दें — पुष्टि होते ही PDF अपने-आप अनलॉक होगी।`,
-          mr: `💵 रोख पेमेंट विनंती पाठवली! ऑर्डर टोकन: ${orderId}. कृपया काउंटरवर ₹${amountInr} रोख द्या — पडताळणी होताच PDF आपोआप अनलॉक होईल.`,
-          te: `💵 కౌంటర్ నగదు అభ్యర్థన పంపబడింది! ఆర్డర్: ${orderId}. దయచేసి కౌంటర్‌లో ₹${amountInr} చెల్లించండి — క్యాషియర్ నిర్ధారించిన వెంటనే PDF అన్‌లాక్ అవుతుంది.`,
-          ta: `💵 கவுண்டர் ரொக்கக் கோரிக்கை அனுப்பப்பட்டது! ஆர்டர்: ${orderId}. கவுண்டரில் ₹${amountInr} செலுத்தவும் — உறுதி செய்தவுடன் PDF தானாகத் திறக்கும்.`,
-          ml: `💵 കൗണ്ടർ ക്യാഷ് അഭ്യർത്ഥന അയച്ചു! ഓർഡർ: ${orderId}. കൗണ്ടറിൽ ₹${amountInr} നൽകുക — സ്ഥിരീകരിച്ചാലുടൻ PDF തനിയെ അൺലോക്ക് ആകും.`
-        }
+        kn: `💵 ₹${amountInr} ನಗದು ವಿನಂತಿ ಕಳುಹಿಸಲಾಗಿದೆ! ಟೋಕನ್: ${orderId}. ದಯವಿಟ್ಟು ಕೌಂಟರ್‌ನಲ್ಲಿ ನಗದು ಪಾವತಿಸಿ — ದೃಢೀಕರಣವಾದ ತಕ್ಷಣ ನಿಮ್ಮ PDF ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅನ್‌ಲಾಕ್ ಆಗುತ್ತದೆ.`,
+        en: `💵 Counter Cash request submitted! Order Token: ${orderId}. Please pay ₹${amountInr} Cash at counter — this screen will auto-unlock your PDF immediately once Cashier confirms.`,
+        hi: `💵 नकद भुगतान अनुरोध भेजा गया! ऑर्डर टोकन: ${orderId}। कृपया काउंटर पर ₹${amountInr} नकद दें — पुष्टि होते ही PDF अपने-आप अनलॉक होगी।`,
+        mr: `💵 रोख पेमेंट विनंती पाठवली! ऑर्डर टोकन: ${orderId}. कृपया काउंटरवर ₹${amountInr} रोख द्या — पडताळणी होताच PDF आपोआप अनलॉक होईल.`,
+        te: `💵 కౌంటర్ నగదు అభ్యర్థన పంపబడింది! ఆర్డర్: ${orderId}. దయచేసి కౌంటర్‌లో ₹${amountInr} చెల్లించండి — క్యాషియర్ నిర్ధారించిన వెంటనే PDF అన్‌లాక్ అవుతుంది.`,
+        ta: `💵 கவுண்டர் ரொக்கக் கோரிக்கை அனுப்பப்பட்டது! ஆர்டர்: ${orderId}. கவுண்டரில் ₹${amountInr} செலுத்தவும் — உறுதி செய்தவுடன் PDF தானாகத் திறக்கும்.`,
+        ml: `💵 കൗണ്ടർ ക്യാഷ് അഭ്യർത്ഥന അയച്ചു! ഓർഡർ: ${orderId}. കൗണ്ടറിൽ ₹${amountInr} നൽകുക — സ്ഥിരീകരിച്ചാലുടൻ PDF തനിയെ അൺലോക്ക് ആകും.`
+      }
       : {
-          kn: `⏳ UTR (${cleanUtr}) ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಲಾಗಿದೆ! ಆರ್ಡರ್: ${orderId}. ಕೌಂಟರ್ ದೃಢೀಕರಣವಾದ ತಕ್ಷಣ ನಿಮ್ಮ PDF ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅನ್‌ಲಾಕ್ ಆಗುತ್ತದೆ.`,
-          en: `⏳ UTR (${cleanUtr}) submitted for verification! Order: ${orderId}. Once Cashier / Bank confirms ₹${amountInr}, your PDF will auto-unlock live.`,
-          hi: `⏳ UTR (${cleanUtr}) सत्यापन हेतु भेजा गया! ऑर्डर: ${orderId}। पुष्टि होते ही आपकी PDF अपने-आप अनलॉक हो जाएगी।`,
-          mr: `⏳ UTR (${cleanUtr}) पडताळणीसाठी पाठवला! ऑर्डर: ${orderId}. पुष्टी होताच आपली PDF आपोआप अनलॉक होईल.`,
-          te: `⏳ UTR (${cleanUtr}) పరిశీలనకు పంపబడింది! ఆర్డర్: ${orderId}. నిర్ధారణ అయిన వెంటనే PDF అన్‌లాక్ అవుతుంది.`,
-          ta: `⏳ UTR (${cleanUtr}) சரிபார்ப்புக்கு அனுப்பப்பட்டது! ஆர்டர்: ${orderId}. உறுதி செய்தவுடன் PDF தானாகத் திறக்கும்.`,
-          ml: `⏳ UTR (${cleanUtr}) പരിശോധനയ്ക്കായി സമർപ്പിച്ചു! ഓർഡർ: ${orderId}. സ്ഥിരീകരിച്ചാൽ ഉടൻ PDF അൺലോക്ക് ആകും.`
-        };
+        kn: `⏳ UTR (${cleanUtr}) ಪರಿಶೀಲನೆಗೆ ಸಲ್ಲಿಸಲಾಗಿದೆ! ಆರ್ಡರ್: ${orderId}. ಕೌಂಟರ್ ದೃಢೀಕರಣವಾದ ತಕ್ಷಣ ನಿಮ್ಮ PDF ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅನ್‌ಲಾಕ್ ಆಗುತ್ತದೆ.`,
+        en: `⏳ UTR (${cleanUtr}) submitted for verification! Order: ${orderId}. Once Cashier / Bank confirms ₹${amountInr}, your PDF will auto-unlock live.`,
+        hi: `⏳ UTR (${cleanUtr}) सत्यापन हेतु भेजा गया! ऑर्डर: ${orderId}। पुष्टि होते ही आपकी PDF अपने-आप अनलॉक हो जाएगी।`,
+        mr: `⏳ UTR (${cleanUtr}) पडताळणीसाठी पाठवला! ऑर्डर: ${orderId}. पुष्टी होताच आपली PDF आपोआप अनलॉक होईल.`,
+        te: `⏳ UTR (${cleanUtr}) పరిశీలనకు పంపబడింది! ఆర్డర్: ${orderId}. నిర్ధారణ అయిన వెంటనే PDF అన్‌లాక్ అవుతుంది.`,
+        ta: `⏳ UTR (${cleanUtr}) சரிபார்ப்புக்கு அனுப்பப்பட்டது! ஆர்டர்: ${orderId}. உறுதி செய்தவுடன் PDF தானாகத் திறக்கும்.`,
+        ml: `⏳ UTR (${cleanUtr}) പരിശോധനയ്ക്കായി സമർപ്പിച്ചു! ഓർഡർ: ${orderId}. സ്ഥിരീകരിച്ചാൽ ഉടൻ PDF അൺലോക്ക് ആകും.`
+      };
 
   return {
     success: false,
@@ -2638,7 +2782,7 @@ async function validateUtrFormatAndReplay(
     if (storedList.some((item) => item.utr.toLowerCase() === cleanUtr.toLowerCase())) {
       return { valid: false, errorMessage: msgs.alreadyUsed[lang] || msgs.alreadyUsed.en };
     }
-  } catch {}
+  } catch { }
 
   return { valid: true, errorMessage: "" };
 }
@@ -2661,15 +2805,19 @@ export async function verifyHotelPaymentUtr(
         ? "prashna_200"
         : amountInr === 249
           ? "samudrika_combo_249"
-          : amountInr === 349
-            ? "trinetra_all3_349"
-            : amountInr === 149
-              ? "express_149"
-              : amountInr >= 450
-                ? "remedy_450"
-                : amountInr === 250
-                  ? "family_250"
-                  : "standard_350",
+          : amountInr === 300
+            ? "calendar_300"
+            : amountInr === 320
+              ? "consult_320"
+              : amountInr === 349
+                ? "trinetra_all3_349"
+                : amountInr === 149
+                  ? "express_149"
+                  : amountInr >= 450
+                    ? "remedy_450"
+                    : amountInr === 250
+                      ? "family_250"
+                      : "standard_350",
   options?: PaymentAuthorizationOptions
 ): Promise<PaymentVerificationResult> {
   const cleanUtr = (rawUtr || "").trim().replace(/[^a-zA-Z0-9]/g, "");
@@ -2715,19 +2863,41 @@ export async function verifyHotelPaymentUtr(
       timestamp: new Date().toISOString()
     });
     localStorage.setItem(STORAGE_KEY_PAID_UTRS, JSON.stringify(storedList));
-  } catch {}
+  } catch { }
 
   const knAmt = String(amountInr).replace(/\d/g, (d) => "೦೧೨೩೪೫೬೭೮೯"[Number(d)]);
   const mrAmt = String(amountInr).replace(/\d/g, (d) => "०१२३४५६७८९"[Number(d)]);
-  const okMsgs: Record<AntarangaLang, string> = {
-    kn: `✓ ₹${knAmt} ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ! ನಿಮ್ಮ PDF ಸಿದ್ಧವಾಗುತ್ತಿದೆ...`,
-    en: `✓ ₹${amountInr} Payment verified successfully! ${amountInr >= 450 ? "Generating your Master Horoscope & Sacred Remedy PDF..." : "Your report PDF is generating..."}`,
-    hi: `✓ ₹${amountInr} भुगतान सफलतापूर्वक सत्यापित! आपकी रिपोर्ट PDF तैयार हो रही है...`,
-    te: `✓ ₹${amountInr} చెల్లింపు విజయవంతంగా ధృవీకరించబడింది! మీ PDF సిద్ధమవుతోంది...`,
-    ta: `✓ ₹${amountInr} கட்டணம் வெற்றிகரமாக சரிபார்க்கப்பட்டது! உங்கள் PDF தயாராகிறது...`,
-    ml: `✓ ₹${amountInr} പേയ്മെന്റ് വിജയകരമായി സ്ഥിരീകരിച്ചു! നിങ്ങളുടെ PDF തയ്യാറാകുന്നു...`,
-    mr: `✓ ₹${mrAmt} पेमेंट यशस्वीरीत्या पडताळले गेले! आपली PDF तयार होत आहे...`
-  };
+  const isConsult20Min = packageType === "consult_250" || packageType === "consult_320" || amountInr === 320;
+  const isCalendar30 = packageType === "calendar_250" || packageType === "calendar_300" || amountInr === 300;
+  const okMsgs: Record<AntarangaLang, string> = isConsult20Min
+    ? {
+      kn: `✓ ₹${knAmt} ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ! ನಿಮ್ಮ ೨೦ ನಿಮಿಷಗಳ ಸಮಾಲೋಚನಾ ಲಿಂಕ್ ಸಿದ್ಧವಾಗಿದೆ!`,
+      en: `✓ ₹${amountInr} Payment verified successfully! Your 20-Minute Consultation Link is now unlocked!`,
+      hi: `✓ ₹${amountInr} भुगतान सफलतापूर्वक सत्यापित! आपका 20-मिनट परामर्श लिंक तैयार है!`,
+      te: `✓ ₹${amountInr} చెల్లింపు విజయవంతంగా ధృవీకరించబడింది! మీ 20 నిమిషాల సంప్రదింపు లింక్ అన్‌లాక్ అయింది!`,
+      ta: `✓ ₹${amountInr} கட்டணம் வெற்றிகரமாக சரிபார்க்கப்பட்டது! உங்கள் 20 நிமிட ஆலோசனை இணைப்பு தயாராக உள்ளது!`,
+      ml: `✓ ₹${amountInr} പേയ്‌മെന്റ് വിജയകരമായി സ്ഥിരീകരിച്ചു! നിങ്ങളുടെ 20 മിനിറ്റ് കൺസൾട്ടേഷൻ ലിങ്ക് സജ്ജമാണ്!`,
+      mr: `✓ ₹${mrAmt} पेमेंट यशस्वीरीत्या पडताळले गेले! आपली २० मिनिटांची सल्ला लिंक सज्ज आहे!`
+    }
+    : isCalendar30
+      ? {
+        kn: `✓ ₹${knAmt} ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ! ನಿಮ್ಮ ೧ ತಿಂಗಳ ಪಂಚಾಂಗ QR ಕೋಡ್ ಅನ್‌ಲಾಕ್ ಆಗಿದೆ!`,
+        en: `✓ ₹${amountInr} Payment verified successfully! Your 1-Month (30-Day) Panchanga QR Code is unlocked!`,
+        hi: `✓ ₹${amountInr} भुगतान सफलतापूर्वक सत्यापित! आपका 1-माह पंचांग QR कोड अनलॉक हो गया है!`,
+        te: `✓ ₹${amountInr} చెల్లింపు విజయవంతంగా ధృవీకరించబడింది! మీ 1 నెల పంచాంగం QR కోడ్ అన్‌లాక్ అయింది!`,
+        ta: `✓ ₹${amountInr} கட்டணம் வெற்றிகரமாக சரிபார்க்கப்பட்டது! உங்கள் 1 மாத பஞ்சாங்க QR குறியீடு திறக்கப்பட்டது!`,
+        ml: `✓ ₹${amountInr} പേയ്‌മെന്റ് വിജയകരമായി സ്ഥിരീകരിച്ചു! നിങ്ങളുടെ 1 മാസത്തെ പഞ്ചാംഗ QR കോഡ് തുറന്നു!`,
+        mr: `✓ ₹${mrAmt} पेमेंट यशस्वीरीत्या पडताळले गेले! आपला १ महिन्याचा पंचांग QR कोड अनलॉक झाला आहे!`
+      }
+      : {
+        kn: `✓ ₹${knAmt} ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ! ನಿಮ್ಮ PDF ಸಿದ್ಧವಾಗುತ್ತಿದೆ...`,
+        en: `✓ ₹${amountInr} Payment verified successfully! ${(packageType === "remedy_450" || packageType === "current_remedy_350" || amountInr >= 450) ? "Generating your Master Horoscope & Sacred Remedy PDF..." : "Your report PDF is generating..."}`,
+        hi: `✓ ₹${amountInr} भुगतान सफलतापूर्वक सत्यापित! आपकी रिपोर्ट PDF तैयार हो रही है...`,
+        te: `✓ ₹${amountInr} చెల్లింపు విజయవంతంగా ధృవీకరించబడింది! మీ PDF సిద్ధమవుతోంది...`,
+        ta: `✓ ₹${amountInr} கட்டணம் வெற்றிகரமாக சரிபார்க்கப்பட்டது! உங்கள் PDF தயாராகிறது...`,
+        ml: `✓ ₹${amountInr} പേയ്‌മെന്റ് വിജയകരമായി സ്ഥിരീകരിച്ചു! നിങ്ങളുടെ PDF തയ്യാറാകുന്നു...`,
+        mr: `✓ ₹${mrAmt} पेमेंट यशस्वीरीत्या पडताळले गेले! आपली PDF तयार होत आहे...`
+      };
 
   return {
     success: true,
@@ -2738,6 +2908,195 @@ export async function verifyHotelPaymentUtr(
     amountInr,
     packageType
   };
+}
+
+export async function loadRazorpayCheckoutScript(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if ((window as any).Razorpay) return true;
+  return new Promise((resolve) => {
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve(Boolean((window as any).Razorpay)));
+      existing.addEventListener("error", () => resolve(false));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(Boolean((window as any).Razorpay));
+    script.onerror = () => resolve(false);
+    document.head.appendChild(script);
+  });
+}
+
+export interface RazorpayLaunchResult {
+  verified: boolean;
+  configured: boolean;
+  cancelled?: boolean;
+  transactionId?: string;
+  paymentId?: string;
+  amountInr?: number;
+  error?: string;
+}
+
+/**
+ * Third-Party Razorpay Standard Checkout Flow (Zero-Bypass Security):
+ * 1. Calls POST /api/create-razorpay-order (server enforces canonical package price).
+ * 2. Opens Razorpay Checkout modal cleanly on mobile & desktop.
+ * 3. Sends payment signature to POST /api/verify-razorpay-payment for HMAC-SHA256 verification.
+ * 4. Persists verified order in Firebase Firestore before returning verified: true.
+ */
+export async function launchRazorpayCheckoutForOrder(params: {
+  orderId: string;
+  amountInr: number;
+  packageType: HotelPackageType;
+  devoteeName: string;
+  tableNumber?: string;
+  description: string;
+}): Promise<RazorpayLaunchResult> {
+  try {
+    const baseUrl =
+      typeof window !== "undefined" && window.location?.origin
+        ? window.location.origin
+        : "http://localhost:5173";
+
+    const createRes = await fetch(`${baseUrl}/api/create-razorpay-order`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        orderId: params.orderId,
+        amountInr: params.amountInr,
+        packageType: params.packageType,
+        devoteeName: params.devoteeName,
+        tableNumber: params.tableNumber || "PUBLIC"
+      })
+    });
+
+    const createData: any = await createRes.json().catch(() => null);
+    if (!createRes.ok || !createData) {
+      return {
+        verified: false,
+        configured: Boolean(createData?.configured),
+        error: createData?.error || "Could not initialize payment gateway order."
+      };
+    }
+
+    if (!createData.configured) {
+      return {
+        verified: false,
+        configured: false,
+        error: createData.reason || "RAZORPAY_KEYS_NOT_SET"
+      };
+    }
+
+    const loaded = await loadRazorpayCheckoutScript();
+    if (!loaded || !(window as any).Razorpay) {
+      return {
+        verified: false,
+        configured: true,
+        error: "Unable to load Razorpay Checkout script. Please check internet connection or use UPI QR below."
+      };
+    }
+
+    return await new Promise<RazorpayLaunchResult>((resolve) => {
+      let settled = false;
+      const rzp = new (window as any).Razorpay({
+        key: createData.keyId,
+        amount: createData.amount,
+        currency: createData.currency || "INR",
+        name: "Baggona Panchanga Astrology",
+        description: params.description,
+        order_id: createData.razorpayOrderId,
+        prefill: {
+          name: params.devoteeName || "Devotee"
+        },
+        notes: {
+          orderId: params.orderId,
+          packageType: params.packageType
+        },
+        theme: { color: "#D97706" },
+        modal: {
+          ondismiss: () => {
+            if (!settled) {
+              settled = true;
+              resolve({ verified: false, configured: true, cancelled: true });
+            }
+          }
+        },
+        handler: async (response: any) => {
+          try {
+            const verifyRes = await fetch(`${baseUrl}/api/verify-razorpay-payment`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                razorpay_order_id: response?.razorpay_order_id,
+                razorpay_payment_id: response?.razorpay_payment_id,
+                razorpay_signature: response?.razorpay_signature,
+                orderId: params.orderId,
+                packageType: params.packageType,
+                amountInr: createData.amountInr || params.amountInr,
+                devoteeName: params.devoteeName
+              })
+            });
+            const verifyData: any = await verifyRes.json().catch(() => null);
+            if (!verifyRes.ok || !verifyData?.verified) {
+              settled = true;
+              resolve({
+                verified: false,
+                configured: true,
+                error: verifyData?.error || "Payment signature verification failed."
+              });
+              return;
+            }
+
+            await updateHotelOrderVerified(
+              params.orderId,
+              verifyData.utr || response.razorpay_payment_id,
+              verifyData.amountInr || params.amountInr,
+              "RAZORPAY",
+              response.razorpay_payment_id,
+              "RAZORPAY_WEBHOOK"
+            );
+
+            settled = true;
+            resolve({
+              verified: true,
+              configured: true,
+              transactionId: verifyData.utr || response.razorpay_payment_id,
+              paymentId: response.razorpay_payment_id,
+              amountInr: verifyData.amountInr || params.amountInr
+            });
+          } catch (err: any) {
+            settled = true;
+            resolve({
+              verified: false,
+              configured: true,
+              error: err?.message || "Payment verification request failed."
+            });
+          }
+        }
+      });
+
+      rzp.on?.("payment.failed", (resp: any) => {
+        if (!settled) {
+          settled = true;
+          resolve({
+            verified: false,
+            configured: true,
+            error: resp?.error?.description || "Payment failed in Razorpay."
+          });
+        }
+      });
+
+      rzp.open();
+    });
+  } catch (err: any) {
+    return {
+      verified: false,
+      configured: false,
+      error: err?.message || "Payment initialization failed."
+    };
+  }
 }
 
 function getRashiLordGrahaKey(rashiIndex: number): GrahaKey {

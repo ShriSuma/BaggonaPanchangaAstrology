@@ -266,9 +266,14 @@ export function senseAndCategorizeQuestion(
 
   // 1.6. Abroad vs India Settlement / Foreign Settlement
   const isAbroadSettlement =
-    /ವಿದೇಶ|ಪರದೇಶ|ವಿದೇಶ ವಾಸ|ವಿದೇಶ ಯೋಗ|ವಿದೇಶದಲ್ಲಿ ನೆಲೆಸ|ಇಂಡಿಯಾದಲ್ಲೇ ಇರಬೇಕಾ|ವಿದೇಶ ಉತ್ತಮವೋ|ಭಾರತ ಉತ್ತಮವೋ|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|settle abroad|settle outside|settle in usa|settle in canada|settle in uk|settle in europe|settle in germany|foreign citizenship|pr visa|green card|stay in india|settled outside of india|foreign settlement|विदेश|विदेश योग|परदेस|विदेश में बसना|భారతదేశం|విదేశం|வெளிநாடு/i.test(
+    (/ವಿದೇಶ|ಪರದೇಶ|ವಿದೇಶ ವಾಸ|ವಿದೇಶ ಯೋಗ|ವಿದೇಶದಲ್ಲಿ ನೆಲೆಸ|ಇಂಡಿಯಾದಲ್ಲೇ ಇರಬೇಕಾ|ವಿದೇಶ ಉತ್ತಮವೋ|ಭಾರತ ಉತ್ತಮವೋ|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|settle abroad|settle outside|settle in usa|settle in canada|settle in uk|settle in europe|settle in germany|foreign citizenship|pr visa|green card|stay in india|settled outside of india|foreign settlement|विदेश|विदेश योग|परदेस|विदेश में बसना|భారతదేశం|విదేశం|வெளிநாடு|परदेशात स्थायिक/i.test(
       q
-    );
+    ) &&
+      (/settle|relocat|citizenship|immigration|\bpr\b|green card|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|ಬसना|स्थायिक|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಕ್ಯಾನಡಾ|canada|germany|usa|uk|europe|australia/i.test(
+        q
+      ) ||
+        (/^(?=.*(?:abroad|foreign|ವಿದೇಶ|विदेश|విదేశ|வெளிநா))/.test(q) &&
+          !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(q))));
 
   if (isAbroadSettlement) {
     return {
@@ -282,13 +287,14 @@ export function senseAndCategorizeQuestion(
     };
   }
 
-  // 1.7. Property / Asset / Land / House Acquisition
+  // 1.7. Property / Asset / Land / House Acquisition (yields to explicit court/legal disputes)
   const isPropertyAsset =
     (/ಆಸ್ತಿ|ಜಮೀನು|ಭೂಮಿ|ನಿವೇಶನ|ಸೈಟ್|ಆಸ್ತಿ ಖರೀದಿ|ಮನೆ ಕಟ್ಟಿಸ|ಮನೆ ಕಟ್ಟು|ಸ್ವಂತ ಮನೆ|ಹೊಸ ಮನೆ|ಮನೆ ಖರೀದಿ|ಮನೆ ಯೋಗ|property|asset|real estate|land purchase|buy house|buy flat|buy land|own house|plot|construction|house yog|संपत्ति|जमीन|मकान खरीदना|घर खरीदना|घर बनाना|ప్లాಟ್|ఆస్తి|சொத்து|நிலம்/i.test(
       q
     ) ||
       (/\bಮನೆ\b|\bhouse\b|\bflat\b/i.test(q) && /ಖರೀದಿ|ಕಟ್ಟ|ತಗೊಳ್ಳ|buy|purchase|construct|own/i.test(q))) &&
-    !/ಪಾತ್ರೆ|ಮೂಲೆ|ಮೂಲೆಯಲ್ಲಿ|ಶಕುನ|ನಿಮಿತ್ತ|vessel|corner/i.test(q);
+    !/ಪಾತ್ರೆ|ಮೂಲೆ|ಮೂಲೆಯಲ್ಲಿ|ಶಕುನ|ನಿಮಿತ್ತ|vessel|corner/i.test(q) &&
+    !/court|litigation|lawsuit|legal dispute|legal battle|ಕೋರ್ಟ್|ವ್ಯಾಜ್ಯ|ಮೊಕದ್ದಮೆ|ನ್ಯಾಯಾಲಯ|कोर्ट|मुकदमा|अदालत|खटला|कोర్టు|వ్యాజ్యం|நீதிமன்ற|வழக்கு|சட்ட|കോടതി/i.test(q);
 
   if (isPropertyAsset) {
     return {
@@ -354,14 +360,21 @@ export function senseAndCategorizeQuestion(
   }
 
   // 4. Minor Child Native (< 18 yrs) OR Parent Child Education/Health Inquiry
+  const hasExplicitChildParentWord =
+    /ಮಗು|ಮಗುವಿನ|ಮಗನ|ಮಗಳ|ಮಕ್ಕಳ|ಶಾಲೆ|ಬಾಲಾರಿಷ್ಟ|\bchild\b|\bchildren\b|\bkid\b|\bson\b|\bdaughter\b|\bschool\b|board exam|बच्चे|बच्चा|बेटा|बेटी|स्कूल|పిల్ల|బిడ్డ|పాఠశాల|குழந்தை|பள்ளி|കുട്ടി|സ്കൂൾ|मुल|मुलाचा|मुलीचा|शाळा/i.test(
+      q
+    );
+  const hasAdultHigherEdWord =
+    /higher education|university|master'?s|college degree|phd|ಉನ್ನತ ಶಿಕ್ಷಣ|उच्च शिक्षा|ఉన్నత విద్య|విశ్వవిద్యాలయ|उच्च शिक्षण|உயர் கல்வி|ഉന്നത വിദ്യാഭ്യാസം/i.test(
+      q
+    );
+  const hasStudyOrHealthConcern =
+    /ಆರೋಗ್ಯ|ವಿದ್ಯಾಭ್ಯಾಸ|ಓದು|ಶಾಲೆ|ಭವಿಷ್ಯ|health|education|study|studies|school|future|exam|marks|concentration|memory|पढ़ाई|परीक्षा|स्कूल|చదువు|ఆరోగ్యం|విద్య|படிப்பு|தேர்வு|പഠനം|ആരോഗ്യം|अभ्यास|शिक्षण/i.test(
+      q
+    );
+
   const isChildParentInquiry =
-    (ageYears < 18 ||
-      (/ಮಗು|ಮಗುವಿನ|ಮಗನ|ಮಗಳ|ವಿದ್ಯಾಭ್ಯಾಸ|ಓದು|ಶಾಲೆ|ಏಕಾಗ್ರತೆ|ಬಾಲಾರಿಷ್ಟ|child|children|concentration|memory|board exam|बच्चे|बेटा|बेटी|पढ़ाई|स्कूल|పిల్ల|బిడ్డ|చదువు|పాఠశాల|குழந்தை|படிப்பு|பள்ளி|കുട്ടി|പഠനം|സ്കൂൾ|मुल|मुलाचा|मुलीचा|अभ्यास|शाळा/i.test(
-        q
-      ) &&
-        /ಆರೋಗ್ಯ|ವಿದ್ಯಾಭ್ಯಾಸ|ಓದು|ಶಾಲೆ|ಭವಿಷ್ಯ|health|education|study|school|future|exam|marks|concentration|memory|पढ़ाई|परीक्षा|स्कूल|చదువు|ఆరోగ్యం|విద్య|படிப்பு|தேர்வு|പഠനം|ആരോഗ്യം|अभ्यास|शिक्षण/i.test(
-          q
-        ))) &&
+    (ageYears < 18 || (hasExplicitChildParentWord && hasStudyOrHealthConcern && !hasAdultHigherEdWord)) &&
     !/ಸಂತಾನ|conception|conceive|pregnancy|progeny|childbirth|संतति|संतान|సంతాన|குழந்தை பாக்கியம்|സന്താന/i.test(q) &&
     !/ಸ್ಪರ್ಧಾತ್ಮಕ ಪರೀಕ್ಷೆ|competitive exam|entrance exam|ರ್ಯಾಂಕ್|rank|upsc|kpsc|ias|ips|ssc/i.test(q) &&
     !/affair|extramarital|cheating|secret|infidelity|adultery|ಅಕ್ರಮ ಸಂಬಂಧ|ವೇಶ್ಯ|sex|sexual|ಲೈಂಗಿಕ|ವಿಚ್ಛೇದನ|divorce/i.test(
@@ -574,6 +587,9 @@ export function senseAndCategorizeQuestion(
   const isDailyTrip =
     /ಟ್ರಿಪ್|trip|ಪ್ರವಾಸ|travel|ನಾಳೆ.*ಹೋಗ್ಬೇಕು|ನಾಳೆ.*ಹೋಗ|ಹೋಗಬಹುದಾ|journey|tour|ನಾಳೆ ಟ್ರಿಪ್|ಪ್ರಯಾಣ|ಹೊರಡ|vehicle|యాత్ర|ప్రయాణ|రేపు.*వెళ్ళ|பயணம்|யாத்திரை|நாளை.*போக|യാത്ര|നാളെ.*പോക|प्रवास|यात्रा|उद्या.*जाय/i.test(
       q
+    ) &&
+    !/health recovery|longevity|chronic illness|surgery|hospitalization|ದೀರ್ಘಕಾಲದ ಕಾಯಿಲೆ|ಆರೋಗ್ಯ ಸುಧಾರಣೆ|ಶಸ್ತ್ರಚಿಕಿತ್ಸೆ/i.test(
+      q
     );
 
   if (isDailyTrip) {
@@ -644,7 +660,7 @@ export function senseAndCategorizeQuestion(
 
   // 14c. Business vs Employment & Partnership Guard
   const isBusinessVsJob =
-    /ಸ್ವಂತ ವ್ಯಾಪಾರ|ಸ್ವಂತ ಉದ್ಯಮ|ಕೆಲಸ ಉತ್ತಮವೋ|ವ್ಯಾಪಾರ ಉತ್ತಮವೋ|ಪಾಲುದಾರಿಕೆ|ಪಾರ್ಟ್ನರ್‌ಶಿಪ್|business or job|job or business|own business|partnership|start business|do business|व्यापार या नौकरी|नौकरी या व्यापार|भागीदारी|సొంత వ్యాపారం|వ్యాపారమా ఉద్యోగమా|పార్టనర్‌షిప్|தொழில் அல்லது வேலை|சொந்த தொழில்|கூட்டுத் தொழில்|സ്വന്തം ബിസിനസ്സ്|തൊഴിലോ ബിസിനസ്സോ|भागीदारी व्यवसाय/i.test(
+    /ಸ್ವಂತ ವ್ಯಾಪಾರ|ಸ್ವಂತ ಉದ್ಯಮ|ಕೆಲಸ ಉತ್ತಮವೋ|ವ್ಯಾಪಾರ ಉತ್ತಮವೋ|ಪಾಲುದಾರಿಕೆ|ಪಾರ್ಟ್ನರ್‌ಶಿಪ್|business or job|job or business|own business|partnership|start business|do business|व्यापार या नौकरी|नौकरी या व्यापार|भागीदारी|సొంత వ్యాపారం|వ్యాపారమా ఉద్యోగమా|పార్టనర్‌షిప్|தொழில் அல்லது வேலை|சொந்த தொழில்|கூட்டுத் தொழில்|സ്വന്തം ബിസിനസ്സ്|തൊഴിലോ ബിസിനസ്സോ|भागीदारी व्यवसाय|स्वतःचा व्यवसाय|व्यवसाय सुरू|नोकरी की व्यवसाय|नोकरीसोबत.*व्यवसाय/i.test(
       q
     );
 
@@ -700,7 +716,7 @@ export function senseAndCategorizeQuestion(
 
   // 14g. Competitive Exam & Academic Merit
   const isCompetitiveExam =
-    /ಸ್ಪರ್ಧಾತ್ಮಕ ಪರೀಕ್ಷೆ|ಪರೀಕ್ಷೆಯಲ್ಲಿ ಪಾಸ್|ಉನ್ನತ ಶಿಕ್ಷಣ|ರ್ಯಾಂಕ್|ಕಾಂಪಿಟಿಟಿವ್ ಎಕ್ಸಾಮ್|competitive exam|exam pass|clear exam|higher education|entrance exam|rank|merit|प्रतियोगी परीक्षा|परीक्षा में सफलता|उच्च शिक्षा|పోటీ పరీక్ష|పరీక్షలో ఉత్తీర్ణత|உயர் கல்வி|போட்டித் தேர்வு|മത്സര പരീക്ഷ|ഉന്നത വിദ്യാഭ്യാസം|स्पर्धा परीक्षा|उच्च शिक्षण/i.test(
+    /ಸ್ಪರ್ಧಾತ್ಮಕ ಪರೀಕ್ಷೆ|ಪರೀಕ್ಷೆಯಲ್ಲಿ ಪಾಸ್|ಉನ್ನತ ಶಿಕ್ಷಣ|ರ್ಯಾಂಕ್|ಕಾಂಪಿಟಿಟಿವ್ ಎಕ್ಸಾಮ್|competitive exam|exam pass|clear exam|higher education|university|entrance exam|rank|merit|प्रतियोगी परीक्षा|परीक्षा में सफलता|उच्च शिक्षा|పోటీ పరీక్ష|పరీక్షలో ఉత్తీర్ణత|ఉన్నత విద్య|విశ్వవిద్యాలయ|உயர் கல்வி|போட்டித் தேர்வு|മത്സര പരീക്ഷ|ഉന്നത വിദ്യാഭ്യാസം|स्पर्धा परीक्षा|उच्च शिक्षण/i.test(
       q
     );
 
@@ -718,9 +734,10 @@ export function senseAndCategorizeQuestion(
 
   // 15. Life Overview & Existential Query ("What is happening in my life now?")
   const isLifeOverview =
-    /ಏನು ನಡೀತಿದೆ|ಏನು ನಡೆಯುತ್ತಿದೆ|ನನ್ನ ಜೀವನದಲ್ಲಿ|ಜೀವನದಲ್ಲಿ ಏನು|what is happening in my life|how is my life|ನನ್ನ ಬದುಕು|ದಾರಿ ಕಾಣ್ತಿಲ್ಲ|lost in life|ಏನು ಮಾಡ್ಲಿ ಈಗ|ಏನ್ ಮಾಡ್ಲಿ/i.test(
+    /ಏನು ನಡೀತಿದೆ|ಏನು ನಡೆಯುತ್ತಿದೆ|ನನ್ನ ಜೀವನದಲ್ಲಿ|ಜೀವನದಲ್ಲಿ ಏನು|ಜೀವನ ಈಗ ಹೇಗಿದೆ|ನನ್ನ ಬದುಕು|ದಾರಿ ಕಾಣ್ತಿಲ್ಲ|ಏನು ಮಾಡ್ಲಿ ಈಗ|ಏನ್ ಮಾಡ್ಲಿ|what is happening in my life|how is my life|lost in life|जीवन में अभी क्या चल रहा|जीवन कैसा चल रहा|ना जीवितं|నా జీవితం ఎలా ఉంది|என் வாழ்க்கை இப்போது எப்படி|എന്റെ ജീവിതം ഇപ്പോൾ എങ്ങനെ|माझे आयुष्य सध्या कसे/i.test(
       q
-    );
+    ) &&
+    !/धन|पैसा|करिअर|करियर|नौकरी|व्यापार|विवाह|शादी|परिवार|स्वास्थ्य|ಸಂಪತ್ತು|ಹಣ|ವಿವಾಹ|ಉದ್ಯೋಗ/i.test(q);
 
   if (isLifeOverview) {
     return {
@@ -812,6 +829,7 @@ export async function presentConsultationReply(params: {
   // Step 1.55: Separate Family Member Birth Details Immediate Redirect
   if (sensed.category === "FAMILY_MEMBER_SEPARATE_LINK_REDIRECT") {
     const familyNoticeText = getDeterministicSeparatePersonNoticeReply(session);
+    const astro = await computeDevoteeKundli(session);
     const familyInfluences: Record<ConsultationLanguage, string[]> = {
       kn: ["ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ ಪ್ರತ್ಯೇಕ ಲಗ್ನ ಗಣನೆ", "ಪ್ರತ್ಯೇಕ ೨೦ ನಿಮಿಷಗಳ ಲಿಂಕ್"],
       en: ["Separate Lagna calculation per individual", "Dedicated 20-minute link required"],
@@ -826,10 +844,11 @@ export async function presentConsultationReply(params: {
       paragraphs: [familyNoticeText],
       astrologicalHighlights: buildLocalizedAstroHighlights({
         lang: sLang,
-        lagna: placeholderRashi0,
-        moonSign: placeholderRashi1,
-        nakshatra: placeholderNak3,
-        currentDasha: placeholderDasha,
+        lagna: astro.lagnaName,
+        moonSign: astro.moonRashi,
+        nakshatra: astro.nakshatra,
+        pada: astro.pada,
+        currentDasha: astro.currentDashaText,
         keyInfluences: familyInfluences[sLang] || familyInfluences.en
       }),
       hasDosha: false,
@@ -847,6 +866,7 @@ export async function presentConsultationReply(params: {
     session.language
   );
   if (ultaPaltaReply) {
+    const astro = await computeDevoteeKundli(session);
     const ultaInfluences: Record<ConsultationLanguage, string[]> = {
       kn: ["ಶತಸಿದ್ಧ ಶಾಸ್ತ್ರೀಯ ತೀರ್ಮಾನ", "ಅಖಂಡ ದೈವಜ್ಞ ನಿಶ್ಚಯ"],
       en: ["100% Certain Scriptural Ruling", "Unwavering Astrological Continuity"],
@@ -861,10 +881,11 @@ export async function presentConsultationReply(params: {
       paragraphs: ultaPaltaReply.split(/\n\n+/).filter(Boolean),
       astrologicalHighlights: buildLocalizedAstroHighlights({
         lang: sLang,
-        lagna: placeholderRashi0,
-        moonSign: placeholderRashi1,
-        nakshatra: placeholderNak3,
-        currentDasha: placeholderDasha,
+        lagna: astro.lagnaName,
+        moonSign: astro.moonRashi,
+        nakshatra: astro.nakshatra,
+        pada: astro.pada,
+        currentDasha: astro.currentDashaText,
         keyInfluences: ultaInfluences[sLang] || ultaInfluences.en
       }),
       hasDosha: false,
@@ -1382,7 +1403,7 @@ export function generateSpecializedFallbackReply(params: {
         if (isSubsequent) {
           return `வேலையில் ஏற்படும் தடைகள் மற்றும் சலிப்பு ("${userQuestion}") குறித்து, தற்போது நடைபெறும் ${currentDashaText} மற்றும் கோச்சார சனியின் தாக்கம் உங்களிடம் பொறுமையை எதிர்பார்க்கிறது. 10-ஆம் இடமான கர்ம ஸ்தானத்தில் உள்ள தற்காலிக கிரக அழுத்தத்தால் உழைப்பிற்கேற்ற அங்கீகாரம் தாமதமாகிறது. அவசரப்பட்டு முடிவுகள் எடுக்க வேண்டாம். விரைவில் நல்ல கிரக அமைப்புகள் அமைந்து புதிய வாய்ப்புகள் உருவாகும். தினமும் சிவ பஞ்சாட்சரம் அல்லது காயத்ரி மந்திரம் ஜெபிக்கவும். கோகர்ண மகாபலேஸ்வரர் அருளால் நன்மைகள் உண்டாகும்.`;
         }
-        return `அன்புக் குழந்தாய் ${session.name}, வேலையில் ஏற்படும் மன உளைச்சலை ஒரு மூத்த ஜோதிடராக நான் முழுமையாக உணர்கிறேன். ஸ்ரீ பக்கவணா பஞ்சாங்கப்படி நீங்கள் ${lagnaName} லக்னம், ${moonRashi} ராசியில் பிறந்துள்ளீர்கள். தற்போது நடைபெறும் ${currentDashaText} காலம் உங்களை பக்குவப்படுத்துகிறது. 10-ஆம் இடத்தில் உள்ள தற்காலிக கிரக அழுத்தத்தால் உழைப்பிற்கேற்ற பலன் தாமதமாகிறது. அமைதியுடன் கடமையைச் செய்யுங்கள். விரைவில் நல்ல காலம் பிறக்கும். கோகர்ண மகாபலேஸ்வரரை வழிபடவும்.`;
+        return `அன்புக் குழந்தாய் ${session.name}, வேலையில் ஏற்படும் மன உளைச்சலை ஒரு மூத்த ஜோதிடராக நான் முழுமையாக உணர்கிறேன். ஸ்ரீ பக்கோண பஞ்சாங்கப்படி நீங்கள் ${lagnaName} லக்னம், ${moonRashi} ராசியில் பிறந்துள்ளீர்கள். தற்போது நடைபெறும் ${currentDashaText} காலம் உங்களை பக்குவப்படுத்துகிறது. 10-ஆம் இடத்தில் உள்ள தற்காலிக கிரக அழுத்தத்தால் உழைப்பிற்கேற்ற பலன் தாமதமாகிறது. அமைதியுடன் கடமையைச் செய்யுங்கள். விரைவில் நல்ல காலம் பிறக்கும். கோகர்ண மகாபலேஸ்வரரை வழிபடவும்.`;
       }
       if (isMl) {
         if (isSubsequent) {
@@ -1934,33 +1955,33 @@ export function generateSpecializedFallbackReply(params: {
       }
       if (isHi) {
         if (isSubsequent) {
-          return `जीवन की दिशा एवं भविष्य ("${userQuestion}") के संदर्भ में, प्रत्येक कालखंड नए अनुभव और परिपक्वता देता है। वर्तमान स्थिति आपके आत्मबल की परीक्षा ले रही है और आगे चलकर शुभ फल देगी। धर्म और धैर्य बनाए रखें; गोकर्ण महाबलेश्वर के स्मरण से समस्त भ्रम दूर होंगे।`;
+          return `जीवन की दिशा एवं भविष्य ("${userQuestion}") के संदर्भ में, प्रत्येक कालखंड जीवन में नए अनुभव और परिपक्वता लाता है। वर्तमान समय आपके आत्मबल और धैर्य की परीक्षा ले रहा है, जो आने वाले समय में अत्यंत शुभ फल प्रदान करेगा।\n\nअपने दैनिक कर्तव्यों में अनुशासन और श्रद्धा बनाए रखें। गायत्री मंत्र का जप और श्री क्षेत्र गोकर्ण महाबलेश्वर के स्मरण से मन के समस्त भ्रम दूर होंगे और उन्नति का स्पष्ट मार्ग प्रकाशित होगा।`;
         }
-        return `नमस्ते ${session.name} जी। श्री बग्गोण पंचांग अनुसार आप ${lagnaName} लग्न और ${moonRashi} राशि में जन्मे हैं तथा वर्तमान में ${currentDashaText} का प्रभाव है। जीवन में उतार-चढ़ाव आते रहते हैं। अपने कर्तव्य पथ पर अडिग रहें; ईश्वर कृपा से मार्ग प्रशस्त होगा।`;
+        return `नमस्ते ${session.name} जी। श्री बग्गोण पंचांग की गणनानुसार आपका जन्म ${lagnaName} लग्न और ${moonRashi} राशि में हुआ है तथा वर्तमान में ${currentDashaText} का प्रभाव चल रहा है।\n\nजीवन में प्रत्येक कालखंड मर्यादा, परिश्रम और अनुभव का संगम होता है। यदि अभी कुछ अनिश्चितता अनुभव हो रही है, तो यह समय आपके भीतर शक्ति और स्पष्टता को निखारने के लिए है।\n\nअपने कर्तव्य पथ पर अडिग रहें और नियमित साधना व सकारात्मक विचार बनाए रखें। श्री क्षेत्र गोकर्ण महाबलेश्वर की कृपा से आपका मार्ग निश्चित ही प्रशस्त होगा।`;
       }
       if (isTe) {
         if (isSubsequent) {
-          return `జీవిత మార్గం మరియు భవిష్యత్తు గురించి ("${userQuestion}"), ప్రతి దశ మనకు కొత్త పాఠాలను నేర్పుతుంది. ప్రస్తుత సమయం మీ సహనాన్ని పరీక్షిస్తోంది. భగవంతునిపై విశ్వాసం ఉంచండి; గోకర్ణ ఈశ్వరుని కృపతో మంచి దారి కనిపిస్తుంది.`;
+          return `జీవిత మార్గం మరియు భవిష్యత్తు గురించి ("${userQuestion}"), ప్రతి దశ మనకు కొత్త పాఠాలను మరియు పరిపక్వతను నేర్పుతుంది. ప్రస్తుత సమయం మీ సహనాన్ని పరీక్షిస్తోంది మరియు రాబోయే శుభ ఫలితాలకు మిమ్మల్ని సిద్ధం చేస్తోంది.\n\nమీ దైనందిన కర్తవ్యాలలో క్రమశిక్షణతో ముందుకు సాగండి. గాయత్రీ మంత్ర జపం మరియు శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వరుని ప్రార్థన వల్ల సకల గందరగోళాలు తొలగి శుభ మార్గం కలుగుతుంది.`;
         }
-        return `నమస్కారం ${session.name} గారు. మీరు ${lagnaName} లగ్నం, ${moonRashi} రాశిలో జన్మించారు. ప్రస్తుతం ${currentDashaText} నడుస్తోంది. ధైర్యంగా ముందుకు సాగండి; సకల శుభాలు కలుగుతాయి.`;
+        return `నమస్కారం ${session.name} గారు. శ్రీ బగ్గోణ పంచాంగ గణన ప్రకారం మీరు ${lagnaName} లగ్నం, ${moonRashi} రాశిలో జన్మించారు మరియు ప్రస్తుతం ${currentDashaText} నడుస్తోంది.\n\nజీవితంలో ప్రతి దశ అనుభవం మరియు ఆత్మవిశ్వాసాన్ని పెంచే మథన కాలం. ప్రస్తుత పరిస్థితులు మీకు మరింత బలాన్ని చేకూర్చి భవిష్యత్ విజయానికి బాటలు వేస్తాయి.\n\nభగవంతునిపై దృఢ విశ్వాసంతో ధర్మ మార్గంలో నడవండి. శ్రీ క్షేత్ర గోకర్ణ ఈశ్వరుని అనుగ్రహంతో మీ జీవితంలో సుఖశాంతులు మరియు శ్రేయస్సు కలుగుతాయి.`;
       }
       if (isTa) {
         if (isSubsequent) {
-          return `வாழ்க்கை பாதை மற்றும் எதிர்காலம் ("${userQuestion}") குறித்து, ஒவ்வொரு காலமும் ஒரு பக்குவத்தைத் தரும். பொறுமையுடன் கடமையைச் செய்யுங்கள்; மகாபலேஸ்வரர் அருள் வழிகாட்டும்.`;
+          return `வாழ்க்கை பாதை மற்றும் எதிர்காலம் ("${userQuestion}") குறித்து, ஒவ்வொரு காலமும் உங்களுக்குப் புதிய பக்குவத்தையும் அனுபவத்தையும் தருகிறது. தற்போதைய சூழல் உங்கள் மன உறுதியை வலுப்படுத்தி, வரும் நற்காலத்திற்கு உங்களைத் தயார்படுத்துகிறது.\n\nநம்பிக்கையோடும் ஒழுக்கத்தோடும் உங்கள் கடமைகளைச் செய்யுங்கள். காயத்ரி மந்திரமும் ஸ்ரீ க்ஷேத்ர கோகர்ண மகாபலேஸ்வரர் வழிபாடும் உங்கள் குழப்பங்களை நீக்கி நல்வழி காட்டும்.`;
         }
-        return `வணக்கம் ${session.name}. உங்கள் ஜாதகம் ${lagnaName} லக்னம், ${moonRashi} ராசியைக் குறிக்கிறது. தற்போது ${currentDashaText} நடப்பில் உள்ளது. தன்னம்பிக்கையுடன் இருங்கள்; நல்வழிகள் திறக்கும்.`;
+        return `வணக்கம் ${session.name}. ஸ்ரீ பக்கோண பஞ்சாங்கக் கணிப்பின்படி உங்கள் ஜாதகம் ${lagnaName} லக்னம், ${moonRashi} ராசியைக் குறிக்கிறது. தற்போது ${currentDashaText} நடப்பில் உள்ளது.\n\nவாழ்க்கையில் உழைப்பும் பொறுமையும் இணையும் காலமே நிரந்தர வெற்றிக்கான அடித்தளமாகும். தற்போதைய சவால்கள் உங்கள் அக வலிமையை மேம்படுத்தும்.\n\nதன்னம்பிக்கையுடன் தர்ம வழியில் செயல்படுங்கள். கோகர்ண மகாபலேஸ்வரரின் திருவருளால் அனைத்துத் தடைகளும் நீங்கி சுபிக்ஷமான நல்வழிகள் திறக்கும்.`;
       }
       if (isMl) {
         if (isSubsequent) {
-          return `ജീവിത വഴിയെക്കുറിച്ചുള്ള ചിന്തകൾക്ക് ("${userQuestion}"), ഈ കാലഘട്ടം നിങ്ങളെ കൂടുതൽ കരുത്തനാക്കും. ഈശ്വരവിശ്വാസത്തോടെ പ്രവർത്തിക്കുക; ഗോകർണ്ണേശ്വരൻ അനുഗ്രഹിക്കും.`;
+          return `ജീവിത വഴിയെക്കുറിച്ചുള്ള ചിന്തകൾക്ക് ("${userQuestion}"), ഈ കാലഘട്ടം നിങ്ങളുടെ ആത്മബലവും പക്വതയും വർദ്ധിപ്പിക്കുന്നതാണ്. ഇപ്പോഴത്തെ പരീക്ഷണങ്ങൾ വരാനിരിക്കുന്ന ശോഭനമായ ഭാവിയിലേക്കുള്ള ചവിട്ടുപടിയാണ്.\n\nദൈനംദിന പ്രാർത്ഥനയും സ്ഥിരോത്സാഹവും മുറുകെ പിടിക്കുക. ഗായത്രി മന്ത്രജപവും ഗോകർണ്ണ മഹാബലേശ്വര ഭജനവും എല്ലാ ആശയക്കുഴപ്പങ്ങളും നീക്കി ശരിയായ വഴി തെളിക്കും.`;
         }
-        return `നമസ്കാരം ${session.name}. നിങ്ങളുടെ ജാതകം ${lagnaName} ലഗ്നവും ${moonRashi} രാശിയുമാണ്. നിലവിൽ ${currentDashaText} നടക്കുന്നു. ധൈര്യമായി മുന്നോട്ട് പോകുക; നല്ല കാലം വരും.`;
+        return `നമസ്കാരം ${session.name}. ശ്രീ ബഗ്ഗോണ പഞ്ചാംഗപ്രകാരം നിങ്ങളുടെ ജാതകം ${lagnaName} ലഗ്നവും ${moonRashi} രാശിയുമാണ്. നിലവിൽ ${currentDashaText} കാലഘട്ടം നടക്കുന്നു.\n\nജീവിതം അനുഭവങ്ങളുടെയും പ്രയത്നത്തിന്റെയും ചക്രങ്ങളിലൂടെയാണ് മുന്നോട്ട് പോകുന്നത്. ഇപ്പോഴത്തെ അനിശ്ചിതത്വം നിങ്ങളെ കൂടുതൽ കരുത്തനാക്കാൻ വേണ്ടിയുള്ളതാണ്.\n\nഈശ്വരവിശ്വാസത്തോടെയും അച്ചടക്കത്തോടെയും മുന്നോട്ട് പോകുക. ശ്രീ ക്ഷേത്ര ഗോകർണ്ണേശ്വരന്റെ അനുഗ്രഹത്താൽ ശാന്തിയും വിജയവും കൈവരും.`;
       }
       if (isMr) {
         if (isSubsequent) {
-          return `जीवनाची दिशा व वाटचाल ("${userQuestion}") यावर, प्रत्येक काळ आपल्याला परिपक्व करतो. सध्याचा काळ संयम शिकवत आहे. कुलदेवतेचे स्मरण ठेवा; लवकरच नवीन वाट सापडेल.`;
+          return `जीवनाची दिशा व वाटचाल ("${userQuestion}") यावर, प्रत्येक काळ आपल्याला अधिक परिपक्व व सक्षम बनवतो. सध्याचा काळ आपल्या संयमाची परीक्षा घेत असून पुढील उज्ज्वल अध्यायाची तयारी करत आहे.\n\nदररोजच्या कर्मात सातत्य आणि श्रद्धा ठेवा. गायत्री मंत्राचा जप आणि श्री क्षेत्र गोकर्ण महाबळेश्वराचे स्मरण केल्याने मनातील संभ्रम दूर होऊन योग्य मार्ग सापडेल.`;
         }
-        return `नमस्कार ${session.name} जी. पंचांगानुसार आपले ${lagnaName} लग्न आणि ${moonRashi} रास आहे. सध्या ${currentDashaText} सुरू आहे. कर्तव्यावर निष्ठा ठेवा; ईश्वर निश्चितच मार्ग दाखवेल.`;
+        return `नमस्कार ${session.name} जी. श्री बग्गोण पंचांगानुसार आपले ${lagnaName} लग्न आणि ${moonRashi} रास आहे. सध्या ${currentDashaText} कार्यरत आहे.\n\nजीवनात कष्ट आणि मंथनाचा काळ हा पुढे मिळणाऱ्या यशाचा पाया असतो. सध्याची परिस्थिती आपल्याला अंतर्बाह्य भक्कम करण्यासाठीच आहे.\n\nकर्तव्यावर निष्ठा आणि कुलदेवतेचे स्मरण ठेवा. श्री क्षेत्र गोकर्ण महाबळेश्वरांच्या कृपेने सर्व अडथळे दूर होऊन निश्चितच मंगल मार्ग दाखवला जाईल.`;
       }
       // Kannada default
       if (isSubsequent) {

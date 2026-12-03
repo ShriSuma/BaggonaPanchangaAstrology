@@ -67,7 +67,7 @@ export const CONSULTATION_LANGUAGES: ConsultationLanguageMeta[] = [
     nativeName: "தமிழ்",
     englishName: "Tamil",
     speechLocale: "ta-IN",
-    sampleGreeting: "வணக்கம், ஸ்ரீ பக்கவணா பஞ்சாங்க ஜோதிட ஆலோசனையில் உங்களை வரவேற்கிறோம்.",
+    sampleGreeting: "வணக்கம், ஸ்ரீ பக்கோண பஞ்சாங்க ஜோதிட ஆலோசனையில் உங்களை வரவேற்கிறோம்.",
     inputPlaceholder: "உங்கள் கேள்வியை இங்கே தட்டச்சு செய்யவும் அல்லது பேசவும்...",
     speakingIndicator: "குரல் பதிவு செயலில் உள்ளது... (பேசவும்)",
     aiReviewingIndicator: "✨ ஸ்ரீராம் பண்டிதர் உங்கள் ஜாதகத்தை ஆராய்கிறார்..."
@@ -446,7 +446,7 @@ export const CONSULTATION_MODAL_I18N: Record<
     bonusBannerSubtitle: "உங்கள் ஆலோசனையை முடிக்க கூடுதல் +1 நிமிடம் சேர்க்க விரும்புகிறீர்களா?",
     addBonusBtn: "போனஸ் +1 நிமிடம் சேர்",
     sessionEndedTitle: "ஆலோசனை அமர்வு முடிந்தது",
-    sessionEndedMsg: "உங்கள் 20 நிமிட கேள்வி-பதில் நேரம் முடிந்துவிட்டது (புதிய கேள்விகள் அனுமதிக்கப்படாது). ஆனால் அடுத்த 6 மணி நேரம் வரை உங்கள் பதில்களைப் பார்க்கவும் பக்கவணா பஞ்சாங்கம் PDF பதிவிறக்கவும் இந்த இணைப்பு பயன்படும்.",
+    sessionEndedMsg: "உங்கள் 20 நிமிட கேள்வி-பதில் நேரம் முடிந்துவிட்டது (புதிய கேள்விகள் அனுமதிக்கப்படாது). ஆனால் அடுத்த 6 மணி நேரம் வரை உங்கள் பதில்களைப் பார்க்கவும் பக்கோண பஞ்சாங்கம் PDF பதிவிறக்கவும் இந்த இணைப்பு பயன்படும்.",
     callPriestBtn: "ஸ்ரீராம் பண்டிதரை அழைக்கவும் (9972339362)",
     tamperedLinkTitle: "செல்லாத அல்லது மாற்றப்பட்ட இணைப்பு",
     tamperedLinkMsg: "இந்த ஆலோசனை இணைப்பு மாற்றப்பட்டுள்ளது அல்லது செல்லாது. பாதுகாப்பு சரிபார்ப்பு தோல்வியடைந்தது. பண்டிதரை அழைக்கவும்.",
@@ -673,6 +673,19 @@ export interface ConsultationChatUiI18n {
   readPdfWindowBanner: string;
   retryLoadingBtn: string;
   chiefPriestRoleLabel: string;
+  timerPendingTooltip?: string;
+  timerMinShort?: string;
+  timerActiveTooltip?: string;
+  timerLastMinuteTooltip?: string;
+  timerPdfOnlyFallback?: string;
+  accurateConsultationLabel?: string;
+  startTimerErrorPrefix?: string;
+  bonusClaimErrorPrefix?: string;
+  contactSaveErrorPrefix?: string;
+  topicsToggleBtn?: string;
+  topicsCollapseBtn?: string;
+  jumpLatestBtn?: string;
+  editChipTooltip?: string;
 }
 
 export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, ConsultationChatUiI18n> = {
@@ -766,7 +779,20 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     readPdfWindowBadge: "PDF ವೀಕ್ಷಣೆ",
     readPdfWindowBanner: "ಪ್ರಶ್ನೆಗಳು ಸ್ಥಗಿತ • ೬ ಗಂಟೆಗಳ PDF ಡೌನ್‌ಲೋಡ್ ಬಾಕಿ:",
     retryLoadingBtn: "🔄 ಮರುಪ್ರಯತ್ನಿಸಿ",
-    chiefPriestRoleLabel: "ಮುಖ್ಯ ದೈವಜ್ಞರು:"
+    chiefPriestRoleLabel: "ಮುಖ್ಯ ದೈವಜ್ಞರು:",
+    timerPendingTooltip: "೨೦ ನಿಮಿಷಗಳ ನಿಖರ ಸಮಾಲೋಚನೆ",
+    timerMinShort: "ನಿಮಿಷ",
+    timerActiveTooltip: "ಕಾಲಚಕ್ರ ೪-ಪಾದ ವಿವರಗಳನ್ನು ನೋಡಲು ಸ್ಪರ್ಶಿಸಿ",
+    timerLastMinuteTooltip: "🚨 ಕೊನೆಯ ೧ ನಿಮಿಷದ ಎಚ್ಚರಿಕೆ! ಕಾಲಚಕ್ರ ವಿವರಗಳಿಗೆ ಸ್ಪರ್ಶಿಸಿ",
+    timerPdfOnlyFallback: "00:00 (PDF ಮಾತ್ರ)",
+    accurateConsultationLabel: "ನಿಮಿಷಗಳ ನಿಖರ ಸಮಾಲೋಚನೆ",
+    startTimerErrorPrefix: "ಸಮಾಲೋಚನೆ ಪ್ರಾರಂಭಿಸಲು ವಿಫಲವಾಗಿದೆ: ",
+    bonusClaimErrorPrefix: "ಹೆಚ್ಚುವರಿ ಸಮಯ ಸೇರಿಸಲು ವಿಫಲವಾಗಿದೆ: ",
+    contactSaveErrorPrefix: "ಸಂಪರ್ಕ ವಿವರಗಳನ್ನು ಉಳಿಸಲು ವಿಫಲವಾಗಿದೆ: ",
+    topicsToggleBtn: "✨ ವಿಷಯಗಳು",
+    topicsCollapseBtn: "▾ ಕಡಿಮೆ ಮಾಡಿ",
+    jumpLatestBtn: "↓ ಹೊಸ ಉತ್ತರಕ್ಕೆ ಹೋಗಿ",
+    editChipTooltip: "ಕಳುಹಿಸುವ ಮೊದಲು ಪ್ರಶ್ನೆ ತಿದ್ದಿ"
   },
   en: {
     headerSubtitle: "Vedic Astrology Live Interactive Consultation",
@@ -858,7 +884,20 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     readPdfWindowBadge: "PDF Window",
     readPdfWindowBanner: "Q&A Closed • Read & PDF Access Remaining:",
     retryLoadingBtn: "🔄 Retry Loading",
-    chiefPriestRoleLabel: "Chief Astrologer:"
+    chiefPriestRoleLabel: "Chief Astrologer:",
+    timerPendingTooltip: "20 Minutes Allocated Consultation",
+    timerMinShort: "min",
+    timerActiveTooltip: "Tap to see Kala Chakra 4-Pada Timeline Details",
+    timerLastMinuteTooltip: "🚨 Last 1 Minute Alert! Tap for Kala Chakra Details",
+    timerPdfOnlyFallback: "00:00 (PDF Only)",
+    accurateConsultationLabel: "Minutes Accurate Consultation",
+    startTimerErrorPrefix: "Failed to start consultation timer: ",
+    bonusClaimErrorPrefix: "Could not claim bonus time: ",
+    contactSaveErrorPrefix: "Failed to save contact: ",
+    topicsToggleBtn: "✨ Topics",
+    topicsCollapseBtn: "▾ Compact",
+    jumpLatestBtn: "↓ Latest Answer",
+    editChipTooltip: "Edit question before sending"
   },
   hi: {
     headerSubtitle: "वैदिक ज्योतिष दैवज्ञ प्रत्यक्ष परामर्श",
@@ -950,7 +989,20 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     readPdfWindowBadge: "PDF अवधि",
     readPdfWindowBanner: "प्रश्न बंद • ६ घंटे PDF डाउनलोड शेष:",
     retryLoadingBtn: "🔄 पुनः प्रयास करें",
-    chiefPriestRoleLabel: "मुख्य दैवज्ञ:"
+    chiefPriestRoleLabel: "मुख्य दैवज्ञ:",
+    timerPendingTooltip: "२० मिनट का आवंटित परामर्श",
+    timerMinShort: "मिनट",
+    timerActiveTooltip: "कालचक्र ४-पाद विवरण देखने के लिए टैप करें",
+    timerLastMinuteTooltip: "🚨 अंतिम १ मिनट की चेतावनी! कालचक्र विवरण के लिए टैप करें",
+    timerPdfOnlyFallback: "00:00 (केवल PDF)",
+    accurateConsultationLabel: "मिनट का सटीक वैदिक परामर्श",
+    startTimerErrorPrefix: "परामर्श समय प्रारंभ करने में त्रुटि: ",
+    bonusClaimErrorPrefix: "अतिरिक्त समय जोड़ने में त्रुटि: ",
+    contactSaveErrorPrefix: "संपर्क सहेजने में त्रुटि: ",
+    topicsToggleBtn: "✨ विषय",
+    topicsCollapseBtn: "▾ संक्षिप्त",
+    jumpLatestBtn: "↓ नवीनतम उत्तर",
+    editChipTooltip: "भेजने से पहले प्रश्न संपादित करें"
   },
   te: {
     headerSubtitle: "వైదిక జ్యోతిష దైవజ్ఞ ప్రత్యక్ష సంభాషణ",
@@ -1042,7 +1094,20 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     readPdfWindowBadge: "PDF సమయం",
     readPdfWindowBanner: "ప్రశ్నలు ముగిశాయి • 6 గంటల PDF అందుబాటు:",
     retryLoadingBtn: "🔄 మళ్లీ ప్రయత్నించండి",
-    chiefPriestRoleLabel: "ప్రధాన దైవజ్ఞులు:"
+    chiefPriestRoleLabel: "ప్రధాన దైవజ్ఞులు:",
+    timerPendingTooltip: "20 నిమిషాల కేటాయించిన సంప్రదింపులు",
+    timerMinShort: "నిమి",
+    timerActiveTooltip: "కాలచక్ర 4-పాద వివరాల కోసం నొక్కండి",
+    timerLastMinuteTooltip: "🚨 చివరి 1 నిమిషం హెచ్చరిక! వివరాల కోసం నొక్కండి",
+    timerPdfOnlyFallback: "00:00 (PDF మాత్రమే)",
+    accurateConsultationLabel: "నిమిషాల ఖచ్చితమైన సంప్రదింపులు",
+    startTimerErrorPrefix: "సంప్రదింపు సమయం ప్రారంభించడం విఫలమైంది: ",
+    bonusClaimErrorPrefix: "అదనపు సమయం పొందడం విఫలమైంది: ",
+    contactSaveErrorPrefix: "సంప్రదింపు వివరాలు భద్రపరచడం విఫలమైంది: ",
+    topicsToggleBtn: "✨ అంశాలు",
+    topicsCollapseBtn: "▾ కుదించు",
+    jumpLatestBtn: "↓ తాజా సమాధానం",
+    editChipTooltip: "పంపే ముందు ప్రశ్నను సవరించండి"
   },
   ta: {
     headerSubtitle: "வேத ஜோதிட நேரடி ஆலோசனை அரங்கம்",
@@ -1062,7 +1127,7 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     doshaBadgeFallback: "தோஷ பரிகார அத்தியாயம்:",
     specialDoshaFallback: "சிறப்பு ஜாதக தோஷம்",
     callRemedyBtn: "📞 பரிகார அழைப்பு",
-    astrologerFooterNote: "ஸ்ரீ பக்கவணா பஞ்சாங்க ஜோதிட பதில்",
+    astrologerFooterNote: "ஸ்ரீ பக்கோண பஞ்சாங்க ஜோதிட பதில்",
     stopAudio: "⏹️ நிறுத்து",
     listenAudio: "🔊 கேளுங்கள்",
     typingAstrologer: "ஸ்ரீராம் பண்டிதர் (கோகர்ணம்)",
@@ -1104,11 +1169,11 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     cancelBtn: "✕ ரத்து செய்",
     refiningBtn: "சரிபார்க்கப்படுகிறது...",
     sendRecordedQuestionBtn: "➤ கேள்வி அனுப்பவும்",
-    savePrintBtn: "📥 பக்கவணா பஞ்சாங்கம் PDF பதிவிறக்கம்",
-    downloadPdfBtn: "📥 பக்கவணா பஞ்சாங்கம் PDF பதிவிறக்கம்",
+    savePrintBtn: "📥 பக்கோண பஞ்சாங்கம் PDF பதிவிறக்கம்",
+    downloadPdfBtn: "📥 பக்கோண பஞ்சாங்கம் PDF பதிவிறக்கம்",
     downloadingPdfBtn: "⏳ PDF தயாராகிறது...",
     downloadPdfShortBtn: "PDF",
-    pdfReadyToast: "உங்கள் பக்கவணா பஞ்சாங்கம் ஆலோசனை PDF பதிவிறக்கம் செய்யப்பட்டது!",
+    pdfReadyToast: "உங்கள் பக்கோண பஞ்சாங்கம் ஆலோசனை PDF பதிவிறக்கம் செய்யப்பட்டது!",
     mandatoryPhoneBadge: "* கட்டாயம் (10 இலக்கங்கள்)",
     optionalBadge: "விருப்பமானது",
     kalaChakraModalTitle: "॥ காலசக்கர 4 பாத கால அட்டவணை ॥",
@@ -1124,7 +1189,7 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     familyFieldDob: "பிறந்த தேதி (DOB):",
     familyFieldTob: "பிறந்த நேரம் (TOB):",
     familyFieldPob: "பிறந்த இடம் (POB):",
-    brandOrgName: "ஸ்ரீ க்ஷேத்ர கோகர்ணம் பக்கவணா பஞ்சாங்க ஜோதிடம்",
+    brandOrgName: "ஸ்ரீ க்ஷேத்ர கோகர்ணம் பக்கோண பஞ்சாங்க ஜோதிடம்",
     loadingStatusMsg: "உங்கள் வேத ஆலோசனை அறை திறக்கப்படுகிறது...",
     noTokenTitle: "॥ அதிகாரப்பூர்வ ஆலோசனை லிங்க் தேவை ॥",
     noTokenMsg: "தயவுசெய்து தலைமை அர்ச்சகர் வழங்கிய 20 நிமிட பிரத்யேக லிங்கைப் பயன்படுத்தவும்.",
@@ -1134,7 +1199,20 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     readPdfWindowBadge: "PDF நேரம்",
     readPdfWindowBanner: "கேள்விகள் முடிவு • 6 மணி PDF அவகாசம்:",
     retryLoadingBtn: "🔄 மீண்டும் முயற்சிக்கவும்",
-    chiefPriestRoleLabel: "தலைமை ஜோதிடர்:"
+    chiefPriestRoleLabel: "தலைமை ஜோதிடர்:",
+    timerPendingTooltip: "20 நிமிட ஒதுக்கப்பட்ட ஆலோசனை",
+    timerMinShort: "நிமி",
+    timerActiveTooltip: "காலசக்கர 4-பாத விவரங்களைப் பார்க்க தட்டவும்",
+    timerLastMinuteTooltip: "🚨 கடைசி 1 நிமிட எச்சரிக்கை! விவரங்களுக்கு தட்டவும்",
+    timerPdfOnlyFallback: "00:00 (PDF மட்டும்)",
+    accurateConsultationLabel: "நிமிட துல்லிய ஆலோசனை",
+    startTimerErrorPrefix: "ஆலோசனை நேரத்தைத் தொடங்க முடியவில்லை: ",
+    bonusClaimErrorPrefix: "கூடுதல் நேரத்தைச் சேர்க்க முடியவில்லை: ",
+    contactSaveErrorPrefix: "தொடர்பு விவரங்களைச் சேமிக்க முடியவில்லை: ",
+    topicsToggleBtn: "✨ தலைப்புகள்",
+    topicsCollapseBtn: "▾ சுருக்கு",
+    jumpLatestBtn: "↓ சமீபத்திய பதில்",
+    editChipTooltip: "அனுப்பும் முன் கேள்வியைத் திருத்தவும்"
   },
   ml: {
     headerSubtitle: "വൈദിക ജ്യോതിഷ ലൈവ് മുഖാമുഖം കൺസൾട്ടേഷൻ",
@@ -1226,7 +1304,20 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     readPdfWindowBadge: "PDF സമയം",
     readPdfWindowBanner: "ചോദ്യങ്ങൾ അവസാനിച്ചു • 6 മണിക്കൂർ PDF:",
     retryLoadingBtn: "🔄 വീണ്ടും ശ്രമിക്കുക",
-    chiefPriestRoleLabel: "മുഖ്യ ജ്യോതിഷി:"
+    chiefPriestRoleLabel: "മുഖ്യ ജ്യോതിഷി:",
+    timerPendingTooltip: "20 മിനിറ്റ് അനുവദിച്ച കൺസൾട്ടേഷൻ",
+    timerMinShort: "മിനിറ്റ്",
+    timerActiveTooltip: "കാലചക്ര 4-പാദ വിവരങ്ങൾക്ക് ടാപ്പ് ചെയ്യുക",
+    timerLastMinuteTooltip: "🚨 അവസാന 1 മിനിറ്റ് മുന്നറിയിപ്പ്! വിവരങ്ങൾക്ക് ടാപ്പ് ചെയ്യുക",
+    timerPdfOnlyFallback: "00:00 (PDF മാത്രം)",
+    accurateConsultationLabel: "മിനിറ്റ് കൃത്യമായ കൺസൾട്ടേഷൻ",
+    startTimerErrorPrefix: "കൺസൾട്ടേഷൻ സമയം ആരംഭിക്കാനായില്ല: ",
+    bonusClaimErrorPrefix: "അധിക സമയം ചേർക്കാനായില്ല: ",
+    contactSaveErrorPrefix: "ബന്ധപ്പെടാനുള്ള വിവരങ്ങൾ സേവ് ചെയ്യാനായില്ല: ",
+    topicsToggleBtn: "✨ വിഷയങ്ങൾ",
+    topicsCollapseBtn: "▾ ചുരുക്കുക",
+    jumpLatestBtn: "↓ പുതിയ ഉത്തരം",
+    editChipTooltip: "അയയ്ക്കുന്നതിന് മുമ്പ് ചോദ്യം തിരുത്തുക"
   },
   mr: {
     headerSubtitle: "वैदिक ज्योतिष दैवज्ञ थेट संवाद व मार्गदर्शन",
@@ -1318,9 +1409,49 @@ export const CONSULTATION_CHAT_UI_I18N: Record<ConsultationLanguage, Consultatio
     readPdfWindowBadge: "PDF कालावधी",
     readPdfWindowBanner: "प्रश्न बंद • ६ तास PDF डाउनलोड शिल्लक:",
     retryLoadingBtn: "🔄 पुन्हा प्रयत्न करा",
-    chiefPriestRoleLabel: "मुख्य दैवज्ञ:"
+    chiefPriestRoleLabel: "मुख्य दैवज्ञ:",
+    timerPendingTooltip: "२० मिनिटांची निश्चित सल्लामसलत",
+    timerMinShort: "मि.",
+    timerActiveTooltip: "कालचक्र ४-पाद तपशील पाहण्यासाठी टॅप करा",
+    timerLastMinuteTooltip: "🚨 शेवटच्या १ मिनिटाचा इशारा! तपशीलासाठी टॅप करा",
+    timerPdfOnlyFallback: "00:00 (फक्त PDF)",
+    accurateConsultationLabel: "मिनिटांची अचूक सल्लामसलत",
+    startTimerErrorPrefix: "सल्लामसलत वेळ सुरू करण्यात अडचण: ",
+    bonusClaimErrorPrefix: "अतिरिक्त वेळ मिळण्यात अडचण: ",
+    contactSaveErrorPrefix: "संपर्क तपशील जतन करण्यात अडचण: ",
+    topicsToggleBtn: "✨ विषय",
+    topicsCollapseBtn: "▾ लहान करा",
+    jumpLatestBtn: "↓ नवीन उत्तर पहा",
+    editChipTooltip: "पाठवण्यापूर्वी प्रश्न संपादित करा"
   }
 };
+
+/**
+ * Generates localized WhatsApp booking referral message for family members across all 7 languages.
+ */
+export function buildLocalizedFamilyBookingWhatsAppText(
+  lang: ConsultationLanguage,
+  langNativeName: string,
+  devoteeName: string
+): string {
+  switch (lang) {
+    case "kn":
+      return `॥ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಪ್ರಸನ್ನ ॥\n\nನಮಸ್ಕಾರ ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ ಅವರೇ (9972339362),\nನನ್ನ ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ ಪ್ರತ್ಯೇಕ ೨೦ ನಿಮಿಷಗಳ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ಜ್ಯೋತಿಷ್ಯ ಸಮಾಲೋಚನೆ ಲಿಂಕ್ ಬೇಕಾಗಿದೆ.\n\nಕುಟುಂಬ ಸದಸ್ಯರ ಹೆಸರು: \nಹುಟ್ಟಿದ ದಿನಾಂಕ: \nಸಮಯ: \nಸ್ಥಳ: \n\nದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ ಹೊಸ ಖಾಸಗಿ ಲಿಂಕ್ ನೀಡಿ.\n(ರೆಫರೆನ್ಸ್: ${devoteeName})`;
+    case "hi":
+      return `॥ श्री क्षेत्र गोकर्ण महाबलेश्वर प्रसन्न ॥\n\nनमस्कार मुख्य पुरोहित श्री श्रीराम पंडित जी (9972339362),\nकृपया मेरे परिवार के सदस्य के लिए एक अलग 20-मिनट बग्गोण पंचांग ज्योतिष परामर्श लिंक प्रदान करें:\n\nनाम: \nजन्म तिथि: \nजन्म समय: \nजन्म स्थान: \nभाषा: ${langNativeName}\n(संदर्भ: ${devoteeName})`;
+    case "te":
+      return `॥ శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర ప్రసన్న ॥\n\nనమస్కారం ప్రధాన పండితులు శ్రీ శ్రీరామ్ పండిత్ గారు (9972339362),\nదయచేసి మా కుటుంబ సభ్యుల కోసం ప్రత్యేక 20-నిమిషాల బగ్గోణ పంచాంగ జ్యోతిష సంప్రదింపు లింక్ పంపండి:\n\nపేరు: \nపుట్టిన తేదీ: \nపుట్టిన సమయం: \nపుట్టిన స్థలం: \nభాష: ${langNativeName}\n(సూచన: ${devoteeName})`;
+    case "ta":
+      return `॥ ஸ்ரீ க்ஷேத்ர கோகர்ணா மஹாபலேஸ்வர பிரசன்ன ॥\n\nவணக்கம் தலைமை ஜோதிடர் ஸ்ரீ ஸ்ரீராம் பண்டிட் அவர்களே (9972339362),\nஎன் குடும்ப உறுப்பினருக்குத் தனி 20 நிமிட பக்கோண பஞ்சாங்க ஜோதிட ஆலோசனை லிங்க் தேவைப்படுகிறது:\n\nபெயர்: \nபிறந்த தேதி: \nபிறந்த நேரம்: \nபிறந்த இடம்: \nமொழி: ${langNativeName}\n(பரிந்துரை: ${devoteeName})`;
+    case "ml":
+      return `॥ ശ്രീ ക്ഷേത്ര ഗോകർണ്ണം മഹാബലേശ്വര പ്രസന്ന ॥\n\nനമസ്കാരം മുഖ്യ പുരോഹിതൻ ശ്രീ ശ്രീറാം പണ്ഡിറ്റ് (9972339362),\nഎന്റെ കുടുംബാംഗത്തിനായി പ്രത്യേക 20 മിനിറ്റ് ബഗ്ഗോണ പഞ്ചാംഗം ജ്യോതിഷ കൺസൾട്ടേഷൻ ലിങ്ക് ദയവായി പങ്കിടുക:\n\nപേര്: \nജനന തീയതി: \nജനന സമയം: \nജനന സ്ഥലം: \nഭാഷ: ${langNativeName}\n(റഫറൻസ്: ${devoteeName})`;
+    case "mr":
+      return `॥ श्री क्षेत्र गोकर्ण महाबळेश्वर प्रसन्न ॥\n\nनमस्कार मुख्य पुरोहित श्री श्रीराम पंडित जी (9972339362),\nकृपया माझ्या कुटुंबातील सदस्यासाठी स्वतंत्र २० मिनिटांची बग्गोण पंचांग ज्योतिष सल्लामसलत लिंक पाठवावी:\n\nनाव: \nजन्म तारीख: \nजन्म वेळ: \nजन्म ठिकाण: \nभाषा: ${langNativeName}\n(संदर्भ: ${devoteeName})`;
+    case "en":
+    default:
+      return `Baggona Panchanga Astrology — Sri Kshetra Gokarna\n\nNamaskara Chief Priest Sri Shreeram Pandit (9972339362),\nPlease share a dedicated 20-minute private Baggona Panchanga consultation link for my family member:\n\nName: \nDate of Birth: \nTime of Birth: \nPlace of Birth: \nLanguage: ${langNativeName}\n(Referred by: ${devoteeName})`;
+  }
+}
 
 export interface QuickFaqChip {
   label: string;
@@ -1632,21 +1763,79 @@ export function getContextualFollowupChips(
     text.includes("ജോലി") ||
     text.includes("नोकरी");
 
-  const isMarriage =
-    cat.includes("MARRIAGE") ||
-    cat.includes("RELATIONSHIP") ||
+  const isSanthana =
     cat.includes("SANTHANA") ||
-    cat.includes("CELEBRITY") ||
-    text.includes("ವಿವಾಹ") ||
-    text.includes("ಮದುವೆ") ||
-    text.includes("ಸಪ್ತಮ") ||
-    text.includes("ದಾಂಪತ್ಯ") ||
-    text.includes("विवाह") ||
-    text.includes("शादी") ||
-    text.includes("వివాహం") ||
-    text.includes("திருமணம்") ||
-    text.includes("വിവാഹം") ||
-    text.includes("विवाह");
+    cat.includes("PROGENY") ||
+    text.includes("ಸಂತಾನ") ||
+    text.includes("ಮಗು") ||
+    text.includes("ಮಕ್ಕಳು") ||
+    text.includes("संतान") ||
+    text.includes("సంతాన") ||
+    text.includes("சந்தான") ||
+    text.includes("സന്താന");
+
+  const isMarriage =
+    !isSanthana &&
+    (cat.includes("MARRIAGE") ||
+      cat.includes("RELATIONSHIP") ||
+      cat.includes("CELEBRITY") ||
+      text.includes("ವಿವಾಹ") ||
+      text.includes("ಮದುವೆ") ||
+      text.includes("ಸಪ್ತಮ") ||
+      text.includes("ದಾಂಪತ್ಯ") ||
+      text.includes("विवाह") ||
+      text.includes("शादी") ||
+      text.includes("వివాహం") ||
+      text.includes("திருமணம்") ||
+      text.includes("വിവാഹം"));
+
+  if (isSanthana) {
+    switch (lang) {
+      case "en":
+        return [
+          { label: "🙏 Sacred Santhana remedy & prayer", question: "What is the Vedic prayer and Gokarna Santhana Gopala Sankalpa for progeny blessings?" },
+          { label: "🪐 5th house planetary timing", question: "When does Jupiter transit strengthen my 5th house of children?" },
+          { label: "💼 Family wealth & stability", question: "How will our family's financial stability and career progress alongside this?" }
+        ];
+      case "hi":
+        return [
+          { label: "🙏 संतान प्राप्ति हेतु वैदिक उपाय", question: "संतान सुख के लिए कौन सा मंत्र एवं गोकर्ण संतान गोपाल संकल्प श्रेष्ठ है?" },
+          { label: "🪐 पंचम भाव व गुरु गोचर समय", question: "देवगुरु बृहस्पति के गोचर से पंचम भाव कब प्रबल होगा?" },
+          { label: "💼 पारिवारिक व आर्थिक स्थिरता", question: "आने वाले समय में परिवार की आर्थिक स्थिति और करियर कैसा रहेगा?" }
+        ];
+      case "te":
+        return [
+          { label: "🙏 సంతాన ప్రాప్తికి వైదిక పరిహారం", question: "సంతాన శుభయోగం కోసం ఏ మంత్రం మరియు గోకర్ణ సంతాన గోపాల సంకల్పం ఉత్తమం?" },
+          { label: "🪐 పంచమ భావ గురు బలం ఎప్పుడు?", question: "గురు గ్రహ గోచారం వల్ల పంచమ భావం ఎప్పుడు బలపడుతుంది?" },
+          { label: "💼 కుటుంబ ఆర్థిక స్థిరత్వం", question: "రాబోయే రోజుల్లో మా కుటుంబ ఆర్థిక స్థితి మరియు వృత్తి ఎలా ఉంటుంది?" }
+        ];
+      case "ta":
+        return [
+          { label: "🙏 சந்தான பாக்கியத்திற்கான பரிகாரம்", question: "குழந்தை பாக்கியத்திற்கு எந்த மந்திரமும் கோகர்ண சந்தான கோபால சங்கல்பமும் சிறந்தது?" },
+          { label: "🪐 5-ஆம் வீடு குரு பலம் எப்போது?", question: "குரு பெயர்ச்சியால் 5-ஆம் புத்திர ஸ்தானம் எப்போது வலுப்பெறும்?" },
+          { label: "💼 குடும்ப பொருளாதார நிலை", question: "வரும் காலத்தில் எங்கள் குடும்ப பொருளாதாரம் மற்றும் தொழில் எப்படி இருக்கும்?" }
+        ];
+      case "ml":
+        return [
+          { label: "🙏 സന്താന സൗഭാഗ്യത്തിനുള്ള പരിഹാരം", question: "സന്താനലബ്ധിക്ക് ഏത് മന്ത്രവും ഗോകർണ്ണ സന്താന ഗോപാല സങ്കല്പവുമാണ് ഉത്തമം?" },
+          { label: "🪐 അഞ്ചാം ഭാവത്തിലെ വ്യാഴബലം", question: "വ്യാഴത്തിന്റെ ഗോചരം കൊണ്ട് അഞ്ചാം ഭാവം എപ്പോൾ ശക്തമാകും?" },
+          { label: "💼 കുടുംബ സാമ്പത്തിക സ്ഥിതി", question: "വരും കാലങ്ങളിൽ ഞങ്ങളുടെ കുടുംബ സാമ്പത്തിക സ്ഥിതി എങ്ങനെയായിരിക്കും?" }
+        ];
+      case "mr":
+        return [
+          { label: "🙏 संतान प्राप्तीसाठी वैदिक उपाय", question: "संतान सौख्यासाठी कोणता मंत्र आणि गोकर्ण संतान गोपाल संकल्प उत्तम आहे?" },
+          { label: "🪐 पंचम भावाचा गुरु योग केव्हा?", question: "देवगुरू बृहस्पतीच्या गोचरामुळे पंचम भाव केव्हा बलवान होईल?" },
+          { label: "💼 कौटुंबिक आर्थिक प्रगती", question: "पुढील काळात कुटुंबाची आर्थिक स्थिती व करिअर कसे राहील?" }
+        ];
+      case "kn":
+      default:
+        return [
+          { label: "🙏 ಸಂತಾನ ಭಾಗ್ಯಕ್ಕೆ ಪರಿಹಾರವೇನು?", question: "ಸಂತಾನ ಯೋಗ ಸಿದ್ಧಿಗೆ ಯಾವ ಮಂತ್ರ ಹಾಗೂ ಗೋಕರ್ಣ ಸಂತಾನ ಗೋಪಾಲ ಸಂಕಲ್ಪ ಉತ್ತಮ?" },
+          { label: "🪐 ಪಂಚಮ ಭಾವದ ಗುರು ಬಲ ಯಾವಾಗ?", question: "ಗುರು ಗ್ರಹ ಸಂಚಾರದಿಂದ ೫ನೇ ಸಂತಾನ ಸ್ಥಾನಕ್ಕೆ ಯಾವಾಗ ಬಲ ಬರುತ್ತದೆ?" },
+          { label: "💼 ಕುಟುಂಬ ಆರ್ಥಿಕ ಪ್ರಗತಿ ಹೇಗಿದೆ?", question: "ಮುಂದಿನ ದಿನಗಳಲ್ಲಿ ನಮ್ಮ ಕುಟುಂಬದ ಆರ್ಥಿಕತೆ ಮತ್ತು ವೃತ್ತಿ ಹೇಗಿರಲಿದೆ?" }
+        ];
+    }
+  }
 
   const isHealth =
     cat.includes("HEALTH") ||

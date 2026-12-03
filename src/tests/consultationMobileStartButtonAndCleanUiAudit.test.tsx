@@ -32,7 +32,9 @@ import {
 } from "../features/consultation/consultationDbService";
 import {
   CONSULTATION_MODAL_I18N,
-  CONSULTATION_LANGUAGES
+  CONSULTATION_LANGUAGES,
+  CONSULTATION_CHAT_UI_I18N,
+  buildLocalizedFamilyBookingWhatsAppText
 } from "../features/consultation/consultationTypes";
 
 const mockProfile: DevoteePanchangaProfile = {
@@ -222,6 +224,65 @@ describe("20-Minute Consultation Mobile Start Button & Clean UI Audit", () => {
       fireEvent.click(toggleBtn);
       expect(screen.getByText(/ಮರೆಮಾಡಿ/i)).toBeDefined();
       expect(screen.getAllByText("ಶುಕ್ರವಾರ").length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("4. Inline Onboarding Phone Validation & 7-Language UX Parity", () => {
+    it("displays inline partial-digit hint and verified 10-digit badge directly in hero Patrika card", () => {
+      const onPhoneChange = vi.fn();
+      const profileWithHints: DevoteePanchangaProfile = {
+        ...mockProfile,
+        labels: {
+          ...mockProfile.labels,
+          validPhoneBadge: "✓ ೧೦ ಅಂಕಿ ದೃಢೀಕೃತ",
+          enter10DigitsHint: "ದಯವಿಟ್ಟು ಕನಿಷ್ಠ ೧೦ ಅಂಕಿಗಳ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ"
+        }
+      };
+
+      const { rerender } = render(
+        <DevoteePanchangaPatrikaCard
+          profile={profileWithHints}
+          variant="landing"
+          onStartConsultation={vi.fn()}
+          phoneInput="98765"
+          onPhoneInputChange={onPhoneChange}
+        />
+      );
+
+      expect(screen.getByText(/ಕನಿಷ್ಠ ೧೦ ಅಂಕಿಗಳ/)).toBeDefined();
+
+      rerender(
+        <DevoteePanchangaPatrikaCard
+          profile={profileWithHints}
+          variant="landing"
+          onStartConsultation={vi.fn()}
+          phoneInput="9876543210"
+          onPhoneInputChange={onPhoneChange}
+        />
+      );
+
+      expect(screen.getAllByText(/✓ ೧೦ ಅಂಕಿ ದೃಢೀಕೃತ/).length).toBeGreaterThanOrEqual(1);
+    });
+
+    it("provides all redesigned UI controls and localized WhatsApp booking messages across all 7 languages", () => {
+      CONSULTATION_LANGUAGES.forEach((lang) => {
+        const chatUi = CONSULTATION_CHAT_UI_I18N[lang.code];
+        expect(chatUi.topicsToggleBtn).toBeTruthy();
+        expect(chatUi.topicsCollapseBtn).toBeTruthy();
+        expect(chatUi.jumpLatestBtn).toBeTruthy();
+        expect(chatUi.editChipTooltip).toBeTruthy();
+
+        const waMsg = buildLocalizedFamilyBookingWhatsAppText(
+          lang.code,
+          lang.nativeName,
+          "Test Devotee"
+        );
+        expect(waMsg).toContain("9972339362");
+        expect(waMsg).toContain("Test Devotee");
+        if (lang.code !== "kn") {
+          expect(/[\u0C80-\u0CFF]/.test(waMsg)).toBe(false);
+        }
+      });
     });
   });
 });

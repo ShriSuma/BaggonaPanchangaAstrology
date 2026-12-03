@@ -1,14 +1,24 @@
 import React from "react";
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import {
   isRemedyRequested,
   buildDeterministicMarriageReading
 } from "../features/consultation/consultationAIEngine";
 import { ConsultationChatPage } from "../features/consultation/ConsultationChatPage";
+import { getConsultationSession } from "../features/consultation/consultationDbService";
 import { type ConsultationSession } from "../features/consultation/consultationTypes";
 
+afterEach(() => {
+  cleanup();
+});
+
 // Mock Firebase & App Stores for ConsultationChatPage test
+vi.mock("../services/firebase", () => ({
+  firestore: null,
+  auth: null
+}));
+
 vi.mock("../../firebase", () => ({
   firestore: null,
   auth: null
@@ -235,6 +245,59 @@ describe("100-Year Experienced Priest Narration & Consultation UX Audit", () => 
 
       // Strictly zero external drawer navigation
       expect(container.querySelector('[title="Super Admin Navigation Menu"]')).toBeNull();
+    });
+
+    it("renders single audio player per reply, clean MM:SS header timer, expandable Topics drawer, and edit-before-send chip button in active session", async () => {
+      const activeSessionObj: ConsultationSession = {
+        ...mockSession,
+        id: "bgn_activeaudit",
+        status: "active",
+        startedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 19 * 60 * 1000).toISOString(),
+        messages: [
+          {
+            id: "msg_user_1",
+            sender: "user",
+            text: "ನನ್ನ ವೃತ್ತಿ ಹೇಗಿದೆ?",
+            timestamp: new Date().toISOString()
+          },
+          {
+            id: "msg_astro_1",
+            sender: "astrologer",
+            text: "॥ ಶ್ರೀ ಸಚ್ಚಿದಾನಂದ ಗಣೇಶಾಯ ನಮಃ ॥\n\nನಿಮ್ಮ ದಶಮ ಭಾವವು ಬಲಿಷ್ಠವಾಗಿದೆ.",
+            timestamp: new Date().toISOString()
+          }
+        ]
+      };
+      vi.mocked(getConsultationSession).mockImplementation(async (id: string) =>
+        id === "bgn_activeaudit" ? activeSessionObj : mockSession
+      );
+
+      render(<ConsultationChatPage sessionId="bgn_activeaudit" />);
+
+      // Wait for active chat thread & message to render (also echoed in hidden PDF template)
+      const renderedReplies = await screen.findAllByText(/ನಿಮ್ಮ ದಶಮ ಭಾವವು ಬಲಿಷ್ಠವಾಗಿದೆ/);
+      expect(renderedReplies.length).toBeGreaterThan(0);
+
+      // Header countdown renders MM:SS cleanly without raw seconds e.g. "(1140s)"
+      expect(screen.queryByText(/\(\d{3,4}s\)/)).toBeNull();
+
+      // Single Audio Play button for astrologer answer (zero duplicate "🔊 ಆಲಿಸಿ" on user bubble or footer)
+      expect(screen.getAllByRole("button", { name: /▶️ ಆಲಿಸಿ/ })).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: /🔊 ಆಲಿಸಿ/ })).toBeNull();
+
+      // Expand Topics toggle button works cleanly
+      const topicsToggle = screen.getByRole("button", { name: /✨ ವಿಷಯಗಳು/ });
+      expect(topicsToggle).toBeDefined();
+      fireEvent.click(topicsToggle);
+      expect(screen.getByRole("button", { name: /▾ ಕಡಿಮೆ ಮಾಡಿ/ })).toBeDefined();
+
+      // Edit-before-send chip pencil populates textarea without sending
+      const editButtons = screen.getAllByTitle(/ಕಳುಹಿಸುವ ಮೊದಲು ಪ್ರಶ್ನೆ ತಿದ್ದಿ/);
+      expect(editButtons.length).toBeGreaterThan(0);
+      fireEvent.click(editButtons[0]);
+      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      expect(textarea.value.trim().length).toBeGreaterThan(10);
     });
   });
 });

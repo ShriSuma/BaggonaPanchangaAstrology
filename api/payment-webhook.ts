@@ -30,17 +30,37 @@ export interface VerifiedWebhookOrder {
 const webhookProcessedTxs = new Set<string>();
 const webhookOrdersMap = new Map<string, VerifiedWebhookOrder>();
 
-const CANONICAL_PACKAGE_PRICES: Record<string, number> = {
+export const CANONICAL_PACKAGE_PRICES: Record<string, number> = {
   express_149: 149,
   palm_150: 150,
   face_150: 150,
   prashna_200: 200,
   samudrika_combo_249: 249,
   family_250: 250,
+  current_250: 250,
+  calendar_250: 250,
+  consult_250: 250,
+  calendar_300: 300,
+  consult_320: 320,
   trinetra_all3_349: 349,
+  current_remedy_350: 350,
   standard_350: 350,
   remedy_450: 450
 };
+
+export function isServerPackageCompatible(paidPkg?: string, expectedPkg?: string): boolean {
+  if (!expectedPkg || !paidPkg) return true;
+  if (paidPkg === expectedPkg) return true;
+  if (paidPkg === "current_remedy_350" && expectedPkg === "current_250") return true;
+  if (paidPkg === "remedy_450" && expectedPkg === "standard_350") return true;
+  if (paidPkg === "trinetra_all3_349" && ["palm_150", "face_150", "prashna_200", "samudrika_combo_249"].includes(expectedPkg)) {
+    return true;
+  }
+  if (paidPkg === "samudrika_combo_249" && ["palm_150", "face_150"].includes(expectedPkg)) {
+    return true;
+  }
+  return false;
+}
 
 const PACKAGE_RATES: Record<number, number> = {
   50: 500,
@@ -61,7 +81,7 @@ export function getServerVerifiedOrder(orderId: string): VerifiedWebhookOrder | 
   return webhookOrdersMap.get(orderId.trim().toUpperCase());
 }
 
-function timingSafeCompare(a: string, b: string): boolean {
+export function timingSafeCompare(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);
   if (bufA.length !== bufB.length) return false;
@@ -72,7 +92,9 @@ function inferPackageFromAmount(amountInr: number): string {
   if (amountInr >= 450) return "remedy_450";
   if (amountInr >= 350) return "standard_350";
   if (amountInr >= 349) return "trinetra_all3_349";
-  if (amountInr >= 250) return "family_250";
+  if (amountInr >= 320) return "consult_320";
+  if (amountInr >= 300) return "calendar_300";
+  if (amountInr >= 250) return "current_250";
   if (amountInr >= 249) return "samudrika_combo_249";
   if (amountInr >= 200) return "prashna_200";
   if (amountInr >= 150) return "palm_150";
@@ -146,13 +168,24 @@ function verifyWebhookRequestSignature(
   return { valid: false, source: "UNVERIFIED_UNSIGNED" };
 }
 
-async function mirrorVerifiedOrderToFirestoreRest(order: VerifiedWebhookOrder, devoteeName?: string): Promise<void> {
+export async function mirrorVerifiedOrderToFirestoreRest(order: VerifiedWebhookOrder, devoteeName?: string): Promise<void> {
   const projectId = process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID;
   const apiKey = process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY;
   if (!projectId) return;
 
   try {
-    const qs = apiKey ? `?updateMask.fieldPaths=status&updateMask.fieldPaths=amountInr&updateMask.fieldPaths=utr&updateMask.fieldPaths=paymentId&updateMask.fieldPaths=transactionId&updateMask.fieldPaths=verificationSource&updateMask.fieldPaths=verifiedAt&key=${encodeURIComponent(apiKey)}` : "?updateMask.fieldPaths=status&updateMask.fieldPaths=amountInr&updateMask.fieldPaths=utr&updateMask.fieldPaths=paymentId&updateMask.fieldPaths=transactionId&updateMask.fieldPaths=verificationSource&updateMask.fieldPaths=verifiedAt";
+    const fieldPaths = [
+      "status",
+      "amountInr",
+      "packageType",
+      "utr",
+      "paymentId",
+      "transactionId",
+      "verificationSource",
+      "verifiedAt"
+    ];
+    const maskParams = fieldPaths.map((f) => `updateMask.fieldPaths=${f}`).join("&");
+    const qs = apiKey ? `?${maskParams}&key=${encodeURIComponent(apiKey)}` : `?${maskParams}`;
     const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/hotel_table_orders/${encodeURIComponent(order.orderId)}${qs}`;
     await fetch(endpoint, {
       method: "PATCH",
@@ -161,6 +194,7 @@ async function mirrorVerifiedOrderToFirestoreRest(order: VerifiedWebhookOrder, d
         fields: {
           status: { stringValue: "VERIFIED" },
           amountInr: { doubleValue: order.amountInr },
+          packageType: { stringValue: order.packageType },
           utr: { stringValue: order.utr },
           paymentId: { stringValue: order.paymentId },
           transactionId: { stringValue: order.utr },
@@ -175,7 +209,7 @@ async function mirrorVerifiedOrderToFirestoreRest(order: VerifiedWebhookOrder, d
   }
 }
 
-async function notifyPaymentAdminEmail(order: VerifiedWebhookOrder, devoteeName: string): Promise<void> {
+export async function notifyPaymentAdminEmail(order: VerifiedWebhookOrder, devoteeName: string): Promise<void> {
   const resendApiKey = process.env.RESEND_API_KEY;
   const brevoApiKey = process.env.BREVO_API_KEY;
   const subject = `[Baggona Panchanga] ✅ Verified Webhook Payment: ₹${order.amountInr} (${order.orderId})`;
@@ -233,11 +267,17 @@ export default async function handler(req: any, res: any) {
     try {
       const url = new URL(req.url || "", "http://localhost");
       const orderId = url.searchParams.get("orderId") || url.searchParams.get("order_id");
-      const expectedAmount = parseFloat(url.searchParams.get("expectedAmount") || "350");
+      const expectedAmount = parseFloat(url.searchParams.get("expectedAmount") || "250");
+      const expectedPackage = url.searchParams.get("expectedPackage") || undefined;
       if (orderId) {
         const normId = orderId.trim().toUpperCase();
         const orderData = webhookOrdersMap.get(normId);
-        if (orderData && orderData.webhookSignatureVerified && orderData.amountInr >= expectedAmount) {
+        if (
+          orderData &&
+          orderData.webhookSignatureVerified &&
+          orderData.amountInr >= expectedAmount &&
+          isServerPackageCompatible(orderData.packageType, expectedPackage)
+        ) {
           return sendResponse(res, 200, {
             status: "PAID",
             orderId: orderData.orderId,

@@ -406,12 +406,22 @@ export function isRemedyRequested(question: string): boolean {
  * behind a previously stated timeline or prediction (e.g. "How are you sure 2027?",
  * "Why next 6 months?", "ಹೇಗೆ ಖಚಿತ?", "ಯಾಕೆ ಹಾಗೆ ಹೇಳ್ತೀರ?", "सबूत / आधार?").
  */
+function normalizeIndicDigits(input: string): string {
+  if (!input) return "";
+  return input
+    .replace(/[\u0CE6-\u0CEF]/g, (c) => String(c.charCodeAt(0) - 0x0ce6))
+    .replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x0966))
+    .replace(/[\u0C66-\u0C6F]/g, (c) => String(c.charCodeAt(0) - 0x0c66))
+    .replace(/[\u0BE6-\u0BEF]/g, (c) => String(c.charCodeAt(0) - 0x0be6))
+    .replace(/[\u0D66-\u0D6F]/g, (c) => String(c.charCodeAt(0) - 0x0d66));
+}
+
 export function detectIsAskingProofOrReason(
   text: string,
   conversationHistory?: AskGeminiChatTurn[]
 ): boolean {
   if (!text) return false;
-  const q = text.trim();
+  const q = normalizeIndicDigits(text).trim();
 
   // Explicit proof/basis phrasing works even on standalone turns or any turn
   const explicitProofRegex =
@@ -423,10 +433,11 @@ export function detectIsAskingProofOrReason(
   // Context-dependent short follow-up proof queries right after a timeline prediction
   if (conversationHistory && conversationHistory.length > 0) {
     const lastModelMsg = [...conversationHistory].reverse().find((t) => t.role !== "user");
+    const lastModelNormalized = normalizeIndicDigits(lastModelMsg?.text || "");
     const lastModelHadPrediction =
       !!lastModelMsg &&
       /\b202[5-9]\b|\b203\d\b|months?|ತಿಂಗಳು|ತಿಂಗಳ|ಮಾಸ|ವರ್ಷ|महीने|वर्ष|నెల|సంవత్సర|மாத|வருட|മാസ|വർഷ|महिने/i.test(
-        lastModelMsg.text
+        lastModelNormalized
       );
     if (lastModelHadPrediction) {
       const isAskingDurationOrTimingInstead =
@@ -492,8 +503,10 @@ export function extractPreviousPredictedClaim(
     .reverse();
 
   const lastModel = modelTexts[0] || "";
-  const yearInCurr = currentQuestion?.match(/\b(202[5-9]|203\d)\b/)?.[1] || null;
-  const yearInModel = lastModel.match(/\b(202[5-9]|203\d)\b/)?.[1] || null;
+  const normCurr = normalizeIndicDigits(currentQuestion || "");
+  const normLastModel = normalizeIndicDigits(lastModel);
+  const yearInCurr = normCurr.match(/\b(202[5-9]|203\d)\b/)?.[1] || null;
+  const yearInModel = normLastModel.match(/\b(202[5-9]|203\d)\b/)?.[1] || null;
 
   const phraseInCurr =
     currentQuestion?.match(
@@ -502,7 +515,7 @@ export function extractPreviousPredictedClaim(
 
   const phraseInModel =
     lastModel.match(
-      /between\s+[A-Za-z]+\s+20\d{2}\s+and\s+[A-Za-z]+\s+20\d{2}|(?:within\s+the\s+)?next\s+\d+(?:\s*to\s*\d+)?\s*(?:months?|years?)|ಮುಂದಿನ\s+[೦-೯\d]+(?:\s*ರಿಂದ\s*[೦-೯\d]+)?\s*(?:ತಿಂಗಳ[^\s.,!?]*|ವರ್ಷ[^\s.,!?]*)|अगले\s+[०-९\d]+(?:\s*से\s*[०-९\d]+)?\s*(?:महीने|महीनों|वर्ष)|రాబోయే\s+\d+(?:\s*నుండి\s*\d+)?\s*(?:నెల[^\s.,!?]*|సంవత్సర[^\s.,!?]*)|அடுத்த\s+\d+(?:\s*முதல்\s*\d+)?\s*(?:மாத[^\s.,!?]*|வருட[^\s.,!?]*)|അടുത്ത\s+\d+(?:\s*മുതൽ\s*\d+)?\s*(?:മാസ[^\s.,!?]*|വർഷ[^\s.,!?]*)|पुढील\s+[०-९\d]+(?:\s*ते\s*[०-९\d]+)?\s*(?:महिने|महिन्यांत|वर्षे)/i
+      /between\s+[A-Za-z]+\s+20\d{2}\s+and\s+[A-Za-z]+\s+20\d{2}|(?:within\s+the\s+)?next\s+\d+(?:\s*to\s*\d+)?\s*(?:months?|years?)|ಮುಂದಿನ\s+[೦-೯\d]+(?:\s*ರಿಂದ\s*[೦-೯\d]+)?\s*(?:ತಿಂಗಳ[^\s.,!?]*|ವರ್ಷ[^\s.,!?]*)|अगले\s+[०-९\d]+(?:\s*से\s*[०-९\d]+)?\s*(?:महीने|महीनों|वर्ष)|రాబోయే\s+[\u0C66-\u0C6F\d]+(?:\s*నుండి\s*[\u0C66-\u0C6F\d]+)?\s*(?:నెల[^\s.,!?]*|సంవత్సర[^\s.,!?]*)|அடுத்த\s+[\u0BE6-\u0BEF\d]+(?:\s*முதல்\s*[\u0BE6-\u0BEF\d]+)?\s*(?:மாத[^\s.,!?]*|வருட[^\s.,!?]*)|അടുത്ത\s+[\u0D66-\u0D6F\d]+(?:\s*മുതൽ\s*[\u0D66-\u0D6F\d]+)?\s*(?:മാസ[^\s.,!?]*|വർഷ[^\s.,!?]*)|पुढील\s+[०-९\d]+(?:\s*ते\s*[०-९\d]+)?\s*(?:महिने|महिन्यांत|वर्षे)/i
     )?.[0] || null;
 
   const claimedYear = yearInCurr || yearInModel;
@@ -983,7 +996,7 @@ export function getLagnaPrescribedGemstoneText(
   astroData: DevoteeKundliComputedData | undefined,
   lang: ConsultationLanguage
 ): string {
-  const lagnaIdx = astroData?.kundli?.lagnaRashi?.index ?? -1;
+  const lagnaIdx = astroData?.lagnaIdx ?? astroData?.kundli?.lagnaRashi?.index ?? -1;
   const isVenusian = [1, 6, 9, 10, 2, 5].includes(lagnaIdx);
 
   if (isVenusian || lagnaIdx === -1) {
