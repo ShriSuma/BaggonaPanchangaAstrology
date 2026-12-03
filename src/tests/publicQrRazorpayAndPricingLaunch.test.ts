@@ -19,8 +19,10 @@ import {
   verifyHotelOrderPayment
 } from "../db/firestoreDb";
 import { clearTestHotelQuotaMemory } from "../features/hotelSecret/hotelFreeQuotaGuard";
-import createOrderHandler from "../../api/create-razorpay-order";
-import verifyRazorpayHandler from "../../api/verify-razorpay-payment";
+import {
+  handleCreateRazorpayOrder as createOrderHandler,
+  handleVerifyRazorpayPayment as verifyRazorpayHandler
+} from "../../api/razorpay-checkout";
 import webhookHandler from "../../api/payment-webhook";
 
 vi.mock("qrcode", () => ({

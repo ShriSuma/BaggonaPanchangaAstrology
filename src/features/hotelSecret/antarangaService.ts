@@ -2960,10 +2960,11 @@ export async function launchRazorpayCheckoutForOrder(params: {
         ? window.location.origin
         : "http://localhost:5173";
 
-    const createRes = await fetch(`${baseUrl}/api/create-razorpay-order`, {
+    const createRes = await fetch(`${baseUrl}/api/razorpay-checkout?action=create`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        action: "create",
         orderId: params.orderId,
         amountInr: params.amountInr,
         packageType: params.packageType,
@@ -3025,10 +3026,11 @@ export async function launchRazorpayCheckoutForOrder(params: {
         },
         handler: async (response: any) => {
           try {
-            const verifyRes = await fetch(`${baseUrl}/api/verify-razorpay-payment`, {
+            const verifyRes = await fetch(`${baseUrl}/api/razorpay-checkout?action=verify`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
+                action: "verify",
                 razorpay_order_id: response?.razorpay_order_id,
                 razorpay_payment_id: response?.razorpay_payment_id,
                 razorpay_signature: response?.razorpay_signature,

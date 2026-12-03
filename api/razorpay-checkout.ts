@@ -1,5 +1,5 @@
-// Serverless API: /api/verify-razorpay-payment
-// Baggona Panchanga Astrology • Cryptographic HMAC-SHA256 Razorpay Checkout Verifier
+// Serverless API: /api/razorpay-checkout (handles ?action=create & ?action=verify)
+// Baggona Panchanga Astrology • Consolidated Razorpay Order Creation & HMAC-SHA256 Verification
 import crypto from "crypto";
 import {
   CANONICAL_PACKAGE_PRICES,
@@ -48,7 +48,113 @@ async function parseJsonBody(req: any): Promise<any> {
   return {};
 }
 
-export default async function handler(req: any, res: any) {
+export async function handleCreateRazorpayOrder(req: any, res: any) {
+  if (req.method === "OPTIONS") {
+    return sendResponse(res, 204, {});
+  }
+
+  if (req.method === "GET") {
+    const keyId = (process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || "").trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+    return sendResponse(res, 200, {
+      configured: Boolean(keyId && keySecret),
+      keyId: keyId ? `${keyId.slice(0, 12)}...` : null
+    });
+  }
+
+  if (req.method !== "POST") {
+    return sendResponse(res, 405, { error: "Method not allowed. Use POST." });
+  }
+
+  try {
+    const body = await parseJsonBody(req);
+    const orderId = String(body.orderId || "").trim();
+    const packageType = String(body.packageType || "").trim();
+    const devoteeName = String(body.devoteeName || "Public Devotee").trim();
+    const tableNumber = String(body.tableNumber || "PUBLIC").trim();
+    const requestedAmountInr = Number(body.amountInr || 0);
+
+    if (!orderId) {
+      return sendResponse(res, 400, { success: false, error: "Missing orderId." });
+    }
+    if (!packageType || !(packageType in CANONICAL_PACKAGE_PRICES)) {
+      return sendResponse(res, 400, { success: false, error: `Unknown packageType: ${packageType}` });
+    }
+
+    const canonicalAmountInr = CANONICAL_PACKAGE_PRICES[packageType];
+    if (requestedAmountInr > 0 && requestedAmountInr < canonicalAmountInr) {
+      return sendResponse(res, 400, {
+        success: false,
+        error: `Requested amount (₹${requestedAmountInr}) is below canonical package price (₹${canonicalAmountInr}).`
+      });
+    }
+
+    const keyId = (process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || "").trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+
+    if (!keyId || !keySecret) {
+      return sendResponse(res, 200, {
+        success: false,
+        configured: false,
+        reason: "RAZORPAY_KEYS_NOT_SET",
+        orderId,
+        packageType,
+        canonicalAmountInr
+      });
+    }
+
+    const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`;
+    const amountPaise = Math.round(canonicalAmountInr * 100);
+
+    const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
+      method: "POST",
+      headers: {
+        Authorization: authHeader,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        amount: amountPaise,
+        currency: "INR",
+        receipt: orderId.slice(0, 40),
+        notes: {
+          orderId,
+          packageType,
+          devoteeName: devoteeName.slice(0, 60),
+          tableNumber
+        }
+      })
+    });
+
+    const rzpData: any = await rzpRes.json().catch(() => ({}));
+    if (!rzpRes.ok || !rzpData?.id) {
+      return sendResponse(res, 502, {
+        success: false,
+        configured: true,
+        error: rzpData?.error?.description || "Failed to create Razorpay order."
+      });
+    }
+
+    return sendResponse(res, 200, {
+      success: true,
+      configured: true,
+      keyId,
+      razorpayOrderId: rzpData.id,
+      amount: rzpData.amount || amountPaise,
+      amountInr: canonicalAmountInr,
+      currency: rzpData.currency || "INR",
+      orderId,
+      packageType
+    });
+  } catch (err: any) {
+    console.error("[API /api/razorpay-checkout create] Error:", err);
+    return sendResponse(res, 500, {
+      success: false,
+      error: err?.message || "Internal order creation error."
+    });
+  }
+}
+
+export async function handleVerifyRazorpayPayment(req: any, res: any) {
   if (req.method === "OPTIONS") {
     return sendResponse(res, 204, {});
   }
@@ -92,7 +198,6 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    // 1. Verify Razorpay Checkout HMAC-SHA256 signature (order_id|payment_id)
     const expectedSignature = crypto
       .createHmac("sha256", keySecret)
       .update(`${razorpayOrderId}|${razorpayPaymentId}`)
@@ -106,7 +211,6 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    // 2. Authoritative Canonical Minimum Price & Live Razorpay Capture Verification
     const minCanonicalInr = CANONICAL_PACKAGE_PRICES[packageType];
     let verifiedAmountInr = Number(body.amountInr || minCanonicalInr);
     let rrn = razorpayPaymentId;
@@ -195,11 +299,40 @@ export default async function handler(req: any, res: any) {
       timestamp: verifiedEntry.timestamp
     });
   } catch (err: any) {
-    console.error("[API /api/verify-razorpay-payment] Error:", err);
+    console.error("[API /api/razorpay-checkout verify] Error:", err);
     return sendResponse(res, 500, {
       success: false,
       verified: false,
       error: err?.message || "Payment verification error."
     });
   }
+}
+
+export default async function handler(req: any, res: any) {
+  if (req.method === "OPTIONS") {
+    return sendResponse(res, 204, {});
+  }
+
+  let action = "";
+  try {
+    const parsedUrl = new URL(req.url || "/", "http://localhost");
+    action = (parsedUrl.searchParams.get("action") || "").trim().toLowerCase();
+  } catch { }
+
+  const body = req.method === "POST" ? await parseJsonBody(req) : {};
+  if (req.method === "POST") {
+    req.body = body;
+  }
+
+  if (!action && body?.action) {
+    action = String(body.action).trim().toLowerCase();
+  }
+  if (!action && body?.razorpay_signature) {
+    action = "verify";
+  }
+
+  if (action === "verify" || String(req.url || "").includes("verify-razorpay-payment")) {
+    return handleVerifyRazorpayPayment(req, res);
+  }
+  return handleCreateRazorpayOrder(req, res);
 }

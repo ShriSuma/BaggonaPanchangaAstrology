@@ -5,6 +5,14 @@
       "destination": "https://api.sunrise-sunset.org/json"
     },
     {
+      "source": "/api/create-razorpay-order",
+      "destination": "/api/razorpay-checkout?action=create"
+    },
+    {
+      "source": "/api/verify-razorpay-payment",
+      "destination": "/api/razorpay-checkout?action=verify"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
