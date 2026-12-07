@@ -2472,6 +2472,96 @@ ${publicProfile.name}`;
                 </div>
               </div>
 
+              {/* 20-Min Live AI Consultation Conversion Banner (Pure 5-Language Localization) */}
+              {(() => {
+                const qs = new URLSearchParams({
+                  mode: "consult",
+                  name: form.name?.trim() || "Devotee",
+                  dob: form.birthDate || "1995-05-15",
+                  tob: birthTimeHm || form.birthTime || "10:30",
+                  place: homePlaceName?.trim() || "Gokarna",
+                  lat: String(form.latitude ?? 14.5479),
+                  lng: String(form.longitude ?? 74.3188),
+                  gender: form.gender || "Male",
+                  lang: selectedLang
+                }).toString();
+                const bookQs = new URLSearchParams({
+                  book: "1",
+                  name: form.name?.trim() || "Devotee",
+                  dob: form.birthDate || "1995-05-15",
+                  tob: birthTimeHm || form.birthTime || "10:30",
+                  place: homePlaceName?.trim() || "Gokarna",
+                  lat: String(form.latitude ?? 14.5479),
+                  lng: String(form.longitude ?? 74.3188),
+                  gender: form.gender || "Male",
+                  lang: selectedLang
+                }).toString();
+                const copyMap: Record<
+                  PublicKundliLang,
+                  { badge: string; title: string; desc: string; ctaPrimary: string; ctaSecondary: string }
+                > = {
+                  kn: {
+                    badge: "ನೇರ ಧ್ವನಿ ಸಮಾಲೋಚನೆ · ೨೦ ನಿಮಿಷ + ೬ ಗಂಟೆ ವರದಿ",
+                    title: "೨೦-ನಿಮಿಷ ನೇರ ಜ್ಯೋತಿಷ್ಯ ಸಮಾಲೋಚನೆ (₹೨೫೦) · ಸಂಪೂರ್ಣ ಪ್ಯಾಕ್ (₹೪೯೯)",
+                    desc: "ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿಯ ಆಧಾರದಲ್ಲಿ ನೇರ ಪ್ರಶ್ನೋತ್ತರ, ದೈವಜ್ಞ ಧ್ವನಿ ಮಾರ್ಗದರ್ಶನ ಹಾಗೂ ೬ ಗಂಟೆಗಳ ಓದು ಮತ್ತು ವರದಿ ಡೌನ್‌ಲೋಡ್ ಸೌಲಭ್ಯ.",
+                    ctaPrimary: "🎙️ ೨೦-ನಿಮಿಷ ನೇರ ಸಮಾಲೋಚನೆ ಪಡೆಯಿರಿ (₹೨೫೦) ➔",
+                    ctaSecondary: "⚡ ತಕ್ಷಣ ಬುಕಿಂಗ್ ಪುಟ ತೆರೆಯಿರಿ"
+                  },
+                  en: {
+                    badge: "LIVE AUDIO CONSULTATION · 20 MIN Q&A + 6 HR PDF",
+                    title: "Book 20-Min Live AI Consultation (₹250) · VIP + Sampoorna PDF (₹499)",
+                    desc: "Instant chart-aware voice guidance, interactive Q&A, family pack upgrade (₹399), and a 6-hour post-session read & PDF download window.",
+                    ctaPrimary: "🎙️ Book 20-Min Live Consultation (₹250) ➔",
+                    ctaSecondary: "⚡ Quick Direct Booking (/consultation)"
+                  },
+                  hi: {
+                    badge: "सीधा ध्वनि परामर्श · २० मिनट प्रश्नोत्तर + ६ घंटे रिपोर्ट",
+                    title: "२०-मिनट सीधा ज्योतिष परामर्श (₹२५०) · संपूर्ण पैक (₹४९९)",
+                    desc: "आपकी जन्म कुंडली के आधार पर सीधा ध्वनि मार्गदर्शन, त्वरित प्रश्नोत्तर और ६ घंटे तक रिपोर्ट पढ़ने व डाउनलोड करने की सुविधा।",
+                    ctaPrimary: "🎙️ २०-मिनट सीधा परामर्श बुक करें (₹२५०) ➔",
+                    ctaSecondary: "⚡ त्वरित बुकिंग पृष्ठ खोलें"
+                  },
+                  te: {
+                    badge: "ప్రత్యక్ష ధ్వని సంప్రదింపు · 20 నిమిషాలు + 6 గంటల నివేదిక",
+                    title: "20-నిమిషాల ప్రత్యక్ష జ్యోతిష్య సంప్రదింపు (₹250) · సంపూర్ణ ప్యాక్ (₹499)",
+                    desc: "మీ జన్మ కుండలి ఆధారంగా ప్రత్యక్ష ధ్వని మార్గదర్శనం, తక్షణ ప్రశ్నోత్తరాలు మరియు 6 గంటల నివేదిక డౌన్‌లోడ్ సౌకర్యం.",
+                    ctaPrimary: "🎙️ 20-నిమిషాల ప్రత్యక్ష సంప్రదింపు పొందండి (₹250) ➔",
+                    ctaSecondary: "⚡ తక్షణ బుకింగ్ పేజీ తెరవండి"
+                  },
+                  ta: {
+                    badge: "நேரடி குரல் ஆலோசனை · 20 நிமிடம் + 6 மணி நேர அறிக்கை",
+                    title: "20-நிமிட நேரடி ஜோதிட ஆலோசனை (₹250) · முழுமையான தொகுப்பு (₹499)",
+                    desc: "உங்கள் ஜாதகத்தின் அடிப்படையில் நேரடி குரல் வழிகாட்டுதல், உடனடி கேள்வி-பதில் மற்றும் 6 மணி நேர அறிக்கை பதிவிறக்க வசதி.",
+                    ctaPrimary: "🎙️ 20-நிமிட நேரடி ஆலோசனை பெறவும் (₹250) ➔",
+                    ctaSecondary: "⚡ உடனடி முன்பதிவு பக்கம்"
+                  }
+                };
+                const c = copyMap[selectedLang] || copyMap.kn;
+                return (
+                  <div className="relative z-10 p-4 sm:p-5 rounded-2xl bg-slate-950/85 border border-amber-400/60 shadow-lg space-y-3 text-center">
+                    <div className="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] font-black tracking-wide">
+                      {c.badge}
+                    </div>
+                    <h4 className="text-base sm:text-lg font-black text-amber-100">{c.title}</h4>
+                    <p className="text-xs text-slate-300 max-w-2xl mx-auto leading-relaxed">{c.desc}</p>
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                      <a
+                        href={`/antaranga?${qs}`}
+                        className="w-full sm:w-auto px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs sm:text-sm shadow-md transition-all active:scale-95"
+                      >
+                        {c.ctaPrimary}
+                      </a>
+                      <a
+                        href={`/consultation?${bookQs}`}
+                        className="w-full sm:w-auto px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-400/50 text-amber-200 font-bold text-xs shadow-sm transition-all"
+                      >
+                        {c.ctaSecondary}
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* CTA Action Buttons: Direct Call, Email Details & WhatsApp Chat */}
               <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 relative z-10">
                 {/* 1. Direct Phone Call Action */}

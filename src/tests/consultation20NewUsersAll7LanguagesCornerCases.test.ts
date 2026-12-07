@@ -236,7 +236,7 @@ const TWENTY_DIVERSE_INTERNET_PROFILES: ProfileScenario[] = [
     paraphrasedFollowUp: "Can I take another high-interest fresh loan to invest in crypto or clear EMIs fast?",
     paraphraseAssertion: /fresh speculative debt|strictly warned against|Runavimochana/i,
     randomOrCornerFollowUp: "Tell me who invented electricity, and should I sleep stressed about money?",
-    cornerAssertion: /faraday|franklin|electric|peace|sleep|gokarna|budget/i
+    cornerAssertion: /science|vijnana|knowledge|reflection|thinking|faraday|franklin|electric|peace|sleep|gokarna|budget/i
   },
   {
     id: 10,

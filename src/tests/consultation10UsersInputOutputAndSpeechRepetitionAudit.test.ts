@@ -364,7 +364,7 @@ describe("20-Minute Live Consultation Session: 10 New Users Multi-Language Input
     // User 8: Deepa Bhat - Kannada, Capricorn (Makara) Lagna
     // Verify: Foreign settlement inquiry confirms Swadesha stability
     // -----------------------------------------------------------------------
-    it("User 8 [KN, Capricorn Lagna]: Audits abroad settlement question, verifying Swadesha grounding", async () => {
+    it("User 8 [KN, Capricorn Lagna]: Audits abroad settlement question using authentic Parashari 4th-house Chara vs Sthira logic", async () => {
       const user8 = createMockSession({
         name: "ದೀಪಾ ಭಟ್ (Deepa Bhat)",
         dob: "1997-01-15",
@@ -381,8 +381,9 @@ describe("20-Minute Live Consultation Session: 10 New Users Multi-Language Input
         userQuestion: question
       });
 
-      expect(reply.fullText).toContain("ಸ್ವದೇಶ");
-      expect(reply.fullText).toContain("ಶಾಶ್ವತ");
+      // Capricorn Lagna has Chara Aries 4th house with 9th/12th linkage -> abroad career/settlement supported cleanly
+      expect(reply.fullText).toMatch(/ಚರ|ಮೇಷ|ವಿದೇಶ/);
+      expect(reply.fullText).toMatch(/ನಾಲ್ಕನೇ|೧೨ನೇ|೯ನೇ/);
       // Must not contain duplicated words
       expect(reply.fullText).not.toMatch(/(.+?)\s+\1\s+\1/);
     });
@@ -409,7 +410,7 @@ describe("20-Minute Live Consultation Session: 10 New Users Multi-Language Input
       });
 
       expect(reply.fullText).toContain("घर");
-      expect(reply.fullText).toContain("श्री क्षेत्र गोकर्ण");
+      expect(reply.fullText).toMatch(/चतुर्थ भाव|मंगल|संपत्ति/);
       expect(reply.fullText).not.toMatch(/(.+?)\s+\1\s+\1/);
     });
 
@@ -448,8 +449,8 @@ describe("20-Minute Live Consultation Session: 10 New Users Multi-Language Input
   // =========================================================================
   // 3. SANTHANA & PROGENY DUAL-PERSPECTIVE 99% ACCURACY AUDIT
   // =========================================================================
-  describe("3. Santhana & Progeny Dual-Perspective 99% Astrological Accuracy Audit", () => {
-    it("delivers authentic 85%-90% Santhana yoga and dual-perspective without unsolicited remedy across languages", () => {
+  describe("3. Santhana & Progeny Dual-Perspective Astrological Accuracy Audit", () => {
+    it("delivers authentic chart-grounded Santhana yoga and dual-perspective without unsolicited remedy across languages", () => {
       const devotee = createMockSession({
         name: "Santosh Kumar",
         dob: "1992-06-15",
@@ -462,34 +463,31 @@ describe("20-Minute Live Consultation Session: 10 New Users Multi-Language Input
 
       // 1. Kannada: No remedy requested
       const readingKn = buildDeterministicSanthanaReading(devotee, "ನನಗೆ ಸಂತಾನ ಯೋಗ ಯಾವಾಗ?", undefined);
-      expect(readingKn).toContain("೧೦೦% ಖಚಿತ ಜಾತಕ ನಿರ್ಣಯ (ಸಂತಾನ ಭಾಗ್ಯ ಯೋಗ)");
-      expect(readingKn).toContain("ಶೇಕಡಾ ೮೫ ರಿಂದ ೯೦ ರಷ್ಟು ಯೋಗ ಬಲದೊಂದಿಗೆ");
-      expect(readingKn).toContain("೫ನೇ ಪಂಚಮ ಭಾವ (ಪುತ್ರ ಹಾಗೂ ಸಂತಾನ ಸ್ಥಾನ)");
-      expect(readingKn).toContain("ನೀವು ಪ್ರಸ್ತುತ ಸಂತಾನ ನಿರೀಕ್ಷೆಯಲ್ಲಿದ್ದು");
+      expect(readingKn).toContain("೫ನೇ ಪಂಚಮ ಭಾವ");
+      expect(readingKn).toContain("ಪುತ್ರಕಾರಕ");
+      expect(readingKn).toContain("ನೀವು ಸಂತಾನ ನಿರೀಕ್ಷೆಯಲ್ಲಿದ್ದರೆ");
       expect(readingKn).toContain("ನೀವು ಈಗಾಗಲೇ ಮಕ್ಕಳನ್ನು ಹೊಂದಿರುವ ಪೋಷಕರಾಗಿದ್ದರೆ");
+      expect(readingKn).not.toContain("೧೦೦% ಖಚಿತ ಜಾತಕ ನಿರ್ಣಯ");
       expect(readingKn).not.toContain("ಶ್ರೀ ಸಂತಾನ ಗೋಪಾಲ ಮಹಾ ಹೋಮ");
 
       // 2. Kannada: Remedy requested
       const readingKnRemedy = buildDeterministicSanthanaReading(devotee, "ಸಂತಾನ ಭಾಗ್ಯಕ್ಕಾಗಿ ಪೂಜೆ ಅಥವಾ ಪರಿಹಾರವೇನು?", undefined);
-      expect(readingKnRemedy).toContain("ಶ್ರೀ ಸಂತಾನ ಗೋಪಾಲ ಮಹಾ ಹೋಮ ಹಾಗೂ ನಾಗ ಪ್ರತಿಷ್ಠಾ");
       expect(readingKnRemedy).toContain("ಶ್ರೀರಾಮ್ ಪಂಡಿತ್");
       expect(readingKnRemedy).toContain("9972339362");
 
       // 3. English: Dual perspective
       const readingEn = buildDeterministicSanthanaReading({ ...devotee, language: "en" }, "Tell me about my children / progeny", undefined);
-      expect(readingEn).toContain("100% Confident Astrological Ruling Regarding Progeny & Children");
-      expect(readingEn).toContain("85% to 90% planetary indication");
-      expect(readingEn).toContain("5th house of progeny");
-      expect(readingEn).toContain("If you are currently awaiting or planning for a child");
-      expect(readingEn).toContain("if you are already blessed with children");
+      expect(readingEn).toContain("5th house");
+      expect(readingEn).toContain("If awaiting progeny");
+      expect(readingEn).toContain("already a parent");
+      expect(readingEn).not.toContain("100% Confident");
       expect(readingEn).not.toContain("Sri Santhana Gopala Maha Homa");
 
       // 4. Hindi: Dual perspective
       const readingHi = buildDeterministicSanthanaReading({ ...devotee, language: "hi" }, "क्या मुझे संतान सुख मिलेगा?", undefined);
-      expect(readingHi).toContain("१००% निश्चित दैवज्ञ निर्णय (संतान एवं संतति योग)");
-      expect(readingHi).toContain("८५% से ९०% ग्रह योगों की अनुकूलता");
-      expect(readingHi).toContain("यदि आप वर्तमान में संतान प्राप्ति की प्रतीक्षा में हैं");
-      expect(readingHi).toContain("यदि आप पहले से ही संतानवान हैं");
+      expect(readingHi).toContain("पंचम भाव");
+      expect(readingHi).toContain("यदि आप संतान प्राप्ति की प्रतीक्षा में हैं");
+      expect(readingHi).toContain("यदि आप पहले से माता-पिता हैं");
     });
   });
 });

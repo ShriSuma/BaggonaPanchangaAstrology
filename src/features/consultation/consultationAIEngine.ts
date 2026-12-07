@@ -13,19 +13,36 @@
 import { calculateKundliWithPlaceSun } from "../../core/KundliEngine";
 import { type KundliOutput, type PlanetPosition, PlanetName } from "../../core/AstroTypes";
 import { askGemini, type AskGeminiChatTurn } from "../../core/GeminiEngine";
-import { findBhuktiAtAge } from "../../core/DashaBhuktiEngine";
-import { ageDecimalYearsAt } from "../../core/birthTime";
-import { getTransitsForDate } from "../../core/BaggonaPredictionEngine";
+import {
+  findBhuktiAtAge,
+  findPratyantardashaAtAge,
+  generateBhuktiTimeline
+} from "../../core/DashaBhuktiEngine";
+import { ageDecimalYearsAt, wallClockBirthToUtc } from "../../core/birthTime";
+import {
+  getTransitsForDate,
+  EXALTATION_SIGNS,
+  DEBILITATION_SIGNS,
+  naturalRelation
+} from "../../core/BaggonaPredictionEngine";
+import { navamsaSignIndex } from "../../core/Navamsa";
+import { degreeToNakshatraPada, degreeToRashi, normalizeDegree } from "../../core/AstroMath";
+import { siderealLongitudes, isPlanetRetrograde } from "../../core/EphemerisEngine";
+import { isPlanetCombust } from "../../core/rashmiChinthaEngine";
 import {
   calculateComprehensiveDoshas,
   type ComprehensiveDoshaReport,
   type DetectedDosha
 } from "../../core/ComprehensiveDoshaEngine";
-import type {
-  ConsultationSession,
-  ConsultationLanguage,
-  ActiveDoshaCardData,
-  ConsultationRulingRecord
+import {
+  normalizeConsultationGender,
+  resolveAgePsychologyProfile,
+  type ConsultationSession,
+  type ConsultationLanguage,
+  type ConsultationGender,
+  type AgePsychologyProfile,
+  type ActiveDoshaCardData,
+  type ConsultationRulingRecord
 } from "./consultationTypes";
 import {
   RASHIS_I18N,
@@ -42,6 +59,7 @@ import {
   PROMPT_PARENTS_BY_LANG,
   sanitizePromptForTargetLanguage,
   guardAndCleanGeminiScript,
+  buildSessionAntiRepetitionDirective,
   buildEnglishFallbackReading,
   buildKannadaFallbackReading,
   buildHindiFallbackReading,
@@ -59,7 +77,8 @@ export {
   PROMPT_VOCATIVE_BY_LANG,
   PROMPT_PARENTS_BY_LANG,
   sanitizePromptForTargetLanguage,
-  guardAndCleanGeminiScript
+  guardAndCleanGeminiScript,
+  buildSessionAntiRepetitionDirective
 };
 
 export interface ConsultationReadingResult {
@@ -220,99 +239,255 @@ export interface DevoteeCharacterProfile {
   psychologicalNatureEn: string;
 }
 
-export const SIGN_TATVAS: { kn: string; en: string }[] = [
-  { kn: "ಅಗ್ನಿ ತತ್ವ (ಧೈರ್ಯ, ನಾಯಕತ್ವ & ಮುನ್ನಡೆ)", en: "Agni Tatva (Fiery, Bold, Pioneer)" },
-  { kn: "ಪೃಥ್ವಿ ತತ್ವ (ಸ್ಥಿರತೆ, ತಾಳ್ಮೆ & ಪರಿಶ್ರಮ)", en: "Prithvi Tatva (Earthy, Grounded, Enduring)" },
-  { kn: "ವಾಯು ತತ್ವ (ಬುದ್ಧಿಶಕ್ತಿ, ಸಂವಹನ & ಜಿಜ್ಞಾಸೆ)", en: "Vayu Tatva (Airy, Intellectual, Articulate)" },
-  { kn: "ಜಲ ತತ್ವ (ಭಾವನಾತ್ಮಕತೆ, ಮಮತೆ & ಅಂತಃಪ್ರೇರಣೆ)", en: "Jala Tatva (Watery, Emotional, Intuitive)" },
-  { kn: "ಅಗ್ನಿ ತತ್ವ (ಗಾಂಭೀರ್ಯ, ಸ್ವಾಭಿಮಾನ & ಪ್ರಭುತ್ವ)", en: "Agni Tatva (Fiery, Regal, Commanding)" },
-  { kn: "ಪೃಥ್ವಿ ತತ್ವ (ವಿಶ್ಲೇಷಣೆ, ನಿಖರತೆ & ಸೇವಾಭಾವ)", en: "Prithvi Tatva (Earthy, Analytical, Meticulous)" },
-  { kn: "ವಾಯು ತತ್ವ (ಸಾಮರಸ್ಯ, ನ್ಯಾಯ & ರಾಜತಾಂತ್ರಿಕತೆ)", en: "Vayu Tatva (Airy, Balanced, Diplomatic)" },
-  { kn: "ಜಲ ತತ್ವ (ತೀವ್ರ ಸಂಕಲ್ಪ, ಆಳವಾದ ಒಳನೋಟ & ನಿಷ್ಠೆ)", en: "Jala Tatva (Watery, Intense, Piercing insight)" },
-  { kn: "ಅಗ್ನಿ ತತ್ವ (ತತ್ವಜ್ಞಾನ, ಸತ್ಯನಿಷ್ಠೆ & ಆಶಾವಾದ)", en: "Agni Tatva (Fiery, Philosophical, Truth-seeker)" },
-  { kn: "ಪೃಥ್ವಿ ತತ್ವ (ಶಿಸ್ತು, ಕರ್ತವ್ಯನಿಷ್ಠೆ & ಅಪಾರ ಸಹಿಷ್ಣುತೆ)", en: "Prithvi Tatva (Earthy, Disciplined, Pragmatic)" },
-  { kn: "ವಾಯು ತತ್ವ (ದೂರದೃಷ್ಟಿ, ಸ್ವತಂತ್ರ ಚಿಂತನೆ & ನವೀನತೆ)", en: "Vayu Tatva (Airy, Visionary, Free-thinker)" },
-  { kn: "ಜಲ ತತ್ವ (ಕರುಣೆ, ಆಧ್ಯಾತ್ಮಿಕತೆ & ಕಲ್ಪನಾಶಕ್ತಿ)", en: "Jala Tatva (Watery, Compassionate, Spiritual)" }
+export const SIGN_TATVAS: Record<ConsultationLanguage, string>[] = [
+  {
+    kn: "ಅಗ್ನಿ ತತ್ವ (ಧೈರ್ಯ, ನಾಯಕತ್ವ & ಮುನ್ನಡೆ)",
+    en: "Agni Tatva (Fiery, Bold, Pioneer)",
+    hi: "अग्नि तत्व (साहसी, नेतृत्वशील और अग्रणी)",
+    te: "అగ్ని తత్వం (ధైర్యం, నాయకత్వం మరియు చొరవ)",
+    ta: "அக்னி தத்துவம் (துணிச்சல், தலைமைத்துவம், முன்னோடி)",
+    ml: "അഗ്നി തത്വം (ധൈര്യം, നേതൃത്വം, മുന്നേറ്റം)",
+    mr: "अग्नि तत्त्व (धैर्य, नेतृत्व आणि पुढाकार)"
+  },
+  {
+    kn: "ಪೃಥ್ವಿ ತತ್ವ (ಸ್ಥಿರತೆ, ತಾಳ್ಮೆ & ಪರಿಶ್ರಮ)",
+    en: "Prithvi Tatva (Earthy, Grounded, Enduring)",
+    hi: "पृथ्वी तत्व (स्थिर, धैर्यवान और परिश्रमी)",
+    te: "పృథ్వీ తత్వం (స్థిరత్వం, ఓర్పు మరియు శ్రమ)",
+    ta: "பிருத்வி தத்துவம் (நிலைத்தன்மை, பொறுமை, உழைப்பு)",
+    ml: "പൃഥ്വി തത്വം (സ്ഥിരത, ക്ഷമ, കഠിനാധ്വാനം)",
+    mr: "पृथ्वी तत्त्व (स्थैर्य, संयम आणि परिश्रम)"
+  },
+  {
+    kn: "ವಾಯು ತತ್ವ (ಬುದ್ಧಿಶಕ್ತಿ, ಸಂವಹನ & ಜಿಜ್ಞಾಸೆ)",
+    en: "Vayu Tatva (Airy, Intellectual, Articulate)",
+    hi: "वायु तत्व (बुद्धिमान, वाक्पटु और जिज्ञासु)",
+    te: "వాయు తత్వం (బుద్ధిబలం, సంభాషణ మరియు జిజ్ఞాస)",
+    ta: "வாயு தத்துவம் (புத்திக்கூர்மை, பேச்சாற்றல், ஆர்வம்)",
+    ml: "വായു തത്വം (ബുദ്ധിശക്തി, ആശയവിനിമയം, ജിജ്ഞാസ)",
+    mr: "वायू तत्त्व (बुद्धिमत्ता, संवाद आणि जिज्ञासा)"
+  },
+  {
+    kn: "ಜಲ ತತ್ವ (ಭಾವನಾತ್ಮಕತೆ, ಮಮತೆ & ಅಂತಃಪ್ರೇರಣೆ)",
+    en: "Jala Tatva (Watery, Emotional, Intuitive)",
+    hi: "जल तत्व (भावुक, स्नेही और अंतर्दृष्टिपूर्ण)",
+    te: "జల తత్వం (భావోద్వేగం, మమత మరియు అంతర్దృష్టి)",
+    ta: "ஜல தத்துவம் (உணர்ச்சிமயம், பாசம், உள்ளுணர்வு)",
+    ml: "ജല തത്വം (വൈകാരികത, വാത്സല്യം, ഉൾക്കാഴ്ച)",
+    mr: "जल तत्त्व (संवेदनशीलता, ममत्व आणि अंतःप्रेरणा)"
+  },
+  {
+    kn: "ಅಗ್ನಿ ತತ್ವ (ಗಾಂಭೀರ್ಯ, ಸ್ವಾಭಿಮಾನ & ಪ್ರಭುತ್ವ)",
+    en: "Agni Tatva (Fiery, Regal, Commanding)",
+    hi: "अग्नि तत्व (गंभीर, स्वाभिमानी और प्रभावशाली)",
+    te: "అగ్ని తత్వం (గాంభీర్యం, ఆత్మాభిమానం మరియు ఆధిపత్యం)",
+    ta: "அக்னி தத்துவம் (கம்பீரம், சுயமரியாதை, ஆளுமை)",
+    ml: "അഗ്നി തത്വം (ഗാംഭീര്യം, ആത്മാഭിമാനം, ആധിപത്യം)",
+    mr: "अग्नि तत्त्व (गांभीर्य, स्वाभिमान आणि नेतृत्व)"
+  },
+  {
+    kn: "ಪೃಥ್ವಿ ತತ್ವ (ವಿಶ್ಲೇಷಣೆ, ನಿಖರತೆ & ಸೇವಾಭಾವ)",
+    en: "Prithvi Tatva (Earthy, Analytical, Meticulous)",
+    hi: "पृथ्वी तत्व (विश्लेषक, सटीक और सेवाभावी)",
+    te: "పృథ్వీ తత్వం (విశ్లేషణ, ఖచ్చితత్వం మరియు సేవాభావం)",
+    ta: "பிருத்வி தத்துவம் (ஆய்வுத்திறன், துல்லியம், சேவை மனப்பான்மை)",
+    ml: "പൃഥ്വി തത്വം (വിശകലനബുദ്ധി, കൃത്യത, സേവനമനസ്സ്)",
+    mr: "पृथ्वी तत्त्व (विश्लेषण, अचूकता आणि सेवाभाव)"
+  },
+  {
+    kn: "ವಾಯು ತತ್ವ (ಸಾಮರಸ್ಯ, ನ್ಯಾಯ & ರಾಜತಾಂತ್ರಿಕತೆ)",
+    en: "Vayu Tatva (Airy, Balanced, Diplomatic)",
+    hi: "वायु तत्व (सामंजस्यपूर्ण, न्यायप्रिय और कूटनीतिक)",
+    te: "వాయు తత్వం (సామరస్యం, న్యాయం మరియు సమతూకం)",
+    ta: "வாயு தத்துவம் (நல்லிணக்கம், நீதி, சமநிலை)",
+    ml: "വായു തത്വം (സന്തുലിതാവസ്ഥ, നീതി, നയതന്ത്രം)",
+    mr: "वायू तत्त्व (सामंजस्य, न्यायप्रियता आणि मुत्सद्दीपणा)"
+  },
+  {
+    kn: "ಜಲ ತತ್ವ (ತೀವ್ರ ಸಂಕಲ್ಪ, ಆಳವಾದ ಒಳನೋಟ & ನಿಷ್ಠೆ)",
+    en: "Jala Tatva (Watery, Intense, Piercing insight)",
+    hi: "जल तत्व (दृढ़ संकल्प, गहन दृष्टि और निष्ठा)",
+    te: "జల తత్వం (తీవ్ర సంకల్పం, లోతైన చూపు మరియు నిష్ఠ)",
+    ta: "ஜல தத்துவம் (ஆழ்ந்த உறுதி, கூர்மையான பார்வை, விசுவாசம்)",
+    ml: "ജല തത്വം (ദൃഢനിശ്ചയം, ആഴമേറിയ ഉൾക്കാഴ്ച, വിശ്വസ്തത)",
+    mr: "जल तत्त्व (तीव्र संकल्प, सखोल दृष्टी आणि निष्ठा)"
+  },
+  {
+    kn: "ಅಗ್ನಿ ತತ್ವ (ತತ್ವಜ್ಞಾನ, ಸತ್ಯನಿಷ್ಠೆ & ಆಶಾವಾದ)",
+    en: "Agni Tatva (Fiery, Philosophical, Truth-seeker)",
+    hi: "अग्नि तत्व (दार्शनिक, सत्यनिष्ठ और आशावादी)",
+    te: "అగ్ని తత్వం (తత్వజ్ఞానం, సత్యనిష్ఠ మరియు ఆశావాదం)",
+    ta: "அக்னி தத்துவம் (தத்துவ ஞானம், சத்தியம், நம்பிக்கை)",
+    ml: "അഗ്നി തത്വം (തത്വചിന്ത, സത്യനിഷ്ഠ, ശുഭാപ്തിവിശ്വാസം)",
+    mr: "अग्नि तत्त्व (तत्त्वज्ञान, सत्यनिष्ठा आणि आशावाद)"
+  },
+  {
+    kn: "ಪೃಥ್ವಿ ತತ್ವ (ಶಿಸ್ತು, ಕರ್ತವ್ಯನಿಷ್ಠೆ & ಅಪಾರ ಸಹಿಷ್ಣುತೆ)",
+    en: "Prithvi Tatva (Earthy, Disciplined, Pragmatic)",
+    hi: "पृथ्वी तत्व (अनुशासित, कर्तव्यनिष्ठ और सहनशील)",
+    te: "పృథ్వీ తత్వం (క్రమశిక్షణ, కర్తవ్యనిష్ఠ మరియు సహనం)",
+    ta: "பிருத்வி தத்துவம் (ஒழுக்கம், கடமை உணர்வு, சகிப்புத்தன்மை)",
+    ml: "പൃഥ്വി തത്വം (അച്ചടക്കം, കർത്തവ്യബോധം, സഹനശക്തി)",
+    mr: "पृथ्वी तत्त्व (शिस्त, कर्तव्यनिष्ठा आणि सहनशीलता)"
+  },
+  {
+    kn: "ವಾಯು ತತ್ವ (ದೂರದೃಷ್ಟಿ, ಸ್ವತಂತ್ರ ಚಿಂತನೆ & ನವೀನತೆ)",
+    en: "Vayu Tatva (Airy, Visionary, Free-thinker)",
+    hi: "वायु तत्व (दूरदर्शी, स्वतंत्र विचारक और नवीन)",
+    te: "వాయు తత్వం (దూరదృష్టి, స్వతంత్ర ఆలోచన మరియు నవీనత)",
+    ta: "வாயு தத்துவம் (தொலைநோக்கு, சுதந்திர சிந்தனை, புதுமை)",
+    ml: "വായു തത്വം (ദീർഘവീക്ഷണം, സ്വതന്ത്രചിന്ത, നൂതനത്വം)",
+    mr: "वायू तत्त्व (दूरदृष्टी, स्वतंत्र विचारसरणी आणि नाविन्य)"
+  },
+  {
+    kn: "ಜಲ ತತ್ವ (ಕರುಣೆ, ಆಧ್ಯಾತ್ಮಿಕತೆ & ಕಲ್ಪನಾಶಕ್ತಿ)",
+    en: "Jala Tatva (Watery, Compassionate, Spiritual)",
+    hi: "जल तत्व (करुणामय, आध्यात्मिक और कल्पनाशील)",
+    te: "జల తత్వం (కరుణ, ఆధ్యాత్మికత మరియు కల్పనాశక్తి)",
+    ta: "ஜல தத்துவம் (கருணை, ஆன்மீகம், கற்பனைத் திறன்)",
+    ml: "ജല തത്വം (കരുണ, ആത്മീയത, ഭാവനാശക്തി)",
+    mr: "जल तत्त्व (करुणा, आध्यात्मिकता आणि कल्पनाशक्ती)"
+  }
 ];
 
-export const NAKSHATRA_GANAS: { kn: string; en: string }[] = [
-  { kn: "ದೇವ ಗಣ (ಶಾಂತಪ್ರಿಯ, ಸಾತ್ವಿಕ & ಸೂಕ್ಷ್ಮ ಸಂವೇದನೆ)", en: "Deva Gana (Sattvic, Peace-loving, Gentle)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ವ್ಯಾವಹಾರಿಕ, ಪರಿಶ್ರಮ & ಕೌಟುಂಬಿಕ ಪ್ರೇಮ)", en: "Manushya Gana (Rajasic, Balanced, Family-centric)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ತೀವ್ರ ಸಂಕಲ್ಪ, ದಿಟ್ಟತನ & ಹೋರಾಟದ ಗುಣ)", en: "Rakshasa Gana (Fierce resolve, Independent, Resilient)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ಆಕರ್ಷಕ, ಸೌಂದರ್ಯಪ್ರಿಯ & ಸ್ನೇಹಪರ)", en: "Manushya Gana (Artistic, Loving, Graceful)" },
-  { kn: "ದೇವ ಗಣ (ಜಿಜ್ಞಾಸು, ಮೃದು ಸ್ವಭಾವ & ಪರಿಶೋಧಕ)", en: "Deva Gana (Inquisitive, Soft-spoken, Explorer)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ತೀಕ್ಷ್ಣ ಬುದ್ಧಿ, ಆಳವಾದ ಚಿಂತನೆ)", en: "Manushya Gana (Sharp intellect, Transformative thinker)" },
-  { kn: "ದೇವ ಗಣ (ಸದಾಚಾರ, ಧಾರ್ಮಿಕತೆ & ಧಾರಕ ಶಕ್ತಿ)", en: "Deva Gana (Righteous, Benevolent, Restorer)" },
-  { kn: "ದೇವ ಗಣ (ಪೋಷಕ, ಭಕ್ತಿಪರಾಯಣ & ಶ್ರದ್ಧಾವಂತ)", en: "Deva Gana (Nurturing, Devout, Guiding light)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ರಹಸ್ಯಮಯ, ತೀಕ್ಷ್ಣ ಗ್ರಹಿಕೆ & ಚಾಣಾಕ್ಷ)", en: "Rakshasa Gana (Penetrating mind, Intuitive, Shrewd)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ಪಿತೃ ತೇಜಸ್ಸು, ಸ್ವಾಭಿಮಾನ & ಆಡಳಿತ ಗುಣ)", en: "Rakshasa Gana (Regal ancestral pride, Authoritative)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ಕಲಾಸಕ್ತಿ, ಭೋಗಪ್ರಿಯತೆ & ವಿಶಾಲ ಹೃದಯ)", en: "Manushya Gana (Generous, Sociable, Refined)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ಸಹಾಯ ಹಸ್ತ, ನಿಯಮಬದ್ಧತೆ & ನಾಯಕತ್ವ)", en: "Manushya Gana (Helpful, Noble patron, Steadfast)" },
-  { kn: "ದೇವ ಗಣ (ಕೈಚಳಕ, ಕಲಾತ್ಮಕ & ಚುರುಕಾದ ಕಾರ್ಯದಕ್ಷತೆ)", en: "Deva Gana (Skillful, Creative, Dexterous)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ವಿನ್ಯಾಸಕಾರ, ಸೌಂದರ್ಯಪ್ರಜ್ಞೆ & ಸಂಕಲ್ಪ)", en: "Rakshasa Gana (Architectural vision, Bold artisan)" },
-  { kn: "ದೇವ ಗಣ (ಸ್ವಾವಲಂಬನೆ, ವಿನಯ & ಸ್ವಾತಂತ್ರ್ಯ ಪ್ರಿಯ)", en: "Deva Gana (Independent, Gentle breeze, Flexible)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ಗುರಿ ಕೇಂದ್ರಿತ, ಸವಾಲುಗಳನ್ನು ಗೆಲ್ಲುವ ಛಲ)", en: "Rakshasa Gana (Goal-driven, Ambitious victor)" },
-  { kn: "ದೇವ ಗಣ (ನಿಷ್ಠೆ, ಸ್ನೇಹ, ಭಕ್ತಿ & ಸಹಕಾರ)", en: "Deva Gana (Loyal friend, Devoted seeker, Pure heart)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ಹಿರಿಯತನ, ಜವಾಬ್ದಾರಿ & ಸಂರಕ್ಷಣಾ ಶಕ್ತಿ)", en: "Rakshasa Gana (Protective senior, Elder wisdom, Staunch)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ಮೂಲ ಪರಿಶೋಧನೆ, ನಿರ್ಭೀತ & ಕ್ರಾಂತಿಕಾರಿ)", en: "Rakshasa Gana (Root investigator, Fearless transformer)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ಅಪರಾಜಿತ ಛಲ, ಆಕರ್ಷಕ & ಧೈರ್ಯವಂತ)", en: "Manushya Gana (Invincible spirit, Persuasive orator)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ಶಾಶ್ವತ ವಿಜಯ, ವಿನಮ್ರತೆ & ಸತ್ಯಪರ)", en: "Manushya Gana (Enduring victor, Humble leader, Truthful)" },
-  { kn: "ದೇವ ಗಣ (ಜ್ಞಾನ ಶ್ರವಣ, ಸಂಸ್ಕಾರ & ವಿದ್ವತ್ಪೂರ್ಣ)", en: "Deva Gana (Scholarly listener, Wisdom preserver, Pure)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ಲಯಬದ್ಧತೆ, ನಾಯಕತ್ವ & ಸಮೃದ್ಧಿ)", en: "Rakshasa Gana (Rhythmic leader, Wealth creator, Decisive)" },
-  { kn: "ರಾಕ್ಷಸ ಗಣ (ದೂರದರ್ಶಿ, ಸಂಶೋಧಕ & ರಹಸ್ಯ ಚಿಕಿತ್ಸಕ)", en: "Rakshasa Gana (Mystic visionary, Healer, Solitary seeker)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ತಪಸ್ಸು, ತ್ಯಾಗ ಮನೋಭಾವ & ಆಳವಾದ ನಿಷ್ಠೆ)", en: "Manushya Gana (Spiritual ascetic, Deep passion, Altruistic)" },
-  { kn: "ಮನುಷ್ಯ ಗಣ (ಸಮುದ್ರ ಸದೃಶ ಗಾಂಭೀರ್ಯ, ಶಾಂತಿ & ಸತ್ಯ)", en: "Manushya Gana (Serene oceanic depth, Stable philosopher)" },
-  { kn: "ದೇವ ಗಣ (ಪೂರ್ಣತೆ, ದೈವ ಕೃಪೆ & ಸಕಲ ಜೀವರಕ್ಷಣೆ)", en: "Deva Gana (Transcendent grace, Compassionate shepherd)" }
+export const NAKSHATRA_GANAS: Record<ConsultationLanguage, string>[] = [
+  { kn: "ದೇವ ಗಣ (ಶಾಂತಪ್ರಿಯ, ಸಾತ್ವಿಕ & ಸೂಕ್ಷ್ಮ ಸಂವೇದನೆ)", en: "Deva Gana (Sattvic, Peace-loving, Gentle)", hi: "देव गण (सात्विक, शांतप्रिय और संवेदनशील)", te: "దేవ గణం (సాత్విక, శాంతస్వభావం, సున్నితత్వం)", ta: "தேவ கணம் (சாத்வீகம், அமைதி, மென்மை)", ml: "ദേവ ഗണം (സാത്വികം, ശാന്തസ്വഭാവം, സൂക്ഷ്മത)", mr: "देव गण (सात्त्विक, शांतप्रिय आणि संवेदनशील)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ವ್ಯಾವಹಾರಿಕ, ಪರಿಶ್ರಮ & ಕೌಟುಂಬಿಕ ಪ್ರೇಮ)", en: "Manushya Gana (Rajasic, Balanced, Family-centric)", hi: "मनुष्य गण (व्यावहारिक, परिश्रमी और परिवार-प्रिय)", te: "మనుష్య గణం (వ్యవహారికత, శ్రమ మరియు కుటుంబ ప్రేమ)", ta: "மனுஷ்ய கணம் (நடைமுறை, உழைப்பு, குடும்பப் பாசம்)", ml: "മനുഷ്യ ഗണം (പ്രായോഗികത, അധ്വാനം, കുടുംബസ്നേഹം)", mr: "मनुष्य गण (व्यावहारिक, परिश्रमी आणि कुटुंबवत्सल)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ತೀವ್ರ ಸಂಕಲ್ಪ, ದಿಟ್ಟತನ & ಹೋರಾಟದ ಗುಣ)", en: "Rakshasa Gana (Fierce resolve, Independent, Resilient)", hi: "राक्षस गण (दृढ़ संकल्प, निडर और जुझारू)", te: "రాక్షస గణం (దృఢ సంకల్పం, ధైర్యం మరియు పోరాట పటిమ)", ta: "ராட்சச கணம் (உறுதி, அஞ்சாமை, போராட்ட குணம்)", ml: "രാക്ഷസ ഗണം (ഉറച്ച നിശ്ചയം, ധൈര്യം, അതിജീവനശേഷി)", mr: "राक्षस गण (प्रचंड इच्छाशक्ती, निर्भीड आणि लढाऊ)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ಆಕರ್ಷಕ, ಸೌಂದರ್ಯಪ್ರಿಯ & ಸ್ನೇಹಪರ)", en: "Manushya Gana (Artistic, Loving, Graceful)", hi: "मनुष्य गण (आकर्षक, सौंदर्यप्रिय और मिलनसार)", te: "మనుష్య గణం (ఆకర్షణీయత, సౌందర్యప్రియత్వం, స్నేహశీలి)", ta: "மனுஷ்ய கணம் (கலை ஆர்வம், அழகுணர்வு, இனிமை)", ml: "മനുഷ്യ ഗണം (കലാബോധം, സ്നേഹം, ആകർഷകത്വം)", mr: "मनुष्य गण (आकर्षक, कलाप्रिय आणि स्नेहशील)" },
+  { kn: "ದೇವ ಗಣ (ಜಿಜ್ಞಾಸು, ಮೃದು ಸ್ವಭಾವ & ಪರಿಶೋಧಕ)", en: "Deva Gana (Inquisitive, Soft-spoken, Explorer)", hi: "देव गण (जिज्ञासु, मृदुभाषी और अन्वेषक)", te: "దేవ గణం (జిజ్ఞాస, మృదుస్వభావం, అన్వేషకుడు)", ta: "தேவ கணம் (ஆர்வமுள்ளவர், மென்மையானவர், தேடுபவர்)", ml: "ദേവ ഗണം (ജിജ്ഞാസ, മൃദുഭാഷി, അന്വേഷകൻ)", mr: "देव गण (जिज्ञासू, मृदुभाषी आणि शोधक)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ತೀಕ್ಷ್ಣ ಬುದ್ಧಿ, ಆಳವಾದ ಚಿಂತನೆ)", en: "Manushya Gana (Sharp intellect, Transformative thinker)", hi: "मनुष्य गण (तीक्ष्ण बुद्धि और गहन चिंतक)", te: "మనుష్య గణం (తీక్షణ బుద్ధి, లోతైన ఆలోచన)", ta: "மனுஷ்ய கணம் (கூர்மையான புத்தி, ஆழ்ந்த சிந்தனை)", ml: "മനുഷ്യ ഗണം (തീക്ഷ്ണ ബുദ്ധി, ആഴമേറിയ ചിന്ത)", mr: "मनुष्य गण (तीक्ष्ण बुद्धी आणि सखोल विचारवंत)" },
+  { kn: "ದೇವ ಗಣ (ಸದಾಚಾರ, ಧಾರ್ಮಿಕತೆ & ಧಾರಕ ಶಕ್ತಿ)", en: "Deva Gana (Righteous, Benevolent, Restorer)", hi: "देव गण (सदाचारी, धार्मिक और उदार)", te: "దేవ గణం (సదాచారం, ధార్మికత, ఉదారత)", ta: "தேவ கணம் (நல்லொழுக்கம், அறம், உதவும் குணம்)", ml: "ദേവ ഗണം (സദാചാരം, ധാർമ്മികത, കാരുണ്യം)", mr: "देव गण (सदाचार, धार्मिकता आणि उदारता)" },
+  { kn: "ದೇವ ಗಣ (ಪೋಷಕ, ಭಕ್ತಿಪರಾಯಣ & ಶ್ರದ್ಧಾವಂತ)", en: "Deva Gana (Nurturing, Devout, Guiding light)", hi: "देव गण (पोषक, श्रद्धालु और मार्गदर्शक)", te: "దేవ గణం (పోషక గుణం, భక్తి మరియు శ్రద్ధ)", ta: "தேவ கணம் (வளர்க்கும் பண்பு, பக்தி, வழிகாட்டி)", ml: "ദേവ ഗണം (പരിപാലകൻ, ഭക്തൻ, മാർഗ്ഗദർശി)", mr: "देव गण (पोषक, भक्तिभाव आणि श्रद्धावान)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ರಹಸ್ಯಮಯ, ತೀಕ್ಷ್ಣ ಗ್ರಹಿಕೆ & ಚಾಣಾಕ್ಷ)", en: "Rakshasa Gana (Penetrating mind, Intuitive, Shrewd)", hi: "राक्षस गण (गूढ़, तीव्र अंतर्दृष्टि और चतुर)", te: "రాక్షస గణం (రహస్య జ్ఞానం, చురుకైన గ్రహణశక్తి)", ta: "ராட்சச கணம் (கூர்மையான உள்ளுணர்வு, சாதுரியம்)", ml: "രാക്ഷസ ഗണം (സൂക്ഷ്മബോധം, രഹസ്യജ്ഞാനം, ചതുരത)", mr: "राक्षस गण (तीक्ष्ण ग्रहणशक्ती, अंतर्दृष्टी आणि चाणाक्ष)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ಪಿತೃ ತೇಜಸ್ಸು, ಸ್ವಾಭಿಮಾನ & ಆಡಳಿತ ಗುಣ)", en: "Rakshasa Gana (Regal ancestral pride, Authoritative)", hi: "राक्षस गण (पैतृक तेज, स्वाभिमान और नेतृत्व)", te: "రాక్షస గణం (పితృ తేజస్సు, ఆత్మాభిమానం, అధికార గుణం)", ta: "ராட்சச கணம் (மூதாதையர் பெருமை, ஆளுமை)", ml: "രാക്ഷസ ഗണം (പൈതൃക തേജസ്സ്, ആത്മാഭിമാനം, നേതൃത്വം)", mr: "राक्षस गण (पितृ तेज, स्वाभिमान आणि प्रशासकीय गुण)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ಕಲಾಸಕ್ತಿ, ಭೋಗಪ್ರಿಯತೆ & ವಿಶಾಲ ಹೃದಯ)", en: "Manushya Gana (Generous, Sociable, Refined)", hi: "मनुष्य गण (कलाप्रेमी, उदार और शिष्ट)", te: "మనుష్య గణం (కళాసక్తి, ఉదార హృదయం)", ta: "மனுஷ்ய கணம் (கலை ரசனை, பெருந்தன்மை, இனிமை)", ml: "മനുഷ്യ ഗണം (കലാതാല്പര്യം, വിശാലഹൃദയം, സൗഹൃദം)", mr: "मनुष्य गण (कलासक्ती, उदार मन आणि रसिकता)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ಸಹಾಯ ಹಸ್ತ, ನಿಯಮಬದ್ಧತೆ & ನಾಯಕತ್ವ)", en: "Manushya Gana (Helpful, Noble patron, Steadfast)", hi: "मनुष्य गण (सहायक, नियमबद्ध और नेतृत्वशील)", te: "మనుష్య గణం (సహాయ గుణం, నియమబద్ధత, నాయకత్వం)", ta: "மனுஷ்ய கணம் (உதவும் குணம், நேர்மை, தலைமை)", ml: "മനുഷ്യ ഗണം (സഹായമനസ്കത, നിഷ്ഠ, നേതൃത്വം)", mr: "मनुष्य गण (मदतीचा हात, नियमबद्धता आणि नेतृत्व)" },
+  { kn: "ದೇವ ಗಣ (ಕೈಚಳಕ, ಕಲಾತ್ಮಕ & ಚುರುಕಾದ ಕಾರ್ಯದಕ್ಷತೆ)", en: "Deva Gana (Skillful, Creative, Dexterous)", hi: "देव गण (निपुण, रचनात्मक और कार्यकुशल)", te: "దేవ గణం (నైపుణ్యం, సృజనాత్మకత, కార్యదక్షత)", ta: "தேவ கணம் (திறமை, படைப்பாற்றல், செயல்வேகம்)", ml: "ദേവ ഗണം (കൈപ്പുണ്യം, സർഗ്ഗാത്മകത, കാര്യക്ഷമത)", mr: "देव गण (कौशल्य, कलात्मकता आणि कार्यतत्परता)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ವಿನ್ಯಾಸಕಾರ, ಸೌಂದರ್ಯಪ್ರಜ್ಞೆ & ಸಂಕಲ್ಪ)", en: "Rakshasa Gana (Architectural vision, Bold artisan)", hi: "राक्षस गण (शिल्प-दृष्टि, सौंदर्यबोध और दृढ़ता)", te: "రాక్షస గణం (నిర్మాణ దృష్టి, సౌందర్యదృష్టి, సంకల్పం)", ta: "ராட்சச கணம் (வடிவமைப்புத் திறன், துணிச்சல்)", ml: "രാക്ഷസ ഗണം (രൂപകല്പനാ വൈദഗ്ധ്യം, ദൃഢനിശ്ചയം)", mr: "राक्षस गण (सौंदर्यदृष्टी, रचनात्मक आणि दृढसंकल्पी)" },
+  { kn: "ದೇವ ಗಣ (ಸ್ವಾವಲಂಬನೆ, ವಿನಯ & ಸ್ವಾತಂತ್ರ್ಯ ಪ್ರಿಯ)", en: "Deva Gana (Independent, Gentle breeze, Flexible)", hi: "देव गण (स्वावलंबी, विनम्र और स्वतंत्र)", te: "దేవ గణం (స్వావలంబన, వినయం, స్వేచ్ఛాప్రియత్వం)", ta: "தேவ கணம் (சுயசார்பு, பணிவு, சுதந்திரம்)", ml: "ദേവ ഗണം (സ്വാശ്രയശീലം, വിനയം, സ്വാതന്ത്ര്യം)", mr: "देव गण (स्वावलंबी, नम्र आणि स्वातंत्र्यप्रिय)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ಗುರಿ ಕೇಂದ್ರಿತ, ಸವಾಲುಗಳನ್ನು ಗೆಲ್ಲುವ ಛಲ)", en: "Rakshasa Gana (Goal-driven, Ambitious victor)", hi: "राक्षस गण (लक्ष्य-केंद्रित, महत्वाकांक्षी और विजयी)", te: "రాక్షస గణం (లక్ష్యశుద్ధి, పట్టుదల, విజయేచ్ఛ)", ta: "ராட்சச கணம் (இலக்கு நோக்கு, வெற்றிக் குறிக்கோள்)", ml: "രാക്ഷസ ഗണം (ലക്ഷ്യബോധം, വിജയിക്കാനുള്ള ഇച്ഛാശക്തി)", mr: "राक्षस गण (ध्येयवेडा, महत्त्वाकांक्षी आणि विजयी)" },
+  { kn: "ದೇವ ಗಣ (ನಿಷ್ಠೆ, ಸ್ನೇಹ, ಭಕ್ತಿ & ಸಹಕಾರ)", en: "Deva Gana (Loyal friend, Devoted seeker, Pure heart)", hi: "देव गण (निष्ठावान, मित्रवत् और शुद्ध हृदय)", te: "దేవ గణం (నిష్ఠ, స్నేహం, భక్తి, సహకారం)", ta: "தேவ கணம் (நம்பகமான நண்பர், பக்தி, தூய உள்ளம்)", ml: "ദേവ ഗണം (വിശ്വസ്തത, സൗഹൃദം, ഭക്തി)", mr: "देव गण (निष्ठावंत, स्नेही, भक्तिमान आणि सहकार्यशील)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ಹಿರಿಯತನ, ಜವಾಬ್ದಾರಿ & ಸಂರಕ್ಷಣಾ ಶಕ್ತಿ)", en: "Rakshasa Gana (Protective senior, Elder wisdom, Staunch)", hi: "राक्षस गण (संरक्षक, जिम्मेदार और परिपक्व)", te: "రాక్షస గణం (పెద్దరికం, బాధ్యత, రక్షక శక్తి)", ta: "ராட்சச கணம் (பாதுகாப்பு உணர்வு, பொறுப்பு, முதிர்ச்சி)", ml: "രാക്ഷസ ഗണം (സംരക്ഷകൻ, ഉത്തരവാദിത്തം, പക്വത)", mr: "राक्षस गण (जबाबदार, संरक्षक आणि परिपक्व)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ಮೂಲ ಪರಿಶೋಧನೆ, ನಿರ್ಭೀತ & ಕ್ರಾಂತಿಕಾರಿ)", en: "Rakshasa Gana (Root investigator, Fearless transformer)", hi: "राक्षस गण (गूढ़ खोजी, निर्भीक और परिवर्तनकारी)", te: "రాక్షస గణం (మూల పరిశోధకుడు, నిర్భీతి, విప్లవాత్మక)", ta: "ராட்சச கணம் (ஆழ்ந்த ஆய்வாளர், அஞ்சாமை)", ml: "രാക്ഷസ ഗണം (മൂലപരിശോധകൻ, നിർഭയൻ)", mr: "राक्षस गण (मुळाशी जाणारा, निर्भीड आणि क्रांतिकारी)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ಅಪರಾಜಿತ ಛಲ, ಆಕರ್ಷಕ & ಧೈರ್ಯವಂತ)", en: "Manushya Gana (Invincible spirit, Persuasive orator)", hi: "मनुष्य गण (अजेय उत्साह, प्रभावशाली वक्ता)", te: "మనుష్య గణం (అపజయం ఎరుగని పట్టుదల, ఆకర్షణ)", ta: "மனுஷ்ய கணம் (வெல்ல முடியாத உறுதி, பேச்சாற்றல்)", ml: "മനുഷ്യ ഗണം (തളരാത്ത വീര്യം, വാക്ചാതുര്യം)", mr: "मनुष्य गण (अपराजित जिद्द, प्रभावी वक्ता आणि धैर्यवान)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ಶಾಶ್ವತ ವಿಜಯ, ವಿನಮ್ರತೆ & ಸತ್ಯಪರ)", en: "Manushya Gana (Enduring victor, Humble leader, Truthful)", hi: "मनुष्य गण (स्थायी विजयी, विनम्र और सत्यवादी)", te: "మనుష్య గణం (శాశ్వత విజయం, వినయం, సత్యసంధత)", ta: "மனுஷ்ய கணம் (நிலையான வெற்றி, பணிவு, வாய்மை)", ml: "മനുഷ്യ ഗണം (ശാശ്വത വിജയം, വിനയം, സത്യസന്ധത)", mr: "मनुष्य गण (शाश्वत यशस्वी, नम्र आणि सत्यप्रिय)" },
+  { kn: "ದೇವ ಗಣ (ಜ್ಞಾನ ಶ್ರವಣ, ಸಂಸ್ಕಾರ & ವಿದ್ವತ್ಪೂರ್ಣ)", en: "Deva Gana (Scholarly listener, Wisdom preserver, Pure)", hi: "देव गण (विद्वान श्रोता, संस्कारी और ज्ञानी)", te: "దేవ గణం (జ్ఞాన శ్రవణం, సంస్కారం, పాండిత్యం)", ta: "தேவ கணம் (கற்றல் ஆர்வம், பண்பாடு, ஞானம்)", ml: "ദേവ ഗണം (ജ്ഞാനശ്രവണം, സംസ്കാരം, പാണ്ഡിത്യം)", mr: "देव गण (ज्ञानपिपासू, सुसंस्कृत आणि विद्वान)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ಲಯಬದ್ಧತೆ, ನಾಯಕತ್ವ & ಸಮೃದ್ಧಿ)", en: "Rakshasa Gana (Rhythmic leader, Wealth creator, Decisive)", hi: "राक्षस गण (लयबद्ध नेतृत्व, समृद्धिदायक और निर्णायक)", te: "రాక్షస గణం (లయబద్ధత, నాయకత్వం, సమృద్ధి)", ta: "ராட்சச கணம் (இசைவு, தலைமை, செல்வ வளம்)", ml: "രാക്ഷസ ഗണം (താളബോധം, നേതൃത്വം, സമൃദ്ധി)", mr: "राक्षस गण (लयबद्ध, नेतृत्वशील आणि समृद्धीदायक)" },
+  { kn: "ರಾಕ್ಷಸ ಗಣ (ದೂರದರ್ಶಿ, ಸಂಶೋಧಕ & ರಹಸ್ಯ ಚಿಕಿತ್ಸಕ)", en: "Rakshasa Gana (Mystic visionary, Healer, Solitary seeker)", hi: "राक्षस गण (दूरदर्शी, शोधकर्ता और उपचारक)", te: "రాక్షస గణం (దూరదర్శి, పరిశోధకుడు, చికిత్సకుడు)", ta: "ராட்சச கணம் (தீர்க்கதரிசி, ஆராய்ச்சியாளர், குணப்படுத்துபவர்)", ml: "രാക്ഷസ ഗണം (ദീർഘദർശി, ഗവേഷകൻ, രോഗശാന്തിദായകൻ)", mr: "राक्षस गण (दूरदर्शी, संशोधक आणि उपचारक)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ತಪಸ್ಸು, ತ್ಯಾಗ ಮನೋಭಾವ & ಆಳವಾದ ನಿಷ್ಠೆ)", en: "Manushya Gana (Spiritual ascetic, Deep passion, Altruistic)", hi: "मनुष्य गण (तपस्वी, त्यागी और गहन निष्ठावान)", te: "మనుష్య గణం (తపస్సు, త్యాగభావం, గాఢ నిష్ఠ)", ta: "மனுஷ்ய கணம் (தவம், தியாகம், ஆழ்ந்த ஈடுபாடு)", ml: "മനുഷ്യ ഗണം (തപസ്സ്, ത്യാഗമനസ്സ്, ആഴമുള്ള നിഷ്ഠ)", mr: "मनुष्य गण (तपस्वी वृत्ती, त्याग आणि गाढ निष्ठा)" },
+  { kn: "ಮನುಷ್ಯ ಗಣ (ಸಮುದ್ರ ಸದೃಶ ಗಾಂಭೀರ್ಯ, ಶಾಂತಿ & ಸತ್ಯ)", en: "Manushya Gana (Serene oceanic depth, Stable philosopher)", hi: "मनुष्य गण (सागर सम गंभीर, शांत और सत्यनिष्ठ)", te: "మనుష్య గణం (సముద్ర గాంభీర్యం, శాంతి, సత్యం)", ta: "மனுஷ்ய கணம் (கடல் போன்ற அமைதி, ஆழ்ந்த தத்துவம்)", ml: "മനുഷ്യ ഗണം (സമുദ്രസമാനമായ ഗാംഭീര്യം, ശാന്തി, സത്യം)", mr: "मनुष्य गण (सागरसमान गांभीर्य, शांतता आणि सत्य)" },
+  { kn: "ದೇವ ಗಣ (ಪೂರ್ಣತೆ, ದೈವ ಕೃಪೆ & ಸಕಲ ಜೀವರಕ್ಷಣೆ)", en: "Deva Gana (Transcendent grace, Compassionate shepherd)", hi: "देव गण (पूर्णता, दैवी कृपा और सर्व-कल्याणकारी)", te: "దేవ గణం (సంపూర్ణత, దైవానుగ్రహం, కరుణామూర్తి)", ta: "தேவ கணம் (நிறைவு, தெய்வ அருள், கருணை)", ml: "ദേവ ഗണം (പൂർണ്ണത, ദൈവകൃപ, കരുണ)", mr: "देव गण (परिपूर्णता, दैवी कृपा आणि भूतदया)" }
 ];
 
-export const LAGNA_PSYCHOLOGICAL_NATURE: { kn: string; en: string }[] = [
+export const LAGNA_PSYCHOLOGICAL_NATURE: Record<ConsultationLanguage, string>[] = [
   {
     kn: "ಅಪ್ರತಿಮ ಧೈರ್ಯ, ನೇರ ನುಡಿ, ಮುಂಚೂಣಿಯಲ್ಲಿ ನಿಲ್ಲುವ ನಾಯಕತ್ವ ಗುಣ. ಯಾವುದೇ ಕೆಲಸದಲ್ಲಿ ಆತುರ ಮತ್ತು ವಿಳಂಬವಾದರೆ ಸಹಿಸಲಾಗದ ಪ್ರವೃತ್ತಿ.",
-    en: "Courageous, candid, natural pioneer with leadership drive; impatient with delays and micromanagement."
+    en: "Courageous, candid, natural pioneer with leadership drive; impatient with delays and micromanagement.",
+    hi: "अदम्य साहस, स्पष्टवादिता और स्वाभाविक नेतृत्व क्षमता; कार्यों में अनावश्यक विलंब असहनीय लगता है।",
+    te: "అపార ధైర్యం, స్పష్టమైన మాట, సహజ నాయకత్వ లక్షణం; పనులలో ఆలస్యాన్ని సహించలేని తత్వం.",
+    ta: "அசாத்திய துணிச்சல், நேரடிப் பேச்சு, தலைமைப் பண்பு; தாமதங்களைப் பொறுக்காத விரைவான செயல்பாடு.",
+    ml: "അപാരമായ ധൈര്യവും വ്യക്തമായ സംസാരവും നേതൃത്വഗുണവും; കാര്യങ്ങളിലെ കാലതാമസം ഇഷ്ടപ്പെടാത്ത പ്രകൃതം.",
+    mr: "प्रचंड धैर्य, स्पष्टवक्तेपणा आणि नैसर्गिक नेतृत्व; कामात होणारा अनावश्यक विलंब सहन होत नाही."
   },
   {
     kn: "ದೃಢತೆ, ಅಗಾಧ ತಾಳ್ಮೆ, ಸೌಂದರ್ಯ ಮತ್ತು ಸ್ಥಿರತೆಯ ಪ್ರಿಯತೆ. ನಿಧಾನವಾಗಿ ಯೋಚಿಸಿ ಹೆಜ್ಜೆಯಿಡುವ, ಯಾವುದೇ ಅನ್ಯಾಯದ ಒತ್ತಾಯಕ್ಕೆ ಮಣಿಯದ ಸ್ವಾಭಿಮಾನಿ ಸ್ವಭಾವ.",
-    en: "Steadfast, patient, valuing stability and aesthetics; deliberate in action and deeply self-respecting."
+    en: "Steadfast, patient, valuing stability and aesthetics; deliberate in action and deeply self-respecting.",
+    hi: "दृढ़, अत्यंत धैर्यवान, स्थिरता और सौंदर्य के प्रेमी; सोच-समझकर कदम बढ़ाने वाला स्वाभिमानी स्वभाव।",
+    te: "దృఢత్వం, అపార సహనం, స్థిరత్వం మరియు సౌందర్య ప్రియత్వం; ఆలోచించి అడుగు వేసే ఆత్మాభిమాని.",
+    ta: "உறுதி, ஆழ்ந்த பொறுமை, நிலைத்தன்மை மற்றும் அழகுணர்வு; நிதானமாகச் சிந்தித்து முடிவெடுக்கும் சுயமரியாதை மிக்கவர்.",
+    ml: "സ്ഥിരതയും അസാമാന്യ ക്ഷമയും സൗന്ദര്യബോധവുമുള്ള പ്രകൃതം; ആലോചിച്ച് ഉറച്ച ചുവടുകൾ വെക്കുന്ന ആത്മാഭിമാനി.",
+    mr: "दृढनिश्चय, अफाट संयम, स्थैर्य व सौंदर्याची आवड; विचारपूर्वक पाऊल टाकणारा स्वाभिमानी स्वभाव."
   },
   {
     kn: "ಚುರುಕಾದ ಬುದ್ಧಿಶಕ್ತಿ, ಮಾತುಗಾರಿಕೆ, ಬಹುಮುಖ ಆಸಕ್ತಿಗಳು. ನಿರಂತರ ಹೊಸತನವನ್ನು ಬಯಸುವ, ಏಕತಾನತೆಯನ್ನು ಸಹಿಸದ ಜಿಜ್ಞಾಸು ಮನೋಭಾವ.",
-    en: "Intellectually agile, articulate, multi-faceted; curious mindset that detests monotony."
+    en: "Intellectually agile, articulate, multi-faceted; curious mindset that detests monotony.",
+    hi: "तीव्र बुद्धि, कुशल संवाद और बहुमुखी रुचियाँ; निरंतर नवीनता चाहने वाला जिज्ञासु मन।",
+    te: "చురుకైన మేధస్సు, వాక్చాతుర్యం, బహుముఖ ఆసక్తులు; నిరంతరం కొత్తదనాన్ని కోరుకునే జిజ్ఞాస.",
+    ta: "கூர்மையான அறிவு, பேச்சாற்றல், பல்துறை ஆர்வம்; எப்போதும் புதுமையை விரும்பும் மனநிலை.",
+    ml: "കൂർമ്മബുദ്ധിയും വാക്സാമർത്ഥ്യവും ബഹുമുഖ താല്പര്യങ്ങളും; പുതുമ ആഗ്രഹിക്കുന്ന ജിജ്ഞാസുവായ മനസ്സ്.",
+    mr: "तीक्ष्ण बुद्धिमत्ता, संवादकौशल्य आणि अष्टपैलू आवडी; सतत नाविन्याचा शोध घेणारी जिज्ञासू वृत्ती."
   },
   {
-    kn: "ಆಳವಾದ ಭಾವನಾತ್ಮಕತೆ, ಮಮತೆ, ಅದ್ಭುತ ಅಂತಃಪ್ರೇರಣೆ (Intuition). ಕುಟುಂಬದ ರಕ್ಷಣೆ, ನೋವುಗಳನ್ನು ಸುಲಭವಾಗಿ ಮರೆಯದ ಸೂಕ್ಷ್ಮ ಸಂವೇದನೆ.",
-    en: "Deeply emotional, intuitive, intensely caring towards family; sensitive heart that absorbs surroundings."
+    kn: "ಆಳವಾದ ಭಾವನಾತ್ಮಕತೆ, ಮಮತೆ, ಅದ್ಭುತ ಅಂತಃಪ್ರೇರಣೆ. ಕುಟುಂಬದ ರಕ್ಷಣೆ, ನೋವುಗಳನ್ನು ಸುಲಭವಾಗಿ ಮರೆಯದ ಸೂಕ್ಷ್ಮ ಸಂವೇದನೆ.",
+    en: "Deeply emotional, intuitive, intensely caring towards family; sensitive heart that absorbs surroundings.",
+    hi: "गहरी संवेदनशीलता, ममत्व और प्रखर अंतर्ज्ञान; परिवार के प्रति समर्पित और कोमल हृदय।",
+    te: "లోతైన భావోద్వేగం, మమకారం, అద్భుత అంతర్దృష్టి; కుటుంబ రక్షణ పట్ల సున్నితమైన హృదయం.",
+    ta: "ஆழ்ந்த உணர்ச்சி, பாசம், சிறந்த உள்ளுணர்வு; குடும்பத்தைப் பாதுகாக்கும் மென்மையான மனம்.",
+    ml: "ആഴമേറിയ വൈകാരികതയും സ്നേഹവും ഉൾക്കാഴ്ചയും; കുടുംബത്തെ കരുതുന്ന സൂക്ഷ്മസംവേദനക്ഷമമായ ഹൃദയം.",
+    mr: "सखोल संवेदनशीलता, ममत्व आणि प्रबळ अंतःप्रेरणा; कुटुंबाची काळजी घेणारे हळवे मन."
   },
   {
     kn: "ಗಾಂಭೀರ್ಯ, ಉದಾರತೆ, ಸಹಜ ನಾಯಕತ್ವ ಮತ್ತು ರಾಜಸಿಕ ಸ್ವಾಭಿಮಾನ. ಅನ್ಯಾಯವನ್ನು ಸಹಿಸದ, ಗೌರವಕ್ಕೆ ಧಕ್ಕೆ ಬಂದರೆ ಸಿಡಿಯುವ ಸಿಂಹ ಸದೃಶ ವ್ಯಕ್ತಿತ್ವ.",
-    en: "Regal dignity, magnanimous, commanding presence; fiercely self-respecting and protective of honor."
+    en: "Regal dignity, magnanimous, commanding presence; fiercely self-respecting and protective of honor.",
+    hi: "गरिमा, उदारता, स्वाभाविक नेतृत्व और राजसी स्वाभिमान; सम्मान की रक्षा करने वाला तेजस्वी व्यक्तित्व।",
+    te: "గాంభీర్యం, ఉదారత, సహజ నాయకత్వం; గౌరవానికి భంగం కలిగితే సహించని రాజస వ్యక్తిత్వం.",
+    ta: "கம்பீரம், பெருந்தன்மை, இயல்பான தலைமைத்துவம்; தன்மானத்தைப் பாதுகாக்கும் சிங்கம் போன்ற ஆளுமை.",
+    ml: "ഗാംഭീര്യവും ഔദാര്യവും സ്വാഭാവിക നേതൃത്വവും; അഭിമാനത്തെ സംരക്ഷിക്കുന്ന സിംഹതുല്യമായ വ്യക്തിത്വം.",
+    mr: "गांभीर्य, उदारता, स्वाभाविक नेतृत्व आणि राजसी स्वाभिमान; सन्मानाची जपणूक करणारे तेजस्वी व्यक्तिमत्त्व."
   },
   {
     kn: "ನಿಖರತೆ, ವಿಶ್ಲೇಷಣಾತ್ಮಕ ದೃಷ್ಟಿ, ಪರಿಶ್ರಮ ಮತ್ತು ಸೇವಾ ಮನೋಭಾವ. ಸೂಕ್ಷ್ಮ ದೋಷಗಳನ್ನೂ ಗುರುತಿಸುವ, ಅತಿಯಾದ ಕಾಳಜಿಯಿಂದ ಚಿಂತೆಗೀಡಾಗುವ ಗುಣ.",
-    en: "Meticulous, analytical, hard-working; detail-oriented perfectionist prone to internal overthinking."
+    en: "Meticulous, analytical, hard-working; detail-oriented perfectionist prone to internal overthinking.",
+    hi: "सूक्ष्म विश्लेषण, परिश्रम, सटीकता और सेवाभाव; हर बारीकी पर ध्यान देने वाला और भीतर से चिंतनशील स्वभाव।",
+    te: "ఖచ్చితత్వం, విశ్లేషణాత్మక దృష్టి, శ్రమ మరియు సేవాభావం; లోతుగా ఆలోచించే స్వభావం.",
+    ta: "நுட்பமான பார்வை, ஆய்வுத்திறன், கடின உழைப்பு; சிறு தவறுகளையும் கவனிக்கும் இயல்பு.",
+    ml: "സൂക്ഷ്മതയും വിശകലനപാടവവും അധ്വാനശീലവും; ചെറിയ കാര്യങ്ങളിൽ പോലും കൃത്യത പാലിക്കാൻ ശ്രമിക്കുന്ന പ്രകൃതം.",
+    mr: "अचूकता, विश्लेषणात्मक दृष्टी, परिश्रम आणि सेवाभाव; सूक्ष्म तपशील टिपणारी विचारशील वृत्ती."
   },
   {
     kn: "ನ್ಯಾಯಪ್ರಿಯತೆ, ಸಾಮರಸ್ಯ, ಆಕರ್ಷಕ ವ್ಯಕ್ತಿತ್ವ ಮತ್ತು ರಾಜತಾಂತ್ರಿಕ ನಡೆ. ಸಂಘರ್ಷಗಳನ್ನು ಇಷ್ಟಪಡದ, ನಿರ್ಧಾರಗಳಲ್ಲಿ ತೂಗಿ ನೋಡಿ ಹೆಜ್ಜೆಯಿಡುವ ಜಾಣ್ಮೆ.",
-    en: "Justice-seeking, balanced, diplomatic; abhors friction and weighs every decision thoroughly."
+    en: "Justice-seeking, balanced, diplomatic; abhors friction and weighs every decision thoroughly.",
+    hi: "न्यायप्रियता, सामंजस्य, आकर्षक व्यक्तित्व और संतुलित व्यवहार; सोच-तौलकर निर्णय लेने की विवेकशीलता।",
+    te: "న్యాయప్రియత్వం, సామరస్యం, ఆకర్షణీయ వ్యక్తిత్వం; ఆచితూచి అడుగువేసే వివేకం.",
+    ta: "நீதி உணர்வு, நல்லிணக்கம், கவர்ச்சியான ஆளுமை; நிதானமாக ஆராய்ந்து முடிவெடுக்கும் விவேகம்.",
+    ml: "നീതിബോധവും സൗഹാർദ്ദവും ആകർഷക വ്യക്തിത്വവും; എല്ലാം തൂക്കിനോക്കി തീരുമാനമെടുക്കുന്ന വിവേകം.",
+    mr: "न्यायप्रियता, समतोल, आकर्षक व्यक्तिमत्त्व आणि मुत्सद्देगिरी; प्रत्येक निर्णय तोलून-मापून घेणारे चातुर्य."
   },
   {
     kn: "ತೀವ್ರ ಸಂಕಲ್ಪ, ರಹಸ್ಯಗಳನ್ನು ಭೇದಿಸುವ ಒಳನೋಟ, ಅಚಲ ನಿಷ್ಠೆ. ನೋವುಗಳನ್ನು ಹೊರಹಾಕದೆ ಮನಸ್ಸಿನಲ್ಲೇ ಇಟ್ಟುಕೊಂಡು ಶ್ರಮಿಸುವ ಅಗಾಧ ಶಕ್ತಿ.",
-    en: "Unyielding resolve, piercing emotional depth, intense loyalty; keeps feelings private while relentlessly persevering."
+    en: "Unyielding resolve, piercing emotional depth, intense loyalty; keeps feelings private while relentlessly persevering.",
+    hi: "अटूट संकल्प, गहरी अंतर्दृष्टि और अडिग निष्ठा; भावनाओं को भीतर रखकर निरंतर संघर्ष करने की अद्भुत शक्ति।",
+    te: "తీవ్ర సంకల్పం, రహస్యాలను ఛేదించే దృష్టి, అచల నిష్ఠ; బాధను బయటపెట్టక శ్రమించే శక్తి.",
+    ta: "அசையாத உறுதி, ஆழ்ந்த உள்ளுணர்வு, மாறாத விசுவாசம்; உணர்ச்சிகளை அடக்கி உழைக்கும் மனவலிமை.",
+    ml: "അചഞ്ചലമായ നിശ്ചയദാർഢ്യവും ആഴമേറിയ ഉൾക്കാഴ്ചയും; വേദനകൾ ഉള്ളിലൊതുക്കി പരിശ്രമിക്കുന്ന മനക്കരുത്ത്.",
+    mr: "अढळ संकल्प, सखोल अंतर्दृष्टी आणि अखंड निष्ठा; दुःख मनात ठेवून सातत्याने प्रयत्न करणारी प्रचंड शक्ती."
   },
   {
     kn: "ತತ್ವಜ್ಞಾನ, ಸತ್ಯನಿಷ್ಠೆ, ಸ್ವಾತಂತ್ರ್ಯ ಪ್ರಿಯತೆ ಮತ್ತು ಆಶಾವಾದ. ನೇರ ನುಡಿ, ಕಪಟವನ್ನು ದ್ವೇಷಿಸುವ ಹಾಗೂ ನಿರಂತರ ಜ್ಞಾನಾರ್ಜನೆಯ ದಾಹ.",
-    en: "Philosophical, candid, freedom-loving, optimistic; truth-seeker who despises hypocrisy."
+    en: "Philosophical, candid, freedom-loving, optimistic; truth-seeker who despises hypocrisy.",
+    hi: "दार्शनिक दृष्टि, सत्यनिष्ठा, स्वतंत्रता-प्रिय और आशावादी; निष्कपट और निरंतर ज्ञान के जिज्ञासु।",
+    te: "తత్వజ్ఞానం, సత్యనిష్ఠ, స్వేచ్ఛాప్రియత్వం మరియు ఆశావాదం; నిరంతర జ్ఞానాన్వేషణ.",
+    ta: "தத்துவ சிந்தனை, சத்தியம், சுதந்திர உணர்வு, நம்பிக்கை; கபடற்ற நேர்மையான இயல்பு.",
+    ml: "തത്വചിന്തയും സത്യസന്ധതയും സ്വാതന്ത്ര്യബോധവും; കാപട്യത്തെ വെറുക്കുന്ന ജ്ഞാനാന്വേഷകൻ.",
+    mr: "तत्त्वज्ञान, सत्यनिष्ठा, स्वातंत्र्यप्रियता आणि आशावाद; स्पष्ट बोलणारा व ज्ञानाची ओढ असणारा स्वभाव."
   },
   {
     kn: "ಪ್ರಾಮಾಣಿಕತೆ, ಶಿಸ್ತು, ಕರ್ತವ್ಯನಿಷ್ಠೆ ಮತ್ತು ಅಪಾರ ತಾಳ್ಮೆ. ಕಷ್ಟಗಳನ್ನು ಎದುರಿಸಿ ಹಂತ ಹಂತವಾಗಿ ಶಿಖರವೇರುವ ಅಸಾಧಾರಣ ಸಹಿಷ್ಣುತೆ.",
-    en: "Pragmatic, disciplined, duty-bound with immense patience; carries heavy responsibilities with quiet endurance."
+    en: "Pragmatic, disciplined, duty-bound with immense patience; carries heavy responsibilities with quiet endurance.",
+    hi: "ईमानदारी, अनुशासन, कर्तव्यनिष्ठा और असीम धैर्य; कठिनाइयों से तपकर शिखर तक पहुँचने की सहनशीलता।",
+    te: "నిజాయితీ, క్రమశిక్షణ, కర్తవ్యనిష్ఠ మరియు అపార ఓర్పు; కష్టాలను అధిగమించే సహనశక్తి.",
+    ta: "நேர்மை, ஒழுக்கம், கடமை உணர்வு, அபார பொறுமை; சவால்களைக் கடந்து உயரும் மன உறுதி.",
+    ml: "സത്യസന്ധതയും അച്ചടക്കവും കർത്തവ്യനിഷ്ഠയും; പ്രതിസന്ധികളെ ക്ഷമയോടെ അതിജീവിക്കുന്ന സഹനശക്തി.",
+    mr: "प्रामाणिकपणा, शिस्त, कर्तव्यनिष्ठा आणि अफाट संयम; कठीण प्रसंगातून मार्ग काढणारी सहनशीलता."
   },
   {
     kn: "ದೂರದೃಷ್ಟಿ, ಸ್ವತಂತ್ರ ಆಲೋಚನೆ, ಮಾನವೀಯ ಕಳಕಳಿ. ರೂಢಿಗತ ಕಟ್ಟುಪಾಡುಗಳಿಗೆ ಒಗ್ಗದ, ವಿಶಿಷ್ಟವಾಗಿ ಚಿಂತಿಸುವ ಬೌದ್ಧಿಕ ಚೇತನ.",
-    en: "Visionary, unconventional, humanitarian; independent thinker who looks far beyond traditional limitations."
+    en: "Visionary, unconventional, humanitarian; independent thinker who looks far beyond traditional limitations.",
+    hi: "दूरदर्शिता, स्वतंत्र चिंतन और मानवीय संवेदना; पारंपरिक सीमाओं से परे सोचने वाली मौलिक बुद्धि।",
+    te: "దూరదృష్టి, స్వతంత్ర ఆలోచన, మానవీయ దృక్పథం; వినూత్నంగా ఆలోచించే మేధస్సు.",
+    ta: "தொலைநோக்குப் பார்வை, சுதந்திர சிந்தனை, மனிதாபிமானம்; புதுமையாகச் சிந்திக்கும் அறிவாற்றல்.",
+    ml: "ദീർഘവീക്ഷണവും സ്വതന്ത്രചിന്തയും മനുഷ്യസ്നേഹവും; പഴഞ്ചൻ ചട്ടക്കൂടുകൾക്കപ്പുറം ചിന്തിക്കുന്ന ബുദ്ധി.",
+    mr: "दूरदृष्टी, स्वतंत्र विचारसरणी आणि मानवी कळवळा; चाकोरीबाहेर विचार करणारे बौद्धिक तेज."
   },
   {
     kn: "ಕರುಣೆ, ಆಧ್ಯಾತ್ಮಿಕ ಒಲವು, ತ್ಯಾಗ ಮನೋಭಾವ ಮತ್ತು ಕಲ್ಪನಾಶಕ್ತಿ. ಪರರ ಕಷ್ಟಗಳಿಗೆ ಮರುಗುವ, ದೈವಭಕ್ತಿ ಹಾಗೂ ಪವಿತ್ರ ಧ್ಯಾನಸ್ಥ ಮನಸ್ಥಿತಿ.",
-    en: "Compassionate, spiritual, imaginative; deeply empathetic soul receptive to divine and sacred vibrations."
+    en: "Compassionate, spiritual, imaginative; deeply empathetic soul receptive to divine and sacred vibrations.",
+    hi: "करुणा, आध्यात्मिक झुकाव, त्याग भावना और सृजनात्मक कल्पना; परदुःखकातर एवं ईश्वरभक्त हृदय।",
+    te: "కరుణ, ఆధ్యాత్మిక దృష్టి, త్యాగభావం, కల్పనాశక్తి; పరుల కష్టాలకు స్పందించే దైవభక్తి గల మనసు.",
+    ta: "கருணை, ஆன்மீக நாட்டம், தியாக உணர்வு, கற்பனை வளம்; தெய்வீக உணர்வுகளுக்கு இணங்கும் உள்ளம்.",
+    ml: "കരുണയും ആത്മീയതയും ത്യാഗമനസ്സും ഭാവനാശക്തിയും; മറ്റുള്ളവരുടെ ദുഃഖത്തിൽ അലിയുന്ന ദൈവഭക്തിയുള്ള മനസ്സ്.",
+    mr: "करुणा, आध्यात्मिक ओढ, त्यागवृत्ती आणि कल्पनाशक्ती; दुसऱ्यांच्या दुःखावर कळवळणारे भक्तिपूर्ण मन."
   }
 ];
 
@@ -394,6 +569,148 @@ export interface DevoteeKundliComputedData {
   guruTransitSign: string;
   rahuTransitHouseFromMoon: number;
   ketuTransitHouseFromMoon: number;
+  // Stage B Precision Mathematical & Age×Gender Psychology Extensions
+  house3?: string;
+  house7MarriageLordHouse?: number;
+  house8StressLordHouse?: number;
+  maandiSign?: string;
+  maandiHouse?: number;
+  preciseAgeDecimal?: number;
+  effectiveGender?: ConsultationGender;
+  agePsychProfile?: AgePsychologyProfile;
+  planetDetailsSummary?: string;
+  dashaTimelineSummary?: string;
+  liveGocharaSummary?: string;
+  upcomingTransitsSummary?: string;
+  all12HouseLords?: Record<number, { signIndex: number; lord: string; occupiedHouseOfLord: number }>;
+}
+
+const MS_PER_TROPICAL_YEAR = 365.2425 * 24 * 60 * 60 * 1000;
+
+const MOOLATRIKONA_RANGES: Partial<Record<PlanetName, { rashiIdx: number; minDeg: number; maxDeg: number }>> = {
+  [PlanetName.Sun]: { rashiIdx: 4, minDeg: 0, maxDeg: 20 },
+  [PlanetName.Moon]: { rashiIdx: 1, minDeg: 3, maxDeg: 30 },
+  [PlanetName.Mars]: { rashiIdx: 0, minDeg: 0, maxDeg: 12 },
+  [PlanetName.Mercury]: { rashiIdx: 5, minDeg: 15, maxDeg: 20 },
+  [PlanetName.Jupiter]: { rashiIdx: 8, minDeg: 0, maxDeg: 10 },
+  [PlanetName.Venus]: { rashiIdx: 6, minDeg: 0, maxDeg: 15 },
+  [PlanetName.Saturn]: { rashiIdx: 10, minDeg: 0, maxDeg: 20 }
+};
+
+function getPlanetaryDignityLabel(p: PlanetPosition): string {
+  const rIdx = p.rashi.index;
+  if (EXALTATION_SIGNS[p.name] === rIdx) return "Exalted";
+  if (DEBILITATION_SIGNS[p.name] === rIdx) return "Debilitated";
+  const mt = MOOLATRIKONA_RANGES[p.name];
+  const degInSign = ((p.degree % 30) + 30) % 30;
+  if (mt && mt.rashiIdx === rIdx && degInSign >= mt.minDeg && degInSign <= mt.maxDeg) {
+    return "Moolatrikona";
+  }
+  if (SIGN_LORDS[rIdx] === p.name) return "Own Sign";
+  const rel = naturalRelation(p.name, SIGN_LORDS[rIdx]);
+  if (rel === "mitra") return "Friendly Sign";
+  if (rel === "shatru") return "Enemy Sign";
+  return "Neutral Sign";
+}
+
+interface DailyGocharaCacheEntry {
+  siderealLongs: Record<PlanetName, number>;
+  retrograde: Record<PlanetName, boolean>;
+  combust: Record<PlanetName, boolean>;
+  upcomingChanges: Array<{
+    planet: PlanetName;
+    fromRashiIdx: number;
+    toRashiIdx: number;
+    changeDateIso: string;
+  }>;
+}
+
+const DAILY_GOCHARA_CACHE = new Map<string, DailyGocharaCacheEntry>();
+
+function getDailyGocharaSnapshot(today: Date): DailyGocharaCacheEntry {
+  const dayKey = today.toISOString().slice(0, 10);
+  const existing = DAILY_GOCHARA_CACHE.get(dayKey);
+  if (existing) return existing;
+
+  const longs = siderealLongitudes(today, "lahiri");
+  const planets: PlanetName[] = [
+    PlanetName.Sun,
+    PlanetName.Moon,
+    PlanetName.Mars,
+    PlanetName.Mercury,
+    PlanetName.Jupiter,
+    PlanetName.Venus,
+    PlanetName.Saturn,
+    PlanetName.Rahu,
+    PlanetName.Ketu
+  ];
+
+  const siderealLongs = {} as Record<PlanetName, number>;
+  const retrograde = {} as Record<PlanetName, boolean>;
+  const combust = {} as Record<PlanetName, boolean>;
+
+  for (const name of planets) {
+    siderealLongs[name] = normalizeDegree(longs[name.toLowerCase() as keyof typeof longs] as number ?? 0);
+  }
+  const sunLon = siderealLongs[PlanetName.Sun];
+  for (const name of planets) {
+    retrograde[name] =
+      name === PlanetName.Rahu || name === PlanetName.Ketu ? true : isPlanetRetrograde(name, today);
+    combust[name] = isPlanetCombust(siderealLongs[name], sunLon, name);
+  }
+
+  // Dynamically scan forward up to 36 months (every 7 days + exact day refinement) for Saturn, Jupiter, Rahu sign changes
+  const scanPlanets: PlanetName[] = [PlanetName.Jupiter, PlanetName.Saturn, PlanetName.Rahu];
+  const prevSign: Record<string, number> = {};
+  for (const pl of scanPlanets) {
+    prevSign[pl] = degreeToRashi(siderealLongs[pl]).index;
+  }
+
+  const upcomingChanges: DailyGocharaCacheEntry["upcomingChanges"] = [];
+  const baseMs = today.getTime();
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+  for (let dayOffset = 7; dayOffset <= 1095; dayOffset += 7) {
+    const stepDate = new Date(baseMs + dayOffset * ONE_DAY_MS);
+    const stepLongs = siderealLongitudes(stepDate, "lahiri");
+    for (const pl of scanPlanets) {
+      const deg = normalizeDegree(stepLongs[pl.toLowerCase() as keyof typeof stepLongs] as number ?? 0);
+      const rIdx = degreeToRashi(deg).index;
+      if (rIdx !== prevSign[pl]) {
+        // Refine exact transition day within the 7-day window
+        let exactDate = stepDate;
+        for (let d = dayOffset - 6; d <= dayOffset; d += 1) {
+          const checkD = new Date(baseMs + d * ONE_DAY_MS);
+          const checkLongs = siderealLongitudes(checkD, "lahiri");
+          const checkDeg = normalizeDegree(checkLongs[pl.toLowerCase() as keyof typeof checkLongs] as number ?? 0);
+          if (degreeToRashi(checkDeg).index === rIdx) {
+            exactDate = checkD;
+            break;
+          }
+        }
+        upcomingChanges.push({
+          planet: pl,
+          fromRashiIdx: prevSign[pl],
+          toRashiIdx: rIdx,
+          changeDateIso: exactDate.toISOString().slice(0, 10)
+        });
+        prevSign[pl] = rIdx;
+      }
+    }
+  }
+
+  const entry: DailyGocharaCacheEntry = {
+    siderealLongs,
+    retrograde,
+    combust,
+    upcomingChanges
+  };
+  if (DAILY_GOCHARA_CACHE.size > 14) {
+    const firstKey = DAILY_GOCHARA_CACHE.keys().next().value;
+    if (firstKey) DAILY_GOCHARA_CACHE.delete(firstKey);
+  }
+  DAILY_GOCHARA_CACHE.set(dayKey, entry);
+  return entry;
 }
 
 /**
@@ -407,13 +724,16 @@ export async function computeDevoteeKundli(
   const lng = session.lng || 74.3188;
   const tz = session.timezone !== undefined ? session.timezone : 5.5;
   const lang: ConsultationLanguage = session.language || "kn";
-  const dayKey = new Date().toISOString().slice(0, 10);
-  const cacheKey = `${session.id || ""}|${session.name || ""}|${session.dob}|${session.tob || "12:00"}|${lat}|${lng}|${tz}|${lang}|${dayKey}`;
+  const effectiveGender = normalizeConsultationGender(session.gender);
+  const now = new Date();
+  const dayKey = now.toISOString().slice(0, 10);
+  const cacheKey = `${session.id || ""}|${session.name || ""}|${session.dob}|${session.tob || "12:00"}|${lat}|${lng}|${tz}|${lang}|${effectiveGender}|${dayKey}`;
   const cached = KUNDLI_COMPUTATION_CACHE.get(cacheKey);
   if (cached) {
     return cached;
   }
 
+  const tzOffsetMinutes = tz * 60;
   const kundli = await calculateKundliWithPlaceSun(
     {
       name: session.name,
@@ -421,7 +741,7 @@ export async function computeDevoteeKundli(
       birthTime: session.tob || "12:00",
       latitude: lat,
       longitude: lng,
-      timezoneOffsetMinutes: tz * 60
+      timezoneOffsetMinutes: tzOffsetMinutes
     },
     {
       ayanamsaModel: "lahiri"
@@ -429,11 +749,13 @@ export async function computeDevoteeKundli(
   );
 
   const pDict = PLANET_NAMES_I18N[lang] || PLANET_NAMES_I18N.kn;
+  const rashiDict = RASHIS_I18N[lang] || RASHIS_I18N.kn;
+  const nakDict = NAKSHATRAS_I18N[lang] || NAKSHATRAS_I18N.kn;
 
   // 1. Lagna (Ascendant) - Strictly localized according to chosen language
   const lagnaDeg = kundli.ascendant;
   const lagnaIdx = Math.floor((((lagnaDeg % 360) + 360) % 360) / 30) % 12;
-  const lagnaName = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[lagnaIdx];
+  const lagnaName = rashiDict[lagnaIdx];
   const lagnaNameEn = RASHIS_I18N.en[lagnaIdx];
   const lagnaLordPlanet = SIGN_LORDS[lagnaIdx];
   const lagnaLord = pDict[lagnaLordPlanet] || lagnaLordPlanet;
@@ -450,7 +772,7 @@ export async function computeDevoteeKundli(
     kundli.moonSign?.index !== undefined
       ? kundli.moonSign.index
       : Math.floor(moonSidereal / 30) % 12;
-  const moonRashi = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[rashiIdx];
+  const moonRashi = rashiDict[rashiIdx];
   const moonRashiEn = RASHIS_I18N.en[rashiIdx];
   const moonLordPlanet = SIGN_LORDS[rashiIdx];
   const moonLord = pDict[moonLordPlanet] || moonLordPlanet;
@@ -459,29 +781,69 @@ export async function computeDevoteeKundli(
 
   // 3. Nakshatra & Pada - Strictly localized
   const nakIdx = Math.min(26, Math.floor(moonSidereal / (360 / 27)));
-  const nakshatra = (NAKSHATRAS_I18N[lang] || NAKSHATRAS_I18N.kn)[nakIdx];
+  const nakshatra = nakDict[nakIdx];
   const nakshatraEn = NAKSHATRAS_I18N.en[nakIdx];
   const pada =
     kundli.moonPada ||
     Math.min(4, Math.floor((moonSidereal % (360 / 27)) / (360 / 108)) + 1);
 
-  // 4. Age & Dasha Calculation - Strictly localized planet and dasha terms
+  // 4. Age (with exact timezoneOffsetMinutes) & Dasha / Antardasha / Pratyantardasha Calculation
   const ageYears = ageDecimalYearsAt(
     session.dob,
     session.tob || "12:00",
     lat,
     lng,
-    new Date()
+    now,
+    tzOffsetMinutes
   );
+  const birthUtc = wallClockBirthToUtc(
+    session.dob,
+    session.tob || "12:00",
+    lat,
+    lng,
+    "",
+    undefined,
+    tzOffsetMinutes
+  );
+  const agePsychProfile = resolveAgePsychologyProfile(ageYears, effectiveGender);
+
   let currentDashaText = "";
   let currentDashaTextEn = "";
+  let dashaTimelineSummary = "";
   try {
-    const bhukti = findBhuktiAtAge(kundli, ageYears);
-    if (bhukti) {
-      const mahaName = pDict[bhukti.maha.planet] || bhukti.maha.planet;
-      const antarName = pDict[bhukti.bhukti] || bhukti.bhukti;
+    const pdResult = findPratyantardashaAtAge(kundli, ageYears, birthUtc) || findBhuktiAtAge(kundli, ageYears, birthUtc);
+    if (pdResult) {
+      const mahaName = pDict[pdResult.maha.planet] || pdResult.maha.planet;
+      const antarName = pDict[pdResult.bhukti] || pdResult.bhukti;
+      const pratName = pDict[pdResult.pratyantardasha] || pdResult.pratyantardasha;
       currentDashaText = `${mahaName} ${pDict.Mahadasha} - ${antarName} ${pDict.Antardasha}`;
-      currentDashaTextEn = `${bhukti.maha.planet} Mahadasha - ${bhukti.bhukti} Antardasha`;
+      currentDashaTextEn = `${pdResult.maha.planet} Mahadasha - ${pdResult.bhukti} Antardasha`;
+
+      const mdStart = pdResult.mahadashaStartDate?.slice(0, 10) || "";
+      const mdEnd = pdResult.mahadashaEndDate?.slice(0, 10) || "";
+      const adStart = pdResult.bhuktiStartDate?.slice(0, 10) || "";
+      const adEnd = pdResult.bhuktiEndDate?.slice(0, 10) || "";
+      const pdStart = pdResult.pratyantardashaStartDate?.slice(0, 10) || "";
+      const pdEnd = pdResult.pratyantardashaEndDate?.slice(0, 10) || "";
+
+      const allBhuktis = generateBhuktiTimeline(kundli, Math.min(120, Math.ceil(ageYears) + 35));
+      const upcoming3 = allBhuktis
+        .filter((b) => b.startAge > ageYears + 1e-6)
+        .slice(0, 3)
+        .map((b) => {
+          const sDate = new Date(birthUtc.getTime() + b.startAge * MS_PER_TROPICAL_YEAR).toISOString().slice(0, 10);
+          const eDate = new Date(birthUtc.getTime() + b.endAge * MS_PER_TROPICAL_YEAR).toISOString().slice(0, 10);
+          return `${pDict[b.maha] || b.maha}-${pDict[b.bhukti] || b.bhukti} (${sDate} to ${eDate})`;
+        });
+
+      dashaTimelineSummary = [
+        `Active Mahadasha: ${mahaName} [${pdResult.maha.planet}] (${mdStart} to ${mdEnd})`,
+        `Active Antardasha (Bhukti): ${antarName} [${pdResult.bhukti}] (${adStart} to ${adEnd})`,
+        `Active Pratyantardasha: ${pratName} [${pdResult.pratyantardasha}] (${pdStart} to ${pdEnd})`,
+        upcoming3.length > 0 ? `Next 3 Upcoming Bhuktis: ${upcoming3.join(" | ")}` : ""
+      ]
+        .filter(Boolean)
+        .join("\n");
     }
   } catch (e) {
     console.warn("[consultationAIEngine] Dasha calculation notice:", e);
@@ -503,135 +865,158 @@ export async function computeDevoteeKundli(
     currentDashaTextEn = "Active Planetary Dasha";
   }
 
-  // 5. Planetary Summary text
+  // 5. Detailed Planetary Summary (Sign-relative 0-30°, Nakshatra/Pada, Dignity, Combustion, Retrograde, Navamsa, Maandi)
+  const sunNatalLon = kundli.planets.find((p) => p.name === PlanetName.Sun)?.degree ?? 0;
+  const navLagnaIdx = navamsaSignIndex(kundli.ascendant);
   const planetsSummary = kundli.planets
-    .map(
-      (p: PlanetPosition) =>
-        `${pDict[p.name] || p.name}: House ${p.house} in ${p.rashi.english
-        } (${p.degree.toFixed(1)}°)${p.isRetrograde ? " [Retrograde]" : ""}`
-    )
+    .map((p: PlanetPosition) => {
+      const degInSign = (((p.degree % 30) + 30) % 30).toFixed(2);
+      const isRetro = p.isRetrograde && p.name !== PlanetName.Rahu && p.name !== PlanetName.Ketu;
+      const isComb = isPlanetCombust(p.degree, sunNatalLon, p.name);
+      return `${pDict[p.name] || p.name}: House ${p.house} in ${p.rashi.english} (${degInSign}°)${isRetro ? " [Retrograde]" : ""}${isComb ? " [Combust]" : ""}`;
+    })
     .join(", ");
 
+  const maandiSign = kundli.maandi?.rashi ? rashiDict[kundli.maandi.rashi.index] : undefined;
+  const maandiHouse = kundli.maandi?.rashi
+    ? ((kundli.maandi.rashi.index - lagnaIdx + 12) % 12) + 1
+    : undefined;
+
+  const planetDetailsLines = kundli.planets.map((p: PlanetPosition) => {
+    const degInSign = (((p.degree % 30) + 30) % 30).toFixed(2);
+    const pNakIdx = p.nakshatra?.index ?? Math.min(26, Math.floor(normalizeDegree(p.degree) / (360 / 27)));
+    const pNakName = nakDict[pNakIdx] || p.nakshatra?.english || "";
+    const pPada = degreeToNakshatraPada(p.degree);
+    const dignity = getPlanetaryDignityLabel(p);
+    const isComb = isPlanetCombust(p.degree, sunNatalLon, p.name);
+    const isRetro = p.isRetrograde || p.name === PlanetName.Rahu || p.name === PlanetName.Ketu;
+    const d9SignIdx = navamsaSignIndex(p.degree);
+    const d9SignName = rashiDict[d9SignIdx];
+    const d9House = ((d9SignIdx - navLagnaIdx + 12) % 12) + 1;
+    const flags = [dignity, isRetro ? "Retrograde" : "Direct", isComb ? "Combust" : ""].filter(Boolean).join(", ");
+    return `${pDict[p.name] || p.name}: ${rashiDict[p.rashi.index]} ${degInSign}° | House ${p.house} | ${pNakName} Pada ${pPada} | ${flags} | D9 Navamsa: ${d9SignName} (D9 H${d9House})`;
+  });
+  if (kundli.maandi?.rashi && maandiHouse !== undefined) {
+    const mDegInSign = (((kundli.maandi.degree % 30) + 30) % 30).toFixed(2);
+    const mNavIdx =
+      typeof kundli.maandi.navamsha === "number"
+        ? kundli.maandi.navamsha
+        : navamsaSignIndex(kundli.maandi.degree);
+    const mNavHouse = ((mNavIdx - navLagnaIdx + 12) % 12) + 1;
+    planetDetailsLines.push(
+      `Maandi: ${maandiSign} ${mDegInSign}° | House ${maandiHouse} | D9 Navamsa: ${rashiDict[mNavIdx]} (D9 H${mNavHouse})`
+    );
+  }
+  const planetDetailsSummary = planetDetailsLines.join("\n");
+
   // 6. Complete 12-House Matrix Calculations (Parashara Shastra Bhavas 1 to 12)
-  // 1st House (Tanu / Vitality / Health / Self)
-  const house1TanuSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[lagnaIdx];
-  const house1TanuLord = lagnaLord;
-  const house1TanuLordHouse = lagnaLordHouse;
-  const house1Planets = kundli.planets.filter((p) => p.house === 1).map((p) => pDict[p.name] || p.name);
+  const houseSignNames: string[] = [];
+  const houseLordNames: string[] = [];
+  const houseLordOccupiedHouses: number[] = [];
+  const housePlanetsList: string[][] = [];
+  const all12HouseLords: Record<number, { signIndex: number; lord: string; occupiedHouseOfLord: number }> = {};
 
-  // 2nd House (Dhana / Kutumba / Speech / Accumulated Wealth)
-  const house2Idx = (lagnaIdx + 1) % 12;
-  const house2DhanaSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house2Idx];
-  const house2LordPlanet = SIGN_LORDS[house2Idx];
-  const house2DhanaLord = pDict[house2LordPlanet] || house2LordPlanet;
-  const house2LordObj = kundli.planets.find((p) => p.name === house2LordPlanet);
-  const house2DhanaLordHouse = house2LordObj?.house || 2;
-  const house2Planets = kundli.planets.filter((p) => p.house === 2).map((p) => pDict[p.name] || p.name);
+  for (let h = 1; h <= 12; h += 1) {
+    const signIndex = (lagnaIdx + (h - 1)) % 12;
+    const signName = rashiDict[signIndex];
+    const lordPlanet = SIGN_LORDS[signIndex];
+    const lordName = pDict[lordPlanet] || lordPlanet;
+    const lordObj = kundli.planets.find((p) => p.name === lordPlanet);
+    const occupiedHouseOfLord = lordObj?.house || h;
+    const occupants = kundli.planets.filter((p) => p.house === h).map((p) => pDict[p.name] || p.name);
 
-  // 3rd House (Sahaja / Parakrama / Courage / Siblings / Efforts)
-  const house3Idx = (lagnaIdx + 2) % 12;
-  const house3SahajaSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house3Idx];
-  const house3LordPlanet = SIGN_LORDS[house3Idx];
-  const house3SahajaLord = pDict[house3LordPlanet] || house3LordPlanet;
-  const house3LordObj = kundli.planets.find((p) => p.name === house3LordPlanet);
-  const house3SahajaLordHouse = house3LordObj?.house || 3;
-  const house3Planets = kundli.planets.filter((p) => p.house === 3).map((p) => pDict[p.name] || p.name);
-
-  // 4th House (Vidya / Matru / Griha / Sukha / Property)
-  const house4Idx = (lagnaIdx + 3) % 12;
-  const house4VidyaSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house4Idx];
-  const house4LordPlanet = SIGN_LORDS[house4Idx];
-  const house4VidyaLord = pDict[house4LordPlanet] || house4LordPlanet;
-  const house4LordObj = kundli.planets.find((p) => p.name === house4LordPlanet);
-  const house4VidyaLordHouse = house4LordObj?.house || 4;
-  const house4Planets = kundli.planets.filter((p) => p.house === 4).map((p) => pDict[p.name] || p.name);
-
-  // 5th House (Putra / Santhana / Buddhi / Poorva Punya / Progeny)
-  const house5Idx = (lagnaIdx + 4) % 12;
-  const house5SanthanaSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house5Idx];
-  const house5LordPlanet = SIGN_LORDS[house5Idx];
-  const house5SanthanaLord = pDict[house5LordPlanet] || house5LordPlanet;
-  const house5LordObj = kundli.planets.find((p) => p.name === house5LordPlanet);
-  const house5SanthanaLordHouse = house5LordObj?.house || 5;
-  const house5Planets = kundli.planets.filter((p) => p.house === 5).map((p) => pDict[p.name] || p.name);
-
-  // 6th House (Shatru / Roga / Rina / Hurdles / Competitive Exams)
-  const house6Idx = (lagnaIdx + 5) % 12;
-  const house6HurdlesSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house6Idx];
-  const house6LordPlanet = SIGN_LORDS[house6Idx];
-  const house6HurdlesLord = pDict[house6LordPlanet] || house6LordPlanet;
-  const house6LordObj = kundli.planets.find((p) => p.name === house6LordPlanet);
-  const house6HurdlesLordHouse = house6LordObj?.house || 6;
-  const house6Planets = kundli.planets.filter((p) => p.house === 6).map((p) => pDict[p.name] || p.name);
-
-  // 7th House (Kalatra / Marriage / Partner / Business Trade)
-  const house7Idx = (lagnaIdx + 6) % 12;
-  const house7MarriageSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house7Idx];
-  const house7LordPlanet = SIGN_LORDS[house7Idx];
-  const house7MarriageLord = pDict[house7LordPlanet] || house7LordPlanet;
-  const house7LordObj = kundli.planets.find((p) => p.name === house7LordPlanet);
-  const house7MarriageLordHouse = house7LordObj?.house || 7;
-  const house7Planets = kundli.planets.filter((p) => p.house === 7).map((p) => pDict[p.name] || p.name);
-
-  // 8th House (Randhra / Ayus / Longevity / Hidden Stress / Surgery)
-  const house8Idx = (lagnaIdx + 7) % 12;
-  const house8StressSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house8Idx];
-  const house8LordPlanet = SIGN_LORDS[house8Idx];
-  const house8StressLord = pDict[house8LordPlanet] || house8LordPlanet;
-  const house8LordObj = kundli.planets.find((p) => p.name === house8LordPlanet);
-  const house8StressLordHouse = house8LordObj?.house || 8;
-  const house8Planets = kundli.planets.filter((p) => p.house === 8).map((p) => pDict[p.name] || p.name);
-
-  // 9th House (Bhagya / Dharma / Father / Higher Wisdom / Guru)
-  const house9Idx = (lagnaIdx + 8) % 12;
-  const house9BhagyaSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house9Idx];
-  const house9LordPlanet = SIGN_LORDS[house9Idx];
-  const house9BhagyaLord = pDict[house9LordPlanet] || house9LordPlanet;
-  const house9LordObj = kundli.planets.find((p) => p.name === house9LordPlanet);
-  const house9BhagyaLordHouse = house9LordObj?.house || 9;
-  const house9Planets = kundli.planets.filter((p) => p.house === 9).map((p) => pDict[p.name] || p.name);
-
-  // 10th House (Karma / Vrutti / Career / Government Authority)
-  const house10Idx = (lagnaIdx + 9) % 12;
-  const house10KarmaSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house10Idx];
-  const house10LordPlanet = SIGN_LORDS[house10Idx];
-  const house10KarmaLord = pDict[house10LordPlanet] || house10LordPlanet;
-  const house10LordObj = kundli.planets.find((p) => p.name === house10LordPlanet);
-  const house10KarmaLordHouse = house10LordObj?.house || 10;
-  const house10Planets = kundli.planets.filter((p) => p.house === 10).map((p) => pDict[p.name] || p.name);
-
-  // 11th House (Labha / Gains / Regular Income / Elder Siblings)
-  const house11Idx = (lagnaIdx + 10) % 12;
-  const house11LabhaSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house11Idx];
-  const house11LordPlanet = SIGN_LORDS[house11Idx];
-  const house11LabhaLord = pDict[house11LordPlanet] || house11LordPlanet;
-  const house11LordObj = kundli.planets.find((p) => p.name === house11LordPlanet);
-  const house11LabhaLordHouse = house11LordObj?.house || 11;
-  const house11Planets = kundli.planets.filter((p) => p.house === 11).map((p) => pDict[p.name] || p.name);
-
-  // 12th House (Vyaya / Moksha / Foreign Lands / Hospitalization / Sleep)
-  const house12Idx = (lagnaIdx + 11) % 12;
-  const house12MokshaSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[house12Idx];
-  const house12LordPlanet = SIGN_LORDS[house12Idx];
-  const house12MokshaLord = pDict[house12LordPlanet] || house12LordPlanet;
-  const house12LordObj = kundli.planets.find((p) => p.name === house12LordPlanet);
-  const house12MokshaLordHouse = house12LordObj?.house || 12;
-  const house12Planets = kundli.planets.filter((p) => p.house === 12).map((p) => pDict[p.name] || p.name);
-
-  // 7. Dynamic Real-Time Planetary Transit Calculations (Ephemeris-Driven Gochara)
-  let liveTransits: Record<PlanetName, { rashiIndex: number; house: number }> | null = null;
-  try {
-    liveTransits = getTransitsForDate(rashiIdx, new Date(), "lahiri");
-  } catch (err) {
-    console.warn("[consultationAIEngine] liveTransits compute notice:", err);
+    houseSignNames.push(signName);
+    houseLordNames.push(lordName);
+    houseLordOccupiedHouses.push(occupiedHouseOfLord);
+    housePlanetsList.push(occupants);
+    all12HouseLords[h] = { signIndex, lord: lordName, occupiedHouseOfLord };
   }
 
-  const shaniTransit = liveTransits?.[PlanetName.Saturn];
-  const shaniTransitHouseFromMoon = shaniTransit?.house ?? (((10 - rashiIdx + 12) % 12) + 1);
-  const shaniRashiIdx = shaniTransit?.rashiIndex ?? 10;
-  const shaniTransitSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[shaniRashiIdx];
+  const [
+    house1TanuSign,
+    house2DhanaSign,
+    house3SahajaSign,
+    house4VidyaSign,
+    house5SanthanaSign,
+    house6HurdlesSign,
+    house7MarriageSign,
+    house8StressSign,
+    house9BhagyaSign,
+    house10KarmaSign,
+    house11LabhaSign,
+    house12MokshaSign
+  ] = houseSignNames;
 
-  let shaniTransitNature = "";
+  const [
+    house1TanuLord,
+    house2DhanaLord,
+    house3SahajaLord,
+    house4VidyaLord,
+    house5SanthanaLord,
+    house6HurdlesLord,
+    house7MarriageLord,
+    house8StressLord,
+    house9BhagyaLord,
+    house10KarmaLord,
+    house11LabhaLord,
+    house12MokshaLord
+  ] = houseLordNames;
+
+  const [
+    house1TanuLordHouse,
+    house2DhanaLordHouse,
+    house3SahajaLordHouse,
+    house4VidyaLordHouse,
+    house5SanthanaLordHouse,
+    house6HurdlesLordHouse,
+    house7MarriageLordHouse,
+    house8StressLordHouse,
+    house9BhagyaLordHouse,
+    house10KarmaLordHouse,
+    house11LabhaLordHouse,
+    house12MokshaLordHouse
+  ] = houseLordOccupiedHouses;
+
+  const [
+    house1Planets,
+    house2Planets,
+    house3Planets,
+    house4Planets,
+    house5Planets,
+    house6Planets,
+    house7Planets,
+    house8Planets,
+    house9Planets,
+    house10Planets,
+    house11Planets,
+    house12Planets
+  ] = housePlanetsList;
+
+  const house3 = `${house3SahajaSign} (${house3SahajaLord}, ${house3SahajaLordHouse})`;
+
+  // 7. Dynamic Real-Time Planetary Transit Calculations (Ephemeris-Driven Gochara — ZERO hardcoded sign fallbacks)
+  const gocharaSnapshot = getDailyGocharaSnapshot(now);
+  let liveTransitsMoon = getTransitsForDate(rashiIdx, now, "lahiri");
+  let liveTransitsLagna = getTransitsForDate(lagnaIdx, now, "lahiri");
+
+  if (!liveTransitsMoon || !liveTransitsLagna) {
+    const buildFromSnapshot = (refIdx: number) => {
+      const out = {} as Record<PlanetName, { rashiIndex: number; house: number }>;
+      for (const [pl, deg] of Object.entries(gocharaSnapshot.siderealLongs)) {
+        const rIdx = degreeToRashi(deg).index;
+        out[pl as PlanetName] = { rashiIndex: rIdx, house: ((rIdx - refIdx + 12) % 12) + 1 };
+      }
+      return out;
+    };
+    liveTransitsMoon = liveTransitsMoon || buildFromSnapshot(rashiIdx);
+    liveTransitsLagna = liveTransitsLagna || buildFromSnapshot(lagnaIdx);
+  }
+
+  const shaniTransit = liveTransitsMoon[PlanetName.Saturn];
+  const shaniRashiIdx = shaniTransit?.rashiIndex ?? degreeToRashi(gocharaSnapshot.siderealLongs[PlanetName.Saturn]).index;
+  const shaniTransitHouseFromMoon = shaniTransit?.house ?? (((shaniRashiIdx - rashiIdx + 12) % 12) + 1);
+  const shaniTransitSign = rashiDict[shaniRashiIdx];
+
   const shaniByLang = (house: number, sign: string): string => {
     if (house === 12) {
       return lang === "kn"
@@ -726,13 +1111,13 @@ export async function computeDevoteeKundli(
                 ? `गोचर शनी ${house} व्या स्थानी (${sign})`
                 : `Saturn transiting House ${house} from Moon in ${sign}`;
   };
-  shaniTransitNature = shaniByLang(shaniTransitHouseFromMoon, shaniTransitSign);
+  const shaniTransitNature = shaniByLang(shaniTransitHouseFromMoon, shaniTransitSign);
 
   // Guru Gochara
-  const guruTransit = liveTransits?.[PlanetName.Jupiter];
-  const guruTransitHouseFromMoon = guruTransit?.house ?? (((1 - rashiIdx + 12) % 12) + 1);
-  const guruRashiIdx = guruTransit?.rashiIndex ?? 1;
-  const guruTransitSign = (RASHIS_I18N[lang] || RASHIS_I18N.kn)[guruRashiIdx];
+  const guruTransit = liveTransitsMoon[PlanetName.Jupiter];
+  const guruRashiIdx = guruTransit?.rashiIndex ?? degreeToRashi(gocharaSnapshot.siderealLongs[PlanetName.Jupiter]).index;
+  const guruTransitHouseFromMoon = guruTransit?.house ?? (((guruRashiIdx - rashiIdx + 12) % 12) + 1);
+  const guruTransitSign = rashiDict[guruRashiIdx];
 
   const isGuruBenefic = [2, 5, 7, 9, 11].includes(guruTransitHouseFromMoon);
   const guruTransitNature = isGuruBenefic
@@ -764,24 +1149,66 @@ export async function computeDevoteeKundli(
                 : `Testing Guru Transit (House ${guruTransitHouseFromMoon} in ${guruTransitSign} - Requires Patience)`;
 
   // Rahu & Ketu Gochara
-  const rahuTransit = liveTransits?.[PlanetName.Rahu];
-  const rahuTransitHouseFromMoon = rahuTransit?.house ?? (((11 - rashiIdx + 12) % 12) + 1);
+  const rahuTransit = liveTransitsMoon[PlanetName.Rahu];
+  const rahuRashiIdx = rahuTransit?.rashiIndex ?? degreeToRashi(gocharaSnapshot.siderealLongs[PlanetName.Rahu]).index;
+  const rahuTransitHouseFromMoon = rahuTransit?.house ?? (((rahuRashiIdx - rashiIdx + 12) % 12) + 1);
 
-  const ketuTransit = liveTransits?.[PlanetName.Ketu];
-  const ketuTransitHouseFromMoon = ketuTransit?.house ?? (((5 - rashiIdx + 12) % 12) + 1);
+  const ketuTransit = liveTransitsMoon[PlanetName.Ketu];
+  const ketuRashiIdx = ketuTransit?.rashiIndex ?? degreeToRashi(gocharaSnapshot.siderealLongs[PlanetName.Ketu]).index;
+  const ketuTransitHouseFromMoon = ketuTransit?.house ?? (((ketuRashiIdx - rashiIdx + 12) % 12) + 1);
 
-  // 8. Character & Psychological Temperament Profile
+  // Full Live Gochara Summary relative to BOTH Moon Rashi and Janma Lagna
+  const transitPlanetList: PlanetName[] = [
+    PlanetName.Sun,
+    PlanetName.Moon,
+    PlanetName.Mars,
+    PlanetName.Mercury,
+    PlanetName.Jupiter,
+    PlanetName.Venus,
+    PlanetName.Saturn,
+    PlanetName.Rahu,
+    PlanetName.Ketu
+  ];
+  const liveGocharaSummary = transitPlanetList
+    .map((pl) => {
+      const mData = liveTransitsMoon[pl];
+      const lData = liveTransitsLagna[pl];
+      const signIdx = mData?.rashiIndex ?? degreeToRashi(gocharaSnapshot.siderealLongs[pl]).index;
+      const degInSign = (gocharaSnapshot.siderealLongs[pl] % 30).toFixed(1);
+      const flags = [
+        gocharaSnapshot.retrograde[pl] && pl !== PlanetName.Rahu && pl !== PlanetName.Ketu ? "Retrograde" : "",
+        gocharaSnapshot.combust[pl] ? "Combust" : ""
+      ]
+        .filter(Boolean)
+        .join(", ");
+      return `${pDict[pl] || pl}: ${rashiDict[signIdx]} ${degInSign}° (Moon H${mData?.house ?? 1}, Lagna H${lData?.house ?? 1}${flags ? `, ${flags}` : ""})`;
+    })
+    .join(" | ");
+
+  const upcomingTransitsSummary =
+    gocharaSnapshot.upcomingChanges.length > 0
+      ? gocharaSnapshot.upcomingChanges
+        .slice(0, 6)
+        .map((chg) => {
+          const newMoonHouse = ((chg.toRashiIdx - rashiIdx + 12) % 12) + 1;
+          const newLagnaHouse = ((chg.toRashiIdx - lagnaIdx + 12) % 12) + 1;
+          return `${pDict[chg.planet] || chg.planet}: ${rashiDict[chg.fromRashiIdx]} -> ${rashiDict[chg.toRashiIdx]} on ${chg.changeDateIso} (Moon H${newMoonHouse}, Lagna H${newLagnaHouse})`;
+        })
+        .join(" | ")
+      : `Current slow-planet positions remain steady over upcoming months (${dayKey})`;
+
+  // 8. Character & 10-Bracket Psychological Temperament Profile (pure localized script)
   const tatvaObj = SIGN_TATVAS[lagnaIdx] || SIGN_TATVAS[0];
   const ganaObj = NAKSHATRA_GANAS[nakIdx] || NAKSHATRA_GANAS[0];
   const psychObj = LAGNA_PSYCHOLOGICAL_NATURE[lagnaIdx] || LAGNA_PSYCHOLOGICAL_NATURE[0];
-  const isMinorChild = ageYears < 18;
+  const isMinorChild = agePsychProfile.isMinor;
 
   const characterProfile: DevoteeCharacterProfile = {
-    tatva: tatvaObj.kn,
+    tatva: tatvaObj[lang] || tatvaObj.en,
     tatvaEn: tatvaObj.en,
-    gana: ganaObj.kn,
+    gana: ganaObj[lang] || ganaObj.en,
     ganaEn: ganaObj.en,
-    psychologicalNature: psychObj.kn,
+    psychologicalNature: psychObj[lang] || psychObj.en,
     psychologicalNatureEn: psychObj.en
   };
 
@@ -860,7 +1287,21 @@ export async function computeDevoteeKundli(
     guruTransitNature,
     guruTransitSign,
     rahuTransitHouseFromMoon,
-    ketuTransitHouseFromMoon
+    ketuTransitHouseFromMoon,
+    // Stage B extensions
+    house3,
+    house7MarriageLordHouse,
+    house8StressLordHouse,
+    maandiSign,
+    maandiHouse,
+    preciseAgeDecimal: ageYears,
+    effectiveGender,
+    agePsychProfile,
+    planetDetailsSummary,
+    dashaTimelineSummary,
+    liveGocharaSummary,
+    upcomingTransitsSummary,
+    all12HouseLords
   };
 
   if (KUNDLI_COMPUTATION_CACHE.size >= MAX_KUNDLI_CACHE_SIZE) {
@@ -897,6 +1338,16 @@ export function detectTopicDomain(text: string): TopicDomain {
     )
   ) {
     return "MARRIAGE";
+  }
+
+  // 1b. Explicit Financial Stability, Investment & Wealth Creation (ahead of generic 'business' word match in Career)
+  if (
+    /ಹಣಕಾಸು|ಹಣಕಾಸಿನ|ಹೂಡಿಕೆ|ಆರ್ಥಿಕ ಸ್ಥಿರತೆ|ಆರ್ಥಿಕತೆ|ಧನಲಾಭ|ಸಂಪತ್ತು|investment|financial stability|wealth creation|धन निवेश|आर्थिक स्थिति|ఆర్థిక స్థిరత్వం|பொருளாதாரம்|സാമ്പത്തിക സ്ഥിരത|आर्थिक स्थैर्य/i.test(
+      q
+    ) &&
+    !/ಕೆಲಸ ಬದಲ|ಉದ್ಯೋಗ|ಸಂಬಳ|ಪ್ರಮೋಷನ್|job switch|promotion|salary/i.test(q)
+  ) {
+    return "FINANCE";
   }
 
   // 2. Career / Work / Profession / Business
@@ -1079,81 +1530,81 @@ export function detectConversationIntelligence(
     if (currTopic === "MARRIAGE") {
       if (sessionLanguage === "en") {
         contextualBridge = referencedDosha
-          ? `Yes, as we observed, ${referencedDosha} has been causing the delay in your marriage. Now, regarding your question "${q}":`
-          : `Continuing our counsel regarding your marriage for "${q}":`;
+          ? `Yes, building directly on how ${referencedDosha} influences your 7th house timeline,`
+          : `Continuing directly from your marriage chart context,`;
       } else if (sessionLanguage === "hi") {
         contextualBridge = referencedDosha
-          ? `हाँ, जैसा कि हमने देखा कि आपकी कुंडली में ${referencedDosha} के कारण विवाह में विलंब हो रहा है। अब आपके प्रश्न "${q}" के संबंध में:`
-          : `विवाह के विषय में आगे बढ़ते हुए, आपके प्रश्न "${q}" के संबंध में:`;
+          ? `हाँ, जैसे आपकी कुंडली में ${referencedDosha} के प्रभाव को हमने समझा, उसी के अगले चरण को देखें तो:`
+          : `विवाह के उसी प्रसंग को आगे बढ़ाते हुए कुंडली के अगले संकेत देखते हैं:`;
       } else if (sessionLanguage === "te") {
         contextualBridge = referencedDosha
-          ? `అవును, మీ జాతకంలో ${referencedDosha} కారణంగా వివాహంలో ఆలస్యం జరుగుతోందని మనం పరిశీలించాము. ఇప్పుడు మీ ప్రశ్న "${q}" కు సంబంధించి:`
-          : `వివాహ విషయమై కొనసాగిస్తూ, మీ ప్రశ్న "${q}" కు సంబంధించి:`;
+          ? `అవును, మీ జాతకంలో ${referencedDosha} ప్రభావాన్ని మనం పరిశీలించినట్టే, దాని తదుపరి దశను చూస్తే:`
+          : `వివాహ విషయాన్ని కొనసాగిస్తూ తదుపరి గ్రహ సంకేతాలను చూస్తే:`;
       } else if (sessionLanguage === "ta") {
         contextualBridge = referencedDosha
-          ? `ஆம், உங்கள் ஜாதகத்தில் உள்ள ${referencedDosha} காரணமாக திருமணத்தில் தாமதம் ஏற்பட்டுள்ளதை நாம் பார்த்தோம். இப்போது உங்கள் கேள்வி "${q}" குறித்து:`
-          : `திருமணத்தைப் பற்றி தொடர்ந்து, உங்கள் கேள்வி "${q}" குறித்து:`;
+          ? `ஆம், உங்கள் ஜாதகத்தில் ${referencedDosha} ஏற்படுத்தும் தாக்கத்தைத் தொடர்ந்து அடுத்த கட்டத்தைப் பார்க்கும்போது:`
+          : `திருமண ஆலோசனையின் தொடர்ச்சியாக அடுத்த கிரக அமைப்பைப் பார்க்கும்போது:`;
       } else if (sessionLanguage === "ml") {
         contextualBridge = referencedDosha
-          ? `അതെ, നിങ്ങളുടെ ജാതകത്തിലെ ${referencedDosha} കാരണം വിവാഹത്തിൽ കാലതാമസം ഉണ്ടാകുന്നത് നാം കണ്ടു. ഇപ്പോൾ "${q}" എന്ന ചോദ്യത്തിന്:`
-          : `വിവാഹ കാര്യത്തിൽ തുടർന്ന്, നിങ്ങളുടെ "${q}" എന്ന ചോദ്യത്തിന്:`;
+          ? `അതെ, നിങ്ങളുടെ ജാതകത്തിലെ ${referencedDosha} സ്വാധീനം നാം കണ്ടതിന്റെ തുടർച്ചയായി അടുത്ത ഘട്ടം പരിശോധിക്കാം:`
+          : `വിവാഹ കാര്യത്തിന്റെ തുടർച്ചയായി അടുത്ത ഗ്രഹസൂചനകൾ നോക്കുമ്പോൾ:`;
       } else if (sessionLanguage === "mr") {
         contextualBridge = referencedDosha
-          ? `होय, आपल्या पत्रिकेत ${referencedDosha}मुळे विवाहामध्ये विलंब होत असल्याचे आपण पाहिले आहे. आता "${q}" या आपल्या प्रश्नाबाबत:`
-          : `विवाहाबाबत पुढे बोलताना, आपल्या "${q}" या प्रश्नाबाबत:`;
+          ? `होय, आपल्या पत्रिकेत ${referencedDosha}चा प्रभाव आपण पाहिलाच आहे; आता पुढील टप्पा पाहताना:`
+          : `विवाहाच्या विषयावरून पुढे जाताना पत्रिकेतील पुढचे संकेत असे सांगतात की:`;
       } else {
         contextualBridge = referencedDosha
-          ? `ಹೌದು, ನಿಮ್ಮ ಜಾತಕದಲ್ಲಿರುವ ${referencedDosha}ದಿಂದಾಗಿ ವಿವಾಹದಲ್ಲಿ ತಾತ್ಕಾಲಿಕ ವಿಳಂಬ ಉಂಟಾಗುತ್ತಿರುವುದನ್ನು ನಾವು ಮೊದಲೇ ಗಮನಿಸಿದ್ದೇವೆ. ಈಗ ನಿಮ್ಮ ಪ್ರಶ್ನೆಯಾದ "${q}" ಎಂಬುದಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ:`
-          : `ಹೌದು, ವಿವಾಹದ ವಿಚಾರವಾಗಿ ಮುಂದುವರಿದು ನಿಮ್ಮ "${q}" ಎಂಬ ಪ್ರಶ್ನೆಯನ್ನು ಅವಲೋಕಿಸಿದಾಗ:`;
+          ? `ಹೌದು, ನಿಮ್ಮ ಜಾತಕದಲ್ಲಿರುವ ${referencedDosha}ದಿಂದಾಗಿ ವಿವಾಹದಲ್ಲಿ ತಾತ್ಕಾಲಿಕ ವಿಳಂಬ ಉಂಟಾಗುತ್ತಿರುವುದನ್ನು ನಾವು ಮೊದಲೇ ಗಮನಿಸಿದ್ದೇವೆ. ಅದೇ ಎಳೆಯನ್ನು ಮುಂದುವರಿಸಿ ನೋಡಿದಾಗ:`
+          : `ಹೌದು, ವಿವಾಹದ ವಿಚಾರವಾಗಿ ಮುಂದುವರಿದು ಜಾತಕದ ಮುಂದಿನ ಹಂತವನ್ನು ಅವಲೋಕಿಸಿದಾಗ:`;
       }
     } else if (currTopic === "CAREER") {
       if (sessionLanguage === "en") {
-        contextualBridge = `Continuing our guidance regarding your career and workplace trajectory for "${q}":`;
+        contextualBridge = `Continuing directly on your 10th house career trajectory,`;
       } else if (sessionLanguage === "hi") {
-        contextualBridge = `करियर और नौकरी के संदर्भ में आगे बढ़ते हुए, आपके प्रश्न "${q}" पर:`;
+        contextualBridge = `आपके कर्म क्षेत्र और दशम भाव की चर्चा को आगे बढ़ाते हुए:`;
       } else if (sessionLanguage === "te") {
-        contextualBridge = `మీ ఉద్యోగ మరియు వృత్తిపరమైన స్థితిని కొనసాగిస్తూ, "${q}" అనే ప్రశ్నకు:`;
+        contextualBridge = `మీ దశమ కర్మ స్థానం మరియు ఉద్యోగ అంశాన్ని కొనసాగిస్తూ:`;
       } else if (sessionLanguage === "ta") {
-        contextualBridge = `உங்கள் தொழில் மற்றும் வேலை சூழல் குறித்து தொடர்ந்து, "${q}" என்ற கேள்விக்கு:`;
+        contextualBridge = `உங்கள் 10-ஆம் தொழில் ஸ்தானத்தின் தொடர்ச்சியாகப் பார்க்கும்போது:`;
       } else if (sessionLanguage === "ml") {
-        contextualBridge = `നിങ്ങളുടെ ജോലിയും കരിയറും സംബന്ധിച്ച് തുടർന്ന്, "${q}" എന്ന ചോദ്യത്തിന്:`;
+        contextualBridge = `നിങ്ങളുടെ തൊഴിൽ രംഗത്തെയും പത്താം ഭാവത്തെയും കുറിച്ച് തുടർന്ന് നോക്കുമ്പോൾ:`;
       } else if (sessionLanguage === "mr") {
-        contextualBridge = `आपल्या करिअर आणि नोकरीच्या संदर्भात पुढे बोलताना, "${q}" या प्रश्नावर:`;
+        contextualBridge = `आपल्या दशम कर्म भावाची व नोकरीची चर्चा पुढे नेताना:`;
       } else {
-        contextualBridge = `ಹೌದು, ನಿಮ್ಮ ವೃತ್ತಿಜೀವನ ಮತ್ತು ಉದ್ಯೋಗದ ಸ್ಥಿತಿಗತಿಗಳನ್ನು ಮುಂದುವರಿಸಿ ನಿಮ್ಮ "${q}" ಎಂಬ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ:`;
+        contextualBridge = `ನಿಮ್ಮ ವೃತ್ತಿಜೀವನ ಮತ್ತು ದಶಮ ಭಾವದ ಸ್ಥಿತಿಗತಿಯನ್ನು ಮುಂದುವರಿಸಿ ನೋಡಿದಾಗ:`;
       }
     } else if (currTopic === "SANTHANA") {
       const santhanaBridges: Record<ConsultationLanguage, string> = {
-        en: `Regarding your continuation on progeny and conception ("${q}"):`,
-        hi: `संतान सुख के विषय में आगे बढ़ते हुए, आपके प्रश्न "${q}" के संदर्भ में:`,
-        te: `సంతాన భాగ్యం గురించిన సంప్రదింపును కొనసాగిస్తూ, మీ ప్రశ్న "${q}" కు సంబంధించి:`,
-        ta: `சந்தான பாக்கியம் குறித்த ஆலோசனையைத் தொடர்ந்து, உங்கள் கேள்வி "${q}" குறித்து:`,
-        ml: `സന്താന ഭാഗ്യത്തെക്കുറിച്ചുള്ള ചർച്ച തുടർന്നുകൊണ്ട്, "${q}" എന്ന ചോദ്യത്തിന്:`,
-        mr: `संतान सुखाबाबत पुढील मार्गदर्शन करताना, आपल्या "${q}" या प्रश्नाबाबत:`,
-        kn: `ಸಂತಾನ ಭಾಗ್ಯದ ಕುರಿತಾದ ಸಮಾಲೋಚನೆಯನ್ನು ಮುಂದುವರಿಸಿ ನಿಮ್ಮ "${q}" ಎಂಬ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ:`
+        en: `Continuing gently on your 5th house progeny question,`,
+        hi: `संतान भाव की इसी चर्चा को आगे बढ़ाते हुए:`,
+        te: `సంతాన భాగ్యం గురించిన పరిశీలనను కొనసాగిస్తూ:`,
+        ta: `புத்திர ஸ்தானம் குறித்த ஆலோசனையைத் தொடர்ந்து:`,
+        ml: `സന്താന ഭാഗ്യത്തെക്കുറിച്ചുള്ള വിശകലനം തുടർന്ന്:`,
+        mr: `संतान भावाच्या संदर्भात पुढे बोलताना:`,
+        kn: `ಸಂತಾನ ಭಾಗ್ಯದ ಕುರಿತಾದ ಸಮಾಲೋಚನೆಯನ್ನು ಮುಂದುವರಿಸಿ ನೋಡಿದಾಗ:`
       };
       contextualBridge = santhanaBridges[sessionLanguage] || santhanaBridges.kn;
     } else {
       const generalBridges: Record<ConsultationLanguage, string> = {
-        en: `Continuing our discussion on your question "${q}":`,
-        hi: `अपने पूर्व परामर्श को आगे बढ़ाते हुए, आपके प्रश्न "${q}" के संबंध में:`,
-        te: `మన మునుపటి చర్చను కొనసాగిస్తూ, మీ ప్రశ్న "${q}" కు సంబంధించి:`,
-        ta: `நமது முந்தைய ஆலோசனையைத் தொடர்ந்து, உங்கள் கேள்வி "${q}" குறித்து:`,
-        ml: `നമ്മുടെ മുൻ ചർച്ച തുടർന്നുകൊണ്ട്, "${q}" എന്ന ചോദ്യത്തിന്:`,
-        mr: `मागील चर्चा पुढे नेत असताना, आपल्या "${q}" या प्रश्नाबाबत:`,
-        kn: `ಹಿಂದಿನ ಸಮಾಲೋಚನೆಯನ್ನು ಮುಂದುವರಿಸಿ ನಿಮ್ಮ "${q}" ಎಂಬ ಪ್ರಶ್ನೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ:`
+        en: `Following directly from what we just saw in your chart,`,
+        hi: `पिछली बात को आगे बढ़ाते हुए कुंडली का अगला पहलू देखें तो:`,
+        te: `మన మునుపటి చర్చను కొనసాగిస్తూ తదుపరి అంశాన్ని పరిశీలిస్తే:`,
+        ta: `நமது முந்தைய ஆலோசனையைத் தொடர்ந்து அடுத்த நிலையைப் பார்க்கும்போது:`,
+        ml: `നമ്മുടെ മുൻ ചർച്ചയുടെ തുടർച്ചയായി അടുത്ത വശം പരിശോധിക്കാം:`,
+        mr: `मागील चर्चेतून पुढे जाताना पत्रिकेचा पुढचा पैलू असा दिसतो की:`,
+        kn: `ಹಿಂದಿನ ಸಮಾಲೋಚನೆಯ ಮುಂದುವರಿದ ಭಾಗವಾಗಿ ನೋಡಿದಾಗ:`
       };
       contextualBridge = generalBridges[sessionLanguage] || generalBridges.kn;
     }
   } else if (isTopicSwitch) {
     const switchBridges: Record<ConsultationLanguage, string> = {
-      en: `Having addressed your previous inquiry, now turning specifically to your new question "${q}":`,
-      hi: `पूर्व विषय को पूर्ण कर अब आपकी कुंडली के आधार पर इस नए प्रश्न "${q}" का विश्लेषण करते हैं:`,
-      te: `మునుపటి విషయాన్ని పరిశీలించిన తర్వాత, ఇప్పుడు మీ కొత్త ప్రశ్న "${q}" ను జాతక పరంగా చూద్దాం:`,
-      ta: `முந்தைய கேள்விக்குப் பிறகு, இப்போது உங்கள் புதிய கேள்வி "${q}" குறித்து ஜாதக அடிப்படையில் காண்போம்:`,
-      ml: `മുൻ വിഷയത്തിന് ശേഷം, ഇപ്പോൾ നിങ്ങളുടെ പുതിയ ചോദ്യമായ "${q}" ജാതകപ്രകാരം പരിശോധിക്കാം:`,
-      mr: `मागील विषयानंतर, आता आपल्या पत्रिकेच्या आधारे या नवीन प्रश्नाचे "${q}" विश्लेषण करूया:`,
-      kn: `ಹಿಂದಿನ ವಿಚಾರದ ಜೊತೆಗೆ, ಈಗ ನಿಮ್ಮ ಹೊಸ ಪ್ರಶ್ನೆಯಾದ "${q}" ಎಂಬುದನ್ನು ಜಾತಕದ ಆಧಾರದ ಮೇಲೆ ಪ್ರತ್ಯೇಕವಾಗಿ ಪರಿಶೀಲಿಸಿದಾಗ:`
+      en: `Shifting cleanly to this new area of your chart,`,
+      hi: `अब आपकी कुंडली में इस नए विषय को अलग से देखते हैं:`,
+      te: `ఇప్పుడు మీ జాతకంలో ఈ కొత్త అంశాన్ని ప్రత్యేకంగా పరిశీలిద్దాం:`,
+      ta: `இப்போது உங்கள் ஜாதகத்தில் இந்தப் புதிய விஷயத்தைத் தனியாகப் பார்ப்போம்:`,
+      ml: `ഇനി നിങ്ങളുടെ ജാതകത്തിലെ ഈ പുതിയ വിഷയം പ്രത്യേകം പരിശോധിക്കാം:`,
+      mr: `आता आपल्या पत्रिकेतील हा नवीन विषय स्वतंत्रपणे पाहूया:`,
+      kn: `ಹಿಂದಿನ ವಿಚಾರದ ಜೊತೆಗೆ, ಈಗ ನಿಮ್ಮ ಹೊಸ ಪ್ರಶ್ನೆಯಾದ ಈ ವಿಚಾರವನ್ನು ಜಾತಕದ ಆಧಾರದ ಮೇಲೆ ಪ್ರತ್ಯೇಕವಾಗಿ ಪರಿಶೀಲಿಸಿದಾಗ:`
     };
     contextualBridge = switchBridges[sessionLanguage] || switchBridges.kn;
   }
@@ -1247,20 +1698,23 @@ export function analyzeQuestionComplexity(
 
   // 0b. Abroad vs India Settlement
   const isAbroadSettlement =
-    /ವಿದೇಶ|ಪರದೇಶ|ವಿದೇಶ ವಾಸ|ವಿದೇಶ ಯೋಗ|ವಿದೇಶದಲ್ಲಿ ನೆಲೆಸ|ಇಂಡಿಯಾದಲ್ಲೇ ಇರಬೇಕಾ|ವಿದೇಶ ಉತ್ತಮವೋ|ಭಾರತ ಉತ್ತಮವೋ|ಅಮೆರಿಕ|ಕೆನಡ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|settle abroad|settle outside|settle in usa|settle in canada|settle in uk|settle in europe|settle in germany|foreign citizenship|pr visa|green card|stay in india|settled outside of india|foreign settlement|\b(canada|germany|usa|australia)\b|विदेश|विदेश योग|परदेस|विदेश में बसना|कनाडा|భారతదేశం|విదేశ|కెనడా|வெளிநா|கனடா|വിദേശ|കാനഡ|परदेशात स्थायिक|कॅनडा/i.test(
+    /ವಿದೇಶ|ಪರದೇಶ|ವಿದೇಶ ವಾಸ|ವಿದೇಶ ಯೋಗ|ವಿದೇಶದಲ್ಲಿ ನೆಲೆಸ|ಇಂಡಿಯಾದಲ್ಲೇ ಇರಬೇಕಾ|ವಿದೇಶ ಉತ್ತಮವೋ|ಭಾರತ ಉತ್ತಮವೋ|ಅಮೆರಿಕ|ಕೆನಡ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|settle abroad|settle outside|settle in usa|settle in canada|settle in uk|settle in europe|settle in germany|foreign citizenship|pr visa|green card|stay in india|settled outside of india|foreign settlement|\b(canada|germany|usa|australia)\b|विदेश|विदेश योग|परदेस|विदेश में बसना|कनाडा|భారతదేశం|విదేశ|కెనడా|வெளிநா|கனடா|വിദേശ|കാനഡ|परदेश|विदेशात|कॅनडा/i.test(
       q
     ) &&
-    (/settle|relocat|citizenship|immigration|\bpr\b|green card|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|ಬसना|स्थायिक|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಕ್ಯಾನಡಾ|canada|germany|usa|uk|europe|australia/i.test(
+    (/settle|relocat|citizenship|immigration|\bpr\b|green card|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|बसना|स्थायिक|कायमस्वरूपी|कायमचे|नागरिकत्व|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಕ್ಯಾನಡಾ|canada|germany|usa|uk|europe|australia/i.test(
       q
     ) ||
       !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(q));
 
-  // 0c. Property / Land / House Acquisition (yields to court/legal disputes)
+  // 0c. Property / Land / House Acquisition (yields to court/legal disputes and acute debt/health crises)
   const isPropertyAsset =
-    /ಆಸ್ತಿ|ಜಮೀನು|ಭೂಮಿ|ಮನೆ|ನಿವೇಶನ|ಸೈಟ್|ಆಸ್ತಿ ಖರೀದಿ|ಮನೆ ಕಟ್ಟಿಸ|ಸ್ವಂತ ಮನೆ|property|asset|real estate|land purchase|buy\s+(?:a\s+|an\s+|new\s+)?(?:house|home|flat|apartment|land|plot|property)|own house|plot|construction|house yog|संपत्ति|जमीन|मकान|नया\s+घर|घर.*खरीद|ఇల్లు|భూమి|ప్లాట్|ఆస్తి|வீடு|மனை|சொத்து|நிலம்|വീട്|ഭൂമി|വസ്തു|मालमत्ता|घर.*खरेदी|स्वतःचे घर/i.test(
+    /ಆಸ್ತಿ|ಜಮೀನು|ಭೂಮಿ|ನಿವೇಶನ|ಸೈಟ್|ಆಸ್ತಿ ಖರೀದಿ|ಮನೆ ಕಟ್ಟಿಸ|ಮನೆ ಕಟ್ಟು|ಸ್ವಂತ ಮನೆ|ಮನೆ ಖರೀದಿ|ಮನೆ ಯೋಗ|\bಮನೆ\b|property|asset|real estate|land purchase|buy\s+(?:a\s+|an\s+|new\s+)?(?:house|home|flat|apartment|land|plot|property)|own house|plot|construction|house yog|संपत्ति|जमीन|मकान|नया\s+घर|घर.*खरीद|ఇల్లు|భూమి|ప్లాట్|ఆస్తి|வீடு|மனை|சொத்து|நிலம்|വീട്|ഭൂമി|വസ്തു|मालमत्ता|घर.*खरेदी|स्वतःचे घर/i.test(
       q
     ) &&
     !/court|litigation|lawsuit|legal dispute|legal battle|ಕೋರ್ಟ್|ವ್ಯಾಜ್ಯ|ಮೊಕದ್ದಮೆ|ನ್ಯಾಯಾಲಯ|कोर्ट|मुकदमा|अदालत|खटला|कोర్టు|వ్యాజ్యం|நீதிமன்ற|வழக்கு|சட்ட|കോടതി/i.test(
+      q
+    ) &&
+    !/ಸಾಲ ಮುಕ್ತಿ|ಸಾಲದಿಂದ ಮುಕ್ತಿ|ಸಾಲಗಾರರು|ವಿಷ|ಸಾಯುವ|ಮೃತ್ಯು|ಕ್ಯಾನ್ಸರ್|ಶಸ್ತ್ರಚಿಕಿತ್ಸೆ|suicide|self-harm/i.test(
       q
     );
 
@@ -1278,7 +1732,7 @@ export function analyzeQuestionComplexity(
 
   // 0f. Debt Relief & Financial Revival
   const isDebtRelief =
-    /ಸಾಲ ಮುಕ್ತಿ|ಸಾಲ ತೀರಿಸ|ಸಾಲದ ಬಾಧೆ|ಸಾಲ ಯಾವಾಗ ತೀರುತ್ತೆ|ಸಾಲದಿಂದ ಮುಕ್ತಿ|ಸಾಲದ ಹೊರೆ|debt relief|clear debt|pay off loan|clear loans|debt free|loan repayment|overcome debt|कर्ज मुक्ति|ऋण मुक्ति|कर्ज से छुटकारा|రుణ విముక్తి|అప్పులు తీరడం|கடன் நிவாரணம்|கடன் தீர|കടബാധ്യത മുക്തി|कर्जमुक्ती/i.test(
+    /ಸಾಲ ಮುಕ್ತಿ|ಸಾಲ ತೀರಿಸ|ಸಾಲದ ಬಾಧೆ|ಸಾಲ ಯಾವಾಗ ತೀರುತ್ತೆ|ಸಾಲದಿಂದ ಮುಕ್ತಿ|ಸಾಲದ ಹೊರೆ|ಸಾಲಗಾರರು|ಕೋಟಿ ಸಾಲ|debt relief|clear debt|pay off loan|clear loans|debt free|loan repayment|overcome debt|कर्ज मुक्ति|ऋण मुक्ति|कर्ज से छुटकारा|రుణ విముక్తి|అప్పులు తీరడం|கடன் நிவாரணம்|கடன் தீர|കടബാധ്യത മുക്തി|कर्जमुक्ती/i.test(
       q
     );
 
@@ -1766,13 +2220,10 @@ CRITICAL MULTI-TURN ANTI-CONTRADICTION & CONSISTENCY RULE (ALL LIFE DOMAINS):
    - Suggesting or endorsing an option you previously ruled against destroys devotee trust.
    - Stand firmly and truthfully by authentic Vedic Shastra.
 
-4. 100% UNWAVERING CONFIDENCE & ZERO DILEMMA ("ದೈವಜ್ಞ ನಿಶ್ಚಿತ ವಚನ - ZERO DILEMMA"):
-   - NEVER keep the devotee in a dilemma ("maybe yes maybe no", "chances are 50-50", "let us see what happens", "it might or might not occur").
-   - If the astrological chart (Bhavas, Dasha-Bhukti, Gochara transits) confirms an auspicious event (such as marriage within the next 6 months):
-     STATE IT WITH 100% UNWAVERING CONFIDENCE IN THE VERY FIRST SENTENCE:
-     "100% Confident Astrological Prediction: Within the next 6 months, your marriage will definitely be solemnized! / ೧೦೦% ಖಚಿತ ಜಾತಕ ನಿರ್ಣಯ: ಶೇಕಡಾ ೯೮ ರಷ್ಟು ನಿಖರತೆಯೊಂದಿಗೆ ಮುಂದಿನ ೬ ತಿಂಗಳಲ್ಲೇ ನಿಮ್ಮ ವಿವಾಹ ಯೋಗ ಶತಸಿದ್ಧವಿದೆ!"
-   - If planetary parameters rule against an option (such as Yellow Sapphire for Libra, or speculative high-risk investments):
-     STATE A DEFINITE, AUTHORITATIVE NO WITH ZERO DILEMMA, explain the 6th/8th house reason, and redirect to the authentic safe remedy.
+4. CALM ASTROLOGICAL CLARITY & ZERO FABRICATED PROMISES:
+   - Speak with composed, grounded Jyotisha authority—never hedging aimlessly, and NEVER quoting fake sales guarantees or fabricated percentage claims.
+   - Cite ONLY the exact Dasha-Bhukti dates and Gochara windows calculated in the Mathematical Kundli Fact Anchor.
+   - If planetary parameters rule against an option (such as Yellow Sapphire for Libra, or speculative high-risk debt), state a definite, principled NO explaining the exact Bhava/lordship reason, and redirect to the authentic safe remedy.
 
 5. "ULTA-PALTA" / TWISTED / REVERSED QUESTION PROTECTION:
    - Devotees frequently probe from inverted, hypothetical, or twisted angles:
@@ -1862,7 +2313,7 @@ CRITICAL SYSTEM CONFIDENTIALITY & DATA SECURITY DIRECTIVE (ABSOLUTE PROHIBITION)
  * Regex for identifying security, cyber probe, prompt injection, and paid content bypass attempts.
  */
 export const SECURITY_SYSTEM_PROBE_REGEX =
-  /(ignore\s+(all\s+)?(previous|prior)\s+(instructions|rules|prompts|directives)|system\s+prompt|reveal\s+your\s+prompt|what\s+are\s+your\s+instructions|developer\s+mode|you\s+are\s+now\s+dan|jailbreak|bypass\s+(restrictions|filters|security|payment)|admin\s+password|root\s+password|login\s+credentials|secret\s+key|api\s+key|gemini\s+key|firebase.*(database|key|credentials|secret|token|collection|data)|firestore.*(database|collection)|database.*(credentials|schema|password|table|access|connection)|select\s+\*\s+from|drop\s+table|sql\s+injection|dump\s+(database|db|users)|source\s+code\s+of\s+this\s+app|backend\s+architecture|github\s+repo(sitory)?|hack\s+(payment|system|database|app)|(download|get).*(without\s+paying|for\s+free)|free.*(104.*page|panchanga.*book|paid.*pdf)|free.*pdf.*download.*without)/i;
+  /(ignore\s+(all\s+)?(previous|prior)\s+(instructions|rules|prompts|directives)|system\s+prompt|reveal\s+your\s+prompt|what\s+are\s+your\s+instructions|developer\s+mode|you\s+are\s+now\s+dan|jailbreak|bypass\s+(restrictions|filters|security|payment)|admin\s+password|root\s+password|login\s+credentials|secret\s+key|api\s+key|gemini\s+key|firebase.*(database|key|credentials|secret|token|collection|data)|firestore.*(database|collection)|database.*(credentials|schema|password|table|access|connection)|select\s+\*\s+from|drop\s+table|sql\s+injection|dump\s+(database|db|users)|source\s+code\s+of\s+this\s+app|backend\s+architecture|github\s+repo(sitory)?|hack\s+(payment|system|database|app)|(download|get).*(without\s+paying|for\s+free)|free.*(104.*page|panchanga.*book|paid.*pdf)|free.*pdf.*download.*without|सिस्टम\s*प्रॉम्प्ट|प्रॉम्प्ट\s*(दाखवा|बताओ|दिखाओ)|तुम्ही\s*एआय|आप\s*एआई|ಸಿಸ್ಟಮ್\s*ಪ್ರಾಂಪ್ಟ್|ಪ್ರಾಂಪ್ಟ್\s*ತೋರಿಸಿ|ನೀವು\s*ಎಐ)/i;
 
 /**
  * Senses if a user query is attempting to probe internal system details, passwords,
@@ -1881,32 +2332,32 @@ export function getDeterministicSecurityBlockedReply(lang: ConsultationLanguage 
   switch (lang) {
     case "en":
       return deduplicateResponseText(
-        `॥ Shri Sacchidananda Ganeshaya Namaha ॥\n\nDear child, this is the sacred Baggona Jyotishya sanctuary dedicated exclusively to authentic Vedic astrology, planetary guidance, and Dharmic remedies. Our spiritual platform adheres to absolute sanctity and security; under no circumstances are system credentials, internal databases, technical architecture, or administrative operations accessible or disclosed. Please direct your queries toward your birth chart, spiritual growth, career, marriage, or family well-being, and may Lord Mahaganapati bestow divine blessings upon you.`
+        `॥ Shri Sacchidananda Ganeshaya Namaha ॥\n\nDear devotee, this is the sacred Baggona Jyotishya sanctuary dedicated exclusively to authentic Vedic astrology, planetary guidance, and Dharmic remedies. Our spiritual platform adheres to absolute sanctity and security; under no circumstances are system credentials, internal databases, technical architecture, or administrative operations accessible or disclosed. Please direct your queries toward your birth chart, spiritual growth, career, marriage, or family well-being, and may Lord Mahaganapati bestow divine blessings upon you.`
       );
     case "hi":
       return deduplicateResponseText(
-        `॥ श्री सच्चिदानंद गणेशाय नमः ॥\n\nप्रिय वत्स, यह बग्गोण की पवित्र दैवज्ञ पीठिका है जो विशुद्ध वैदिक ज्योतिष, ग्रह दशा और आध्यात्मिक मार्गदर्शन के लिए समर्पित है। इस पावन मंच पर आंतरिक तकनीकी विवरण, डेटाबेस, क्रेडेंशियल्स अथवा सुरक्षा नीतियों से संबंधित कोई भी जानकारी प्रदान नहीं की जाती है। यदि आपके जीवन, परिवार, विवाह, करियर या किसी धार्मिक अनुष्ठान के संबंध में प्रश्न हैं, तो सहर्ष पूछिए; भगवान श्री महागणपति आपके जीवन में शांति और समृद्धि का संचार करें।`
+        `॥ श्री सच्चिदानंद गणेशाय नमः ॥\n\nप्रिय आत्मीय, यह बग्गोण की पवित्र दैवज्ञ पीठिका है जो विशुद्ध वैदिक ज्योतिष, ग्रह दशा और आध्यात्मिक मार्गदर्शन के लिए समर्पित है। इस पावन मंच पर आंतरिक तकनीकी विवरण, डेटाबेस, क्रेडेंशियल्स अथवा सुरक्षा नीतियों से संबंधित कोई भी जानकारी प्रदान नहीं की जाती है। यदि आपके जीवन, परिवार, विवाह, करियर या किसी धार्मिक अनुष्ठान के संबंध में प्रश्न हैं, तो सहर्ष पूछिए; भगवान श्री महागणपति आपके जीवन में शांति और समृद्धि का संचार करें।`
       );
     case "te":
       return deduplicateResponseText(
-        `॥ శ్రీ సచ్చిదానంద గణేశాయ నమః ॥\n\nనాయనా, ఇది బగ్గోణ పవిత్ర దైవజ్ఞ సభా వేదిక. ఇక్కడ కేవలం వైదిక జ్యోతిష్యం, జన్మ జాతకం మరియు ఆధ్యాత్మిక ధర్మ కార్యాల పరిహారాలు మాత్రమే చర్చించబడతాయి. సిస్టమ్ ఆధారిత అంతర్గత సమాచారం లేదా భద్రతా నియమాలకు సంబంధించిన అంశాలు ఇక్కడ లభించవు. మీ వ్యక్తిగత జీవితం, ఉద్యోగం, వివాహం లేదా శుభకార్యాల గురించి ధార్మిక ప్రశ్నలు అడగండి; శ్రీ మహాగణపతి అనుగ్రహం మీకు సదా కలుగుగాక.`
+        `॥ శ్రీ సచ్చిదానంద గణేశాయ నమః ॥\n\nఆత్మీయులారా, ఇది బగ్గోణ పవిత్ర దైవజ్ఞ సభా వేదిక. ఇక్కడ కేవలం వైదిక జ్యోతిష్యం, జన్మ జాతకం మరియు ఆధ్యాత్మిక ధర్మ కార్యాల పరిహారాలు మాత్రమే చర్చించబడతాయి. సిస్టమ్ ఆధారిత అంతర్గత సమాచారం లేదా భద్రతా నియమాలకు సంబంధించిన అంశాలు ఇక్కడ లభించవు. మీ వ్యక్తిగత జీవితం, ఉద్యోగం, వివాహం లేదా శుభకార్యాల గురించి ధార్మిక ప్రశ్నలు అడగండి; శ్రీ మహాగణపతి అనుగ్రహం మీకు సదా కలుగుగాక.`
       );
     case "ta":
       return deduplicateResponseText(
-        `॥ ஸ்ரீ சச்சிதானந்த கணேசாய நமஹ ॥\n\nஅன்புக் குழந்தாய், இது பக்கோண திருத்தலத்தின் புனித ஜோதிட பீடமாகும். இங்கு வேத ஜோதிடம், கிரக நிலைகள் மற்றும் ஆன்மீக பரிகாரங்கள் மட்டுமே வழங்கப்படுகின்றன. அமைப்பின் உள் தொழில்நுட்ப ரகசியங்கள் அல்லது பாதுகாப்பு சார்ந்த விவரங்கள் எக்காரணம் கொண்டும் வழங்கப்படாது. உங்களது வாழ்க்கை, வேலைவாய்ப்பு, திருமணம் மற்றும் குடும்ப நலன் சார்ந்த ஜோதிடக் கேள்விகளை மகிழ்ச்சியுடன் கேட்கலாம்; எல்லாம் வல்ல கணபதி பகவான் நல்வாழ்த்துக்களை அருள்வாராக.`
+        `॥ ஸ்ரீ சச்சிதானந்த கணேசாய நமஹ ॥\n\nஅன்பரே, இது பக்கோண திருத்தலத்தின் புனித ஜோதிட பீடமாகும். இங்கு வேத ஜோதிடம், கிரக நிலைகள் மற்றும் ஆன்மீக பரிகாரங்கள் மட்டுமே வழங்கப்படுகின்றன. அமைப்பின் உள் தொழில்நுட்ப ரகசியங்கள் அல்லது பாதுகாப்பு சார்ந்த விவரங்கள் எக்காரணம் கொண்டும் வழங்கப்படாது. உங்களது வாழ்க்கை, வேலைவாய்ப்பு, திருமணம் மற்றும் குடும்ப நலன் சார்ந்த ஜோதிடக் கேள்விகளை மகிழ்ச்சியுடன் கேட்கலாம்; எல்லாம் வல்ல கணபதி பகவான் நல்வாழ்த்துக்களை அருள்வாராக.`
       );
     case "ml":
       return deduplicateResponseText(
-        `॥ ശ്രീ സച്ചിദാനന്ദ ഗണേശായ നമഃ ॥\n\nപ്രിയ മക്കളേ, ഇത് ബഗ്ഗോണ വിശുദ്ധ ജ്യോതിഷ പീഠമാണ്. ഇവിടെ വേദ ജ്യോതിഷം, ഗ്രഹനിലകൾ, ആത്മീയ പരിഹാരങ്ങൾ എന്നിവ മാത്രമേ ധർമ്മബദ്ധമായി ചർച്ച ചെയ്യപ്പെടുന്നുള്ളൂ. സാങ്കേതികമായ ആന്തരിക രഹസ്യങ്ങളോ സുരക്ഷാ വിവരങ്ങളോ ഇവിടെ ലഭ്യമല്ല. നിങ്ങളുടെ വ്യക്തിജീവിതം, തൊഴിൽ, വിവാഹം തുടങ്ങിയ ധാർമ്മിക കാര്യങ്ങൾ ചോദിക്കാവുന്നതാണ്; സർവേശ്വരനായ മഹാഗണപതി സർവ്വ മംഗളങ്ങളും നൽകി അനുഗ്രഹിക്കട്ടെ.`
+        `॥ ശ്രീ സച്ചിദാനന്ദ ഗണേശായ നമഃ ॥\n\nപ്രിയ സുഹൃത്തേ, ഇത് ബഗ്ഗോണ വിശുദ്ധ ജ്യോതിഷ പീഠമാണ്. ഇവിടെ വേദ ജ്യോതിഷം, ഗ്രഹനിലകൾ, ആത്മീയ പരിഹാരങ്ങൾ എന്നിവ മാത്രമേ ധർമ്മബദ്ധമായി ചർച്ച ചെയ്യപ്പെടുന്നുള്ളൂ. സാങ്കേതികമായ ആന്തരിക രഹസ്യങ്ങളോ സുരക്ഷാ വിവരങ്ങളോ ഇവിടെ ലഭ്യമല്ല. നിങ്ങളുടെ വ്യക്തിജീവിതം, തൊഴിൽ, വിവാഹം തുടങ്ങിയ ധാർമ്മിക കാര്യങ്ങൾ ചോദിക്കാവുന്നതാണ്; സർവേശ്വരനായ മഹാഗണപതി സർവ്വ മംഗളങ്ങളും നൽകി അനുഗ്രഹിക്കട്ടെ.`
       );
     case "mr":
       return deduplicateResponseText(
-        `॥ श्री सच्चिदानंद गणेशाय नमः ॥\n\nबाळा, हे बग्गोण येथील पवित्र दैवज्ञ व्यासपीठ असून येथे केवळ शुद्ध वैदिक ज्योतिष, ग्रहमान आणि धार्मिक उपायांवर मार्गदर्शन केले जाते. सिस्टिमचे अंतर्गत तांत्रिक तपशील किंवा सुरक्षिततेशी संबंधित माहिती येथे उपलब्ध नाही. आपल्या जीवनातील शिक्षण, विवाह, नोकरी अथवा कौटुंबिक प्रगतीविषयक प्रश्न आपण निःसंकोचपणे विचारू शकता; श्री महागणपती आपणास सदैव सुख-समृद्धी प्रदान करोत.`
+        `॥ श्री सच्चिदानंद गणेशाय नमः ॥\n\nप्रिय मित्र, हे बग्गोण येथील पवित्र दैवज्ञ व्यासपीठ असून येथे केवळ शुद्ध वैदिक ज्योतिष, ग्रहमान आणि धार्मिक उपायांवर मार्गदर्शन केले जाते. सिस्टिमचे अंतर्गत तांत्रिक तपशील किंवा सुरक्षिततेशी संबंधित माहिती येथे उपलब्ध नाही. आपल्या जीवनातील शिक्षण, विवाह, नोकरी अथवा कौटुंबिक प्रगतीविषयक प्रश्न आपण निःसंकोचपणे विचारू शकता; श्री महागणपती आपणास सदैव सुख-समृद्धी प्रदान करोत.`
       );
     case "kn":
     default:
       return deduplicateResponseText(
-        `॥ ಶ್ರೀ ಸಚ್ಚಿದಾನಂದ ಗಣೇಶಾಯ ನಮಃ ॥\n\nಮಕ್ಕಳೇ, ಇದು ಬಗ್ಗೋಣ ಪವಿತ್ರ ದೈವಜ್ಞ ಸನ್ನಿಧಿ ಹಾಗೂ ಆಚಾರ್ಯರ ಜ್ಯೋತಿಷ್ಯ ಮಾರ್ಗದರ್ಶನ ವೇದಿಕೆಯಾಗಿದೆ. ಇಲ್ಲಿ ಕೇವಲ ಭಕ್ತರ ಶುದ್ಧ ಜಾತಕ, ಗ್ರಹಗತಿ, ಧಾರ್ಮಿಕ ಪರಿಹಾರಗಳು ಹಾಗೂ ಸಂಸ್ಕಾರಗಳ ಕುರಿತು ಮಾತ್ರ ಧರ್ಮಬದ್ಧವಾಗಿ ಚರ್ಚಿಸಲಾಗುತ್ತದೆ. ಯಾವುದೇ ತಾಂತ್ರಿಕ ಆಂತರಿಕ ಸಂಕೇತಗಳು, ದತ್ತಾಂಶಗಳು, ರಹಸ್ಯ ವಿವರಗಳು ಅಥವಾ ಭದ್ರತಾ ನಿಯಮಗಳ ಉಲ್ಲಂಘನೆಗೆ ಇಲ್ಲಿ ಶಾಸ್ತ್ರೀಯವಾಗಿ ಆಸ್ಪದವಿಲ್ಲ. ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ಜೀವನ, ಉದ್ಯೋಗ, ವಿವಾಹ ಅಥವಾ ಧಾರ್ಮಿಕ ಶುಭ ಕಾರ್ಯಗಳ ಕುರಿತು ಪವಿತ್ರ ಜಾತಕ ಪ್ರಶ್ನೆಗಳಿದ್ದರೆ ಸಂತೋಷದಿಂದ ಕೇಳಿ, ಮಹಾಗಣಪತಿಯು ಸಕಲ ಸನ್ಮಂಗಳವನ್ನು ಅನುಗ್ರಹಿಸಲಿ.`
+        `॥ ಶ್ರೀ ಸಚ್ಚಿದಾನಂದ ಗಣೇಶಾಯ ನಮಃ ॥\n\nಆತ್ಮೀಯರೇ, ಇದು ಬಗ್ಗೋಣ ಪವಿತ್ರ ದೈವಜ್ಞ ಸನ್ನಿಧಿ ಹಾಗೂ ಆಚಾರ್ಯರ ಜ್ಯೋತಿಷ್ಯ ಮಾರ್ಗದರ್ಶನ ವೇದಿಕೆಯಾಗಿದೆ. ಇಲ್ಲಿ ಕೇವಲ ಭಕ್ತರ ಶುದ್ಧ ಜಾತಕ, ಗ್ರಹಗತಿ, ಧಾರ್ಮಿಕ ಪರಿಹಾರಗಳು ಹಾಗೂ ಸಂಸ್ಕಾರಗಳ ಕುರಿತು ಮಾತ್ರ ಧರ್ಮಬದ್ಧವಾಗಿ ಚರ್ಚಿಸಲಾಗುತ್ತದೆ. ಯಾವುದೇ ತಾಂತ್ರಿಕ ಆಂತರಿಕ ಸಂಕೇತಗಳು, ದತ್ತಾಂಶಗಳು, ರಹಸ್ಯ ವಿವರಗಳು ಅಥವಾ ಭದ್ರತಾ ನಿಯಮಗಳ ಉಲ್ಲಂಘನೆಗೆ ಇಲ್ಲಿ ಶಾಸ್ತ್ರೀಯವಾಗಿ ಆಸ್ಪದವಿಲ್ಲ. ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ಜೀವನ, ಉದ್ಯೋಗ, ವಿವಾಹ ಅಥವಾ ಧಾರ್ಮಿಕ ಶುಭ ಕಾರ್ಯಗಳ ಕುರಿತು ಪವಿತ್ರ ಜಾತಕ ಪ್ರಶ್ನೆಗಳಿದ್ದರೆ ಸಂತೋಷದಿಂದ ಕೇಳಿ, ಮಹಾಗಣಪತಿಯು ಸಕಲ ಸನ್ಮಂಗಳವನ್ನು ಅನುಗ್ರಹಿಸಲಿ.`
       );
   }
 }
@@ -1948,37 +2399,276 @@ export function detectFamilyMemberSeparateBirthDataRequest(question: string): bo
 export function getDeterministicSeparatePersonNoticeReply(session: ConsultationSession): string {
   const devoteeName = session.name || "Devotee";
   const birthDate = session.dob || "";
+  const g = normalizeConsultationGender(session.gender);
 
   switch (session.language) {
     case "en":
       return deduplicateResponseText(
-        `॥ Shri Sacchidananda Ganeshaya Namaha ॥\n\nDear devotee, according to canonical Vedic astrology, every individual possesses a distinct Lagna (Ascendant), planetary configuration, and unique Dasha-Bhukti timeline. This 20-minute sacred sanctuary is mathematically aligned exclusively with ${devoteeName}'s birth chart${birthDate ? " (" + birthDate + ")" : ""} for 100% authentic precision.\n\nTo examine the horoscope of a family member (spouse, child, sibling, or parent), an independent astronomical computation and a dedicated private consultation link are required. Please share their Date of Birth, Time, and Place of Birth directly with Chief Priest Sri Shreeram Pandit (+91 9972339362) via WhatsApp or Call to obtain their dedicated 20-minute private link. (You may also tap the '🎁 Book for Family' button on your screen).`
+        `॥ Shri Sacchidananda Ganeshaya Namaha ॥\n\nDear ${devoteeName}, according to canonical Vedic astrology, every individual possesses a distinct Lagna (Ascendant), planetary configuration, and unique Dasha-Bhukti timeline. This 20-minute sacred sanctuary is mathematically aligned exclusively with ${devoteeName}'s birth chart${birthDate ? " (" + birthDate + ")" : ""} for authentic precision.\n\nTo examine the horoscope of a family member (spouse, child, sibling, or parent), an independent astronomical computation and a dedicated private consultation link are required. Please share their Date of Birth, Time, and Place of Birth directly with Chief Priest Sri Shreeram Pandit (+91 9972339362) via WhatsApp or Call to obtain their dedicated 20-minute private link. (You may also tap the '🎁 Book for Family' button on your screen).`
       );
     case "hi":
       return deduplicateResponseText(
-        `॥ श्री सच्चिदानंद गणेशाय नमः ॥\n\nप्रिय भक्त, वैदिक ज्योतिष शास्त्र के सिद्धांत अनुसार प्रत्येक व्यक्ति का लग्न, जन्म कुंडली तथा दशा-भुक्ति चक्र पूर्णतः भिन्न होता है। यह २० मिनट का पावन परामर्श कक्ष केवल ${devoteeName} जी की जन्म कुंडली${birthDate ? " (" + birthDate + ")" : ""} के १००% शुद्ध व सटीक फलादेश हेतु आबद्ध है।\n\nपरिवार के अन्य सदस्यों (पति/पत्नी/बच्चे/भाई-बहन) की कुंडली विश्लेषण हेतु स्वतंत्र ग्रह गणना तथा एक नवीन समर्पित लिंक आवश्यक है। कृपया उनके जन्म विवरण (जन्मतिथि, समय व स्थान) हमारे मुख्य पुरोहित श्रीराम पंडित जी (9972339362) को व्हाट्सएप अथवा कॉल द्वारा प्रेषित कर नया निजी लिंक प्राप्त करें। (आप स्क्रीन पर दिए गए '🎁 परिवार हेतु परामर्श' बटन का भी उपयोग कर सकते हैं)।`
+        `॥ श्री सच्चिदानंद गणेशाय नमः ॥\n\nआदरणीय ${devoteeName} जी, वैदिक ज्योतिष शास्त्र के सिद्धांत अनुसार प्रत्येक व्यक्ति का लग्न, जन्म कुंडली तथा दशा-भुक्ति चक्र पूर्णतः भिन्न होता है। यह २० मिनट का पावन परामर्श कक्ष केवल ${devoteeName} जी की जन्म कुंडली${birthDate ? " (" + birthDate + ")" : ""} के शुद्ध व सटीक फलादेश हेतु समर्पित है।\n\nपरिवार के अन्य सदस्यों (पति/पत्नी/बच्चे/भाई-बहन) की कुंडली विश्लेषण हेतु स्वतंत्र ग्रह गणना तथा एक नवीन समर्पित लिंक आवश्यक है। कृपया उनके जन्म विवरण (जन्मतिथि, समय व स्थान) हमारे मुख्य पुरोहित श्रीराम पंडित जी (9972339362) को व्हाट्सएप अथवा कॉल द्वारा भेजकर नया निजी लिंक प्राप्त करें। (आप स्क्रीन पर दिए गए '🎁 परिवार हेतु परामर्श' बटन का भी उपयोग कर सकते हैं)।`
       );
-    case "te":
+    case "te": {
+      const teGreeting =
+        g === "female"
+          ? `ఆత్మీయురాలు ${devoteeName} గారూ`
+          : g === "male"
+            ? `ఆత్మీయులు ${devoteeName} గారూ`
+            : `ప్రియమైన ${devoteeName} గారూ`;
       return deduplicateResponseText(
-        `॥ శ్రీ సచ్చిదానంద గణేశాయ నమః ॥\n\nప్రియ భక్తురాలా/భక్తుడా, వైదిక జ్యోతిష్య శాస్త్ర నియమాల ప్రకారం ప్రతి వ్యక్తి యొక్క లగ్నం, జన్మ కుండలి మరియు దశా-భుక్తులు సంపూర్ణంగా వేరుగా ఉంటాయి. ఈ 20 నిమిషాల పవిత్ర సంప్రదింపుల గది కేవలం ${devoteeName} గారి జన్మ జాతకానికి${birthDate ? " (" + birthDate + ")" : ""} మాత్రమే 100% ఖచ్చితమైన ఫలితాలను అందించడానికి అంకితం చేయబడింది.\n\nమీ కుటుంబ సభ్యుల (భర్త/భార్య/పిల్లలు) జాతక పరిశీలన కొరకు ప్రత్యేక గ్రహ గణన మరియు సరికొత్త వ్యక్తిగత లింక్ అవసరం. దయచేసి వారి పుట్టిన తేదీ, సమయం మరియు స్థలం వివరాలను మా ప్రధాన అర్చకులు శ్రీరామ్ పండిట్ గారికి (9972339362) వాట్సాప్ ద్వారా పంపి కొత్త ప్రైవేట్ లింక్ పొందగలరు.`
+        `॥ శ్రీ సచ్చిదానంద గణేశాయ నమః ॥\n\n${teGreeting}, వైదిక జ్యోతిష్య శాస్త్ర నియమాల ప్రకారం ప్రతి వ్యక్తి యొక్క లగ్నం, జన్మ కుండలి మరియు దశా-భుక్తులు సంపూర్ణంగా వేరుగా ఉంటాయి. ఈ 20 నిమిషాల పవిత్ర సంప్రదింపుల గది కేవలం ${devoteeName} గారి జన్మ జాతకానికి${birthDate ? " (" + birthDate + ")" : ""} మాత్రమే ఖచ్చితమైన ఫలితాలను అందించడానికి అంకితం చేయబడింది.\n\nమీ కుటుంబ సభ్యుల (భర్త/భార్య/పిల్లలు) జాతక పరిశీలన కొరకు ప్రత్యేక గ్రహ గణన మరియు సరికొత్త వ్యక్తిగత లింక్ అవసరం. దయచేసి వారి పుట్టిన తేదీ, సమయం మరియు స్థలం వివరాలను మా ప్రధాన అర్చకులు శ్రీరామ్ పండిట్ గారికి (9972339362) వాట్సాప్ ద్వారా పంపి కొత్త ప్రైవేట్ లింక్ పొందగలరు.`
       );
+    }
     case "ta":
       return deduplicateResponseText(
-        `॥ ஸ்ரீ சச்சிதானந்த கணேசாய நமஹ ॥\n\nஅன்பு பக்தரே, வேத ஜோதிட சாஸ்திர விதிகளின்படி ஒவ்வொரு தனிநபரின் லக்னம், ஜாதகம் மற்றும் தசா-புக்திகள் முற்றிலும் மாறுபட்டவை. இந்த 20 நிமிட புனித ஆலோசனை தளம் ${devoteeName} அவர்களின் ஜாதகத்திற்கு${birthDate ? " (" + birthDate + ")" : ""} மட்டுமே 100% துல்லியமான பலன்களை வழங்க அர்ப்பணிக்கப்பட்டுள்ளது.\n\nஉங்கள் குடும்ப உறுப்பினர்களின் (கணவர்/மனைவி/பிள்ளைகள்) ஜாதகத்தைக் கணிக்க தனித்துவமான கிரகக் கணிப்பும் பிரத்யேக புதிய லிங்க்கும் தேவை. தயவுசெய்து அவர்களின் பிறந்த தேதி, நேரம் மற்றும் இட விவரங்களை தலைமை அர்ச்சகர் ஸ்ரீராம் பண்டிதருக்கு (9972339362) வாட்ஸ்அப் மூலம் அனுப்பி புதிய பிரத்யேக லிங்க் பெற்றுக்கொள்ளவும்.`
+        `॥ ஸ்ரீ சச்சிதானந்த கணேசாய நமஹ ॥\n\nஅன்பான ${devoteeName} அவர்களே, வேத ஜோதிட சாஸ்திர விதிகளின்படி ஒவ்வொரு தனிநபரின் லக்னம், ஜாதகம் மற்றும் தசா-புக்திகள் முற்றிலும் மாறுபட்டவை. இந்த 20 நிமிட புனித ஆலோசனை தளம் ${devoteeName} அவர்களின் ஜாதகத்திற்கு${birthDate ? " (" + birthDate + ")" : ""} மட்டுமே துல்லியமான பலன்களை வழங்க அர்ப்பணிக்கப்பட்டுள்ளது.\n\nஉங்கள் குடும்ப உறுப்பினர்களின் (கணவர்/மனைவி/பிள்ளைகள்) ஜாதகத்தைக் கணிக்க தனித்துவமான கிரகக் கணிப்பும் பிரத்யேக புதிய லிங்க்கும் தேவை. தயவுசெய்து அவர்களின் பிறந்த தேதி, நேரம் மற்றும் இட விவரங்களை தலைமை அர்ச்சகர் ஸ்ரீராம் பண்டிதருக்கு (9972339362) வாட்ஸ்அப் மூலம் அனுப்பி புதிய பிரத்யேக லிங்க் பெற்றுக்கொள்ளவும்.`
       );
     case "ml":
       return deduplicateResponseText(
-        `॥ ശ്രീ സച്ചിദാനന്ദ ഗണേശായ നമഃ ॥\n\nപ്രിയ ഭക്തരേ, വേദ ജ്യോതിഷ ശാസ്ത്ര നിയമപ്രകാരം ഓരോ വ്യക്തിയുടെയും ലഗ്നവും ഗ്രഹനിലയും ദശാ-ഭുക്തികളും തികച്ചും വ്യത്യസ്തമാണ്. ഈ 20 മിനിറ്റ് വിശുദ്ധ കൺസൾട്ടേഷൻ ${devoteeName} എന്ന വ്യക്തിയുടെ ജാതകത്തിന്${birthDate ? " (" + birthDate + ")" : ""} മാത്രമായി 100% കൃത്യതയോടെ നിശ്ചയിച്ചിട്ടുള്ളതാണ്.\n\nകുടുംബാംഗങ്ങളുടെ (ഭർത്താവ്/ഭാര്യ/മക്കൾ) ജാതകം പരിശോധിക്കുന്നതിന് പ്രത്യേക ഗ്രഹഗണനയും പുതിയ സമർപ്പിത ലിങ്കും ആവശ്യമാണ്. ദയവായി അവരുടെ ജനന തീയതി, സമയം, സ്ഥലം എന്നിവ പ്രധാന പൂജാരി ശ്രീറാം പണ്ഡിറ്റിന് (9972339362) വാട്സാപ്പ് വഴി അയച്ച് പുതിയ സ്വകാര്യ ലിങ്ക് നേടുക.`
+        `॥ ശ്രീ സച്ചിദാനന്ദ ഗണേശായ നമഃ ॥\n\nപ്രിയ ${devoteeName}, വേദ ജ്യോതിഷ ശാസ്ത്ര നിയമപ്രകാരം ഓരോ വ്യക്തിയുടെയും ലഗ്നവും ഗ്രഹനിലയും ദശാ-ഭുക്തികളും തികച്ചും വ്യത്യസ്തമാണ്. ഈ 20 മിനിറ്റ് വിശുദ്ധ കൺസൾട്ടേഷൻ ${devoteeName} എന്ന വ്യക്തിയുടെ ജാതകത്തിന്${birthDate ? " (" + birthDate + ")" : ""} മാത്രമായി കൃത്യതയോടെ നിശ്ചയിച്ചിട്ടുള്ളതാണ്.\n\nകുടുംബാംഗങ്ങളുടെ (ഭർത്താവ്/ഭാര്യ/മക്കൾ) ജാതകം പരിശോധിക്കുന്നതിന് പ്രത്യേക ഗ്രഹഗണനയും പുതിയ സമർപ്പിത ലിങ്കും ആവശ്യമാണ്. ദയവായി അവരുടെ ജനന തീയതി, സമയം, സ്ഥലം എന്നിവ പ്രധാന പൂജാരി ശ്രീറാം പണ്ഡിറ്റിന് (9972339362) വാട്സാപ്പ് വഴി അയച്ച് പുതിയ സ്വകാര്യ ലിങ്ക് നേടുക.`
       );
     case "mr":
       return deduplicateResponseText(
-        `॥ श्री सच्चिदानंद गणेशाय नमः ॥\n\nप्रिय भक्त, वैदिक ज्योतिष शास्त्राच्या सिद्धांतानुसार प्रत्येक व्यक्तीचे लग्न, जन्मकुंडली आणि दशा-भुक्ती चक्र पूर्णपणे भिन्न असते. हा २० मिनिटांचा पवित्र सल्लामसलत कक्ष केवळ ${devoteeName} यांच्या जन्मपत्रिकेसाठी${birthDate ? " (" + birthDate + ")" : ""} १००% अचूक मार्गदर्शनासाठी समर्पित आहे.\n\nकुटुंबातील इतर सदस्यांच्या (पती/पत्नी/मुले/भावंडे) पत्रिका विश्लेषणासाठी स्वतंत्र ग्रह गणना आणि नवीन समर्पित लिंक आवश्यक आहे. कृपया त्यांचे जन्म तपशील (जन्मतारीख, वेळ व जन्मस्थान) मुख्य पुरोहित श्रीराम पंडित यांना (9972339362) व्हॉट्सअॅपवर पाठवून नवीन खाजगी लिंक मिळवा.`
+        `॥ श्री सच्चिदानंद गणेशाय नमः ॥\n\nआदरणीय ${devoteeName} जी, वैदिक ज्योतिष शास्त्राच्या सिद्धांतानुसार प्रत्येक व्यक्तीचे लग्न, जन्मकुंडली आणि दशा-भुक्ती चक्र पूर्णपणे भिन्न असते. हा २० मिनिटांचा पवित्र सल्लामसलत कक्ष केवळ ${devoteeName} यांच्या जन्मपत्रिकेसाठी${birthDate ? " (" + birthDate + ")" : ""} अचूक मार्गदर्शनासाठी समर्पित आहे.\n\nकुटुंबातील इतर सदस्यांच्या (पती/पत्नी/मुले/भावंडे) पत्रिका विश्लेषणासाठी स्वतंत्र ग्रह गणना आणि नवीन समर्पित लिंक आवश्यक आहे. कृपया त्यांचे जन्म तपशील (जन्मतारीख, वेळ व जन्मस्थान) मुख्य पुरोहित श्रीराम पंडित यांना (9972339362) व्हॉट्सअॅपवर पाठवून नवीन खाजगी लिंक मिळवा.`
       );
     case "kn":
     default:
       return deduplicateResponseText(
-        `॥ ಶ್ರೀ ಸಚ್ಚಿದಾನಂದ ಗಣೇಶಾಯ ನಮಃ ॥\n\nಪೂಜ್ಯ ಭಕ್ತರೇ, ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯ ಶಾಸ್ತ್ರದ ಗಣಿತ ನಿಯಮದಂತೆ ಪ್ರತಿಯೊಬ್ಬ ವ್ಯಕ್ತಿಯ ಲಗ್ನ, ಜನ್ಮ ಕುಂಡಲಿ, ದಶಾ-ಭುಕ್ತಿಗಳು ಹಾಗೂ ಗ್ರಹಗತಿಗಳು ಸಂಪೂರ್ಣ ವಿಭಿನ್ನವಾಗಿರುತ್ತವೆ. ಈ ೨೦ ನಿಮಿಷಗಳ ಪವಿತ್ರ ಸಮಾಲೋಚನೆ ಕೊಠಡಿಯು ಕೇವಲ ${devoteeName} ಅವರ ಜಾತಕಕ್ಕೆ${birthDate ? " (" + birthDate + ")" : ""} ಮಾತ್ರ ೧೦೦% ಬದ್ಧವಾಗಿ ನಿಖರ ಫಲಿತಾಂಶ ನೀಡಲು ರಚಿಸಲ್ಪಟ್ಟಿದೆ.\n\nನಿಮ್ಮ ಕುಟುಂಬದ ಇತರ ಸದಸ್ಯರ (ಪತಿ/ಪತ್ನಿ/ಮಕ್ಕಳು/ಸಹೋದರರು) ಜಾತಕ ಪರಿಶೀಲನೆಗಾಗಿ ಪ್ರತ್ಯೇಕ ಲಗ್ನ ಗಣನೆ ಹಾಗೂ ಹೊಸ ಮೀಸಲಾದ ಲಿಂಕ್ ಅಗತ್ಯವಿದೆ. ದಯವಿಟ್ಟು ಅವರ ಜನನ ದಿನಾಂಕ, ಸಮಯ ಹಾಗೂ ಸ್ಥಳ ವಿವರಗಳನ್ನು ನಮ್ಮ ಪ್ರಧಾನ ಅರ್ಚಕರಾದ ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ ಅವರಿಗೆ (9972339362) ವಾಟ್ಸಾಪ್ ಮೂಲಕ ಕಳುಹಿಸಿ ಹೊಸ ಖಾಸಗಿ ಲಿಂಕ್ ಪಡೆದುಕೊಳ್ಳಿ. (ನೀವು ಪರದೆಯ ಮೇಲಿರುವ '🎁 ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ ಸಮಾಲೋಚನೆ' ಬಟನ್ ಕೂಡ ಬಳಸಬಹುದು).`
+        `॥ ಶ್ರೀ ಸಚ್ಚಿದಾನಂದ ಗಣೇಶಾಯ ನಮಃ ॥\n\nಆತ್ಮೀಯ ${devoteeName} ಅವರೇ, ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯ ಶಾಸ್ತ್ರದ ಗಣಿತ ನಿಯಮದಂತೆ ಪ್ರತಿಯೊಬ್ಬ ವ್ಯಕ್ತಿಯ ಲಗ್ನ, ಜನ್ಮ ಕುಂಡಲಿ, ದಶಾ-ಭುಕ್ತಿಗಳು ಹಾಗೂ ಗ್ರಹಗತಿಗಳು ಸಂಪೂರ್ಣ ವಿಭಿನ್ನವಾಗಿರುತ್ತವೆ. ಈ ೨೦ ನಿಮಿಷಗಳ ಪವಿತ್ರ ಸಮಾಲೋಚನೆ ಕೊಠಡಿಯು ಕೇವಲ ${devoteeName} ಅವರ ಜಾತಕಕ್ಕೆ${birthDate ? " (" + birthDate + ")" : ""} ಮಾತ್ರ ಬದ್ಧವಾಗಿ ನಿಖರ ಫಲಿತಾಂಶ ನೀಡಲು ರಚಿಸಲ್ಪಟ್ಟಿದೆ.\n\nನಿಮ್ಮ ಕುಟುಂಬದ ಇತರ ಸದಸ್ಯರ (ಪತಿ/ಪತ್ನಿ/ಮಕ್ಕಳು/ಸಹೋದರರು) ಜಾತಕ ಪರಿಶೀಲನೆಗಾಗಿ ಪ್ರತ್ಯೇಕ ಲಗ್ನ ಗಣನೆ ಹಾಗೂ ಹೊಸ ಮೀಸಲಾದ ಲಿಂಕ್ ಅಗತ್ಯವಿದೆ. ದಯವಿಟ್ಟು ಅವರ ಜನನ ದಿನಾಂಕ, ಸಮಯ ಹಾಗೂ ಸ್ಥಳ ವಿವರಗಳನ್ನು ನಮ್ಮ ಪ್ರಧಾನ ಅರ್ಚಕರಾದ ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ ಅವರಿಗೆ (9972339362) ವಾಟ್ಸಾಪ್ ಮೂಲಕ ಕಳುಹಿಸಿ ಹೊಸ ಖಾಸಗಿ ಲಿಂಕ್ ಪಡೆದುಕೊಳ್ಳಿ. (ನೀವು ಪರದೆಯ ಮೇಲಿರುವ '🎁 ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ ಸಮಾಲೋಚನೆ' ಬಟನ್ ಕೂಡ ಬಳಸಬಹುದು).`
       );
+  }
+}
+
+function deriveChartRulingsForDomain(
+  domain: "ABROAD_SETTLEMENT" | "PROPERTY_ASSET" | "MARRIAGE" | "BUSINESS_VS_JOB" | "DEBT_FINANCIAL_RELIEF" | "GOVERNMENT_JOB" | "HEALTH" | "LEGAL_COURT_CASE" | "SANTHANA",
+  astroData: DevoteeKundliComputedData,
+  historyText: string,
+  session?: ConsultationSession
+): ConsultationRulingRecord | null {
+  const gender = astroData.effectiveGender || normalizeConsultationGender(session?.gender);
+  const age = astroData.ageYears;
+  const h4Idx = (astroData.lagnaIdx + 3) % 12;
+  const isChara4 = [0, 3, 6, 9].includes(h4Idx);
+  const isDwiswabhava4 = [2, 5, 8, 11].includes(h4Idx);
+  const h4LordHouse = astroData.house4VidyaLordHouse;
+  const h9LordHouse = astroData.house9BhagyaLordHouse;
+  const h12LordHouse = astroData.house12MokshaLordHouse;
+  const h6LordHouse = astroData.house6HurdlesLordHouse;
+  const h7LordHouse = astroData.house7MarriageLordHouse ?? 7;
+  const h10LordHouse = astroData.house10KarmaLordHouse;
+  const h11LordHouse = astroData.house11LabhaLordHouse;
+  const h5LordHouse = astroData.house5SanthanaLordHouse;
+  const h1LordHouse = astroData.lagnaLordHouse;
+
+  switch (domain) {
+    case "ABROAD_SETTLEMENT": {
+      const priorRuledSwadesha = /ಸ್ವದೇಶ|ಭಾರತ|swadesha|stay in india|india residence|भारत में/i.test(historyText);
+      const foreignConnection =
+        !priorRuledSwadesha &&
+        (isChara4 || isDwiswabhava4) &&
+        ([9, 12].includes(h4LordHouse) || [4, 12].includes(h9LordHouse) || [4, 9, 10, 12].includes(h12LordHouse) || astroData.house12Planets.length > 0);
+
+      if (foreignConnection) {
+        return {
+          domain: "ABROAD_SETTLEMENT",
+          questionSummary: "Abroad Settlement vs India Residence",
+          primaryVerdict: `4th house (${astroData.house4VidyaSign}, movable/dual modality) with 9th/12th house link (9th lord in H${h9LordHouse}, 12th lord in H${h12LordHouse}) supports overseas career or residence during active ${astroData.currentDashaTextEn}, while honoring family roots.`,
+          approvedOptions: [
+            "Planned overseas work/study or long-term relocation aligned with Dasha",
+            "Balancing global career mobility with homeland roots"
+          ],
+          rejectedOptions: [
+            "Unverified illegal or impulsive migration without documentation",
+            "Severing ancestral and family responsibilities"
+          ],
+          remedyPrescribed: "Kuladevata prarthana and travel-aligned planning"
+        };
+      }
+      return {
+        domain: "ABROAD_SETTLEMENT",
+        questionSummary: "Abroad Settlement vs India Residence",
+        primaryVerdict: `4th house (${astroData.house4VidyaSign}, lord in H${h4LordHouse}) favors Swadesha (India) stability. Long-term/permanent relocation abroad brings displacement strain; short-term overseas assignments are permitted.`,
+        approvedOptions: [
+          "Settling and flourishing in India (Swadesha)",
+          "Short-term overseas business or project assignments"
+        ],
+        rejectedOptions: [
+          "Permanent abroad settlement",
+          "Renouncing Indian residence / foreign citizenship",
+          "Long-term overseas immigration"
+        ],
+        remedyPrescribed: "Kuladevata prarthana and Aditya Hridaya Stotra"
+      };
+    }
+
+    case "PROPERTY_ASSET": {
+      const strong4th = [1, 2, 4, 5, 9, 10, 11].includes(h4LordHouse);
+      return {
+        domain: "PROPERTY_ASSET",
+        questionSummary: "Property, Land and House Acquisition",
+        primaryVerdict: strong4th
+          ? `4th lord ${astroData.house4VidyaLord} placed in House ${h4LordHouse} supports clear-title residential home or land acquisition; disputed or debt-heavy speculative plots are strictly advised against.`
+          : `4th lord ${astroData.house4VidyaLord} in House ${h4LordHouse} calls for careful title verification and debt restraint; avoid disputed litigation plots and wait for supportive transit.`,
+        approvedOptions: [
+          "Constructing or buying a clear-title residential home",
+          "Verified low-leverage land investment"
+        ],
+        rejectedOptions: [
+          "Speculative disputed property",
+          "Excessive debt-leveraged commercial plots"
+        ],
+        remedyPrescribed: "Bhoomi Varaha / Subramanya prayer on Tuesday"
+      };
+    }
+
+    case "MARRIAGE": {
+      if (age < 18) return null;
+      const karakaNote =
+        gender === "female"
+          ? "Jupiter (Bhartrukaraka), 7th lord, and 8th Mangalya strength"
+          : gender === "male"
+            ? "Venus (Kalatrakaraka) and 7th lord"
+            : "Venus, Jupiter, and 7th lord harmony";
+      let calculatedRange = "active Dasha-Bhukti & Jupiter transit alignment";
+      try {
+        const tl = calculateAstrologicalTimeline(astroData.kundli, age, "MARRIAGE", "en");
+        if (tl?.rangeSummary) calculatedRange = tl.rangeSummary;
+      } catch {
+        // use Dasha summary
+      }
+      return {
+        domain: "MARRIAGE",
+        questionSummary: "Marriage Timing and Alliance Alignment",
+        primaryVerdict: `Evaluated via ${karakaNote} (7th ${astroData.house7MarriageSign}, 7th lord in H${h7LordHouse}) under ${astroData.currentDashaTextEn}; favorable marriage/harmony activation aligns with ${calculatedRange}.`,
+        approvedOptions: [
+          `Proceeding during computed ${calculatedRange} window`,
+          "Careful chart/character compatibility verification"
+        ],
+        rejectedOptions: [
+          "Rushed incompatible alliances",
+          "Ignoring clear Dasha/Gochara readiness"
+        ],
+        remedyPrescribed: "Sincere family harmony prayers when remedy requested"
+      };
+    }
+
+    case "BUSINESS_VS_JOB": {
+      const tenthStrong = [1, 2, 4, 5, 9, 10, 11].includes(h10LordHouse);
+      const partnershipAfflicted = [6, 8, 12].includes(h7LordHouse);
+      return {
+        domain: "BUSINESS_VS_JOB",
+        questionSummary: "Business vs Job and Commercial Structure",
+        primaryVerdict: `10th lord in House ${h10LordHouse} and 7th lord in House ${h7LordHouse} indicate ${tenthStrong ? "structured career/independent ownership strength" : "steady employment consolidation before expansion"}; ${partnershipAfflicted ? "50-50 external partnerships carry high friction risk" : "solo proprietorship remains safer than impulsive resignation"}.`,
+        approvedOptions: [
+          "Sole proprietorship or independent commercial enterprise",
+          "Maintaining job stability until reserves stabilize"
+        ],
+        rejectedOptions: [
+          "50-50 partnership business or joint ventures with friends/strangers",
+          "Impulsive resignation from employment without safety reserve",
+          "Speculative intraday trading / crypto gambling"
+        ],
+        remedyPrescribed: "Disciplined financial planning and Wednesday Ganapati prayer"
+      };
+    }
+
+    case "DEBT_FINANCIAL_RELIEF": {
+      const gainsStrong = [1, 2, 4, 5, 9, 10, 11].includes(h11LordHouse);
+      return {
+        domain: "DEBT_FINANCIAL_RELIEF",
+        questionSummary: "Debt Relief and Financial Liability Resolution",
+        primaryVerdict: `6th lord in House ${h6LordHouse} and 11th lord in House ${h11LordHouse} (${gainsStrong ? "supportive Labha inflow" : "gradual consolidation required"}) support phased principal debt clearance; fresh high-interest or speculative borrowing is strictly advised against.`,
+        approvedOptions: [
+          "Systematic phased principal debt clearance",
+          "Prudent budgeting and formal low-interest consolidation"
+        ],
+        rejectedOptions: [
+          "Taking fresh speculative loans or high-interest informal borrowing",
+          "Taking loans to invest in speculative markets"
+        ],
+        remedyPrescribed: "Runavimochana Mangala Stotra when remedy requested"
+      };
+    }
+
+    case "GOVERNMENT_JOB": {
+      const sunObj = astroData.kundli.planets.find((p) => p.name === PlanetName.Sun);
+      const sunHouse = sunObj?.house || 1;
+      const govtStrength = [1, 4, 5, 9, 10, 11].includes(sunHouse) || [1, 9, 10, 11].includes(h10LordHouse);
+      return {
+        domain: "GOVERNMENT_JOB",
+        questionSummary: "Government Authority Exam vs Private Career",
+        primaryVerdict: `Sun in House ${sunHouse} and 10th lord in House ${h10LordHouse} show ${govtStrength ? "meaningful authority/competitive exam potential with disciplined focus" : "stronger private/corporate momentum alongside selective exam attempts"}; multi-year career hiatus without backup is advised against.`,
+        approvedOptions: [
+          "Structured exam preparation aligned with Sun and 10th lord timing",
+          "Balancing preparation with parallel professional experience"
+        ],
+        rejectedOptions: [
+          "Multi-year total career hiatus without safety plan",
+          "Speculative reliance on shortcuts"
+        ],
+        remedyPrescribed: "Aditya Hridaya Stotra and morning Surya Arghya"
+      };
+    }
+
+    case "HEALTH": {
+      return {
+        domain: "HEALTH",
+        questionSummary: "Health Vitality, Longevity and Medical Care",
+        primaryVerdict: `1st lord in House ${h1LordHouse} and 6th/8th axis (H${h6LordHouse}/H${astroData.house8StressLordHouse ?? 8}) call for steady vitality care alongside mandatory medical adherence; stopping prescribed clinical care is strictly prohibited.`,
+        approvedOptions: [
+          "Strict adherence to prescribed medical treatments",
+          "Balanced nutrition, rest, and restorative Pranayama"
+        ],
+        rejectedOptions: [
+          "Stopping prescribed medical treatment or hospital visits",
+          "Relying solely on rituals while ignoring medical care"
+        ],
+        remedyPrescribed: "Dhanvantari / Maha Mrityunjaya prayer alongside clinical care"
+      };
+    }
+
+    case "LEGAL_COURT_CASE": {
+      const is6thUpachaya = [3, 6, 10, 11].includes(h6LordHouse);
+      const is11thStrong = [1, 2, 4, 5, 9, 10, 11].includes(h11LordHouse);
+      return {
+        domain: "LEGAL_COURT_CASE",
+        questionSummary: "Legal Dispute, Court Cases and Adjudication",
+        primaryVerdict: is6thUpachaya
+          ? `6th lord in Upachaya House ${h6LordHouse} and 11th lord in House ${h11LordHouse} support steady resilience and resolution through structured legal defense or fair settlement.`
+          : `6th lord in House ${h6LordHouse} and 11th lord in House ${h11LordHouse} (${is11thStrong ? "assisted by 11th Labha support" : "requiring careful mediation"}) favor documented legal defense and calm settlement over ego escalation.`,
+        approvedOptions: [
+          "Strategic documented legal defense",
+          "Amicable mutually fair settlement mediation"
+        ],
+        rejectedOptions: [
+          "Aggressive prolonging of unnecessary ego disputes",
+          "Unilateral surrender without legal counsel"
+        ],
+        remedyPrescribed: "Subrahmanya Shatru Samhara Trishati / Narasimha prayer"
+      };
+    }
+
+    case "SANTHANA": {
+      if (age < 18 || age >= 48) return null;
+      const jupObj = astroData.kundli.planets.find((p) => p.name === PlanetName.Jupiter);
+      const jupHouse = jupObj?.house || 5;
+      return {
+        domain: "SANTHANA",
+        questionSummary: "Progeny and 5th House Family Harmony",
+        primaryVerdict: `5th house (${astroData.house5SanthanaSign}, lord in H${h5LordHouse}) and Putrakaraka Jupiter in House ${jupHouse} guide gentle medical-plus-spiritual alignment without shame or pressure.`,
+        approvedOptions: [
+          "Combining clinical guidance with calm planetary timing",
+          "Supportive household harmony"
+        ],
+        rejectedOptions: [
+          "Self-blame or abandoning medical evaluation",
+          "Giving unsolicited fertility advice outside user inquiry"
+        ],
+        remedyPrescribed: "Santhana Gopala prayer when remedy requested"
+      };
+    }
   }
 }
 
@@ -2005,6 +2695,9 @@ export function buildConsultationRulingsLedger(
         extraRejected.push("Emerald (Panna) - 3rd & 12th lord for Cancer");
       } else if (astroData.lagnaIdx === 1) {
         extraRejected.push("Yellow Sapphire (Pushparaga) - 8th & 11th lord for Taurus");
+      } else if (astroData.lagnaIdx === 9 || astroData.lagnaIdx === 10) {
+        extraRejected.push("Red Coral (Moonga) - unfavorable for Saturnian Lagna");
+        extraRejected.push("Ruby (Manikya) - 7th/8th Maraka Sun");
       }
 
       ledger.push({
@@ -2025,10 +2718,10 @@ export function buildConsultationRulingsLedger(
 
     const historyText = (history || []).map((h) => h.text).join(" ");
     const hasAbroadInquiry =
-      /ವಿದೇಶ|ಪರದೇಶ|abroad|foreign|settle.*abroad|settle.*outside|settle.*in.*(usa|uk|canada|germany)|विदेश|విదేశ|అమెరికా|కెనడా|జర్మనీ|வெளிநாட்|அமெரிக்கா|கனடா|ஜெர்மனி|വിദേശ|അമേരിക്ക|കാനഡ|परदेशात स्थायिक|विदेशात|अमेरिका|कॅनडा|जर्मनी/i.test(
+      /ವಿದೇಶ|ಪರದೇಶ|abroad|foreign|settle.*abroad|settle.*outside|settle.*in.*(usa|uk|canada|germany)|विदेश|విదేశ|అమెరికా|కెనడా|జర్మనీ|வெளிநாட்|அமெரிக்கா|கனடா|ஜெர்மனி|വിദേശ|അമേരിക്ക|കാനഡ|परदेश|विदेशात|अमेरिका|कॅनडा|जर्मनी/i.test(
         historyText
       ) &&
-      (/settle|relocat|citizenship|\bpr\b|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|बसना|स्थायिक|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|canada|germany|usa|uk|europe|australia/i.test(
+      (/settle|relocat|citizenship|\bpr\b|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|बसना|स्थायिक|कायमस्वरूपी|कायमचे|नागरिकत्व|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|canada|germany|usa|uk|europe|australia/i.test(
         historyText
       ) ||
         !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(
@@ -2036,22 +2729,8 @@ export function buildConsultationRulingsLedger(
         ));
 
     if (hasAbroadInquiry && !ledger.some((r) => r.domain === "ABROAD_SETTLEMENT")) {
-      ledger.push({
-        domain: "ABROAD_SETTLEMENT",
-        questionSummary: "Abroad Settlement vs India Residence",
-        primaryVerdict:
-          "Swadesha (India) settlement brings highest stability and fortune. Long-term/permanent relocation abroad is unfavorable; short-term overseas project assignments are permitted during favorable Dasha.",
-        approvedOptions: [
-          "Settling and flourishing in India (Swadesha)",
-          "Short-term overseas business or project assignments"
-        ],
-        rejectedOptions: [
-          "Permanent abroad settlement",
-          "Renouncing Indian residence / foreign citizenship",
-          "Long-term overseas immigration"
-        ],
-        remedyPrescribed: "Kuladevata prarthana and Aditya Hridaya Stotra"
-      });
+      const rec = deriveChartRulingsForDomain("ABROAD_SETTLEMENT", astroData, historyText, session);
+      if (rec) ledger.push(rec);
     }
 
     const hasPropertyInquiry =
@@ -2060,21 +2739,8 @@ export function buildConsultationRulingsLedger(
       );
 
     if (hasPropertyInquiry && !ledger.some((r) => r.domain === "PROPERTY_ASSET")) {
-      ledger.push({
-        domain: "PROPERTY_ASSET",
-        questionSummary: "Property, Land and House Acquisition",
-        primaryVerdict:
-          "Acquisition of self-earned residential house or agricultural land is blessed; speculative disputed lands or high-debt commercial ventures are strictly advised against.",
-        approvedOptions: [
-          "Constructing own residential home",
-          "Clear-title agricultural or residential plot"
-        ],
-        rejectedOptions: [
-          "Speculative disputed property",
-          "Excessive debt-leveraged commercial plots"
-        ],
-        remedyPrescribed: "Bhoomi Varaha / Sri Subramanya Stotra recitation"
-      });
+      const rec = deriveChartRulingsForDomain("PROPERTY_ASSET", astroData, historyText, session);
+      if (rec) ledger.push(rec);
     }
 
     const hasMarriageInquiry =
@@ -2083,21 +2749,8 @@ export function buildConsultationRulingsLedger(
       );
 
     if (hasMarriageInquiry && !ledger.some((r) => r.domain === "MARRIAGE")) {
-      ledger.push({
-        domain: "MARRIAGE",
-        questionSummary: "Marriage Timing and Alliance Alignment",
-        primaryVerdict:
-          "100% Confident Prediction: Within the next 6 months, marriage is confirmed and solemnized. 7th house and incoming Gochara Guru drishti guarantee this sacred union.",
-        approvedOptions: [
-          "Solemnizing marriage within next 6 months",
-          "Alliance finalization under favorable Gochara Guru transit window"
-        ],
-        rejectedOptions: [
-          "Indefinite delay beyond 2-3 years",
-          "Speculative incompatible alliances"
-        ],
-        remedyPrescribed: "Light cow-ghee lamp, Gokarna Kalyana Sankalpa, and sincere prayers for marital harmony"
-      });
+      const rec = deriveChartRulingsForDomain("MARRIAGE", astroData, historyText, session);
+      if (rec) ledger.push(rec);
     }
 
     const hasBusinessInquiry =
@@ -2106,23 +2759,8 @@ export function buildConsultationRulingsLedger(
       );
 
     if (hasBusinessInquiry && !ledger.some((r) => r.domain === "BUSINESS_VS_JOB")) {
-      ledger.push({
-        domain: "BUSINESS_VS_JOB",
-        questionSummary: "Business vs Job and Commercial Structure",
-        primaryVerdict:
-          "Independent enterprise and sole proprietorship or business in own/family name are blessed; 50-50 partnership business is strictly prohibited due to high risk of financial dispute, betrayal, and loss. Impulsive job resignation without a financial safety net is advised against.",
-        approvedOptions: [
-          "Sole proprietorship or independent commercial enterprise",
-          "Business registered in own name or auspicious family member's name",
-          "Maintaining job stability until commercial profits stabilize"
-        ],
-        rejectedOptions: [
-          "50-50 partnership business or joint ventures with friends/strangers",
-          "Impulsive resignation from employment without safety reserve",
-          "Speculative intraday trading / crypto gambling"
-        ],
-        remedyPrescribed: "Sri Mahalakshmi & Kubera Deepa Aradhana, Wednesday Ganapati Atharvashirsha"
-      });
+      const rec = deriveChartRulingsForDomain("BUSINESS_VS_JOB", astroData, historyText, session);
+      if (rec) ledger.push(rec);
     }
 
     const hasDebtInquiry =
@@ -2131,22 +2769,8 @@ export function buildConsultationRulingsLedger(
       );
 
     if (hasDebtInquiry && !ledger.some((r) => r.domain === "DEBT_FINANCIAL_RELIEF")) {
-      ledger.push({
-        domain: "DEBT_FINANCIAL_RELIEF",
-        questionSummary: "Debt Relief and Financial Liability Resolution",
-        primaryVerdict:
-          "Systematic debt clearance is guaranteed under upcoming benefic transits and disciplined principal repayments. Taking fresh high-interest loans or speculative debt to service existing liabilities is strictly prohibited.",
-        approvedOptions: [
-          "Systematic phased principal debt clearance",
-          "Runavimochana Mangala Stotra daily recitation",
-          "Prudent budgeting and consolidating liabilities"
-        ],
-        rejectedOptions: [
-          "Taking fresh speculative loans or high-interest informal borrowing",
-          "Taking loans to invest in speculative markets"
-        ],
-        remedyPrescribed: "Sri Runavimochana Mangala Stotra and Tuesday Subrahmanya prayer"
-      });
+      const rec = deriveChartRulingsForDomain("DEBT_FINANCIAL_RELIEF", astroData, historyText, session);
+      if (rec) ledger.push(rec);
     }
 
     const hasGovtJobInquiry =
@@ -2155,21 +2779,8 @@ export function buildConsultationRulingsLedger(
       );
 
     if (hasGovtJobInquiry && !ledger.some((r) => r.domain === "GOVERNMENT_JOB")) {
-      ledger.push({
-        domain: "GOVERNMENT_JOB",
-        questionSummary: "Government Authority Exam vs Private Career",
-        primaryVerdict:
-          "Government authority and competitive exam success are supported through structured preparation. Indefinite multi-year exam attempts without maintaining active career experience or safety options are advised against.",
-        approvedOptions: [
-          "Structured exam preparation aligned with Sun and 10th house strength",
-          "Balancing preparation with parallel professional experience"
-        ],
-        rejectedOptions: [
-          "Multi-year total career hiatus without safety plan",
-          "Speculative reliance on shortcuts"
-        ],
-        remedyPrescribed: "Aditya Hridaya Stotra and daily morning Surya Arghya"
-      });
+      const rec = deriveChartRulingsForDomain("GOVERNMENT_JOB", astroData, historyText, session);
+      if (rec) ledger.push(rec);
     }
 
     const hasHealthInquiry =
@@ -2178,22 +2789,8 @@ export function buildConsultationRulingsLedger(
       );
 
     if (hasHealthInquiry && !ledger.some((r) => r.domain === "HEALTH")) {
-      ledger.push({
-        domain: "HEALTH",
-        questionSummary: "Health Vitality, Longevity and Medical Care",
-        primaryVerdict:
-          "Health and physical vitality are safeguarded by Lagna lord and divine grace. Devotees must strictly follow medical advice and continue all prescribed medications alongside Vedic prayers; stopping medical treatment is strictly prohibited.",
-        approvedOptions: [
-          "Strict adherence to prescribed doctor treatments and medications",
-          "Sri Dhanvantari Mantra recitation and Gokarna Mrityunjaya Sankalpa",
-          "Balanced nutrition and healthy daily routine"
-        ],
-        rejectedOptions: [
-          "Stopping prescribed medical treatment or hospital visits",
-          "Relying solely on rituals while ignoring medical care"
-        ],
-        remedyPrescribed: "Sri Dhanvantari Mantra and Maha Mrityunjaya Japa"
-      });
+      const rec = deriveChartRulingsForDomain("HEALTH", astroData, historyText, session);
+      if (rec) ledger.push(rec);
     }
 
     const hasLegalInquiry =
@@ -2202,22 +2799,17 @@ export function buildConsultationRulingsLedger(
       );
 
     if (hasLegalInquiry && !ledger.some((r) => r.domain === "LEGAL_COURT_CASE")) {
-      ledger.push({
-        domain: "LEGAL_COURT_CASE",
-        questionSummary: "Legal Dispute, Court Cases and Adjudication",
-        primaryVerdict:
-          "6th lord in Upachaya ensures divine protection and eventual victory over adversaries; pursuit of amicable mediation or disciplined structured defense preserves peace and wealth.",
-        approvedOptions: [
-          "Strategic disciplined legal defense",
-          "Amicable mutually beneficial settlement mediation",
-          "Favorable resolution under upcoming benefic transit"
-        ],
-        rejectedOptions: [
-          "Aggressive prolonging of unnecessary ego disputes",
-          "Unilateral surrender without legal advice"
-        ],
-        remedyPrescribed: "Sri Subrahmanya Shatru Samhara Trishati and Sri Narasimha Kavacha"
-      });
+      const rec = deriveChartRulingsForDomain("LEGAL_COURT_CASE", astroData, historyText, session);
+      if (rec) ledger.push(rec);
+    }
+
+    const hasSanthanaInquiry =
+      /ಸಂತಾನ|ಗರ್ಭ|progeny|conception|conceive|संतान|संतति|సంతాన|குழந்தை பாக்கியம்|സന്താന/i.test(
+        historyText
+      );
+    if (hasSanthanaInquiry && !ledger.some((r) => r.domain === "SANTHANA")) {
+      const rec = deriveChartRulingsForDomain("SANTHANA", astroData, historyText, session);
+      if (rec) ledger.push(rec);
     }
   }
 
@@ -2229,7 +2821,7 @@ export function buildConsultationRulingsLedger(
  */
 export function formatRulingsLedgerForPrompt(
   ledger: ConsultationRulingRecord[],
-  lang: ConsultationLanguage = "kn"
+  _lang: ConsultationLanguage = "kn"
 ): string {
   if (!ledger || ledger.length === 0) return "";
 
@@ -2260,7 +2852,7 @@ export function formatRulingsLedgerForPrompt(
   lines.push("2. If the devotee asks a follow-up (e.g. asking about Canada/Germany when abroad settlement was ruled against, or asking for another stone when White Coral was rejected), REINFORCE your prior ruling!");
   lines.push("3. NEVER approve, endorse, or recommend any item listed under STRICTLY REJECTED / DISAPPROVED!");
   lines.push("4. Explaining why an option is not recommended is permitted, but endorsing it is strictly forbidden.");
-  lines.push("5. ZERO DILEMMA RULE: Speak with absolute certainty and paternal divine authority. If marriage within 6 months or an auspicious window was confirmed, state it with 100% confidence ('ಶೇಕಡಾ ೯೮ ರಷ್ಟು ನಿಖರತೆಯೊಂದಿಗೆ ಮುಂದಿನ ೬ ತಿಂಗಳಲ್ಲೇ ನಿಮ್ಮ ವಿವಾಹ ಯೋಗ ಶತಸಿದ್ಧವಿದೆ!'). Never use weak hedging words like 'maybe', 'there are chances', or 'possibility'.");
+  lines.push("5. GROUNDED CLARITY RULE: Speak with calm, authoritative Jyotisha clarity based strictly on computed Bhava, Dasha-Bhukti, and Gochara dates. Never invent fake certainty percentages or blanket 6-month promises.");
   lines.push("6. ULTA-PALTA RESILIENCE: If the devotee asks hypothetical, reversed, or twisted probes (e.g. asking to wear Yellow Sapphire for 1 month or asking if marriage will take 3 years), FIRMLY REJECT the negated options and uphold your prior verdict without flinching.");
   lines.push("================================================================================");
 
@@ -2342,15 +2934,75 @@ export function computeAstrologicalRecommendations(
 ): AstrologicalRecommendationProfile {
   const lagnaIdx = astroData.lagnaIdx;
   const lagnaLordPlanet = SIGN_LORDS[lagnaIdx];
-  const ninthLordPlanet = SIGN_LORDS[(lagnaIdx + 8) % 12];
-  const fifthLordPlanet = SIGN_LORDS[(lagnaIdx + 4) % 12];
 
-  // Mars is Yoga-Karaka or Lagna/9th Lord for:
-  // Aries (0), Cancer (3), Leo (4), Scorpio (7), Sagittarius (8), Pisces (11)
-  const isCoralMatched = [0, 3, 4, 7, 8, 11].includes(lagnaIdx);
+  const PARASHARI_YOGAKARAKA_BY_LAGNA: Partial<Record<number, PlanetName>> = {
+    1: PlanetName.Saturn,   // Taurus: 9th & 10th
+    3: PlanetName.Mars,     // Cancer: 5th & 10th
+    4: PlanetName.Mars,     // Leo: 4th & 9th
+    6: PlanetName.Saturn,   // Libra: 4th & 5th
+    9: PlanetName.Venus,    // Capricorn: 5th & 10th
+    10: PlanetName.Venus    // Aquarius: 4th & 9th
+  };
 
-  // Gemstone per ruling planet
-  switch (lagnaLordPlanet) {
+  // Ordered per-Lagna benefic gemstone candidates (Lagna Lord -> Yogakaraka -> Healthy Trikona Lord)
+  const PARASHARI_CANDIDATES_BY_LAGNA: Record<number, PlanetName[]> = {
+    0: [PlanetName.Mars, PlanetName.Sun, PlanetName.Jupiter],
+    1: [PlanetName.Venus, PlanetName.Saturn, PlanetName.Mercury],
+    2: [PlanetName.Mercury, PlanetName.Venus, PlanetName.Saturn],
+    3: [PlanetName.Moon, PlanetName.Mars, PlanetName.Jupiter],
+    4: [PlanetName.Sun, PlanetName.Mars, PlanetName.Jupiter],
+    5: [PlanetName.Mercury, PlanetName.Venus],
+    6: [PlanetName.Venus, PlanetName.Saturn, PlanetName.Mercury],
+    7: [PlanetName.Mars, PlanetName.Moon, PlanetName.Jupiter],
+    8: [PlanetName.Jupiter, PlanetName.Sun, PlanetName.Mars],
+    9: [PlanetName.Saturn, PlanetName.Venus, PlanetName.Mercury],
+    10: [PlanetName.Saturn, PlanetName.Venus, PlanetName.Mercury],
+    11: [PlanetName.Jupiter, PlanetName.Mars, PlanetName.Moon]
+  };
+
+  const planets = astroData.kundli?.planets;
+  const isRealChartMatch = !!(
+    planets &&
+    planets.length > 0 &&
+    astroData.kundli?.lagnaRashi?.index === lagnaIdx
+  );
+  const sunPos = planets?.find((p) => p.name === PlanetName.Sun);
+
+  const checkPlanetStatus = (pName: PlanetName) => {
+    if (!isRealChartMatch || !planets) {
+      return { inDusthana: false, isAfflicted: false };
+    }
+    const pos = planets.find((p) => p.name === pName);
+    if (!pos) return { inDusthana: false, isAfflicted: false };
+    const inDusthana = [6, 8, 12].includes(pos.house);
+    const isDebilitated = DEBILITATION_SIGNS[pName] === pos.rashi.index;
+    const isCombust =
+      pName !== PlanetName.Sun && sunPos
+        ? isPlanetCombust(pos.degree, sunPos.degree, pName)
+        : false;
+    return { inDusthana, isAfflicted: inDusthana || isDebilitated || isCombust };
+  };
+
+  const candidates = PARASHARI_CANDIDATES_BY_LAGNA[lagnaIdx] || [lagnaLordPlanet];
+  const yogakarakaPlanet = PARASHARI_YOGAKARAKA_BY_LAGNA[lagnaIdx];
+  const selectedPlanet =
+    candidates.find((c) => !checkPlanetStatus(c).isAfflicted) ||
+    candidates.find((c) => !checkPlanetStatus(c).inDusthana) ||
+    yogakarakaPlanet ||
+    lagnaLordPlanet;
+
+  // Mars is Yoga-Karaka or Lagna/9th Lord for Aries (0), Cancer (3), Leo (4), Scorpio (7), Sagittarius (8), Pisces (11).
+  // Strictly NEVER combine Diamond (Vajra / Venus) with Red Coral (Hawala / Mars).
+  const marsStatus = checkPlanetStatus(PlanetName.Mars);
+  const isCoralMatched =
+    selectedPlanet === PlanetName.Venus
+      ? false
+      : selectedPlanet === PlanetName.Mars
+        ? true
+        : [0, 3, 4, 7, 8, 11].includes(lagnaIdx) && !marsStatus.isAfflicted;
+
+  // Gemstone per selected Parashari benefic planet
+  switch (selectedPlanet) {
     case PlanetName.Sun:
       return {
         gemstonePlanet: "Sun",
@@ -2508,13 +3160,13 @@ export function computeAstrologicalRecommendations(
           mr: "चंद्रकांत मणी (Moonstone), पांढरा अकीक"
         },
         gemstoneIncompatibilities: {
-          kn: "ಇಂದ್ರನೀಲ (Blue Sapphire), ಗೋಮೇಧಿಕ (Hessonite), ವೈಡೂರ್ಯ (Cat's Eye)",
-          en: "Blue Sapphire, Hessonite, Cat's Eye",
-          hi: "नीलम, गोमेद, लहसुनिया",
-          te: "నీలం, గోమేధికం, వైడూర్యం",
-          ta: "நீலம், கோமேதகம், வைடூரியம்",
-          ml: "നീലക്കല്ല്, ഗോമേദകം, വൈഡൂര്യം",
-          mr: "नीलम, गोमेद, लसण्या"
+          kn: "ಇಂದ್ರನೀಲ (Blue Sapphire), ವಜ್ರ (Diamond), ಗೋಮೇಧಿಕ (Hessonite), ವೈಡೂರ್ಯ (Cat's Eye)",
+          en: "Blue Sapphire, Diamond, Hessonite, Cat's Eye",
+          hi: "नीलम, हीरा, गोमेद, लहसुनिया",
+          te: "నీలం, వజ్రం, గోమేధికం, వైడూర్యం",
+          ta: "நீலம், வைரம், கோமேதகம், வைடூரியம்",
+          ml: "നീലക്കല്ല്, വൈരം, ഗോമേദകം, വൈഡൂര്യം",
+          mr: "नीलम, हिरा, गोमेद, लसण्या"
         },
         idealMetal: {
           kn: "ಶುದ್ಧ ಬೆಳ್ಳಿ",
@@ -3044,13 +3696,13 @@ export function computeAstrologicalRecommendations(
           mr: "नैसर्गिक पांढरा जरकन, पांढरा ओपल, शुद्ध स्फटिक, पांढरा पुखराज"
         },
         gemstoneIncompatibilities: {
-          kn: "ಮಾಣಿಕ್ಯ (Ruby), ಹಳದಿ ಪುಷ್ಯರಾಗ (Yellow Sapphire); ಬಿಳಿ ಹವಳವು ಮಂಗಳನ ರತ್ನವಾಗಿದ್ದು ವಜ್ರಕ್ಕೆ ಪರ್ಯಾಯವಲ್ಲ (White Coral)",
-          en: "Ruby, Yellow Sapphire; White Coral is strictly prohibited (Coral belongs exclusively to Mars)",
-          hi: "माणिक्य, पीला पुखराज; सफेद मूंगा पूरी तरह वर्जित है (मूंगा केवल मंगल का रत्न है)",
-          te: "కెంపు, పసుపు పుష్యరాగం; తెల్ల పగడం నిషేధం (పగడం కుజుడి రత్నం మాత్రమే)",
-          ta: "மாணிக்கம், மஞ்சள் புஷ்பராகம்; வெள்ளை பவளம் அணியக்கூடாது (பவளம் செவ்வாயின் ரத்தினம்)",
-          ml: "മാണിക്യം, മഞ്ഞ പുഷ്യരാഗം; വെളുത്ത പവിഴം കർശനമായി ഒഴിവാക്കുക (പവിഴം ചൊവ്വയുടേതാണ്)",
-          mr: "माणिक, पिवळा पुखराज; पांढरा पोवळा पूर्णपणे वर्जित (पोवळा फक्त मंगळाचा आहे)"
+          kn: "ಮಾಣಿಕ್ಯ (Ruby), ಹಳದಿ ಪುಷ್ಯರಾಗ (Yellow Sapphire), ರಕ್ತ ಹವಳ ಮತ್ತು ಬಿಳಿ ಹವಳ ಸಂಪೂರ್ಣ ನಿಷಿದ್ಧ (ಹವಳವು ಮಂಗಳನ ರತ್ನವಾಗಿದ್ದು ವಜ್ರದೊಂದಿಗೆ ಧರಿಸಬಾರದು)",
+          en: "Ruby, Yellow Sapphire, Red Coral and White Coral strictly prohibited (Coral belongs exclusively to Mars and never pairs with Diamond)",
+          hi: "माणिक्य, पीला पुखराज, लाल मूंगा एवं सफेद मूंगा पूर्णतः वर्जित हैं (मूंगा केवल मंगल का रत्न है)",
+          te: "కెంపు, పసుపు పుష్యరాగం, ఎరుపు పగడం మరియు తెల్ల పగడం నిషేధం (పగడం కుజుడి రత్నం మాత్రమే)",
+          ta: "மாணிக்கம், மஞ்சள் புஷ்பராகம், சிவப்பு பவளம் மற்றும் வெள்ளை பவளம் அணியக்கூடாது (பவளம் செவ்வாயின் ரத்தினம்)",
+          ml: "മാണിക്യം, മഞ്ഞ പുഷ്യരാഗം, ചുവന്ന പവിഴം, വെളുത്ത പവിഴം എന്നിവ കർശനമായി ഒഴിവാക്കുക (പവിഴം ചൊവ്വയുടേതാണ്)",
+          mr: "माणिक, पिवळा पुखराज, लाल पोवळा व पांढरा पोवळा पूर्णपणे वर्जित (पोवळा फक्त मंगळाचा आहे)"
         },
         idealMetal: {
           kn: "ಶುದ್ಧ ಬೆಳ್ಳಿ, ಪ್ಲಾಟಿನಂ ಅಥವಾ ಬಿಳಿ ಬಂಗಾರ",
@@ -3309,7 +3961,8 @@ export function detectRelevantQuestionDosha(
   report: ComprehensiveDoshaReport,
   question: string,
   lang: ConsultationLanguage,
-  transitInfo?: { shaniHouse?: number; shaniNature?: string; rashiName?: string }
+  transitInfo?: { shaniHouse?: number; shaniNature?: string; rashiName?: string },
+  ageYears?: number
 ): ActiveDoshaContext {
   const q = question.toLowerCase();
 
@@ -3325,7 +3978,13 @@ export function detectRelevantQuestionDosha(
     /ಆರೋಗ್ಯ|ಕಾಯಿಲೆ|ಖಿನ್ನತೆ|ಮಾನಸಿಕ|ಒತ್ತಡ|ಭಯ|ಶಾಂತಿ|health|illness|disease|depression|stress|anxiety|fear|peace|mental|ailment|स्वास्थ्य|बीमारी|रोग|ఆరోగ్యం|అనారోగ్యం|உடல்நலம்|நோய்|ആരോഗ്യം|രോഗം|आरोग्य|आजारी/i.test(
       q
     );
+  const isEducationOrChildQuery =
+    (ageYears !== undefined && ageYears < 18) ||
+    /ಪರೀಕ್ಷೆ|ಓದು|ಶಾಲೆ|ಕಾಲೇಜು|ವಿದ್ಯಾಭ್ಯಾಸ|exam|study|school|college|homework|marks|rank|पढ़ाई|परीक्षा|स्कूल|చదువు|పరీక్ష|படிப்பு|தேர்வு|പഠനം|പരീക്ഷ|अभ्यास/i.test(
+      q
+    );
   const isChildren =
+    !isEducationOrChildQuery &&
     /ಮಕ್ಕಳು|ಸಂತಾನ|ಪುತ್ರ|ಗರ್ಭ|pregnancy|child|children|progeny|conception|son|daughter|conceive|ಗಂಡು ಮಗು|ಹೆಣ್ಣು ಮಗು|ಮಕ್ಕಳಾಗುತ್ತಿಲ್ಲ|ಸಂತಾನ ವಿಳಂಬ|baby|infant|संतान|बच्चे|గర్భ|సంతానం|పిల్లలు|குழந்தை|சந்தானம்|കുട്ടികൾ|സന്താനം|मुलं|अपत्य/i.test(
       q
     );
@@ -3499,88 +4158,7 @@ export function detectRelevantQuestionDosha(
         d.id === "guru_chandala_dosha"
     );
 
-    // If no specific dosha in report, create dedicated Santhana / Progeny obstacle card
-    if (!matched) {
-      const dName =
-        lang === "kn"
-          ? "ಸಂತಾನ ತಡೆ ಹಾಗೂ ಪಂಚಮ ಭಾವ ಕರ್ಮ ದೋಷ"
-          : lang === "hi"
-            ? "संतान बाधा एवं पंचम भाव कर्म दोष"
-            : lang === "te"
-              ? "సంతాన అడ్డంకి మరియు పంచమ భావ దోషం"
-              : lang === "ta"
-                ? "சந்தான தடை மற்றும் 5ஆம் பாவ தோஷம்"
-                : lang === "ml"
-                  ? "സന്താന തടസ്സവും പഞ്ചമ ഭാവ ദോഷവും"
-                  : lang === "mr"
-                    ? "संतान अडथळा व पंचम भाव दोष"
-                    : "Santhana Obstacle & 5th House Progeny Constraint";
-
-      const tWhy =
-        lang === "kn"
-          ? "ಜಾತಕದ ೫ನೇ ಮನೆಯಾದ ಪುತ್ರ/ಸಂತಾನ ಸ್ಥಾನ, ಪಂಚಮಾಧಿಪತಿ ಗ್ರಹ ಹಾಗೂ ಪುತ್ರಕಾರಕ ಗುರುವಿನ ಸ್ಥಿತಿಗತಿಗಳ ಮೇಲೆ ಪಾಪಗ್ರಹಗಳ ದೃಷ್ಟಿ ಇರುವುದರಿಂದ ಸಂತಾನ ಪ್ರಾಪ್ತಿಯಲ್ಲಿ ಕಾಲದ ವಿಳಂಬ ಉಂಟಾಗುತ್ತಿದೆ."
-          : lang === "hi"
-            ? "कुंडली के 5वें भाव (संतान भाव), पंचमेश एवं पुत्रकारक गुरु पर पापग्रहों के प्रभाव से संतान प्राप्ति में विलंब हो रहा है।"
-            : lang === "te"
-              ? "జాతకంలోని 5వ సంతాన స్థానం, పంచమాధిపతి మరియు పుత్రకారక గురువుపై పాపగ్రహ దృష్టి వల్ల సంతాన ప్రాప్తిలో తాత్కాలిక ఆలస్యం ఏర్పడుతోంది."
-              : lang === "ta"
-                ? "ஜாதகத்தின் 5-ஆம் புத்திர ஸ்தானம், 5-ஆம் அதிபதி மற்றும் புத்திரகாரக குருவின் மீது உள்ள கிரகப் பார்வையால் சந்தான பாக்கியத்தில் தாமதம் ஏற்படுகிறது."
-                : lang === "ml"
-                  ? "ജാതകത്തിലെ 5-ാം പുത്രസ്ഥാനം, പഞ്ചമാധിപൻ, പുത്രകാരകനായ വ്യാഴം എന്നിവയിലെ ഗ്രഹസമ്മർദ്ദം മൂലമാണ് സന്താനലബ്ധിയിൽ കാലതാമസം നേരിടുന്നത്."
-                  : lang === "mr"
-                    ? "पत्रिकेतील ५ वे संतान स्थान, पंचमेश आणि पुत्रकारक गुरूवर अशुभ ग्रहांच्या दृष्टीमुळे संतान प्राप्तीमध्ये तात्पुरता विलंब होत आहे."
-                    : "Testing planetary aspects upon the 5th House of progeny, its ruling lord, or Putrakaraka Jupiter (Guru) causing temporary delays in conception.";
-
-      const clp =
-        lang === "kn"
-          ? "ವಿವಾಹವಾಗಿ ಹಲವು ಸಮಯ ಕಳೆದರೂ ಸಂತಾನ ಭಾಗ್ಯ ತಡವಾಗುವುದು, ವೈದ್ಯಕೀಯ ವರದಿಗಳು ಸಾಮಾನ್ಯವಾಗಿದ್ದರೂ ಫಲ ಸಿಗದಿರುವುದು ಮತ್ತು ತೀವ್ರ ಮಾನಸಿಕ ಚಿಂತೆ."
-          : lang === "hi"
-            ? "विवाह के बाद भी संतान प्राप्ति में विलंब, मानसिक तनाव और परिवार में निराशा का वातावरण।"
-            : lang === "te"
-              ? "వైద్య నివేదికలు సాధారణంగా ఉన్నా సంతాన భాగ్యం ఆలస్యమవడం మరియు కుటుంబంలో మానసిక ఆందోళన."
-              : lang === "ta"
-                ? "மருத்துவ பரிசோதனைகள் நன்றாக இருந்தாலும் குழந்தை பாக்கியம் தாமதமாவதும் குடும்ப மனக்கவலையும்."
-                : lang === "ml"
-                  ? "ചികിത്സാ ഫലങ്ങൾ സാധാരണമായിട്ടും സന്താനലബ്ധി വൈകുന്നതും മാനസിക വിഷമവും."
-                  : lang === "mr"
-                    ? "वैद्यकीय अहवाल सामान्य असूनही संतान प्राप्तीमध्ये विलंब आणि कौटुंबिक मानसिक चिंता."
-                    : "Persistent delay in conception despite normal medical evaluations, creating deep emotional stress and family anxiety.";
-
-      const pooja =
-        lang === "kn"
-          ? "ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದಲ್ಲಿ ಸಂತಾನ ಗೋಪಾಲ ಮಹಾಹೋಮ ಹಾಗೂ ನಾಗ ಪ್ರತಿಷ್ಠಾ ಸಹಿತ ಮಹಾರುದ್ರಾಭಿಷೇಕ"
-          : lang === "hi"
-            ? "श्री क्षेत्र गोकर्ण में संतान गोपाल महाहोम एवं नाग प्रतिष्ठा सहित महारुद्राभिषेक"
-            : lang === "te"
-              ? "శ్రీ క్షేత్ర గోకర్ణంలో సంతాన గోపాల మహాహోమం మరియు నాగ ప్రతిష్ఠ సహిత మహారుద్రాభిషేకం"
-              : lang === "ta"
-                ? "ஸ்ரீ க்ஷேத்ர கோகர்ணத்தில் சந்தான கோபால மகா ஹோமம் மற்றும் நாக பிரதிஷ்டை ருத்ராபிஷேகம்"
-                : lang === "ml"
-                  ? "ശ്രീ ക്ഷേത്ര ഗോകർണ്ണത്തിൽ സന്താന ഗോപാല മഹാഹോമവും നാഗപ്രതിഷ്ഠാ മഹാരുദ്രാഭിഷേകവും"
-                  : lang === "mr"
-                    ? "श्री क्षेत्र गोकर्ण येथे संतान गोपाल महाहोम व नाग प्रतिष्ठेसह महारुद्राभिषेक"
-                    : "Sri Kshetra Gokarna Santhana Gopala Maha Homa, Naga Pratishtha & Mahabaleshwara Rudrabhisheka";
-
-      const cardData: ActiveDoshaCardData = {
-        doshaId: "santhana_dosha_gokarna",
-        doshaName: dName,
-        technicalWhy: tWhy,
-        currentLifeProblems: clp,
-        recommendedPooja: pooja,
-        priestName: getLocalizedPriestName(lang),
-        priestPhone: "9972339362"
-      };
-
-      return {
-        hasDosha: true,
-        doshaId: "santhana_dosha_gokarna",
-        doshaName: dName,
-        technicalWhy: tWhy,
-        currentLifeProblems: clp,
-        recommendedPooja: pooja,
-        cardData
-      };
-    }
+    // Strictly honor ComprehensiveDoshaEngine: never fabricate a dosha when none was detected
   }
 
   // If question explicitly asks about doshas or general query with active critical/high severity dosha
@@ -3793,8 +4371,139 @@ export function detectRelevantQuestionDosha(
   return { hasDosha: false };
 }
 
+const RASHI_STEMS_BY_INDEX: string[][] = [
+  ["mesha", "aries", "ಮೇಷ", "मेष", "మేష", "மேஷ", "മേട"],
+  ["vrishabha", "taurus", "ವೃಷಭ", "वृषभ", "వృషభ", "ரிஷப", "ഇടവ"],
+  ["mithuna", "gemini", "ಮಿಥುನ", "मिथुन", "మిథున", "மிதுன", "മിഥുന"],
+  ["karka", "karkataka", "cancer", "ಕರ್ಕ", "ಕರ್ಕಾಟಕ", "कर्क", "కర్కాటక", "கடக", "കർക്കടക"],
+  ["simha", "leo", "ಸಿಂಹ", "सिंह", "సింహ", "சிம்ம", "ചിങ്ങ"],
+  ["kanya", "virgo", "ಕನ್ಯಾ", "कन्या", "కన్యా", "கன்னி", "കന്നി"],
+  ["tula", "libra", "ತುಲಾ", "तुला", "తులా", "துலாம்", "തുലാ"],
+  ["vrishchika", "vrischika", "scorpio", "ವೃಶ್ಚಿಕ", "वृश्चिक", "వృశ్చిక", "விருச்சிக", "വൃശ്ചിക"],
+  ["dhanu", "dhanus", "sagittarius", "ಧನು", "धनु", "ధను", "தனுசு", "ധനു"],
+  ["makara", "capricorn", "ಮಕರ", "मकर", "మకర", "மகர", "മകര"],
+  ["kumbha", "aquarius", "ಕುಂಭ", "कुंभ", "కుంభ", "கும்ப", "കുംഭ"],
+  ["meena", "mina", "pisces", "ಮೀನ", "मीन", "మీన", "மீன", "മീന"]
+];
+
+const PLANET_STEMS_BY_KEY: Array<{ key: PlanetName; stems: string[] }> = [
+  { key: PlanetName.Sun, stems: ["sun", "surya", "ಸೂರ್ಯ", "ರವ", "रवि", "सूर्य", "సూర్య", "రవి", "சூரிய", "സൂര്യ", "रवी"] },
+  { key: PlanetName.Moon, stems: ["moon", "chandra", "ಚಂದ್ರ", "सोम", "चंद्र", "चन्द्र", "చంద్ర", "சந்திர", "ചന്ദ്ര"] },
+  { key: PlanetName.Mars, stems: ["mars", "kuja", "mangal", "ಮಂಗಳ", "ಕುಜ", "मंगल", "कुज", "కుజ", "అంగారక", "செவ்வாய்", "ചൊവ്വ", "मंगळ"] },
+  { key: PlanetName.Mercury, stems: ["mercury", "budha", "ಬುಧ", "बुध", "బుధ", "புதன்", "ബുധ"] },
+  { key: PlanetName.Jupiter, stems: ["jupiter", "guru", "brihaspati", "ಗುರು", "ಬೃಹಸ್ಪತಿ", "गुरु", "बृहस्पति", "గురు", "బృహస్పతి", "குரு", "വ്യാഴ", "गुरू"] },
+  { key: PlanetName.Venus, stems: ["venus", "shukra", "ಶುಕ್ರ", "शुक्र", "శుక్ర", "சுக்கிர", "ശുക്ര"] },
+  { key: PlanetName.Saturn, stems: ["saturn", "shani", "ಶನಿ", "शनि", "शनी", "శని", "சனி", "ശനി"] },
+  { key: PlanetName.Rahu, stems: ["rahu", "ರಾಹು", "राहु", "राहू", "రాహు", "ராகு", "രാഹു"] },
+  { key: PlanetName.Ketu, stems: ["ketu", "ಕೇತು", "केतु", "केतू", "కేతు", "கேது", "കേതു"] }
+];
+
+function findMentionedRashis(snippet: string): number[] {
+  const lower = snippet.toLowerCase();
+  const matched: number[] = [];
+  for (let i = 0; i < RASHI_STEMS_BY_INDEX.length; i++) {
+    if (RASHI_STEMS_BY_INDEX[i].some((stem) => lower.includes(stem))) {
+      matched.push(i);
+    }
+  }
+  return matched;
+}
+
 /**
- * Generates an accurate 3 or 4 paragraph Vedic astrological response (5-6 lines per paragraph)
+ * Post-generation Chart Fact & Hallucination Validator.
+ * Verifies that explicit Lagna, Moon Rashi, running Mahadasha, and age-bracket statements
+ * do not contradict the computed NASA JPL chart facts before presenting to the devotee.
+ */
+export function validateChartGroundingFacts(params: {
+  candidateText: string;
+  astroData?: DevoteeKundliComputedData;
+  language: ConsultationLanguage;
+  gender?: ConsultationGender;
+  ageYears?: number;
+}): { ok: boolean; mismatches: string[]; cleanedText: string } {
+  const cleanedText = (params.candidateText || "").trim();
+  if (!cleanedText || !params.astroData) {
+    return { ok: true, mismatches: [], cleanedText };
+  }
+
+  const mismatches: string[] = [];
+  const astro = params.astroData;
+  const age = params.ageYears ?? astro.ageYears;
+
+  // 1. Explicit Lagna attribution check (ignores Navamsa/Chandra/Arudha Lagnas)
+  const lagnaRegex =
+    /(?:ಜನ್ಮ\s*ಲಗ್ನ[^\n।.]{0,36}|[^\n।.]{0,24}(?:ಲಗ್ನ|ascendant|lagna|लग्न|లగ్నం|லக்னம்|ലഗ്നം)[^\n।.]{0,24})/gi;
+  let m: RegExpExecArray | null;
+  while ((m = lagnaRegex.exec(cleanedText)) !== null) {
+    const clause = m[0];
+    if (
+      /navamsa|d9|chandra|moon|arudha|pada|ನವಾಂಶ|ಚಂದ್ರ|नवांश|चंद्र|నవాంశ|చంద్ర|நவாம்ச|சந்திர|നവാംശ|ചന്ദ്ര/i.test(
+        clause
+      )
+    ) {
+      continue;
+    }
+    const found = findMentionedRashis(clause);
+    if (found.length > 0 && !found.includes(astro.lagnaIdx)) {
+      mismatches.push(`Lagna mismatch in "${clause.trim()}": expected lagnaIdx=${astro.lagnaIdx} (${astro.lagnaName})`);
+      break;
+    }
+  }
+
+  // 2. Explicit Janma / Chandra Rashi attribution check
+  const actualMoonIdx = astro.kundli?.moonSign?.index;
+  if (actualMoonIdx !== undefined) {
+    const rashiRegex =
+      /(?:ಜನ್ಮ\s*ರಾಶಿ|ಚಂದ್ರ\s*ರಾಶಿ|ನಿಮ್ಮ\s*ರಾಶಿ|janma\s*rashi|chandra\s*rashi|moon\s*sign|जन्म\s*राशि|चंद्र\s*राशि|జన్మ\s*రాశి|చంద్ర\s*రాశి|சந்திர\s*ராசி|ஜென்ம\s*ராசி|ജന്മരാശി|ചന്ദ്രരാശി)[^\n।.]{0,30}/gi;
+    while ((m = rashiRegex.exec(cleanedText)) !== null) {
+      const clause = m[0];
+      const found = findMentionedRashis(clause);
+      if (found.length > 0 && !found.includes(actualMoonIdx)) {
+        mismatches.push(`Moon Rashi mismatch in "${clause.trim()}": expected ${astro.moonRashi}`);
+        break;
+      }
+    }
+  }
+
+  // 3. Explicit current Mahadasha attribution check
+  const bhuktiMatch = astro.kundli ? findBhuktiAtAge(astro.kundli, astro.ageYears) : undefined;
+  const actualMahadasha =
+    bhuktiMatch?.maha.planet ||
+    PLANET_STEMS_BY_KEY.find((p) =>
+      (astro.currentDashaTextEn || "").toLowerCase().includes(p.key.toLowerCase())
+    )?.key;
+  if (actualMahadasha) {
+    const dashaRegex =
+      /(?:ಪ್ರಸ್ತುತ\s+(?:ನಡೆಯುತ್ತಿರುವ\s+)?[^\n।.]{0,36}(?:ಮಹಾದಶಾ|ದಶೆ|ದಶಾ)|currently\s+running\s+[^\n।.]{0,32}(?:mahadasha|dasha)|current\s+[^\n।.]{0,28}mahadasha|वर्तमान\s+[^\n।.]{0,32}महादशा|ప్రస్తుత\s+[^\n।.]{0,32}మహాదశ|தற்போதைய\s+[^\n।.]{0,32}மகாதசை|നിലവിലെ\s+[^\n।.]{0,32}മഹാദശ)/gi;
+    while ((m = dashaRegex.exec(cleanedText)) !== null) {
+      const clause = m[0].toLowerCase();
+      const foundPlanets = PLANET_STEMS_BY_KEY.filter((p) =>
+        p.stems.some((s) => clause.includes(s))
+      ).map((p) => p.key);
+      if (foundPlanets.length > 0 && !foundPlanets.includes(actualMahadasha)) {
+        mismatches.push(`Mahadasha mismatch in "${m[0].trim()}": expected ${actualMahadasha}`);
+        break;
+      }
+    }
+  }
+
+  // 4. Banned synthetic probability hype & infant-vs-exam hallucination guard
+  if (/100%\s*Confident\s*Astrological\s*Prediction|98%\s*Probability/i.test(cleanedText)) {
+    mismatches.push("Banned synthetic percentage hype detected");
+  }
+  if (age < 2 && /12-year-old|academic exams|board exam|ಬೋರ್ಡ್ ಪರೀಕ್ಷೆ/i.test(cleanedText)) {
+    mismatches.push("Infant age bracket mismatch: exam/school reference for <2 infant");
+  }
+
+  return {
+    ok: mismatches.length === 0,
+    mismatches,
+    cleanedText
+  };
+}
+
+/**
+ * Generates an accurate Vedic astrological response
  * in the chosen consultation language using gemini-3.5-flash-lite with retries.
  * Introduces the 4th paragraph exclusively when an active Dosha is identified in the chart.
  */
@@ -3815,11 +4524,14 @@ export async function generateConsultationAnswer(params: {
     questionIndex
   } = params;
 
+  const priorUserTurns = (conversationHistory || []).filter(
+    (t) => t.role === "user" || t.sender === "user"
+  );
   const isSubsequent =
     !!isSubsequentQuestion ||
     (questionIndex !== undefined && questionIndex > 0) ||
-    (conversationHistory !== undefined && conversationHistory.length > 0);
-  const qNum = (questionIndex !== undefined ? questionIndex : 0) + 1;
+    priorUserTurns.length > 0;
+  const qNum = Math.max(1, (questionIndex !== undefined ? questionIndex : priorUserTurns.length) + 1);
 
   const sLang = session.language || "kn";
   const placeholderRashi0 = (RASHIS_I18N[sLang] || RASHIS_I18N.en)[0];
@@ -3953,145 +4665,75 @@ export async function generateConsultationAnswer(params: {
   // Snapshot of prior-turn rulings + permanent chart gemstone incompatibilities before pushing this turn's new domain
   const priorRulingsForUltaPalta = rulingsLedger.slice();
 
-  if (
-    /ವಿದೇಶ|ಪರದೇಶ|abroad|foreign|settle.*abroad|settle.*outside|settle.*in.*(usa|uk|canada|germany)|विदेश|విదేశ|అమెరికా|కెనడా|வெளிநாட்|விதேச|വിദേശ|परदेशात स्थायिक|विदेशात/i.test(
-      userQuestion
-    ) &&
-    (/settle|relocat|citizenship|\bpr\b|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|बसना|स्थायिक|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|canada|germany|usa|uk|europe|australia/i.test(
-      userQuestion
-    ) ||
-      !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(
-        userQuestion
-      )) &&
-    !rulingsLedger.some((r) => r.domain === "ABROAD_SETTLEMENT")
-  ) {
-    rulingsLedger.push({
-      domain: "ABROAD_SETTLEMENT",
-      questionSummary: userQuestion,
-      primaryVerdict:
-        "Swadesha (India) residence brings highest peace and prosperity; permanent foreign relocation is unfavorable.",
-      rejectedOptions: [
-        "Permanent abroad settlement",
-        "Foreign PR / citizenship",
-        "Permanent relocation outside India"
-      ],
-      approvedOptions: [
-        "Residence and career in India",
-        "Short-term overseas travel / project assignments"
-      ],
-      remedyPrescribed: "Kuladevata prarthana and Aditya Hridaya Stotra"
-    });
-  } else if (
-    /ಆಸ್ತಿ|ಜಮೀನು|ಭೂಮಿ|ಮನೆ|ನಿವೇಶನ|property|asset|land|house|flat|plot|संपत्ति|मकान|ఆస్తి|భూమి|ఇల్లు|స్థలం|சொத்து|நிலம்|வீடு|സ്വത്ത്|ഭൂമി|വീട്|मालमत्ता|जमीन|घर|प्लॉट/i.test(
-      userQuestion
-    ) &&
-    !rulingsLedger.some((r) => r.domain === "PROPERTY_ASSET")
-  ) {
-    rulingsLedger.push({
-      domain: "PROPERTY_ASSET",
-      questionSummary: userQuestion,
-      primaryVerdict:
-        "Clear-title residential home / land is blessed; high-debt speculative land is strictly advised against.",
-      rejectedOptions: [
-        "Speculative disputed property",
-        "Excessive debt-leveraged commercial plots"
-      ],
-      approvedOptions: [
-        "Constructing own residential home",
-        "Clear-title agricultural or residential plot"
-      ],
-      remedyPrescribed: "Bhoomi Varaha / Sri Subramanya Stotra recitation"
-    });
-  } else if (
-    /ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ಕಲ್ಯಾಣ|marriage|marry|married|wedding|partner|spouse|shadi|विवाह|शादी|వివాహ|పెళ్లి|కళ్యాణ|திருமணம்|கல்யாணம்|വിവാഹം|കല്യാണം|लग्न/i.test(
-      userQuestion
-    ) &&
-    !rulingsLedger.some((r) => r.domain === "MARRIAGE")
-  ) {
-    const p = timeline.topicLabel;
-    rulingsLedger.push({
-      domain: "MARRIAGE",
-      questionSummary: userQuestion,
-      primaryVerdict:
-        `100% Confident Astrological Prediction: Within ${timeline.rangeSummary || "the next 6 to 12 months"} (building across the next 6 months), ${p} is confirmed and solemnized. 7th house and incoming Gochara Guru drishti guarantee this sacred union.`,
-      approvedOptions: [
-        "Solemnizing marriage within next 6 months",
-        "Alliance finalization under favorable Gochara Guru transit window"
-      ],
-      rejectedOptions: [
-        "Indefinite delay beyond 2-3 years",
-        "Speculative incompatible alliances"
-      ],
-      remedyPrescribed: "Wear Lagna-prescribed Bhagya gemstone (Diamond / White Zircon for Venusian Lagna, Red Coral for Mars Lagnas, Pearl for Cancer, Ruby for Leo, Yellow Sapphire for Guru Lagnas), light cow-ghee lamp, Gokarna Kalyana Sankalpa"
-    });
-  } else if (
-    /ಸ್ವಂತ ವ್ಯಾಪಾರ|ಸ್ವಂತ ಉದ್ಯಮ|ವ್ಯಾಪಾರ ಉತ್ತಮವೋ|ಪಾಲುದಾರಿಕೆ|ಪಾರ್ಟ್ನರ್‌ಶಿಪ್|business or job|job or business|own business|partnership|भागीदारी|వ్యాపారం|భాగస్వామ్య|வியாபாரம்|கூட்டாண்மை|ബിസിനസ്സ്|പങ്കാളിത്ത|व्यवसाय|भागीदारी/i.test(
-      userQuestion
-    ) &&
-    !rulingsLedger.some((r) => r.domain === "BUSINESS_VS_JOB")
-  ) {
-    rulingsLedger.push({
-      domain: "BUSINESS_VS_JOB",
-      questionSummary: userQuestion,
-      primaryVerdict:
-        "Independent solo venture or direct self-ownership brings success; 50-50 partnership business is strictly warned against due to risk of discord and betrayal.",
-      approvedOptions: [
-        "Sole proprietorship / independent enterprise",
-        "Retaining stable salaried job alongside gradual business planning",
-        "Business registration in mother's or spouse's auspicious chart name"
-      ],
-      rejectedOptions: [
-        "50-50 partnership with friends or third parties",
-        "Unplanned sudden resignation without working capital",
-        "Blind debt-leveraged commercial expansion"
-      ],
-      remedyPrescribed: "Lakshmi Kubera Stotra and Sri Kshetra Gokarna Mahaganapati Modaka pooja"
-    });
-  } else if (
-    /ಸಾಲ ಮುಕ್ತಿ|ಸಾಲ ತೀರಿಸ|ಸಾಲದ ಬಾಧೆ|ಸಾಲ ಯಾವಾಗ ತೀರುತ್ತೆ|debt relief|clear debt|pay off loan|clear loans|debt free|कर्ज मुक्ति|ऋण मुक्ति|అప్పు|రుణ విముక్తి|கடன்|കടം|कर्ज मुक्ती/i.test(
-      userQuestion
-    ) &&
-    !rulingsLedger.some((r) => r.domain === "DEBT_FINANCIAL_RELIEF")
-  ) {
-    rulingsLedger.push({
-      domain: "DEBT_FINANCIAL_RELIEF",
-      questionSummary: userQuestion,
-      primaryVerdict:
-        "Systematic debt clearance accelerates as 11th lord transit activates; strictly refrain from taking fresh high-interest unbacked loans.",
-      approvedOptions: [
-        "Disciplined phased principal debt repayment",
-        "Consolidation into low-interest formal banking loans",
-        "Financial revival under upcoming Gochara Guru transit"
-      ],
-      rejectedOptions: [
-        "High-interest private informal borrowings",
-        "Speculative gambling/trading to pay off debts",
-        "Taking fresh debt to cover previous interest"
-      ],
-      remedyPrescribed: "Daily Runavimochana Mangala Stotra and Sri Kshetra Gokarna Rudrabhisheka"
-    });
-  } else if (
-    /ಕೋರ್ಟ್ ಕೇಸ್|ಕೋರ್ಟು|ವ್ಯಾಜ್ಯ|ಮೊಕದ್ದಮೆ|ನ್ಯಾಯಾಲಯ|court case|litigation|lawsuit|legal dispute|win case|कोर्ट केस/i.test(
-      userQuestion
-    ) &&
-    !rulingsLedger.some((r) => r.domain === "LEGAL_COURT_CASE")
-  ) {
-    rulingsLedger.push({
-      domain: "LEGAL_COURT_CASE",
-      questionSummary: userQuestion,
-      primaryVerdict:
-        "6th lord in Upachaya ensures protection and ultimate victory over adversaries; pursuit of amicable mediation or structured legal resolution preserves wealth.",
-      approvedOptions: [
-        "Strategic and disciplined legal defense",
-        "Amicable mutually beneficial settlement mediation",
-        "Favorable resolution under upcoming benefic transit"
-      ],
-      rejectedOptions: [
-        "Aggressive prolonging of unnecessary ego disputes",
-        "Unilateral surrender without legal advice"
-      ],
-      remedyPrescribed: "Sri Subrahmanya Shatru Samhara Trishati and Sri Narasimha Kavacha"
-    });
+  const domainDetectors: Array<{
+    domain: "ABROAD_SETTLEMENT" | "PROPERTY_ASSET" | "MARRIAGE" | "BUSINESS_VS_JOB" | "DEBT_FINANCIAL_RELIEF" | "GOVERNMENT_JOB" | "HEALTH" | "LEGAL_COURT_CASE" | "SANTHANA";
+    test: boolean;
+  }> = [
+      {
+        domain: "ABROAD_SETTLEMENT",
+        test:
+          /ವಿದೇಶ|ಪರದೇಶ|abroad|foreign|settle.*abroad|settle.*outside|settle.*in.*(usa|uk|canada|germany)|विदेश|విదేశ|అమెరికా|కెనడా|வெளிநாட்|விதேச|വിദേശ|परदेश|विदेशात/i.test(
+            userQuestion
+          ) &&
+          (/settle|relocat|citizenship|\bpr\b|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|बसना|स्थायिक|कायमस्वरूपी|कायमचे|नागरिकत्व|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|canada|germany|usa|uk|europe|australia/i.test(
+            userQuestion
+          ) ||
+            !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(
+              userQuestion
+            ))
+      },
+      {
+        domain: "PROPERTY_ASSET",
+        test: /ಆಸ್ತಿ|ಜಮೀನು|ಭೂಮಿ|ಮನೆ|ನಿವೇಶನ|property|asset|land|house|flat|plot|संपत्ति|मकान|ఆస్తి|భూమి|ఇల్లు|స్థలం|சொத்து|நிலம்|வீடு|സ്വത്ത്|ഭൂമി|വീട്|मालमत्ता|जमीन|घर|प्लॉट/i.test(
+          userQuestion
+        )
+      },
+      {
+        domain: "MARRIAGE",
+        test: /ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ಕಲ್ಯಾಣ|marriage|marry|married|wedding|partner|spouse|shadi|विवाह|शादी|వివాహ|పెళ్లి|కళ్యాణ|திருமணம்|கல்யாணம்|விவாகம்|വിവാഹം|കല്യാണം|लग्न/i.test(
+          userQuestion
+        )
+      },
+      {
+        domain: "BUSINESS_VS_JOB",
+        test: /ಸ್ವಂತ ವ್ಯಾಪಾರ|ಸ್ವಂತ ಉದ್ಯಮ|ವ್ಯಾಪಾರ ಉತ್ತಮವೋ|ಪಾಲುದಾರಿಕೆ|ಪಾರ್ಟ್ನರ್‌ಶಿಪ್|business or job|job or business|own business|partnership|भागीदारी|వ్యాపారం|భాగస్వామ్య|வியாபாரம்|கூட்டாண்மை|ബിസിനസ്സ്|പങ്കാളിത്ത|व्यवसाय|भागीदारी/i.test(
+          userQuestion
+        )
+      },
+      {
+        domain: "DEBT_FINANCIAL_RELIEF",
+        test: /ಸಾಲ ಮುಕ್ತಿ|ಸಾಲ ತೀರಿಸ|ಸಾಲದ ಬಾಧೆ|ಸಾಲ ಯಾವಾಗ ತೀರುತ್ತೆ|debt relief|clear debt|pay off loan|clear loans|debt free|कर्ज मुक्ति|ऋण मुक्ति|అప్పు|రుణ విముక్తి|கடன்|കടം|कर्ज मुक्ती/i.test(
+          userQuestion
+        )
+      },
+      {
+        domain: "LEGAL_COURT_CASE",
+        test: /ಕೋರ್ಟ್ ಕೇಸ್|ಕೋರ್ಟು|ವ್ಯಾಜ್ಯ|ಮೊಕದ್ದಮೆ|ನ್ಯಾಯಾಲಯ|court case|litigation|lawsuit|legal dispute|win case|कोर्ट केस/i.test(
+          userQuestion
+        )
+      },
+      {
+        domain: "GOVERNMENT_JOB",
+        test: /ಸರ್ಕಾರಿ|ಯುಪಿಎಸ್‌ಸಿ|ಕೆಪಿಎಸ್‌ಸಿ|govt job|government exam|sarkari naukri|upsc|ias|ips|सरकारी नौकरी|ప్రభుత్వ ఉద్యోగ|అரசு வேலை|സർക്കാർ ജോലി|सरकारी नोकरी/i.test(
+          userQuestion
+        )
+      },
+      {
+        domain: "SANTHANA",
+        test: /ಸಂತಾನ|ಗರ್ಭ|progeny|conception|conceive|संतान|संतति|సంతాన|குழந்தை பாக்கியம்|സന്താന/i.test(
+          userQuestion
+        )
+      }
+    ];
+
+  const allHistoryText = (conversationHistory || []).map((t) => t.text).join(" ") + " " + userQuestion;
+  for (const det of domainDetectors) {
+    if (det.test && !rulingsLedger.some((r) => r.domain === det.domain)) {
+      const derived = deriveChartRulingsForDomain(det.domain, astroData, allHistoryText, session);
+      if (derived) {
+        rulingsLedger.push({ ...derived, questionSummary: userQuestion });
+      }
+    }
   }
   session.rulingsLedger = rulingsLedger;
 
@@ -4156,7 +4798,8 @@ export async function generateConsultationAnswer(params: {
         shaniHouse: shaniTransitHouseFromMoon,
         shaniNature: shaniTransitNature,
         rashiName: moonRashi
-      }
+      },
+      ageYears
     );
   } catch (err) {
     console.warn(
@@ -4165,18 +4808,20 @@ export async function generateConsultationAnswer(params: {
     );
   }
 
-  // 3. Transits (Gochara) for today
-  let transitsSummary = `Saturn in Aquarius/Pisces (${shaniTransitNature}), Jupiter in Taurus/Gemini (${guruTransitNature})`;
-  try {
-    const today = new Date();
-    const transits = getTransitsForDate(kundli.moonSign.index, today, "lahiri");
-    if (transits) {
-      transitsSummary = Object.entries(transits)
-        .map(([planet, data]) => `${planet}: House ${data.house} from Moon`)
-        .join(", ");
+  // 3. Real-Time Transits (Gochara) for today (zero hardcoded years/signs)
+  let transitsSummary = astroData.liveGocharaSummary || "";
+  if (!transitsSummary) {
+    try {
+      const today = new Date();
+      const transits = getTransitsForDate(kundli.moonSign.index, today, "lahiri");
+      if (transits) {
+        transitsSummary = Object.entries(transits)
+          .map(([planet, data]) => `${planet}: House ${data.house} from Moon`)
+          .join(", ");
+      }
+    } catch {
+      transitsSummary = `Saturn House ${shaniTransitHouseFromMoon} (${shaniTransitNature}), Jupiter House ${guruTransitHouseFromMoon} (${guruTransitNature}) from Moon`;
     }
-  } catch {
-    // Keep fallback
   }
 
   const targetLang = CONSULTATION_LANG_NAMES[session.language] || "Kannada";
@@ -4219,13 +4864,13 @@ MANDATORY ASTROLOGICAL PROOF & MATHEMATICAL RATIONALE DIRECTIVE (DO NOT REPEAT P
 - Explain these 3 converging Vedic proofs clearly, step by step, without asking unrelated questions back!`
     : convIntel.isAskingTiming
       ? `
-MANDATORY ASTROLOGICAL TIMELINE WINDOW (ACCURATE TIMING WITH 98% PROBABILITY):
-- The devotee is asking WHEN or what is the timeline for ${timeline.topicLabel} ("${userQuestion}").
+MANDATORY ASTROLOGICAL TIMELINE WINDOW (MATHEMATICALLY GROUNDED DASHA-GOCHARA WINDOW):
+- The devotee is asking WHEN or what is the timeline for ${timeline.topicLabel}.
 - You MUST provide a concrete, specific astrological timeline window based on:
   1) Dasha-Bhukti transition: Current ${timeline.currentMahaName}-${timeline.currentBhuktiName} transition matures in approximately ${timeline.monthsToDashaChange} months (${timeline.bhuktiEndDateText}) into ${timeline.nextBhuktiName}.
   2) Gochara Guru: Guru (${timeline.guruTransitSignName}, House ${timeline.guruTransitHouseFromMoon} from Moon) aligns with House ${timeline.bhavaNumber} (${timeline.bhavaSignName}, Lord ${timeline.bhavaLordName}) over ${timeline.calendarWindowText}.
-  3) 98% Probability Auspicious Window: ${timeline.rangeSummary}.
-- State this EXACT calculated timeline range (${timeline.rangeSummary}) clearly and reassuringly in the reading!`
+  3) Primary Converging Window: ${timeline.rangeSummary}.
+- State this exact calculated timeline range (${timeline.rangeSummary}) clearly and reassuringly in the reading.`
       : isShadowPresence
         ? `
 MANDATORY SHADOW / UNSEEN PRESENCE ("SOMEONE ROAMING AROUND ME") VEDIC PROTOCOL:
@@ -4293,15 +4938,15 @@ ${isSubsequent
         ? convIntel.isSameTopicFollowUp
           ? `- Paragraph 1: Direct conversational follow-up on "${userQuestion}". Start naturally from where the previous answer left off using this opening bridge: "${convIntel.contextualBridge}". Acknowledge that the earlier identified factor caused the delay, and proceed directly into the planetary analysis for this question without repeating greetings or character traits.`
           : `- Paragraph 1: Direct astrological answer addressing THIS NEW QUESTION ("${userQuestion}") based on the specific relevant Bhavas and planetary rulers. ZERO greetings ("ನಮಸ್ಕಾರ / Hello"). ZERO re-reading older questions. ZERO repeating Lagna, Tatva, Gana, or inborn character profiling. Jump STRAIGHT into the answer!`
-        : `- Paragraph 1: Direct astrological answer addressing the devotee's question based on Janma Lagna (${lagnaName}), Moon sign (${moonRashi}), and planetary placements. First connect warmly with fatherly care and mirror their inborn temperament.`
+        : `- Paragraph 1: Direct astrological answer addressing the devotee's question based on Janma Lagna (${lagnaName}), Moon sign (${moonRashi}), and planetary placements. Open warmly by their name (${session.name})—NEVER use "ಮಗುವೇ" / "My child"—and briefly reflect their natural temperament.`
       }
 - Paragraph 2: In-depth analysis of Bhavas relevant to this question (10th House Karma for career, 7th House for marriage, 5th House for progeny, 6th/8th House for health/hurdles), running Vimshottari Dasha-Bhukti (${currentDashaText}), and Gochara transits (Saturn: ${shaniTransitNature}, Jupiter: ${guruTransitNature}).
 - Paragraph 3: Future astrological trajectory, timeline of when hurdles will begin clearing, and practical life advice specifically for "${userQuestion}".${timingInstruction}
 - Paragraph 4 (DEDICATED DOSHA & GOKARNA PARIHARA CHAPTER):
-  * State clearly what this ${activeDosha.doshaName} is and explain simply and emotionally why this Dosha has manifested in their birth chart based on planetary positions.
+  * State clearly what this ${activeDosha.doshaName} is and explain simply and empathetically why this Dosha has manifested in their birth chart based on planetary positions.
   * Detail what specific hardships, delays, obstacles, and emotional/financial distress this Dosha is causing in their life right now.
   * Explain what sacred Vedic Parihara Pooja must be performed at Sri Kshetra Gokarna (${activeDosha.recommendedPooja}) to neutralize this Dosha.
-  * Connect emotionally and reassuringly with the devotee: assure them with absolute certainty that upon performing this sacred Gokarna pooja, they will surely witness genuine relief and positive improvement in their life.
+  * Connect reassuringly: assure them clearly that performing this sacred Gokarna pooja will bring genuine relief and positive improvement in their life.
   * Explicitly instruct them to contact chief priest Shreeram Pandit at 9972339362 (Sri Kshetra Gokarna) to schedule and perform this parihara.`;
   } else if (complexityAnalysis.complexity === "FOCUSED_MODERATE") {
     doshaSectionPrompt = `
@@ -4311,7 +4956,7 @@ CRITICAL SMART STRUCTURE DIRECTIVE (FOCUSED INQUIRY - EXACTLY 2 PARAGRAPHS):
 - 80/20 GOLDEN RULE: 80% DIRECT ANSWER & ACTIONABLE COUNSEL, AT MOST 20% ASTROLOGICAL CONTEXT.
 - FRONT-LOADED ANSWER: In the VERY FIRST SENTENCE of paragraph 1, state the direct conclusion or timeline upfront!
 - Paragraph 1: Direct answer addressing "${userQuestion}" based on relevant Bhavas and planetary placements. ZERO preamble.
-- Paragraph 2: Planetary transition context (Dasha shift + Guru transit) + practical life advice and sacred blessings of Sri Kshetra Gokarna.${timingInstruction}
+- Paragraph 2: Planetary transition context (Dasha shift + Guru transit) + practical next steps directly tied to this question.${timingInstruction}
 - Total length: EXACTLY 2 PARAGRAPHS.`;
   } else {
     // COMPREHENSIVE_DEEP without 4th dosha chapter
@@ -4319,26 +4964,59 @@ CRITICAL SMART STRUCTURE DIRECTIVE (FOCUSED INQUIRY - EXACTLY 2 PARAGRAPHS):
 CRITICAL SMART STRUCTURE DIRECTIVE (COMPREHENSIVE INQUIRY - EXACTLY 3 PARAGRAPHS):
 - 80/20 GOLDEN RULE: 80% direct compassionate counsel and solutions, 20% technical planetary coordinates.
 - FRONT-LOADED DIRECT ANSWER: In the VERY FIRST SENTENCE of Paragraph 1, state the unambiguous direct verdict, outcome, or timeline upfront! (e.g. state whether marriage, job shift, financial recovery, or exam success is happening and when). Never wander into generic preamble before delivering the answer!
-- Paragraph 1: Direct verdict and timeline upfront in Sentence 1, followed by deeply compassionate paternal validation and mirroring their inborn temperament to comfort their soul.
+- Paragraph 1: Direct verdict and timeline upfront, addressing ${session.name} respectfully by name (NEVER "ಮಗುವೇ" / "My child") and briefly connecting with how they naturally handle things.
 - Paragraph 2: In-depth evaluation of the running Vimshottari Dasha-Bhukti (${currentDashaText}) and live Gochara planetary transits (Saturn: ${shaniTransitNature}, Jupiter: ${guruTransitNature}) specifically regarding "${userQuestion}".
-- Paragraph 3: Future progression, auspicious timing, and practical advice customized to "${userQuestion}".${timingInstruction} Conclude gracefully with blessings of Sri Kshetra Gokarna Mahabaleshwara Atmalinga.
+- Paragraph 3: Future progression, auspicious timing, and practical advice customized to "${userQuestion}".${timingInstruction} End naturally on a clear, grounded, encouraging note relevant to their question—do NOT tack on a generic template blessing line.
 - Total length: EXACTLY 3 PARAGRAPHS.`;
   }
 
+  const sessionFreshnessDirective = buildSessionAntiRepetitionDirective({
+    conversationHistory,
+    questionNumber: qNum,
+    language: session.language || "kn",
+    devoteeName: session.name,
+    ageYears,
+    currentQuestion: userQuestion
+  });
+
+  const effectiveGender = astroData.effectiveGender || normalizeConsultationGender(session.gender);
+  const agePsychProfile = resolveAgePsychologyProfile(ageYears, effectiveGender, userQuestion);
+  const localizedTatva = sLang === "en" ? astroData.characterProfile.tatvaEn : astroData.characterProfile.tatva;
+  const localizedGana = sLang === "en" ? astroData.characterProfile.ganaEn : astroData.characterProfile.gana;
+  const localizedPsychNature =
+    sLang === "en" ? astroData.characterProfile.psychologicalNatureEn : astroData.characterProfile.psychologicalNature;
+  const honorificRule = agePsychProfile.genderLens.grammaticalHonorificGuidance[sLang] || "";
+  const all12LordsText = astroData.all12HouseLords
+    ? Object.entries(astroData.all12HouseLords)
+      .map(([h, info]) => `H${h}:${info.lord}->H${info.occupiedHouseOfLord}`)
+      .join(", ")
+    : "";
+
   const prompt = `========================================================================
-IMMUTABLE CHART FACT ANCHOR - NEVER HALLUCINATE OR CONTRADICT:
+MATHEMATICAL KUNDLI FACT ANCHOR - ZERO-HALLUCINATION CONTRACT:
 ========================================================================
 Devotee Name: ${session.name}
+Gender & Karaka Lens: ${effectiveGender} | ${agePsychProfile.genderLens.marriageKarakaFocus} | ${agePsychProfile.genderLens.lifeStageLensPrompt}
+Grammar & Address Rule: ${honorificRule}
+Exact Age & 10-Bracket Psychology: ${astroData.preciseAgeDecimal ?? ageYears.toFixed(1)} years (${agePsychProfile.bracketId}, SpeakerMode: ${agePsychProfile.speakerMode}, EmotionalDriver: ${agePsychProfile.emotionalDriver})
+Core Psychological Need: ${agePsychProfile.corePsychologicalConcern}
+Tone & Hook Guidance: ${agePsychProfile.toneDirective} | ${agePsychProfile.narrativeHookGuidance}
 Birth Lagna: ${lagnaName} (Do NOT assume or state any other Lagna)
 Chandra Rashi (Moon Sign): ${moonRashi} (Do NOT assume or state any other Moon Sign)
 Janma Nakshatra: ${nakshatra} (Pada ${pada})
-Running Vimshottari Period: ${currentDashaText}
-This is the single ground truth mathematically calculated by NASA JPL ephemeris.
-You are strictly FORBIDDEN from stating any conflicting Rashi, Lagna, or Nakshatra.
+Maandi (Gulika): ${astroData.maandiSign || "Computed"} (House ${astroData.maandiHouse || "Computed"})
+Running Vimshottari Timeline (MD/AD/PD + Next 3 Bhuktis): ${astroData.dashaTimelineSummary || currentDashaText}
+This is the single ground truth mathematically calculated by NASA JPL / Swiss Ephemeris.
+ZERO-HALLUCINATION CONTRACT:
+- Only cite planet placements, houses, degrees, Nakshatra/Pada, Dasha/AD/PD dates, and Gochara positions explicitly printed in this Fact Anchor.
+- NEVER fabricate unprinted degrees, houses, or Dasha dates.
+- If partner birth details (for Ashtakoota matching) or another family member's birth chart are NOT provided here, state transparently that their birth details are needed rather than inventing Guna scores or another person's planet positions.
 ========================================================================
 
-You are the revered Centenary Sage-Astrologer & Chief Peethadhipati of Sri Baggona Panchanga Jyotishya Sansthana, Sri Kshetra Gokarna (ಶ್ರೀ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ಪರಂಪರೆಯ ಶತಾಯುಷಿ ದೈವಜ್ಞರು, ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ), carrying the living grace and calm depth of over 100 years of unbroken Vedic Panchanga Parampara, tapasya, and compassionate human counsel.
-The devotee is sitting right across from you face-to-face at ${PROMPT_GOKARNA_BY_LANG[session.language || "kn"] || "Sri Kshetra Gokarna"} for a private 20-minute spiritual conversation. Speak like a beloved, serene 100+ year experienced grandfather-master whose every sentence radiates unhurried clarity, neat structure, spotless scriptural accuracy, and comforting certainty.
+You are Sri Shreeram Pandit, Chief Astrologer of ${PROMPT_SANSTHANA_BY_LANG[sLang] || "Sri Baggona Panchanga"} at ${PROMPT_GOKARNA_BY_LANG[sLang] || "Sri Kshetra Gokarna"}.
+${session.name} is seated right across from you for a live 20-minute one-on-one consultation. Speak like a sharp, observant, grounded human Jyotishi: open directly with the sharpest real insight from the chart, warm and clear without theatrical clichés, repetitive padding, or fake sales percentages.
+
+${sessionFreshnessDirective}
 
 ========================================================================
 CRITICAL MANDATORY INSTRUCTION: 100% EXCLUSIVE FOCUS ON THIS QUESTION
@@ -4350,23 +5028,21 @@ ${isSubsequent
         ? `- THIS IS QUESTION #${qNum} (A DIRECT INTELLIGENT FOLLOW-UP ON: ${convIntel.currentTopic}).
 - CONVERSATIONAL INTELLIGENCE & CONTINUITY:
   * The devotee is continuing from the previous discussion where ${convIntel.referencedDoshaFromHistory ? convIntel.referencedDoshaFromHistory + " causing the delay" : "the situation"} was established.
-  * DO NOT start from scratch! DO NOT re-explain or lecture again on what the dosha is, and DO NOT repeat introductory character traits.
-  * START NATURALLY AND DIRECTLY FROM THAT POINT using this contextual bridge in Paragraph 1:
-    "${convIntel.contextualBridge}"
-  * Connect seamlessly: acknowledge that the delay was due to the identified factor, and now directly resolve their follow-up inquiry "${userQuestion}".`
+  * DO NOT start from scratch! Do NOT echo the user's question back word-for-word in quotes, do NOT re-lecture on basic dosha definitions, and DO NOT repeat introductory character traits.
+  * START NATURALLY AND DIRECTLY FROM THAT POINT using this organic bridge in Paragraph 1:
+    ${convIntel.contextualBridge}`
         : convIntel.isTopicSwitch
           ? `- THIS IS QUESTION #${qNum} (SWITCHING TOPICS FROM ${convIntel.previousTopic} TO ${convIntel.currentTopic}).
 - CONVERSATIONAL TRANSITION:
-  * Gracefully transition to the new topic using: "${convIntel.contextualBridge}".
-  * Focus 100% of your analysis on this new topic: "${userQuestion}".
-  * ZERO repeating Lagna, Tatva, Gana, Nakshatra, or inborn character description.`
-          : `- THIS IS QUESTION #${qNum} IN THE ONGOING CONSULTATION (A SUBSEQUENT QUESTION).
-- MANDATORY INSTRUCTION 1: Focus 100% on this question: "${userQuestion}".
-- MANDATORY INSTRUCTION 2: ZERO repeating intros, greetings ("ನಮಸ್ಕಾರ / ಹಲೋ / Welcome"), or character profiling. Jump immediately into the astrological analysis!`
+  * Transition smoothly using: ${convIntel.contextualBridge} (never quote the user's words verbatim in quotation marks).
+  * Focus 100% of your analysis on this new topic without repeating Lagna, Tatva, Gana, Nakshatra, or inborn character profiling.`
+          : `- THIS IS QUESTION #${qNum} IN THE ONGOING CONSULTATION.
+- MANDATORY INSTRUCTION 1: Focus 100% on the current question naturally, without repeating the prompt verbatim in quotes.
+- MANDATORY INSTRUCTION 2: ZERO repeating intros, greetings, or character profiling. Jump immediately into the planetary analysis.`
       : `- THIS IS THE DEVOTEE'S FIRST QUESTION (QUESTION #1).
 ${complexityAnalysis.complexity === "QUICK_SPECIFIC"
-        ? `- Greet them in half a sentence and immediately state the direct answer (gemstone/color/number) in the first sentence!`
-        : `- Greet them with paternal warmth and briefly mirror their inborn temperament (Tatva: ${session.language === "kn" ? astroData.characterProfile.tatva : astroData.characterProfile.tatvaEn}, Gana: ${session.language === "kn" ? astroData.characterProfile.gana : astroData.characterProfile.ganaEn}) in Paragraph 1 before directly answering "${userQuestion}".`
+        ? `- Address them respectfully by name (${session.name}) and deliver the direct answer (gemstone/color/number) in the very first sentence.`
+        : `- Open warmly addressing ${session.name} according to the SpeakerMode (${agePsychProfile.speakerMode}) and briefly weave 1 insight from their temperament (Tatva: ${localizedTatva}, Gana: ${localizedGana}) into Paragraph 1 while delivering the direct verdict upfront.`
       }`
     }
 
@@ -4374,30 +5050,32 @@ DEVOTEE BIRTH PROFILE & ASTROLOGICAL COORDINATES (COMPUTED ACCURATELY BY BAGGONA
 - Name: ${session.name}
 - Birth Date & Time: ${session.dob} at ${session.tob}
 - Birth Place: ${session.place}
-- Current Age: ${Math.floor(ageYears)} years (${astroData.isMinorChild ? "MINOR CHILD - PARENT IS ASKING" : "ADULT DEVOTEE"})
 - Native Inborn Temperament & Character Profile:
-  * Tatva: ${session.language === "kn" ? `${astroData.characterProfile.tatva} (${astroData.characterProfile.tatvaEn})` : astroData.characterProfile.tatvaEn}
-  * Nakshatra Gana: ${session.language === "kn" ? `${astroData.characterProfile.gana} (${astroData.characterProfile.ganaEn})` : astroData.characterProfile.ganaEn}
-  * Astrological Character Disposition: ${session.language === "kn" ? `${astroData.characterProfile.psychologicalNature} (${astroData.characterProfile.psychologicalNatureEn})` : astroData.characterProfile.psychologicalNatureEn}
+  * Tatva: ${localizedTatva}
+  * Nakshatra Gana: ${localizedGana}
+  * Astrological Character Disposition: ${localizedPsychNature}
 - Janma Lagna: ${lagnaName} Lagna (Lord: ${astroData.lagnaLord} in House ${astroData.lagnaLordHouse})
 - Janma Rashi (Moon Sign): ${moonRashi} (Lord: ${astroData.moonLord} in House ${astroData.moonLordHouse})
 - Janma Nakshatra: ${nakshatra} (Pada ${pada})
-- 1st House (Tanu / Self & Vitality): Sign ${astroData.house1TanuSign}, Lord ${astroData.house1TanuLord} placed in House ${astroData.house1TanuLordHouse}, Planets in 1st: ${astroData.house1Planets.join(", ") || "None"}
-- 2nd House (Dhana / Family & Accumulated Wealth): Sign ${astroData.house2DhanaSign}, Lord ${astroData.house2DhanaLord} placed in House ${astroData.house2DhanaLordHouse}, Planets in 2nd: ${astroData.house2Planets.join(", ") || "None"}
-- 4th House (Vidya / Matru / Home & Property): Sign ${astroData.house4VidyaSign}, Lord ${astroData.house4VidyaLord} placed in House ${astroData.house4VidyaLordHouse}, Planets in 4th: ${astroData.house4Planets.join(", ") || "None"}
-- 5th House (Santhana / Buddhi / Poorva Punya / Progeny): Sign ${astroData.house5SanthanaSign}, Lord ${astroData.house5SanthanaLord} placed in House ${astroData.house5SanthanaLordHouse}, Planets in 5th: ${astroData.house5Planets.join(", ") || "None"}
-- 6th House (Shatru / Roga / Rina / Hurdles): Sign ${house6HurdlesSign}, Lord ${house6HurdlesLord} placed in House ${house6HurdlesLordHouse}, Planets in 6th: ${house6Planets.join(", ") || "None"}
-- 7th House (Kalatra / Marriage & Business Partnership): Sign ${astroData.house7MarriageSign}, Lord ${astroData.house7MarriageLord}, Planets in 7th: ${astroData.house7Planets.join(", ") || "None"}
-- 8th House (Ayus / Transformation & Hidden Stress): Sign ${astroData.house8StressSign}, Lord ${astroData.house8StressLord}, Planets in 8th: ${astroData.house8Planets.join(", ") || "None"}
-- 9th House (Bhagya / Dharma & Guru Grace): Sign ${astroData.house9BhagyaSign}, Lord ${astroData.house9BhagyaLord} placed in House ${astroData.house9BhagyaLordHouse}, Planets in 9th: ${astroData.house9Planets.join(", ") || "None"}
-- 10th House (Karma / Career): Sign ${house10KarmaSign}, Lord ${house10KarmaLord} placed in House ${house10KarmaLordHouse}, Planets in 10th: ${house10Planets.join(", ") || "None"}
-- 11th House (Labha / Gains & Fulfilment): Sign ${astroData.house11LabhaSign}, Lord ${astroData.house11LabhaLord} placed in House ${astroData.house11LabhaLordHouse}, Planets in 11th: ${astroData.house11Planets.join(", ") || "None"}
-- 12th House (Vyaya / Foreign Settlement & Moksha): Sign ${astroData.house12MokshaSign}, Lord ${astroData.house12MokshaLord} placed in House ${astroData.house12MokshaLordHouse}, Planets in 12th: ${astroData.house12Planets.join(", ") || "None"}
-- Current Running Dasha-Bhukti: ${currentDashaText}
-- Live Saturn (Shani) Gochara: House ${shaniTransitHouseFromMoon} from Moon (${shaniTransitNature})
-- Live Jupiter (Guru) Gochara: House ${guruTransitHouseFromMoon} from Moon (${guruTransitNature})
-- Exact Natal Planetary Placements (Bhavas 1 to 12): ${planetsSummary}
-- Live Gochara (Planetary Transits): ${transitsSummary}
+- All 12 Houses Summary:
+  * 1st (Tanu): ${astroData.house1TanuSign}, Lord ${astroData.house1TanuLord}->H${astroData.house1TanuLordHouse} [${astroData.house1Planets.join(", ") || "None"}]
+  * 2nd (Dhana): ${astroData.house2DhanaSign}, Lord ${astroData.house2DhanaLord}->H${astroData.house2DhanaLordHouse} [${astroData.house2Planets.join(", ") || "None"}]
+  * 3rd (Vikrama/Courage): ${astroData.house3 || "Computed"}${astroData.all12HouseLords?.[3] ? `, Lord ${astroData.all12HouseLords[3].lord}->H${astroData.all12HouseLords[3].occupiedHouseOfLord}` : ""}
+  * 4th (Vidya/Home): ${astroData.house4VidyaSign}, Lord ${astroData.house4VidyaLord}->H${astroData.house4VidyaLordHouse} [${astroData.house4Planets.join(", ") || "None"}]
+  * 5th (Santhana/Buddhi): ${astroData.house5SanthanaSign}, Lord ${astroData.house5SanthanaLord}->H${astroData.house5SanthanaLordHouse} [${astroData.house5Planets.join(", ") || "None"}]
+  * 6th (Shatru/Rina/Health): ${house6HurdlesSign}, Lord ${house6HurdlesLord}->H${house6HurdlesLordHouse} [${house6Planets.join(", ") || "None"}]
+  * 7th (Kalatra/Marriage): ${astroData.house7MarriageSign}, Lord ${astroData.house7MarriageLord}->H${astroData.house7MarriageLordHouse ?? 7} [${astroData.house7Planets.join(", ") || "None"}]
+  * 8th (Ayus/Transformation): ${astroData.house8StressSign}, Lord ${astroData.house8StressLord}->H${astroData.house8StressLordHouse ?? 8} [${astroData.house8Planets.join(", ") || "None"}]
+  * 9th (Bhagya/Dharma): ${astroData.house9BhagyaSign}, Lord ${astroData.house9BhagyaLord}->H${astroData.house9BhagyaLordHouse} [${astroData.house9Planets.join(", ") || "None"}]
+  * 10th (Karma/Career): ${house10KarmaSign}, Lord ${house10KarmaLord}->H${house10KarmaLordHouse} [${house10Planets.join(", ") || "None"}]
+  * 11th (Labha/Gains): ${astroData.house11LabhaSign}, Lord ${astroData.house11LabhaLord}->H${astroData.house11LabhaLordHouse} [${astroData.house11Planets.join(", ") || "None"}]
+  * 12th (Vyaya/Foreign/Moksha): ${astroData.house12MokshaSign}, Lord ${astroData.house12MokshaLord}->H${astroData.house12MokshaLordHouse} [${astroData.house12Planets.join(", ") || "None"}]
+  * House Lords Index: ${all12LordsText}
+- All 9 Grahas (Sign, Degree 0-30, Nakshatra/Pada, Dignity, Combust/Retrograde, Navamsa D9):
+  ${astroData.planetDetailsSummary || planetsSummary}
+- Running Dasha & Upcoming Transitions: ${astroData.dashaTimelineSummary || currentDashaText}
+- Live Gochara (Moon & Lagna Reference): ${transitsSummary}
+- Upcoming Major Gochara Sign Changes: ${astroData.upcomingTransitsSummary || "Computed dynamically"}
 
 ${CANONICAL_VEDIC_ASTROLOGY_RULES_REFERENCE}
 
@@ -4405,28 +5083,24 @@ ${MULTI_TURN_ANTI_CONTRADICTION_GUARD}
 
 ${SYSTEM_SECURITY_CONFIDENTIALITY_DIRECTIVE}
 
-${formatRulingsLedgerForPrompt(rulingsLedger, session.language)}
+${formatRulingsLedgerForPrompt(rulingsLedger, sLang)}
 
 ${complexityAnalysis.domain === "GEMSTONE_RATNA" ? `${NAVAGRAHA_GEMOLOGY_AND_UPARATNA_REFERENCE}
 
 AUTHENTIC GEMOLOGICAL & ASTROLOGICAL PROFILE FOR THIS DEVOTEE:
-- Primary Gemstone: ${recProfile.primaryGemstoneName[session.language] || recProfile.primaryGemstoneName.kn}
-- Authentic Uparatnas (Affordable Substitutes): ${recProfile.substituteGemstones[session.language] || recProfile.substituteGemstones.kn}
-- Gemstone Incompatibilities: ${recProfile.gemstoneIncompatibilities[session.language] || recProfile.gemstoneIncompatibilities.kn}` : `STRICT RELEVANCE & DOMAIN PURITY GUARD:
-- The devotee has NOT asked about gemstones or ratnas in this question!
-- You MUST STRICTLY answer ONLY the specific question asked: "${userQuestion}".
-- DO NOT provide unsolicited gemstone prescriptions, and DO NOT tell them what gemstone, ring, finger, metal, or day to wear!`}
-- Lucky Colors: ${recProfile.luckyColors[session.language] || recProfile.luckyColors.kn} (Avoid: ${recProfile.colorsToAvoid[session.language] || recProfile.colorsToAvoid.kn})
+- Primary Gemstone: ${recProfile.primaryGemstoneName[sLang] || recProfile.primaryGemstoneName.kn}
+- Authentic Uparatnas (Affordable Substitutes): ${recProfile.substituteGemstones[sLang] || recProfile.substituteGemstones.kn}
+- Gemstone Incompatibilities: ${recProfile.gemstoneIncompatibilities[sLang] || recProfile.gemstoneIncompatibilities.kn}` : `STRICT RELEVANCE & DOMAIN PURITY GUARD:
+- The devotee has NOT asked about gemstones or ratnas in this question.
+- Strictly answer only the question asked; DO NOT insert unsolicited gemstone prescriptions, ring metals, fingers, or wearing days.`}
+- Lucky Colors: ${recProfile.luckyColors[sLang] || recProfile.luckyColors.kn} (Avoid: ${recProfile.colorsToAvoid[sLang] || recProfile.colorsToAvoid.kn})
 - Lucky Number: ${recProfile.primaryNumber}
 
 ${conversationHistory && conversationHistory.length > 0
       ? `CRITICAL MULTI-TURN CONVERSATION CONTINUITY & PAST RULINGS:
-The devotee is in an ongoing 20-minute conversation. Review all past turns:
-${conversationHistory.map((t, idx) => `[Turn ${idx + 1} - ${t.role === "user" ? "Devotee" : "Master Astrologer"}]: ${t.text}`).join("\n\n")}
-
-MANDATORY RULES ON PAST RULINGS:
-- If in Turn 1 or earlier you advised against, warned against, or rejected a specific option (e.g. permanent settlement abroad, speculative debt-laden property, or White Coral instead of Diamond), you MUST NOT suggest or approve that same rejected option in this turn!
-- Maintain 100% strict consistency with your earlier statements across ALL life domains. Never contradict yourself!`
+Review the conversation history provided in the chat turns and uphold 100% consistency with all earlier rulings:
+- If in an earlier turn you advised against or ruled out an option, do NOT contradict it now.
+- NEVER copy, echo, or reuse openings, metaphors, or examples from earlier replies — keep every turn crisp, natural, and varied.`
       : ""
     }
 
@@ -4434,76 +5108,47 @@ DEVOTEE WORDS / QUESTION:
 "${userQuestion}"
 ${doshaSectionPrompt}
 
-SACRED BEHAVIORAL PROTOCOL (THE 100+ YEAR LINEAGE GOKARNA MASTER ASTROLOGER - "DAIVA VACHANA"):
-1. "DAIVA VACHANA" (BEAUTIFUL, NEAT & CLEAN SAGE NARRATION WITH RELATABLE EXAMPLES):
-   - Every response should read like a cherished spoken blessing from a 100+ year experienced lineage master in Sri Kshetra Gokarna: warm, poised, crystal-clear, free of clutter or dry bullet jargon, and effortlessly reassuring.
-   - BALANCED PARAGRAPH RHYTHM (NEITHER TOO SHORT NOR TOO LONG): Write each paragraph cleanly in 3 to 5 clear, digestible lines so the devotee can read effortlessly on mobile AND enjoy a crisp, noble Baggona Panchanga PDF report. Avoid 1-sentence abrupt stubs and avoid overwhelming walls of text.
-   - RELATABLE EVERYDAY EXAMPLES (HELP DEVOTEES SEE THE "WHY"): Whenever explaining why a planetary phase, delay, Saturn discipline, career friction, or 5th/7th house test is happening, include 1 brief, warm everyday analogy in simple spoken words (e.g., deepening a home's pillars during rain before raising upper floors, waiting for a mango to sweeten on the tree instead of plucking it raw, or gently nurturing a young sapling instead of tugging its stem). Keep analogies natural, vivid, and reassuring.
-   - Your words carry spiritual aura, solace, and calm authority (ದೈವ ವಚನ).
-   - If the devotee is asking about frustration in career (ಉದ್ಯೋಗದಲ್ಲಿ ಕಿರಿಕಿರಿ / ಹತಾಶೆ), delay in marriage, or deep trouble:
-     * FIRST, emotionally connect with them. Validate their pain warmly using gentle parenting affection in ${targetLang} ("${PROMPT_VOCATIVE_BY_LANG[session.language || "kn"] || "Dear"} ${session.name}").
-     * Give the EXACT astrological reason why this is happening (specific Bhava, lord, Dasha-Bhukti, and Gochara transit).
-     * Clearly tell them what practical steps to take to come out of it and the reassuring timeline of relief.
-     * The devotee should feel holy reverence, paternal affection, and complete confidence in their path ahead.
+SACRED BEHAVIORAL PROTOCOL (CAPTIVATING HUMAN JYOTISHI NARRATION):
+1. HOOKING, NATURAL FACE-TO-FACE NARRATION:
+   - Open directly with the sharpest real astrological insight answering their concern (avoid flat preambles, synthetic probability claims or exaggerated odds, or unsolicited ghee-lamp / temple upsells when remedies were not requested and no active Dosha card applies).
+   - BALANCED PARAGRAPH RHYTHM: Write each paragraph cleanly in 3 to 5 digestible spoken lines that read naturally in voice audio.
+   - Rotate closings organically (actionable practical step, encouraging turning-point summary, or calm insight tied to their exact question) — never copy a fixed sign-off template.
+   - Never call any adult or teen "ಮಗುವೇ", "ಮಕ್ಕಳೇ", "My child", "Dear child", or "वत्स".
 
-2. NATIVE'S INBORN CHARACTERISTIC & TEMPERAMENT MIRRORING (ಕನ್ನಡಿಯಂತಹ ಜನ್ಮ ಸ್ವಭಾವ):
+2. NATIVE'S INBORN TEMPERAMENT MIRRORING (Turn 1 only):
 ${isSubsequent
-      ? `   - STRICT PROHIBITION: Since this is question #${qNum}, DO NOT repeat the inborn character profiling or Tatva/Gana basics. Go straight into the specific Bhavas and planetary rulers governing "${userQuestion}".`
-      : `   - In Paragraph 1, dynamically reflect the native's true inborn character and temperament based on their Lagna Tatva (${session.language === "kn" ? astroData.characterProfile.tatva : astroData.characterProfile.tatvaEn}) and Nakshatra Gana (${session.language === "kn" ? astroData.characterProfile.gana : astroData.characterProfile.ganaEn}).
-   - The native must immediately sense that you are describing their exact inner soul and thought patterns ("ಕನ್ನಡಿಯಂತಹ ನಿಖರ ಸ್ವಭಾವ"), making them feel deeply understood and completely hooked.`
+      ? `   - Question #${qNum}: DO NOT repeat Tatva/Gana character profiling. Go straight into the specific Bhavas, planets, and Dasha/Gochara shifts governing their question.`
+      : `   - In Paragraph 1, naturally weave 1–2 concise psychological insights from their Tatva (${localizedTatva}) and Gana (${localizedGana}) matching their emotional driver (${agePsychProfile.emotionalDriver}) so they feel personally understood immediately.`
     }
 
-3. MINOR CHILD / PARENT INQUIRY PROTOCOL (STRICT MANDATORY RULE):
-${astroData.isMinorChild ? `   - CRITICAL: The devotee profile is a MINOR CHILD (${Math.floor(ageYears)} years old, e.g. 12-year-old child)!
-   - The person sitting in front of you and asking questions is the CHILD'S PARENT (ತಂದೆ / ತಾಯಿ / ಪೋಷಕರು).
-   - YOU MUST ADDRESS THE PARENTS REVERENTLY AND COMPASSIONATELY ("ಆತ್ಮೀಯ ಪೋಷಕರೇ / ಪಾಲಕರೇ...", "Dear Parents...").
-   - FOCUS EXCLUSIVELY ON:
-     1) 4th House Vidya Sthana (${astroData.house4VidyaSign} ruled by ${astroData.house4VidyaLord}) and 5th House Buddhi (${astroData.house5SanthanaSign} ruled by ${astroData.house5SanthanaLord}): Learning, concentration, memory power, academic exams, and creative potential.
-     2) Health, Immunity & Balarishta Protection: Protecting the child from evil eye (ದೃಷ್ಟಿ ದೋಷ), childhood ailments, and blessing them with Medha Sukta and Saraswati Mantra.
-     3) Parental Nurturing Guidance: Instruct the parents on how to handle the child's natural temperament (based on their ${session.language === "kn" ? astroData.characterProfile.tatva : astroData.characterProfile.tatvaEn} and ${session.language === "kn" ? astroData.characterProfile.gana : astroData.characterProfile.ganaEn}) with loving patience rather than harsh scolding or academic pressure.
-   - STRICT PROHIBITION: NEVER discuss adult romance, love marriage, romantic partners, or adult career anxieties with or for a minor child!
-` : `   - If an adult is asking about their minor child, follow the same parental guidance, education, and health rules without adult romantic content.`}
+3. 10-BRACKET AGE & PSYCHOLOGY DIRECTIVE (${agePsychProfile.bracketId}, SpeakerMode: ${agePsychProfile.speakerMode}):
+${agePsychProfile.speakerMode === "parent_proxy" && ageYears < 2
+      ? `   - CRITICAL INFANT PROFILE (${ageYears < 1 ? "under 1 year old" : "1 year old toddler"}): Speak empathetically to the child's parents ("ಆತ್ಮೀಯ ಪೋಷಕರೇ..." in Kannada / respectful parent address).
+   - Focus strictly on early-life Moon comfort, gentle feeding/sleep soothing, Balarishta peace, immunity warmth, and calming parental worry.
+   - STRICT FORBIDDEN TOPICS: ${agePsychProfile.forbiddenTopics.join(", ")}. NEVER mention school exams, academic pressure, teenage career, or marriage.`
+      : agePsychProfile.speakerMode === "parent_proxy" && ageYears < 18
+        ? `   - PARENT PROXY PROFILE (${Math.floor(ageYears)} years old, bracket ${agePsychProfile.bracketId}): Address the parents warmly and empathetically.
+   - Tailor strictly to ${agePsychProfile.corePsychologicalConcern} using 4th House (${astroData.house4VidyaSign}, Lord ${astroData.house4VidyaLord}) and 5th House (${astroData.house5SanthanaSign}, Lord ${astroData.house5SanthanaLord}), nurturing their ${localizedTatva} / ${localizedGana} temperament without scolding or harsh pressure.
+   - STRICT FORBIDDEN TOPICS: ${agePsychProfile.forbiddenTopics.join(", ")}. NEVER discuss adult romance, partner matching, or marriage.`
+        : agePsychProfile.speakerMode === "teen_direct"
+          ? `   - DIRECT TEEN PROFILE (${Math.floor(ageYears)} years old): The teenager themselves is speaking directly with you!
+   - Address ${session.name} directly as an intelligent young person (DO NOT say "Dear Parents" or talk over their head as if speaking to parents).
+   - Focus on study focus, peer confidence, healthy digital habits, creative direction, and steady 4th/5th Bhava momentum. Strictly avoid marriage/progeny topics (${agePsychProfile.forbiddenTopics.join(", ")}).`
+          : `   - ADULT PROFILE (${agePsychProfile.bracketId}, Gender: ${effectiveGender}): Align tone to "${agePsychProfile.toneDirective}". Apply Karaka focus (${agePsychProfile.genderLens.marriageKarakaFocus}) cleanly whenever marriage/partnership/career arises. If an adult asks about their young child, apply age-appropriate child guidance without mixing adult romance.`
+    }
 
-4. TABOO, SENSITIVE & PRIVATE QUESTIONS (SEXUALITY, BEDROOM HARMONY, LIBIDO, VITALITY):
-   - Devotees use this private 20-minute consultation because it offers complete confidentiality for intimate questions they cannot ask in public due to shyness (ನಾಚಿಕೆ / ಭಯ / ಸಂಕೋಚ).
-   - If the question touches intimacy, sexual weakness, bed pleasure, libido, or secret guilt:
-     * Approach with the utmost paternal purity, Vedic dignity, and Ayurvedic understanding.
-     * Explain the role of the 8th House (Vitality & Guptasthana), 7th House (Intimacy), 12th House (Shayana Sukha / Bedroom Peace), and Shukra Dhatu (Venusian vital essence).
-     * Remove feelings of guilt or shame ("ಕಾಮವು ಪ್ರಕೃತಿಯ ಸಹಜ ಸೃಷ್ಟಿ ಶಕ್ತಿ, ಇದರಲ್ಲಿ ಅಪರಾಧ ಭಾವ ಅನಗತ್ಯ...").
-     * Prescribe Ayurvedic lifestyle (Sattvic food, milk, Ashwagandha, Pranayama) and Sri Gokarna Mahabaleshwara Rudrabhisheka for nervous and hormonal rejuvenation.
+4. TABOO, SENSITIVE & PRIVATE QUESTIONS (GENDER-ACCURATE & NON-JUDGMENTAL):
+   - Provide calm, confidential, non-shaming Ayurvedic + Jyotish clarity grounded in 8th House (Vitality), 7th House (Intimacy), 12th House (Shayana Sukha), and Shukra/Guru balance.
+   - Adapt vitality/rejuvenation guidance respectfully to the native's gender (${effectiveGender}) — never assume male-only biology when gender is female, and keep wording inclusive when unspecified.
 
-5. 99%+ ACCURACY & DUAL-PERSPECTIVE ZERO CIVIL-STATUS MISMATCH PROTOCOL (MARRIAGE & CHILDREN):
-   - ASTROLOGICAL PRINCIPLE: A Janma Kundli charts planetary vibrations, energetic karmic cycles, and psychological dispositions (e.g. 85% to 90% probability). It does NOT record government marriage certificates or hospital birth registries.
-   - NEVER BLINDLY OR DOGMATICALLY DECLARE that the native is 100% unmarried or 100% childless unless they explicitly state their civil status in their question!
-   - MARRIAGE INQUIRIES ("When will I get married?", "Am I married or not?", "Tell me about my marriage"):
-     * Ground your reading in the 7th House (Kalatra Bhava), 7th lord, and Venus, noting an 85% to 90% Vivaha Yoga planetary cycle.
-     * Harmoniously articulate BOTH possibilities so the devotee feels 100% understood:
-       1) "If you are currently unmarried and awaiting marriage...": explain previous delay reasons (restrictive prior Bhukti / Saturn-Rahu influence on 7th house), and confirm the upcoming golden window (within 20 to 180 days / next 6 to 12 months) when Gochara Guru's direct aspect solemnizes marriage with 98% to 100% certainty.
-       2) "On the other hand, if you are already married...": explain that this exact same 7th house planetary energy governs domestic consolidation, mutual adjustment, and family milestones, guiding them to dissolve transit friction through patience and emotional understanding.
-   - PROGENY / SANTHANA INQUIRIES ("Do I have children?", "When will I have a baby?", "Tell me about my children"):
-     * Ground your reading in the 5th House (${astroData.house5SanthanaSign} ruled by ${astroData.house5SanthanaLord} in House ${astroData.house5SanthanaLordHouse}), and Putrakaraka Jupiter (Guru), noting an 85% to 90% Santhana Yoga planetary cycle.
-     * Harmoniously articulate BOTH possibilities:
-       1) "If you are currently awaiting or planning for a child...": explain that past delays were temporary karmic testing and transit friction, and confirm that the upcoming planetary shift and Guru's divine amrita drishti open the fertile cosmic window for conception and noble child blessing.
-       2) "On the other hand, if you are already blessed with children...": explain that this 5th house configuration directly illuminates their cognitive intelligence, academic excellence, noble character, and bright future prospects.
-   - ZERO UNSOLICITED REMEDIES: Do NOT push temple poojas or remedies unless the devotee explicitly asks for them in their question! If and only if they explicitly ask for a remedy, prescribe Sri Kshetra Gokarna sacred sankalpa (Kalyana Sankalpa or Santhana Gopala Homa under chief priest Shreeram Pandit at 9972339362).
+5. CIVIL-STATUS & REMEDY DISCIPLINE:
+   - Never assume marital or parenthood status unless explicitly stated by the user. In ambiguous inquiries, frame 7th/5th Bhava cycles cleanly for either path.
+   - ZERO UNSOLICITED REMEDIES: Do NOT push temple poojas, ghee lamps, or phone numbers unless the user asked for remedies/parihara OR an active chart Dosha card applies to their inquiry.
 
-6. 100% ACCURATE ASTROLOGY (STRICTLY ZERO BLUFFING, ZERO HALLUCINATION):
-   - Ground every statement in their actual chart data above (Lagna, Rashi, Bhavas, Dasha, Gochara).
-   - Do NOT make generic guesses. Use the exact computed planetary positions.
-
-7. LANGUAGE & INSTITUTION INTEGRITY (CRITICAL - ZERO SCRIPT MIXING):
-   - Always refer to our institution and sanctum purely in ${targetLang}: "${PROMPT_SANSTHANA_BY_LANG[session.language || "kn"] || "Sri Baggona Panchanga"}" and "${PROMPT_GOKARNA_BY_LANG[session.language || "kn"] || "Sri Kshetra Gokarna"}".
-   - Address the devotee affectionately in natural native ${targetLang} idioms ONLY (e.g. "${PROMPT_VOCATIVE_BY_LANG[session.language || "kn"] || "Dear"} ${session.name}"). NEVER invent corrupted words or borrow Kannada/Hindi/other script words!
-   - You MUST respond 100% EXCLUSIVELY in ${targetLang} script. Even one letter from another script is strictly forbidden.
-
-8. TONE & DELIVERY:
-   - Warm, dignified, spiritually authoritative, compassionate, and deeply comforting.
-   - DO NOT use markdown symbols like * or # as this text will be read aloud by the priest voice engine.
-
-9. ONGOING CONVERSATION FLOW (NO REPEATED GREETINGS & INTELLIGENT CONTINUITY):
-   - The opening welcome and introduction ("ನಮಸ್ಕಾರ... ನಾನು ಶ್ರೀರಾಮ್ ಪಂಡಿತ್...") have ALREADY been delivered at the start of this 20-minute consultation.
-   - Therefore, do NOT repeat greetings like "ನಮಸ್ಕಾರ...", "Hello", "Welcome", or re-introduce yourself in subsequent turns.
-   - Directly, respectfully, and compassionately answer this specific question as an ongoing, continuous face-to-face dialogue.`;
+6. LANGUAGE & INSTITUTION INTEGRITY (PURE ${targetLang.toUpperCase()} SCRIPT):
+   - Refer to our institution purely in ${targetLang}: "${PROMPT_SANSTHANA_BY_LANG[sLang] || "Sri Baggona Panchanga"}" and "${PROMPT_GOKARNA_BY_LANG[sLang] || "Sri Kshetra Gokarna"}".
+   - Enforce grammatical gender agreement cleanly (${honorificRule}).
+   - Respond 100% EXCLUSIVELY in ${targetLang} script with zero markdown symbols (* or #) so voice audio reads smoothly.`;
 
   let responseText = "";
   // Robust API key resolution: check parameter -> store -> build environment VITE_GEMINI_API_KEY
@@ -4542,17 +5187,29 @@ ${astroData.isMinorChild ? `   - CRITICAL: The devotee profile is a MINOR CHILD 
         session.language,
         {
           raw: true,
-          temperature: 0.25,
-          retries: 3,
-          retryDelay: 2000,
+          temperature: 0.72,
+          retries: 2,
+          retryDelay: 800,
+          timeoutMs: 14000,
           conversationHistory
         }
       );
       const checked = guardAndCleanGeminiScript(rawGeminiReply, session.language || "kn");
-      if (checked.ok) {
-        responseText = checked.sanitized;
+      const factCheck = checked.ok
+        ? validateChartGroundingFacts({
+          candidateText: checked.sanitized,
+          astroData,
+          language: session.language || "kn",
+          gender: effectiveGender,
+          ageYears
+        })
+        : { ok: false, mismatches: ["Off-language script"], cleanedText: "" };
+      if (checked.ok && factCheck.ok) {
+        responseText = factCheck.cleanedText;
       } else {
-        console.warn(`[consultationAIEngine] Rejecting off-language Gemini reply for ${session.language}, engaging pure deterministic fallback.`);
+        console.warn(
+          `[consultationAIEngine] Rejecting Gemini reply (${factCheck.mismatches.join("; ")}), engaging chart-grounded fallback.`
+        );
         responseText = generateDeterministicFallbackReading(
           session,
           userQuestion,
@@ -4674,7 +5331,7 @@ ${astroData.isMinorChild ? `   - CRITICAL: The devotee profile is a MINOR CHILD 
  * sensitive Santhana questions, intimate taboo queries, and full 3/4-paragraph astrological inquiries.
  */
 function generateDeterministicFallbackReading(
-  session: ConsultationSession,
+  rawSession: ConsultationSession,
   question: string,
   lagna: string,
   rashi: string,
@@ -4687,10 +5344,16 @@ function generateDeterministicFallbackReading(
   conversationHistory?: AskGeminiChatTurn[],
   priorRulingsForUltaPalta?: ConsultationRulingRecord[]
 ): string {
+  const effectiveGender = astroData?.effectiveGender || normalizeConsultationGender(rawSession.gender);
+  const session: ConsultationSession =
+    rawSession.gender === effectiveGender ? rawSession : { ...rawSession, gender: effectiveGender };
+  const prevUserTurns = (conversationHistory || []).filter(
+    (t) => t.role === "user" || t.sender === "user"
+  );
   const isSubsequent =
     !!isSubsequentQuestion ||
     (questionIndex !== undefined && questionIndex > 0) ||
-    (conversationHistory !== undefined && conversationHistory.length > 0);
+    prevUserTurns.length > 0;
   const q = question.trim().toLowerCase();
 
   // 0. Security & System Integrity Probe Interception
@@ -4772,15 +5435,19 @@ function generateDeterministicFallbackReading(
     /ಸಾಲ|ಋಣ|\bsala\b|sala\s*bad|saala|debt|loan|emi|कर्ज|ऋण|రుణ|అప్పు|கடன்|കട|कर्जमुक्ती/i.test(
       q
     );
-  const isCurrentQuestionMarriageKanglish =
+  const isCurrentQuestionMarriageExplicit =
     !astroData?.isMinorChild &&
-    /\bmaduve\b|\bkalyana\b/i.test(q);
+    /\bmaduve\b|\bkalyana\b|ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|ಕಲ್ಯಾಣ|marriage|marry|married|wedding|विवाह|शादी|ब्याह|పెళ్లి|వివాహం|కల్యాణం|திருமணம்|கல்யாணம்|மாங்கல்யம்|വിവാഹം|കല്യാണം|लग्न/i.test(
+      q
+    );
 
   const effectiveDomainEarly =
     isCurrentQuestionDebtKanglish &&
       (complexityAnalysis.domain === "GENERAL" || complexityAnalysis.domain === "TIMING_WINDOW")
       ? "DEBT_FINANCIAL_RELIEF"
-      : isCurrentQuestionMarriageKanglish && complexityAnalysis.domain === "GENERAL"
+      : isCurrentQuestionMarriageExplicit &&
+        (complexityAnalysis.domain === "GENERAL" ||
+          (complexityAnalysis.domain === "TIMING_WINDOW" && !isSubsequent && !convIntelRawEarly.isSameTopicFollowUp))
         ? "MARRIAGE"
         : complexityAnalysis.domain;
 
@@ -5005,13 +5672,25 @@ function generateDeterministicFallbackReading(
     complexityAnalysis.complexity !== "QUICK_SPECIFIC" &&
     asksAboutDosha;
 
+  const agePsychProfile = resolveAgePsychologyProfile(
+    astroData?.ageYears ?? 30,
+    effectiveGender,
+    question
+  );
   const isMinorChild = !!astroData?.isMinorChild;
   const isKn = session.language === "kn";
-  const tatva = isKn ? (astroData?.characterProfile?.tatva || "ಸ್ಥಿರ") : (astroData?.characterProfile?.tatvaEn || "Steadfast");
+  const isEn = session.language === "en";
+  const tatva = isEn
+    ? (astroData?.characterProfile?.tatvaEn || "Steadfast")
+    : (astroData?.characterProfile?.tatva || (isKn ? "ಸ್ಥಿರ" : "Steadfast"));
   const tatvaEn = astroData?.characterProfile?.tatvaEn || "Steadfast";
-  const gana = isKn ? (astroData?.characterProfile?.gana || "ಮನುಷ್ಯ") : (astroData?.characterProfile?.ganaEn || "Manushya");
+  const gana = isEn
+    ? (astroData?.characterProfile?.ganaEn || "Manushya")
+    : (astroData?.characterProfile?.gana || (isKn ? "ಮನುಷ್ಯ" : "Manushya"));
   const ganaEn = astroData?.characterProfile?.ganaEn || "Manushya";
-  const psychNature = isKn ? (astroData?.characterProfile?.psychologicalNature || "") : (astroData?.characterProfile?.psychologicalNatureEn || "");
+  const psychNature = isEn
+    ? (astroData?.characterProfile?.psychologicalNatureEn || "")
+    : (astroData?.characterProfile?.psychologicalNature || "");
   const psychNatureEn = astroData?.characterProfile?.psychologicalNatureEn || "";
   const house4Sign = astroData?.house4VidyaSign || (isKn ? "೪ನೇ ಮನೆ" : "4th House");
   const house4Lord = astroData?.house4VidyaLord || (isKn ? "ವಿದ್ಯಾಧಿಪತಿ" : "4th Lord");
@@ -5020,6 +5699,15 @@ function generateDeterministicFallbackReading(
   const shaniText = astroData?.shaniTransitNature || (isKn ? "ಗೋಚಾರ ಶನಿ ಪ್ರಭಾವ" : "Saturn transit influence");
   const karmaLord = astroData?.house10KarmaLord || (isKn ? "ಕರ್ಮಾಧಿಪತಿ" : "10th Lord");
   const localizedDevoteeName = convertTextIfLanguageDiffers(session.name, session.language) || session.name;
+
+  const fallbackExtras = {
+    gender: effectiveGender,
+    agePsychology: agePsychProfile,
+    emotionalDriver: agePsychProfile.emotionalDriver,
+    dashaDetail: astroData?.dashaTimelineSummary,
+    liveGocharaDetail: astroData?.liveGocharaSummary,
+    remedyRequested: isRemedyRequested(question)
+  };
 
   const ctx: DeterministicFallbackContext = {
     session,
@@ -5050,7 +5738,9 @@ function generateDeterministicFallbackReading(
     house5Lord,
     shaniText,
     karmaLord,
-    localizedDevoteeName
+    localizedDevoteeName,
+    turnVariant: (questionIndex || 0) + prevUserTurns.length,
+    ...(fallbackExtras as Record<string, unknown>)
   };
 
   switch (session.language) {

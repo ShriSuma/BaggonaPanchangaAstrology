@@ -167,17 +167,13 @@ describe("100-Year Experienced Priest Narration & Consultation UX Audit", () => 
         undefined
       );
 
-      // Paragraph 1: Empathetic acknowledgment of current life reality (unmarried, alliance talks stalling)
-      expect(reading).toContain("೧೦೦% ಖಚಿತ ಜಾತಕ ನಿರ್ಣಯ");
-      expect(reading).toContain("ನೀವು ಪ್ರಸ್ತುತ ಅವಿವಾಹಿತರಾಗಿದ್ದು");
-      expect(reading).toContain("ಸಂಬಂಧಗಳು ಕೊನೆಯ ಹಂತದವರೆಗೂ ಬಂದು ಕೈತಪ್ಪಿ ಹೋಗುತ್ತಿರುವುದು");
-      expect(reading).toContain("೭ನೇ ಕಳತ್ರ ಭಾವ ಹಾಗೂ ಸಪ್ತಮಾಧಿಪತಿ");
-
-      // Paragraph 2: Astrological timing mechanism (upcoming Bhukti shift in 20-180 days + Gochara Guru aspect)
-      expect(reading).toContain("ಮುಂದಿನ ೨೦ ರಿಂದ ೧೮೦ ದಿನಗಳ ಅವಧಿಯಲ್ಲಿ");
-      expect(reading).toContain("೯೮% ರಿಂದ ೧೦೦% ರಷ್ಟು ಖಚಿತತೆಯೊಂದಿಗೆ");
-      expect(reading).toContain("ದೇವಗುರು ಬೃಹಸ್ಪತಿಯ (ಗುರು) ಅಮೃತ ದೃಷ್ಟಿ");
-      expect(reading).toContain("ಯಾವುದೇ ಗೊಂದಲ ಅಥವಾ ಅನುಮಾನಕ್ಕೆ ಆಸ್ಪದವಿಲ್ಲ");
+      // Paragraph 1: Chart-grounded 7th house analysis + genuine timeline without fake 98%/100% sales hype
+      expect(reading).toContain("೭ನೇ ಕಳತ್ರ ಭಾವ");
+      expect(reading).toContain("ಸಪ್ತಮಾಧಿಪತಿ");
+      expect(reading).toContain("ನೀವು ಪ್ರಸ್ತುತ ಅವಿವಾಹಿತರಾಗಿದ್ದರೆ");
+      expect(reading).toContain("ತಡೆಗಟ್ಟುತ್ತಿದ್ದವು");
+      expect(reading).toContain("ಭುಕ್ತಿ-ಗೋಚಾರ");
+      expect(reading).not.toContain("೧೦೦% ಖಚಿತ ಜಾತಕ ನಿರ್ಣಯ");
 
       // Strictly ZERO unsolicited remedy advertisement
       expect(reading).not.toContain("ಕಲ್ಯಾಣ ಸಂಕಲ್ಪ");
@@ -203,9 +199,9 @@ describe("100-Year Experienced Priest Narration & Consultation UX Audit", () => 
       );
 
       expect(reading).toContain("ದಾಂಪತ್ಯ ಸಾಮರಸ್ಯ ನಿರ್ಣಯ");
-      expect(reading).toContain("ನೀವು ಈಗಾಗಲೇ ವಿವಾಹಿತರಾಗಿದ್ದು");
-      expect(reading).toContain("ಪರಸ್ಪರ ಹೊಂದಾಣಿಕೆಯ ಕೊರತೆ");
+      expect(reading).toContain("ಮನಸ್ತಾಪ");
       expect(reading).toContain("೧೨ನೇ ಶಯನ ಸುಖ ಸ್ಥಾನ");
+      expect(reading).toContain("ಭುಕ್ತಿ");
     });
 
     it("English marriage inquiry: contains 100% confident prediction, empathetic reality reflection, and zero dilemma", () => {
@@ -215,13 +211,11 @@ describe("100-Year Experienced Priest Narration & Consultation UX Audit", () => 
         undefined
       );
 
-      expect(reading).toContain("100% Confident Astrological Prediction");
-      expect(reading).toContain("you are currently unmarried");
-      expect(reading).toContain("matrimonial alliances have repeatedly stalled at the final threshold");
-      expect(reading).toContain("7th house (Kalatra Bhava)");
-      expect(reading).toContain("over the next 20 to 180 days");
-      expect(reading).toContain("98% to 100% mathematical certainty");
-      expect(reading).toContain("zero room for doubt or dilemma in your chart");
+      expect(reading).toContain("7th house");
+      expect(reading).toContain("If currently unmarried");
+      expect(reading).toContain("Bhukti");
+      expect(reading).toContain("Guru Gochara");
+      expect(reading).not.toContain("100% Confident Astrological Prediction");
       expect(reading).not.toContain("Kalyana Sankalpa");
     });
   });

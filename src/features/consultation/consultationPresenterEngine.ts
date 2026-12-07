@@ -26,13 +26,25 @@
  * 4. Deterministic Multi-Language Fallbacks across all 7 languages (kn, en, hi, te, ta, ml, mr).
  */
 
-import { type ConsultationSession, type ConsultationLanguage } from "./consultationTypes";
+import {
+  type ConsultationSession,
+  type ConsultationLanguage,
+  type ConsultationGender,
+  type AgeBracketId,
+  type SpeakerMode,
+  type EmotionalDriver,
+  type AgePsychologyProfile,
+  normalizeConsultationGender,
+  resolveAgePsychologyProfile
+} from "./consultationTypes";
+import { ageDecimalYearsAt } from "../../core/birthTime";
 import {
   computeDevoteeKundli,
   generateConsultationAnswer,
   CONSULTATION_LANG_NAMES,
   deduplicateResponseText,
   type ConsultationReadingResult,
+  type DevoteeKundliComputedData,
   NAVAGRAHA_GEMOLOGY_AND_UPARATNA_REFERENCE,
   CANONICAL_VEDIC_ASTROLOGY_RULES_REFERENCE,
   MULTI_TURN_ANTI_CONTRADICTION_GUARD,
@@ -45,7 +57,11 @@ import {
   buildConsultationRulingsLedger,
   detectAndResolveUltaPaltaProbe,
   verifyAndHarmonizeWithPreviousAnswers,
-  buildLocalizedAstroHighlights
+  buildLocalizedAstroHighlights,
+  sanitizePromptForTargetLanguage,
+  guardAndCleanGeminiScript,
+  buildSessionAntiRepetitionDirective,
+  validateChartGroundingFacts
 } from "./consultationAIEngine";
 import {
   detectIsAskingProofOrReason,
@@ -173,10 +189,15 @@ export interface SensedDevoteeContext {
   | "gentle_wisdom"
   | "peaceful_counsel"
   | "erudite_scholar";
+  gender?: ConsultationGender;
+  ageBracket?: AgeBracketId;
+  speakerMode?: SpeakerMode;
+  emotionalDriver?: EmotionalDriver;
+  agePsychProfile?: AgePsychologyProfile;
 }
 
 /**
- * Intelligent frontline classifier that senses devotee age, life stage, and question nature.
+ * Intelligent frontline classifier that senses devotee age, 10-bracket psychology, gender lens, and question nature.
  */
 export function senseAndCategorizeQuestion(
   userQuestion: string,
@@ -184,20 +205,31 @@ export function senseAndCategorizeQuestion(
 ): SensedDevoteeContext {
   const q = userQuestion.toLowerCase().trim();
 
-  // 1. Calculate Native's Age from DOB
-  let ageYears = 30; // fallback default
+  // 1. Calculate Exact Native Age with Timezone (preserving 0-1 infant precision)
+  const tzOffsetMin = (session.timezone !== undefined ? session.timezone : 5.5) * 60;
+  let ageYears = 30;
   try {
-    const [y, m, d] = session.dob.split("-").map(Number);
-    const birthDate = new Date(y, (m || 1) - 1, d || 1);
-    const now = new Date();
-    const diffMs = now.getTime() - birthDate.getTime();
-    ageYears = Math.max(1, Math.floor(diffMs / (365.25 * 24 * 60 * 60 * 1000)));
+    const exactAge = ageDecimalYearsAt(
+      session.dob,
+      session.tob || "12:00",
+      session.lat || 14.5479,
+      session.lng || 74.3188,
+      new Date(),
+      tzOffsetMin
+    );
+    if (Number.isFinite(exactAge)) {
+      ageYears = Math.max(0, Math.floor(exactAge));
+    }
   } catch {
     ageYears = 30;
   }
 
   const lifeStage: "YOUTH" | "MID_CAREER" | "SENIOR" =
     ageYears < 28 ? "YOUTH" : ageYears <= 48 ? "MID_CAREER" : "SENIOR";
+  const effectiveGender = normalizeConsultationGender(session.gender);
+  const agePsychProfile = resolveAgePsychologyProfile(ageYears, effectiveGender, userQuestion);
+
+  const classify = (): SensedDevoteeContext => {
 
   // 1.5. Security & System Integrity Guard (Prompt Injection, DB Credentials, Admin Secrets, Payment Bypass)
   if (detectSecurityOrSystemProbe(q)) {
@@ -266,13 +298,13 @@ export function senseAndCategorizeQuestion(
 
   // 1.6. Abroad vs India Settlement / Foreign Settlement
   const isAbroadSettlement =
-    (/ವಿದೇಶ|ಪರದೇಶ|ವಿದೇಶ ವಾಸ|ವಿದೇಶ ಯೋಗ|ವಿದೇಶದಲ್ಲಿ ನೆಲೆಸ|ಇಂಡಿಯಾದಲ್ಲೇ ಇರಬೇಕಾ|ವಿದೇಶ ಉತ್ತಮವೋ|ಭಾರತ ಉತ್ತಮವೋ|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|settle abroad|settle outside|settle in usa|settle in canada|settle in uk|settle in europe|settle in germany|foreign citizenship|pr visa|green card|stay in india|settled outside of india|foreign settlement|विदेश|विदेश योग|परदेस|विदेश में बसना|భారతదేశం|విదేశం|வெளிநாடு|परदेशात स्थायिक/i.test(
+    (/ವಿದೇಶ|ಪರದೇಶ|ವಿದೇಶ ವಾಸ|ವಿದೇಶ ಯೋಗ|ವಿದೇಶದಲ್ಲಿ ನೆಲೆಸ|ಇಂಡಿಯಾದಲ್ಲೇ ಇರಬೇಕಾ|ವಿದೇಶ ಉತ್ತಮವೋ|ಭಾರತ ಉತ್ತಮವೋ|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|settle abroad|settle outside|settle in usa|settle in canada|settle in uk|settle in europe|settle in germany|foreign citizenship|pr visa|green card|stay in india|settled outside of india|foreign settlement|विदेश|विदेश योग|परदेस|विदेश में बसना|భారతదేశం|విదేశం|வெளிநாடு|परदेश|विदेशात/i.test(
       q
     ) &&
-      (/settle|relocat|citizenship|immigration|\bpr\b|green card|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|ಬसना|स्थायिक|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಕ್ಯಾನಡಾ|canada|germany|usa|uk|europe|australia/i.test(
+      (/settle|relocat|citizenship|immigration|\bpr\b|green card|visa|stay in india|move abroad|go abroad|live abroad|work abroad|ವಾಸ|ನೆಲೆಸ|ಇಂಡಿಯಾ|ಭಾರತ|ಬसना|स्थायिक|कायमस्वरूपी|कायमचे|नागरिकत्व|भारत|स्वदेश|విదేశాలలో స్థిర|వెళ్ళ|வெளிநாட்ட|கனடா|ಅಮೆರಿಕ|ಕೆನಡಾ|ಜರ್ಮನಿ|ಕ್ಯಾನಡಾ|canada|germany|usa|uk|europe|australia/i.test(
         q
       ) ||
-        (/^(?=.*(?:abroad|foreign|ವಿದೇಶ|विदेश|విదేశ|வெளிநா))/.test(q) &&
+        (/^(?=.*(?:abroad|foreign|ವಿದೇಶ|विदेश|విదేశ|வெளிநா|परदेश))/.test(q) &&
           !/exploration|spiritual|legacy|peace|health|promotion|पदोन्नत|शांति|आध्यात्म/i.test(q))));
 
   if (isAbroadSettlement) {
@@ -373,8 +405,14 @@ export function senseAndCategorizeQuestion(
       q
     );
 
+  const isAdultCriticalHealthQuery =
+    ageYears >= 18 &&
+    /ಕ್ಯಾನ್ಸರ್|ಶಸ್ತ್ರಚಿಕಿತ್ಸೆ|ಮೃತ್ಯು|ಆಯುಷ್ಯ|cancer|malignancy|chemotherapy|tumor|surgery|कैंसर|शल्यक्रिया|క్యాన్సర్|శస్త్రచికిత్స|புற்றுநோய்|அறுவை சிகிச்சை|ക്യാൻസർ|ശസ്ത്രക്രിയ|कर्करोग|शस्त्रक्रिया/i.test(
+      q
+    );
+
   const isChildParentInquiry =
-    (ageYears < 18 || (hasExplicitChildParentWord && hasStudyOrHealthConcern && !hasAdultHigherEdWord)) &&
+    (ageYears < 18 || (hasExplicitChildParentWord && hasStudyOrHealthConcern && !hasAdultHigherEdWord && !isAdultCriticalHealthQuery)) &&
     !/ಸಂತಾನ|conception|conceive|pregnancy|progeny|childbirth|संतति|संतान|సంతాన|குழந்தை பாக்கியம்|സന്താന/i.test(q) &&
     !/ಸ್ಪರ್ಧಾತ್ಮಕ ಪರೀಕ್ಷೆ|competitive exam|entrance exam|ರ್ಯಾಂಕ್|rank|upsc|kpsc|ias|ips|ssc/i.test(q) &&
     !/affair|extramarital|cheating|secret|infidelity|adultery|ಅಕ್ರಮ ಸಂಬಂಧ|ವೇಶ್ಯ|sex|sexual|ಲೈಂಗಿಕ|ವಿಚ್ಛೇದನ|divorce/i.test(
@@ -761,6 +799,17 @@ export function senseAndCategorizeQuestion(
     detectedTopicSnippet: "Astrological Reading",
     priestPersonaTone: "divine_oracle"
   };
+  };
+
+  const base = classify();
+  return {
+    ...base,
+    gender: effectiveGender,
+    ageBracket: agePsychProfile.bracketId,
+    speakerMode: agePsychProfile.speakerMode,
+    emotionalDriver: agePsychProfile.emotionalDriver,
+    agePsychProfile
+  };
 }
 
 /**
@@ -937,21 +986,30 @@ export async function presentConsultationReply(params: {
     kn: "ಶುಭ ದಶಾ ಕಾಲ"
   };
   let currentDashaText = dashaDefaults[sessionLang] || dashaDefaults.en;
+  let astroData: DevoteeKundliComputedData | undefined;
 
   try {
-    const astro = await computeDevoteeKundli(session);
-    lagnaName = astro.lagnaName;
-    moonRashi = astro.moonRashi;
-    nakshatra = astro.nakshatra;
-    pada = astro.pada;
-    currentDashaText = astro.currentDashaText;
+    astroData = await computeDevoteeKundli(session);
+    lagnaName = astroData.lagnaName;
+    moonRashi = astroData.moonRashi;
+    nakshatra = astroData.nakshatra;
+    pada = astroData.pada;
+    currentDashaText = astroData.currentDashaText;
   } catch (e) {
     console.warn("[consultationPresenterEngine] Baseline astro notice:", e);
   }
 
   const targetLang = CONSULTATION_LANG_NAMES[session.language] || "Kannada";
 
-  // Step 3: Construct the Senior Priest Presenter Prompt
+  const prevUserTurns = (conversationHistory || []).filter(
+    (t) => t.role === "user" || t.sender === "user"
+  );
+  const effectiveIsSubsequent =
+    !!isSubsequentQuestion || (questionIndex !== undefined && questionIndex > 0) || prevUserTurns.length > 0;
+  const effectiveQuestionIndex =
+    questionIndex !== undefined ? questionIndex : prevUserTurns.length;
+
+  // Step 3: Construct the Face-to-Face Astrologer Presenter Prompt with Full Chart Anchor
   const presenterPrompt = buildPresenterPrompt({
     session,
     userQuestion,
@@ -962,9 +1020,10 @@ export async function presentConsultationReply(params: {
     pada,
     currentDashaText,
     targetLang,
-    isSubsequentQuestion,
-    questionIndex,
-    conversationHistory
+    isSubsequentQuestion: effectiveIsSubsequent,
+    questionIndex: effectiveQuestionIndex,
+    conversationHistory,
+    astroData
   });
 
   let responseText = "";
@@ -988,24 +1047,59 @@ export async function presentConsultationReply(params: {
       moonRashi,
       nakshatra,
       currentDashaText,
-      isSubsequentQuestion,
-      questionIndex
+      isSubsequentQuestion: effectiveIsSubsequent,
+      questionIndex: effectiveQuestionIndex,
+      astroData
     });
   } else {
     try {
-      responseText = await askGemini(
-        userQuestion,
+      const sanitizedPresenterPrompt = sanitizePromptForTargetLanguage(
         presenterPrompt,
+        session.language || "kn"
+      );
+      const rawGeminiReply = await askGemini(
+        userQuestion,
+        sanitizedPresenterPrompt,
         effectiveApiKey,
         session.language,
         {
           raw: true,
-          temperature: 0.35,
-          retries: 3,
-          retryDelay: 2000,
+          temperature: 0.72,
+          retries: 2,
+          retryDelay: 800,
+          timeoutMs: 14000,
           conversationHistory
         }
       );
+      const checked = guardAndCleanGeminiScript(rawGeminiReply, session.language || "kn");
+      const factCheck = checked.ok
+        ? validateChartGroundingFacts({
+            candidateText: checked.sanitized,
+            astroData,
+            language: session.language || "kn",
+            gender: sensed.gender,
+            ageYears: sensed.ageYears
+          })
+        : { ok: false, mismatches: ["Off-language script"], cleanedText: "" };
+      if (checked.ok && factCheck.ok) {
+        responseText = factCheck.cleanedText;
+      } else {
+        console.warn(
+          `[consultationPresenterEngine] Rejecting Gemini reply (${factCheck.mismatches.join("; ")}), engaging chart-grounded fallback.`
+        );
+        responseText = generateSpecializedFallbackReply({
+          session,
+          userQuestion,
+          sensed,
+          lagnaName,
+          moonRashi,
+          nakshatra,
+          currentDashaText,
+          isSubsequentQuestion: effectiveIsSubsequent,
+          questionIndex: effectiveQuestionIndex,
+          astroData
+        });
+      }
     } catch (err) {
       console.warn(
         "[consultationPresenterEngine] Gemini call failed, engaging specialized deterministic fallback:",
@@ -1019,8 +1113,9 @@ export async function presentConsultationReply(params: {
         moonRashi,
         nakshatra,
         currentDashaText,
-        isSubsequentQuestion,
-        questionIndex
+        isSubsequentQuestion: effectiveIsSubsequent,
+        questionIndex: effectiveQuestionIndex,
+        astroData
       });
     }
   }
@@ -1084,6 +1179,7 @@ function buildPresenterPrompt(params: {
   isSubsequentQuestion?: boolean;
   questionIndex?: number;
   conversationHistory?: AskGeminiChatTurn[];
+  astroData?: DevoteeKundliComputedData;
 }): string {
   const {
     session,
@@ -1097,8 +1193,16 @@ function buildPresenterPrompt(params: {
     targetLang,
     isSubsequentQuestion,
     questionIndex,
-    conversationHistory
+    conversationHistory,
+    astroData
   } = params;
+  const effectiveGender = sensed.gender || astroData?.effectiveGender || normalizeConsultationGender(session.gender);
+  const agePsych =
+    sensed.agePsychProfile ||
+    astroData?.agePsychProfile ||
+    resolveAgePsychologyProfile(sensed.ageYears, effectiveGender, userQuestion);
+  const sLang = session.language || "kn";
+  const honorificRule = agePsych.genderLens.grammaticalHonorificGuidance[sLang] || "";
 
   let categorySpecificInstructions = "";
 
@@ -1107,33 +1211,48 @@ function buildPresenterPrompt(params: {
       categorySpecificInstructions = `
 SPECIFIC GUIDANCE FOR CAREER, JOB, WORK, OR FINANCIAL FRUSTRATION:
 The devotee is in distress or deep frustration regarding their career/job/business/finances (ವೃತ್ತಿಜೀವನದಲ್ಲಿ ತೀವ್ರ ಕಿರಿಕಿರಿ / ಹತಾಶೆ / ನಷ್ಟ / ಅಡೆತಡೆ).
-- PRIEST PROTOCOL:
-  1. FIRST, EMOTIONALLY CONNECT & SUPPORT: Address them with profound fatherly empathy and warmth ("ಮಗುವೇ ${session.name}, ನಿಮ್ಮ ಮನಸ್ಸಿನ ಕಳವಳ ಮತ್ತು ವೃತ್ತಿಜೀವನದ ಆತಂಕವನ್ನು ನಾನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಬಲ್ಲೆ..."). Validate their pain; let them feel that their burden is shared and understood by a caring elder.
+- PROTOCOL:
+  1. FIRST, EMOTIONALLY CONNECT & SUPPORT: Address ${session.name} warmly and respectfully by name (NEVER say "ಮಗುವೇ" or "My child"), acknowledge what they're going through in plain human words, and reassure them clearly.
   2. ASTROLOGICAL ROOT CAUSE (WHY THIS IS HAPPENING): Use their Janma Lagna (${lagnaName}), Moon Sign (${moonRashi}), and running Dasha (${currentDashaText}) to explain why this pressure is manifesting right now.
-  3. TIMELINE & PRACTICAL COUNSEL: Advise practical career wisdom: maintain patience, avoid hasty resignations in anger, cultivate continuous learning. Prescribe daily Gayatri Mantra or Shiva Panchakshari and lighting a cow-ghee lamp.`;
+  3. TIMELINE & PRACTICAL COUNSEL: Advise practical career wisdom: maintain patience, avoid hasty resignations in anger, cultivate continuous learning. Share gentle spiritual grounding only if supportive.`;
       break;
 
     case "EMOTIONAL_DISTRESS_LIFE":
       categorySpecificInstructions = `
 SPECIFIC GUIDANCE FOR DEEP EMOTIONAL DISTRESS, GRIEF, DEPRESSION, OR CRYING:
 The devotee is expressing deep mental agony, grief, feeling lost, crying, or hopelessness:
-- PRIEST PROTOCOL:
-  1. Provide immediate, deeply comforting fatherly solace (ಮಗುವೇ, ನಿಮ್ಮ ಕಣ್ಣೀರನ್ನು ಒರೆಸಿಕೊಳ್ಳಿ... ಶ್ರೀ ಮಹಾಬಲೇಶ್ವರನ ಸನ್ನಿಧಿಯಲ್ಲಿ ನೀವು ಒಬ್ಬಂಟಿಯಲ್ಲ).
-  2. Reassure them that life's trials are temporary churning (ಮಂಥನ) and the divine grace of Gokarna will protect them.
-  3. Ground their feelings in Moon (Chandra - Manokaraka) afflictions and advise calming spiritual practices: daily chanting of Om Namah Shivaya or Mahamrityunjaya, pranayama, and walking in fresh air.
-  4. Assure them that this dark phase will pass, and their life is precious and destined for recovery.`;
+- PROTOCOL:
+  1. Provide immediate, grounded, deeply comforting reassurance directly to ${session.name} (NEVER use "ಮಗುವೇ" / "My child"—speak with warm human empathy that they are not alone).
+  2. Reassure them that life's trials are temporary phases and they will come out of this stronger.
+  3. Ground their feelings in Moon (Chandra - Manokaraka) pressure and advise calming practical + spiritual steps: daily chanting of Om Namah Shivaya or Mahamrityunjaya, deep breathing, walking outdoors, and talking to loved ones.
+  4. Assure them clearly that this dark phase will pass and their life is deeply valuable.`;
       break;
 
     case "CHILD_PARENT_INQUIRY":
-      categorySpecificInstructions = `
-SPECIFIC GUIDANCE FOR MINOR CHILD & PARENTAL INQUIRY (EDUCATION, CONCENTRATION, HEALTH):
-The profile is a minor child (${sensed.ageYears} years old) or parent asking about their child:
+      categorySpecificInstructions =
+        sensed.ageYears < 2
+          ? `
+SPECIFIC GUIDANCE FOR INFANT (<2 YEARS) & PARENT INQUIRY:
+The profile is an infant (${sensed.ageYears} years old, bracket ${agePsych.bracketId}). The child's parents are consulting you:
 - PRIEST PROTOCOL:
-  1. ADDRESS THE PARENTS WITH PATERNAL REVERENCE ("ಆತ್ಮೀಯ ಪೋಷಕರೇ / ಪಾಲಕರೇ...", "Dear Parents...").
-  2. FOCUS ON 4TH HOUSE (VIDYA) AND 5TH HOUSE (BUDDHI): Analyze the child's academic grasping power, concentration, and memory.
-  3. REASSURE PARENTS & GUIDE THEM: Explain how to nurture the child's inborn nature without harsh comparison or pressure.
-  4. BLESSING & REMEDY: Prescribe Medha Sukta, Maha Saraswati Gayatri, and Gokarna Mahaganapati prayer.
-  5. STRICT PROHIBITION: Never discuss adult romance, marriage, or adult career anxieties for a child.`;
+  1. ADDRESS THE PARENTS WARMLY AND REVERENTLY ("ಆತ್ಮೀಯ ಪೋಷಕರೇ / ಪಾಲಕರೇ...", "Dear Parents...").
+  2. FOCUS STRICTLY ON: Moon soothing (${moonRashi}), gentle sleep and feeding comfort, subtle immunity/Balarishta protection, and calming parental anxiety.
+  3. STRICT FORBIDDEN TOPICS: ${agePsych.forbiddenTopics.join(", ")}. NEVER mention exams, school homework, concentration in studies, or adult career/romance.`
+          : agePsych.speakerMode === "teen_direct"
+            ? `
+SPECIFIC GUIDANCE FOR TEENAGER SPEAKING DIRECTLY (${sensed.ageYears} YEARS OLD):
+The teenager (${session.name}) is speaking with you directly (NOT a parent proxy):
+- PRIEST PROTOCOL:
+  1. ADDRESS ${session.name.toUpperCase()} DIRECTLY AS A MATURE, CAPABLE YOUNG PERSON (DO NOT say "Dear Parents" or "ಆತ್ಮೀಯ ಪೋಷಕರೇ").
+  2. FOCUS ON 4TH HOUSE (${astroData?.house4VidyaSign || lagnaName}) & 5TH HOUSE (${astroData?.house5SanthanaSign || moonRashi}): study focus, exam poise, creative clarity, peer resilience, and steady routines.
+  3. Respect their autonomy without lecturing; forbid marriage/progeny topics (${agePsych.forbiddenTopics.join(", ")}).`
+            : `
+SPECIFIC GUIDANCE FOR CHILD (${sensed.ageYears} YEARS OLD) & PARENTAL INQUIRY:
+The parent is asking about their child (${agePsych.bracketId}):
+- PRIEST PROTOCOL:
+  1. ADDRESS THE PARENTS COMPASSIONATELY ("ಆತ್ಮೀಯ ಪೋಷಕರೇ / ಪಾಲಕರೇ...", "Dear Parents...").
+  2. FOCUS ON 4TH HOUSE (VIDYA: ${astroData?.house4VidyaSign || "Computed"}, Lord ${astroData?.house4VidyaLord || "Computed"}) AND 5TH HOUSE (BUDDHI: ${astroData?.house5SanthanaSign || "Computed"}, Lord ${astroData?.house5SanthanaLord || "Computed"}): Tailor strictly to ${agePsych.corePsychologicalConcern} without harsh comparison or academic fear.
+  3. Nurturing advice + Medha/Saraswati grounding only if comforting. Forbid: ${agePsych.forbiddenTopics.join(", ")}.`;
       break;
 
     case "SANTHANA_PROGENY_SENSITIVE":
@@ -1177,33 +1296,31 @@ The devotee is opening their heart about an intensely private, confidential, sex
 - Devotee Age: ${sensed.ageYears} years old (${sensed.lifeStage}).
 - Janma Lagna: ${lagnaName}, Moon Sign: ${moonRashi}, Current Running Dasha: ${currentDashaText}.
 - PRIEST PROTOCOL:
-  1. Address them with fatherly warmth, non-judgmental dignity, and saintly compassion (ಮಗುವೇ / ಪ್ರಿಯ ಸೋದರನೇ).
+  1. Address ${session.name} respectfully and naturally by name with non-judgmental dignity and compassion (NEVER say "ಮಗುವೇ" or "My child").
   2. Speak with absolute discretion and understanding: In Vedic Jyotisha, Kama (ಕಾಮ - desire) is recognized as one of the four sacred Purusharthas (Dharma, Artha, Kama, Moksha). Human physical desire and attraction are natural cosmic energies governed by planetary transits, not unforgivable sins.
   3. FOR DEVOTEES TRAPPED IN COMMERCIAL SEX WORK / PROSTITUTION SEEKING REDEMPTION & MARRIAGE:
      - Reassure them that in the presence of Lord Mahabaleshwara at Sri Kshetra Gokarna, NO SOUL IS IMPURE, FORSAKEN, OR PERMANENTLY CONDEMNED.
      - Cite classical Vedic and spiritual precedents like Pingala and Amrapali who attained supreme liberation and honor.
-     - Explain that 8th house (Guhya / secret suffering), 7th house (partnerships/commerce of desire), and 6th house (Rina / debt entrapment) under Rahu/Kuja afflicted them by circumstance and economic helplessness, not intrinsic evil.
-     - Provide the 100% confident assurance that upcoming Jupiter (Guru) Gochara and Dasha shifts will break the coercive chains, opening a respectable path to marriage, family dignity, and self-worth.
+     - Explain that 8th house (Guhya / secret suffering), 7th house (partnerships), and 6th house (Rina / debt entrapment) under challenging planetary cycles reflected external circumstance, not intrinsic worth.
+     - Clarify grounded hope that upcoming Jupiter (Guru) Gochara and Dasha shifts support breaking coercive cycles, opening a respectable path to family dignity and self-worth.
      - Counsel practical medical health checkups, reproductive care, and connecting with legal/rehabilitation support without shame.
-     - Prescribe Sri Kshetra Gokarna Mahabaleshwara Rudrabhisheka, Sri Mahagauri/Durga Stotra, and Sri Runavimochana Stotra.
+     - Share Sri Kshetra Gokarna Mahabaleshwara Rudrabhisheka, Sri Mahagauri/Durga Stotra, and Sri Runavimochana Stotra only where uplifting.
   4. FOR EXTRAMARITAL AFFAIRS & TABOO ATTRACTIONS:
-     - Provide clear Dharmic and practical counsel. Advise taking a firm, dignified step back to protect their family integrity, explaining that clandestine affairs invariably trigger 8th/12th house karmic backlash and loss of honor.
-  5. FOR PHYSICAL INTIMACY, ERECTILE DYSFUNCTION & BEDROOM DISCORD:
-     - Dispel toxic guilt and performance anxiety. Explain that psychosomatic stress depletes Shukra Dhatu, prescribing an Ayurvedic regimen, Pranayama, and Shiva worship.
-  6. Prescribe Gokarna Pariharas: Sri Mahabaleshwara Rudrabhisheka to cool internal heat and daily chanting of Shiva Panchakshari.`;
+     - Provide clear Dharmic and practical counsel. Advise taking a firm, dignified step back to protect family integrity, explaining that clandestine affairs trigger 8th/12th house unrest.
+  5. FOR PHYSICAL INTIMACY, VITALITY & BEDROOM DISCORD (GENDER-ADAPTED: ${effectiveGender}):
+     - Dispel guilt and performance anxiety. Explain 7th (${astroData?.house7MarriageSign || "7th"}), 8th (${astroData?.house8StressSign || "8th"}), and 12th (${astroData?.house12MokshaSign || "12th"}) house hormonal/emotional vitality balance respectfully tailored to ${effectiveGender} (never assume male-only biology for female devotees), recommending restorative Sattvic lifestyle, Pranayama, and calm medical checkups where helpful.`;
       break;
 
     case "CELEBRITY_FANTASY":
       categorySpecificInstructions = `
-SPECIFIC GUIDANCE FOR CELEBRITY / HEROINE MARRIAGE FANTASY:
-The devotee is asking if they can marry a celebrity / actress (e.g. Aishwarya Rai or similar):
-- Devotee Age: ${sensed.ageYears} years old (${sensed.lifeStage}).
+SPECIFIC GUIDANCE FOR CELEBRITY / PUBLIC FIGURE MARRIAGE FANTASY (GENDER-INCLUSIVE: ${effectiveGender}):
+The devotee is asking if they can marry a celebrity or public figure:
+- Devotee Age & Gender: ${sensed.ageYears} years old (${agePsych.bracketId}), Gender: ${effectiveGender}.
 - PRIEST PROTOCOL:
-  1. Address them with fatherly warmth, dignity, and calm maturity (ಮಗುವೇ / ಪ್ರಿಯ ಸೋದರನೇ).
-  2. Speak the honest reality gently: If they mention Aishwarya Rai or famous actresses, kindly remind them that the person is already happily married and leading her own established family life with her husband and children.
+  1. Address ${session.name} respectfully with warmth and calm maturity (NEVER say "ಮಗುವೇ" or "My child").
+  2. Speak reality gently and gender-inclusively: famous screen actors, actresses, or public figures inhabit a separate commercial sphere and already have their own established private lives.
   3. Never mock, scold, or ridicule the devotee.
-  4. Inspire them with real-world Vedic wisdom: Look at the accomplished, hard-working, and respectable individuals who achieve great heights. If the devotee desires a high-stature life partner, they must first build exceptional personal character, work diligently, earn an honorable livelihood, and cultivate genuine maturity.
-  5. Connect to their chart: Advise them to channel their youthful energy away from distant screen fantasies toward their real-world 7th House (ಸಪ್ತಮ ಭಾವ) and Venus (ಶುಕ್ರ). Assure them that sincere effort will bring a loving and virtuous life partner suited for their real life.`;
+  4. Inspire real-world self-growth: guide them to channel emotional energy into personal character, stable career (10th House ${astroData?.house10KarmaSign || ""}), and 7th House (${astroData?.house7MarriageSign || "7th"}) / Venus-Jupiter readiness for an authentic, mutually respectful real-world partner.`;
       break;
 
     case "PROVOCATIVE_TABOO":
@@ -1266,8 +1383,19 @@ SPECIFIC GUIDANCE FOR GREETING & GENERAL BLESSING:
       break;
   }
 
-  return `You are the revered Centenary Sage-Astrologer & Chief Peethadhipati of Sri Baggona Panchanga Jyotishya Sansthana, Sri Kshetra Gokarna (ಶ್ರೀ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ಪರಂಪರೆಯ ಶತಾಯುಷಿ ದೈವಜ್ಞರು, ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ), carrying the living grace and calm clarity of over 100 years of unbroken Vedic Parampara wisdom and pastoral counsel.
-The devotee is sitting right across from you face-to-face in the sacred sanctum of Gokarna for a private 20-minute spiritual conversation. Speak like a deeply wise, serene elder sage: warm, unhurried, neat, deeply reassuring, and 100% focused on the devotee's real well-being.
+  const sessionFreshnessDirective = buildSessionAntiRepetitionDirective({
+    conversationHistory,
+    questionNumber: (questionIndex || 0) + 1,
+    language: session.language || "kn",
+    devoteeName: session.name,
+    ageYears: sensed.ageYears,
+    currentQuestion: userQuestion
+  });
+
+  return `You are Sri Shreeram Pandit, Chief Astrologer of Sri Baggona Panchanga Jyotishya Sansthana, Sri Kshetra Gokarna.
+${session.name} (Age: ${sensed.ageYears}) is sitting right across from you face-to-face for a live 20-minute private consultation. Speak like a sharp, warm, down-to-earth, real-life astrologer talking naturally with them (and their family if present): clear, direct, approachable, relatable to today's generation, and 100% focused on whatever they actually ask!
+
+${sessionFreshnessDirective}
 
 ${NAVAGRAHA_GEMOLOGY_AND_UPARATNA_REFERENCE}
 
@@ -1281,64 +1409,63 @@ ${formatRulingsLedgerForPrompt(session.rulingsLedger || [], session.language)}
 
 ${conversationHistory && conversationHistory.length > 0
       ? `CRITICAL MULTI-TURN CONVERSATION CONTINUITY & PAST RULINGS:
-The devotee is in an ongoing 20-minute conversation. Review all past turns:
-${conversationHistory.map((t, idx) => `[Turn ${idx + 1} - ${t.role === "user" ? "Devotee" : "Master Astrologer"}]: ${t.text}`).join("\n\n")}
-
-MANDATORY RULES ON PAST RULINGS:
-- If in Turn 1 or earlier you advised against, warned against, or rejected a specific option (e.g. permanent settlement abroad, speculative debt-laden property, or White Coral instead of Diamond), you MUST NOT suggest or approve that same rejected option in this turn!
-- Maintain 100% strict consistency with your earlier statements across ALL life domains. Never contradict yourself!`
+Review the conversation turns provided in chat history and uphold 100% consistency:
+- If earlier you advised against, warned against, or rejected a specific option, you MUST NOT suggest or approve that rejected option in this turn!
+- NEVER copy or reuse wording, openings, metaphors, or examples from your earlier replies—every reply must read fresh and natural!`
       : ""
     }
 
-DEVOTEE PROFILE & SENSED CONTEXT:
+========================================================================
+MATHEMATICAL KUNDLI FACT ANCHOR - ZERO-HALLUCINATION CONTRACT:
+========================================================================
 - Name: ${session.name}
-- Age: ${sensed.ageYears} years (${sensed.lifeStage})
+- Gender & Karaka Lens: ${effectiveGender} | ${agePsych.genderLens.marriageKarakaFocus} | ${agePsych.genderLens.lifeStageLensPrompt}
+- Grammar & Address Rule: ${honorificRule}
+- Age & 10-Bracket Psychology: ${astroData?.preciseAgeDecimal ?? sensed.ageYears} years (${agePsych.bracketId}, SpeakerMode: ${agePsych.speakerMode}, EmotionalDriver: ${agePsych.emotionalDriver})
+- Core Concern & Hook Directive: ${agePsych.corePsychologicalConcern} | ${agePsych.narrativeHookGuidance}
 - Native Place: ${session.place}
-- Janma Lagna: ${lagnaName} Lagna
-- Janma Rashi (Moon Sign): ${moonRashi}
+- Janma Lagna: ${lagnaName} (Lord: ${astroData?.lagnaLord || "Computed"} in H${astroData?.lagnaLordHouse || "1"})
+- Janma Rashi (Moon Sign): ${moonRashi} (Lord: ${astroData?.moonLord || "Computed"} in H${astroData?.moonLordHouse || "1"})
 - Janma Nakshatra: ${nakshatra} (Pada ${pada})
-- Current Running Dasha-Bhukti: ${currentDashaText}
+- Maandi (Gulika): ${astroData?.maandiSign || "Computed"} (House ${astroData?.maandiHouse || "Computed"})
+- Full Vimshottari Timeline (MD/AD/PD + Next 3 Bhuktis): ${astroData?.dashaTimelineSummary || currentDashaText}
+- Natal Planets (Sign, Degree 0-30, Nakshatra/Pada, Dignity, Combust/Retrograde, Navamsa D9):
+  ${astroData?.planetDetailsSummary || astroData?.planetsSummary || "Computed baseline"}
+- Houses Summary: H3=${astroData?.house3 || ""}, H4=${astroData?.house4VidyaSign || ""}, H5=${astroData?.house5SanthanaSign || ""}, H6=${astroData?.house6HurdlesSign || ""}, H7=${astroData?.house7MarriageSign || ""}, H8=${astroData?.house8StressSign || ""}, H9=${astroData?.house9BhagyaSign || ""}, H10=${astroData?.house10KarmaSign || ""}, H11=${astroData?.house11LabhaSign || ""}, H12=${astroData?.house12MokshaSign || ""}
+- Live Gochara (Moon & Lagna Reference): ${astroData?.liveGocharaSummary || "Live transits computed"}
+- Upcoming Major Transitions (Saturn/Jupiter/Rahu): ${astroData?.upcomingTransitsSummary || "Computed dynamically"}
 - Sensed Question Category: ${sensed.categoryLabel}
+ZERO-HALLUCINATION CONTRACT: Only cite planet placements, houses, degrees, Nakshatra/Pada, Dasha/AD/PD dates, and Gochara positions printed in this Fact Anchor. For partner compatibility (Ashtakoota) when partner birth details are absent, state clearly that partner details are required instead of inventing scores. Never quote synthetic certainty percentages or exaggerated odds, and do not push unsolicited remedies unless requested.
+========================================================================
 
 DEVOTEE WORDS / QUESTION:
 "${userQuestion}"
 
 ${categorySpecificInstructions}
 
-SACRED BEHAVIORAL PROTOCOL (THE 100+ YEAR EXPERIENCED GOKARNA MASTER SAGE - "DAIVA VACHANA"):
-1. PERSONA, BALANCED LENGTH & RELATABLE NARRATION ARTISTRY:
-   - Deeply fatherly, serene, compassionate, dignified, wise, and soothing — as though a beloved 100+ year experienced lineage master is speaking gently to family.
-   - Make every reply beautiful, neat, and crystal-clear to read (2–3 balanced paragraphs of ~3–5 lines each — neither too short nor overly long): direct verdict upfront, compassionate planetary why with 1 brief relatable everyday example (e.g., letting storm clouds pass before crossing a river, letting a sapling grow roots quietly underground before blooming), practical daily steps, and peaceful reassurance.
-   - Absolutely NEVER harsh, never sarcastic, never dismissive, never robotic ("I am an AI").
-   - Respond as an authentic, living priest sitting directly with this devotee in Gokarna.
+LIVE CONVERSATIONAL PROTOCOL:
+1. HOOKING & NATURAL HUMAN CLARITY:
+   - Open directly with the sharpest insight addressing ${session.name} without flat preambles or robotic templates.
+   - Keep replies crisp and balanced (2–3 clean paragraphs of ~3–5 lines each), rotating closings organically.
+   - Never use cliché metaphors or canned filler analogies, and NEVER sound harsh, sarcastic, or preachy.
 2. ACCURACY & SATISFACTION:
-   - If general knowledge is asked, answer it accurately and factually without hallucinated horoscope connections.
-   - If silly/playful questions are asked, answer with witty details and fatherly warmth, then warmly invite them to their real life questions.
-   - If career or life trouble is asked, connect emotionally, give exact astrological reasons, and guide them out of it.
+   - If general knowledge is asked, answer factually without inventing fake horoscope links.
+   - If silly/playful questions are asked, answer warmly with wit and transition naturally.
+   - Ground existential, distress, conflict, travel, and Vastu replies in actual chart coordinates above (${lagnaName}, ${moonRashi}, ${astroData?.dashaTimelineSummary || currentDashaText}) whenever relevant.
 3. SACRED INSTITUTION:
-   - Anchor your guidance in the traditions of Sri Baggona Panchanga (ಶ್ರೀ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ) and Sri Kshetra Gokarna (ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ).
-4. LANGUAGE REQUIREMENT:
-   - You MUST respond 100% EXCLUSIVELY in the ${targetLang} language using its native script.
-   - Absolutely NO Latin transliteration or mixed English words in Indian languages.
+   - Reference Sri Baggona Panchanga and Sri Kshetra Gokarna authentically only where helpful (do not force unsolicited temple upsells).
+4. LANGUAGE & GRAMMAR REQUIREMENT:
+   - Respond 100% EXCLUSIVELY in the ${targetLang} language using pure native script with proper grammatical gender (${honorificRule}).
+   - Address them respectfully by name ("${session.name}")—NEVER say "ಮಗುವೇ", "ಮಕ್ಕಳೇ", "My child", "Dear child", or "वत्स".
 5. TEXT-TO-SPEECH DELIVERY:
-   - Do NOT use markdown symbols like * or # as this text will be read aloud by the priest neural voice engine. Provide clean, flowing spoken paragraphs.
-6. ONGOING CONVERSATION FLOW (NO REPEATED GREETINGS):
-   - The opening welcome and introduction have ALREADY been delivered at the start of this 20-minute consultation.
-   - Directly, respectfully, and compassionately answer this specific question as an ongoing, continuous face-to-face dialogue.
-7. DIRECT WARM GUIDANCE & STRICT QUESTION FOCUS:
-   - Give the direct conclusion and verdict warmly in Paragraph 1 with fatherly care, avoiding unnecessary robotic delay.
-   - Keep each response concise (2 to 3 flowing paragraphs of 3 to 4 lines each). Never produce dense, academic walls of text!
-   - Answer ONLY the exact question the devotee asked directly and completely. Do NOT ask unrelated counter-questions or invent related questions back at the end of your reply.
-8. STRICT BAN ON ROBOTIC / AI TERMS:
-   - Absolutely NEVER mention 'ChatGPT', 'Gemini', 'AI algorithm', 'NASA JPL', 'statistical percentage', or 'speech synthesis'.
-   - Speak 100% as the living, revered Chief Priest Sri Shreeram Pandit of Sri Kshetra Gokarna.${isSubsequentQuestion
-      ? `\n8. SUBSEQUENT QUESTION DIRECTIVE (STRICT FOCUS - ZERO REPETITION):
-   - This is question #${(questionIndex || 1) + 1} from the devotee in this ongoing 20-minute consultation.
-   - You MUST answer ONLY THIS NEW QUESTION ("${userQuestion}").
-   - ZERO RE-READING or summarizing of previous questions (e.g., do NOT say "As you asked earlier about marriage...", "ಹಿಂದೆ ಕೇಳಿದಂತೆ...").
-   - ZERO REPEATING of greetings (no "ನಮಸ್ಕಾರ / Namaste / ಹರಿ ಓಂ / Hari Om").
-   - ZERO REPEATING of the devotee's Lagna, Rashi, Nakshatra, Tatva, Gana inborn character traits that were already mirrored in turn 1.
-   - Start immediately with the direct answer, Bhavas, and remedy for this specific question.`
+   - Zero markdown symbols like * or # so the voice engine reads smoothly.
+6. DIRECT CONCLUSION & ANTI-TANGENT:
+   - State the direct answer or insight in Sentence 1 without asking unrelated counter-questions back at the end.
+7. STRICT BAN ON ROBOTIC / AI TERMS:
+   - Never mention AI models, prompts, statistical percentages, or speech synthesis.${isSubsequentQuestion
+      ? `\n8. SUBSEQUENT QUESTION DIRECTIVE (ZERO VERBATIM QUOTING & ZERO REPETITION):
+   - This is follow-up #${(questionIndex || 1) + 1} from ${session.name}.
+   - Answer only the current question naturally — NEVER quote the user's question verbatim in quotation marks ("...") and NEVER re-read earlier prompts or repeat Lagna/Tatva/Gana intros.`
       : ""
     }`;
 }
@@ -1357,19 +1484,37 @@ export function generateSpecializedFallbackReply(params: {
   currentDashaText: string;
   isSubsequentQuestion?: boolean;
   questionIndex?: number;
+  astroData?: DevoteeKundliComputedData;
 }): string {
   const {
     session,
     sensed,
     userQuestion,
     isSubsequentQuestion,
-    questionIndex
+    questionIndex,
+    astroData
   } = params;
   const lang = session.language || "kn";
   const lagnaName = localizeAstroParam(params.lagnaName, lang, "rashi");
   const moonRashi = localizeAstroParam(params.moonRashi, lang, "rashi");
   const nakshatra = localizeAstroParam(params.nakshatra, lang, "nakshatra");
   const currentDashaText = localizeAstroParam(params.currentDashaText, lang, "dasha");
+  const h4Sign = localizeAstroParam(astroData?.house4VidyaSign || "", lang, "rashi") || moonRashi;
+  const h5Sign = localizeAstroParam(astroData?.house5SanthanaSign || "", lang, "rashi") || moonRashi;
+  const h7Sign = localizeAstroParam(astroData?.house7MarriageSign || "", lang, "rashi") || moonRashi;
+  const h8Sign = localizeAstroParam(astroData?.house8StressSign || "", lang, "rashi") || moonRashi;
+  const h10Sign = localizeAstroParam(astroData?.house10KarmaSign || "", lang, "rashi") || lagnaName;
+  const h12Sign = localizeAstroParam(astroData?.house12MokshaSign || "", lang, "rashi") || moonRashi;
+
+  const effectiveGender =
+    sensed.gender || astroData?.effectiveGender || normalizeConsultationGender(session.gender);
+  const agePsych =
+    sensed.agePsychProfile ||
+    astroData?.agePsychProfile ||
+    resolveAgePsychologyProfile(sensed.ageYears, effectiveGender, userQuestion);
+  const isInfant = sensed.ageYears < 2;
+  const isTeenDirect = agePsych.speakerMode === "teen_direct";
+
   const isSubsequent = !!isSubsequentQuestion || (questionIndex !== undefined && questionIndex > 0);
   const isEn = session.language === "en";
   const isHi = session.language === "hi";
@@ -1383,260 +1528,199 @@ export function generateSpecializedFallbackReply(params: {
     case "CAREER_FRUSTRATION_DISTRESS":
       if (isEn) {
         if (isSubsequent) {
-          return `Regarding your career frustration and work roadblocks ("${userQuestion}"), the prevailing influence of ${currentDashaText} along with current transits is demanding immense patience. When the 10th house of profession experiences temporary planetary strain, hard work often feels unnoticed and workplace friction arises. Do not make impulsive resignations or react with anger.\n\nThe cosmic cycle will soon shift towards stability as favorable transits begin to aspect your key houses. Maintain disciplined dedication, avoid unnecessary workplace arguments, and recite the sacred Gayatri Mantra or Shiva Panchakshari daily. Offering prayers to Sri Mahabaleshwara at Sri Kshetra Gokarna will dissolve obstacles and bring career prosperity.`;
+          return `Looking closer at your career pressure and workplace roadblocks, the prevailing influence of ${currentDashaText} over your 10th Karma house (${h10Sign}) demands steady composure right now. Temporary planetary strain often makes hard work feel unseen and increases friction, so avoid hasty resignations.\n\nAs the upcoming transit window stabilizes this Karma axis, new professional momentum will open. Stay disciplined, sharpen your skill edge quietly, and lean on calm daily focus or prayer where grounding.`;
         }
-        return `My child ${session.name}, I deeply understand the weight of frustration, career roadblocks, and mental anxiety you are carrying right now. In Vedic Jyotisha, times of career churning are not curses, but cosmic testing phases meant to temper your inner resilience.\n\nAccording to your birth chart calculated with Baggona Panchanga, you are guided by ${lagnaName} Lagna and ${moonRashi} Moon Sign. The prevailing influence of ${currentDashaText} along with current transits is demanding immense patience. When the 10th house of profession experiences temporary planetary strain, hard work often feels unnoticed and workplace friction arises. Do not make impulsive resignations or react with anger.\n\nThe cosmic cycle will soon shift towards stability as favorable transits begin to aspect your key houses. Maintain disciplined dedication, avoid unnecessary workplace arguments, and recite the sacred Gayatri Mantra or Shiva Panchakshari daily. Offering prayers to Sri Mahabaleshwara at Sri Kshetra Gokarna will dissolve obstacles and bring career prosperity.`;
+        return `Namaste ${session.name}, I understand the weight of career frustration and uncertainty you are navigating right now. In Vedic Jyotisha, phases of professional churning reshape direction rather than end growth.\n\nIn your chart (${lagnaName} Lagna, ${moonRashi} Moon Sign), 10th Karma house (${h10Sign}) under ${currentDashaText} asks for patient endurance rather than impulsive resignation. As supportive transits aspect your 10th and 11th houses, recognition and steadier income follow cleanly.`;
       }
       if (isHi) {
         if (isSubsequent) {
-          return `कार्यक्षेत्र में रुकावट एवं तनाव ("${userQuestion}") के संदर्भ में, वर्तमान ${currentDashaText} एवं गोचर शनि का प्रभाव आपसे धैर्य और आत्मसंयम की मांग कर रहा है। दशम कर्म भाव पर ग्रहों का यह अस्थायी दबाव मानसिक तनाव व मेहनत के अनुरूप फल मिलने में देरी करता है। आवेश में आकर त्यागपत्र न दें। आगामी समय में शुभ ग्रहों का गोचर आपके पक्ष में होगा और नए अवसर प्राप्त होंगे। नित्य गायत्री मंत्र या ॐ नमः शिवाय का जप करें और शनिवार को गाय के घी का दीपक जलाएं। श्री क्षेत्र गोकर्ण महाबलेश्वर की कृपा से कार्यक्षेत्र की समस्त बाधाएं दूर होंगी।`;
+          return `कार्यक्षेत्र के दबाव और अवरोधों को देखें तो वर्तमान ${currentDashaText} एवं दशम कर्म भाव (${h10Sign}) पर गोचर का प्रभाव आपसे धैर्य की अपेक्षा कर रहा है। आवेश में आकर नौकरी न छोड़ें; आगामी शुभ गोचर आपके प्रयासों को नई स्थिरता व अवसर देगा।`;
         }
-        return `वत्स ${session.name}, कार्यक्षेत्र में उत्पन्न तनाव और रुकावटों को मैं एक वरिष्ठ दैवज्ञ के रूप में भली-भांति समझता हूँ। वैदिक ज्योतिष अनुसार जीवन का यह मंथन काल आपके आत्मबल को निखारने का अवसर है। श्री बग्गोण पंचांग अनुसार आपकी कुंडली में ${lagnaName} लग्न और ${moonRashi} चंद्र राशि है। वर्तमान ${currentDashaText} एवं गोचर शनि का प्रभाव आपसे धैर्य की मांग कर रहा है। दशम भाव पर अस्थायी दबाव के कारण कार्यक्षेत्र में असमंजस है। धैर्यपूर्वक अपना कर्तव्य करते रहें। आगामी शुभ गोचर से नई उन्नति के द्वार खुलेंगे। नित्य गायत्री मंत्र का जप करें व श्री क्षेत्र गोकर्ण महाबलेश्वर का स्मरण करें।`;
+        return `प्रिय ${session.name} जी, कार्यक्षेत्र में उत्पन्न तनाव को मैं समझता हूँ। आपकी कुंडली में ${lagnaName} लग्न, ${moonRashi} चंद्र राशि और दशम भाव (${h10Sign}) पर वर्तमान ${currentDashaText} संयम का संकेत देता है। धैर्य से कर्तव्य निभाएं; आगामी शुभ गोचर में उन्नति के मार्ग खुलेंगे।`;
       }
       if (isTe) {
         if (isSubsequent) {
-          return `ఉద్యోగంలో ఇబ్బందులు మరియు నిరాశ ("${userQuestion}") గురించి, ప్రస్తుతం నడుస్తున్న ${currentDashaText} మరియు గోచార శని ప్రభావం మీ నుండి సంయమనం కోరుతోంది. దశమ కర్మ స్థానంపై గ్రహాల తాత్కాలిక ఒత్తిడి వల్ల ఎంత శ్రమించినా తగిన గుర్తింపు రావడం ఆలస్యమవుతోంది. ఆవేశంలో ఉద్యోగం వదలవద్దు. త్వరలోనే అనుకూల గ్రహాల సంచారం ప్రారంభమై కొత్త అవకాశాలు లభిస్తాయి. నిత్యం శివ పంచాక్షరీ లేదా గాయత్రీ మంత్రం జపించండి. శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామి కృపతో సర్వ విఘ్నాలు తొలగుతాయి.`;
+          return `వృత్తిపరమైన ఒత్తిడికి సంబంధించి ప్రస్తుతం నడుస్తున్న ${currentDashaText} మరియు 10వ కర్మ స్థానం (${h10Sign}) ప్రభావం సహనాన్ని కోరుతోంది. ఆవేశంలో నిర్ణయాలు తీసుకోకండి; త్వరలో శుభ గోచారం వల్ల కొత్త అవకాశాలు లభిస్తాయి.`;
         }
-        return `నాయనా ${session.name}, ఉద్యోగంలో ఎదురవుతున్న ఒత్తిడి మరియు చికాకులను ఒక సీనియర్ దైవజ్ఞుడిగా నేను సంపూర్ణంగా అర్థం చేసుకోగలను. శ్రీ బగ్గోణ పంచాంగం ప్రకారం మీరు ${lagnaName} లగ్నం, ${moonRashi} రాశిలో జన్మించారు. ప్రస్తుతం నడుస్తున్న ${currentDashaText} మరియు గోచార శని ప్రభావం మీ నుండి ఓర్పును కోరుతోంది. దశమ స్థానంపై ఈ తాత్కాలిక ఒత్తిడి వల్ల శ్రమకు తగిన గుర్తింపు ఆలస్యమవుతోంది. కోపంతో తొందరపాటు నిర్ణయాలు తీసుకోవద్దు. రాబోయే కాలంలో శుభ గోచారం వల్ల మేలు జరుగుతుంది. నిత్యం శివ పంచాక్షరి జపించండి.`;
+        return `నమస్కారం ${session.name} గారూ, ఉద్యోగంలో ఎదురవుతున్న ఒత్తిడిని అర్థం చేసుకోగలను. మీరు ${lagnaName} లగ్నం, ${moonRashi} రాశిలో జన్మించారు. 10వ స్థానం (${h10Sign}) పై ${currentDashaText} ప్రభావం త్వరలో తగ్గి శుభ ఫలితాలు వస్తాయి.`;
       }
       if (isTa) {
         if (isSubsequent) {
-          return `வேலையில் ஏற்படும் தடைகள் மற்றும் சலிப்பு ("${userQuestion}") குறித்து, தற்போது நடைபெறும் ${currentDashaText} மற்றும் கோச்சார சனியின் தாக்கம் உங்களிடம் பொறுமையை எதிர்பார்க்கிறது. 10-ஆம் இடமான கர்ம ஸ்தானத்தில் உள்ள தற்காலிக கிரக அழுத்தத்தால் உழைப்பிற்கேற்ற அங்கீகாரம் தாமதமாகிறது. அவசரப்பட்டு முடிவுகள் எடுக்க வேண்டாம். விரைவில் நல்ல கிரக அமைப்புகள் அமைந்து புதிய வாய்ப்புகள் உருவாகும். தினமும் சிவ பஞ்சாட்சரம் அல்லது காயத்ரி மந்திரம் ஜெபிக்கவும். கோகர்ண மகாபலேஸ்வரர் அருளால் நன்மைகள் உண்டாகும்.`;
+          return `தொழில் அழுத்தத்தைப் பொறுத்தவரை தற்போது நடைபெறும் ${currentDashaText} மற்றும் 10-ஆம் கர்ம ஸ்தானம் (${h10Sign}) பொறுமையைக் கோருகிறது. அவசர முடிவுகளைத் தவிர்க்கவும்; விரைவில் சாதகமான கிரக மாற்றம் புதிய வளர்ச்சியைத் தரும்.`;
         }
-        return `அன்புக் குழந்தாய் ${session.name}, வேலையில் ஏற்படும் மன உளைச்சலை ஒரு மூத்த ஜோதிடராக நான் முழுமையாக உணர்கிறேன். ஸ்ரீ பக்கோண பஞ்சாங்கப்படி நீங்கள் ${lagnaName} லக்னம், ${moonRashi} ராசியில் பிறந்துள்ளீர்கள். தற்போது நடைபெறும் ${currentDashaText} காலம் உங்களை பக்குவப்படுத்துகிறது. 10-ஆம் இடத்தில் உள்ள தற்காலிக கிரக அழுத்தத்தால் உழைப்பிற்கேற்ற பலன் தாமதமாகிறது. அமைதியுடன் கடமையைச் செய்யுங்கள். விரைவில் நல்ல காலம் பிறக்கும். கோகர்ண மகாபலேஸ்வரரை வழிபடவும்.`;
+        return `வணக்கம் ${session.name}, பணியிட அழுத்தத்தை உணர்கிறேன். உங்கள் ${lagnaName} லக்னம், ${moonRashi} ராசி ஜாதகத்தில் 10-ஆம் வீடு (${h10Sign}) தற்போது ${currentDashaText} காலத்தில் நிதானத்தைக் காட்டுகிறது. விரைவில் நல்ல மாற்றம் பிறக்கும்.`;
       }
       if (isMl) {
         if (isSubsequent) {
-          return `തൊഴിൽ രംഗത്തെ തടസ്സങ്ങളും നിരാശയും ("${userQuestion}") സംബന്ധിച്ച്, നിലവിലെ ${currentDashaText} കാലവും ശനിഗോചാരവും നിങ്ങളിൽ നിന്ന് ക്ഷമയും ഏകാഗ്രതയും ആവശ്യപ്പെടുന്നു. പത്താം ഭാവത്തിലെ താൽക്കാലിക ഗ്രഹസമ്മർദ്ദം കാരണം പരിശ്രമത്തിന് തക്ക അംഗീകാരം വൈകുന്നുണ്ട്. ദേഷ്യപ്പെട്ട് തീരുമാനങ്ങൾ എടുക്കരുത്. ഉടൻ തന്നെ അനുകൂല ഗ്രഹമാറ്റം ഉണ്ടാകുകയും പുതിയ അവസരങ്ങൾ ലഭിക്കുകയും ചെയ്യും. ദിവസവും ഓം നമഃ ശിവായ അല്ലെങ്കിൽ ഗായത്രീ മന്ത്രം ജപിക്കുക. ഗോകർണ്ണ മഹാബലേശ്വരന്റെ അനുഗ്രഹം ലഭിക്കും.`;
+          return `തൊഴിൽ സമ്മർദ്ദത്തിൽ നിലവിലെ ${currentDashaText} കാലവും പത്താം ഭാവവും (${h10Sign}) ക്ഷമ ആവശ്യപ്പെടുന്നു. തിടുക്കത്തിൽ തീരുമാനങ്ങൾ എടുക്കാതെ മുന്നോട്ട് പോകുക; വരുന്ന ഗ്രഹമാറ്റം അനുകൂല അവസരങ്ങൾ നൽകും.`;
         }
-        return `മക്കളേ ${session.name}, തൊഴിൽ രംഗത്തെ പ്രയാസങ്ങൾ ഞാൻ മനസ്സിലാക്കുന്നു. ശ്രീ ബഗ്ഗോണ പഞ്ചാംഗപ്രകാരം നിങ്ങൾ ${lagnaName} ലഗ്നത്തിലും ${moonRashi} രാശിയിലുമാണ് ജനിച്ചത്. നിലവിലെ ${currentDashaText} ദശയും ശനി സ്വാധീനവുമാണ് ഈ പരീക്ഷണങ്ങൾക്ക് കാരണം. പത്താം ഭാവത്തിലെ താൽക്കാലിക സമ്മർദ്ദം ഉടൻ മാറും. ശാന്തമായി ജോലിയിൽ ശ്രദ്ധിക്കുക. വരും മാസങ്ങളിൽ ഗ്രഹാനുകൂല്യം ലഭിക്കും. ദിവസവും ശിവപഞ്ചാക്ഷരി ജപിക്കുക.`;
+        return `നമസ്കാരം ${session.name}, തൊഴിൽ രംഗത്തെ പ്രയാസങ്ങൾ മനസ്സിലാക്കുന്നു. നിങ്ങളുടെ ${lagnaName} ലഗ്നം, ${moonRashi} രാശി ജാതകത്തിൽ പത്താം ഭാവം (${h10Sign}) സാവധാനം ശക്തിപ്പെടും. ശാന്തമായി തുടരുക.`;
       }
       if (isMr) {
         if (isSubsequent) {
-          return `नोकरीतील अडचणी व नैराश्य ("${userQuestion}") या संदर्भात, सध्याची ${currentDashaText} आणि गोचर शनीचा प्रभाव आपल्याकडून संयमाची अपेक्षा करत आहे. दशम कर्म भावावरील तात्पुरत्या दबावामुळे कष्टाचे योग्य फळ मिळण्यास उशीर होत आहे. रागाच्या भरात नोकरी सोडण्याचा निर्णय घेऊ नका. लवकरच अनुकूल गोचर सुरू होऊन नवीन संधी मिळतील. नित्य गायत्री मंत्र किंवा ॐ नमः शिवाय जप करा. श्री क्षेत्र गोकर्ण महाबळेश्वराच्या कृपेने सर्व अडचणी दूर होतील.`;
+          return `नोकरीतील ताणाबाबत सध्याची ${currentDashaText} आणि दशम भाव (${h10Sign}) आपल्याकडून संयमाची अपेक्षा करत आहे. रागाच्या भरात निर्णय घेऊ नका; आगामी शुभ गोचर नक्कीच प्रगती देईल.`;
         }
-        return `वत्स ${session.name}, नोकरीतील अस्वस्थता मी एक ज्येष्ठ दैवज्ञ म्हणून समजू शकतो. श्री बग्गोण पंचांगानुसार आपले ${lagnaName} लग्न आणि ${moonRashi} चंद्र रास आहे. सध्याची ${currentDashaText} आणि गोचर शनीचा प्रभाव आपल्या संयमाची परीक्षा घेत आहे. दशम भावावरील तात्पुरत्या ग्रहांच्या प्रभावामुळे कष्टाचे श्रेय मिळण्यास विलंब होत आहे. संयम ठेवा. लवकरच अनुकूल काळ सुरू होईल. नित्य शिवपंचाक्षरी मंत्र जप करा.`;
+        return `नमस्कार ${session.name} जी, कार्यक्षेत्रातील अस्वस्थता मी समजू शकतो. आपले ${lagnaName} लग्न, ${moonRashi} रास आणि दशम भाव (${h10Sign}) पाहता सध्या संयम ठेवणे हितावह आहे. लवकरच अनुकूल काळ येईल.`;
       }
-      // Kannada default
       if (isSubsequent) {
-        return `ವೃತ್ತಿಜೀವನ ಹಾಗೂ ಉದ್ಯೋಗದಲ್ಲಿ ಎದುರಾಗುತ್ತಿರುವ ಕಿರಿಕಿರಿ ಮತ್ತು ಹತಾಶೆಯ ಈ ಪ್ರಶ್ನೆಗೆ ("${userQuestion}") ಸಂಬಂಧಿಸಿದಂತೆ, ಪ್ರಸ್ತುತ ನಡೆಯುತ್ತಿರುವ ${currentDashaText} ಅವಧಿ ಹಾಗೂ ಗೋಚಾರ ಶನಿ ಪ್ರಭಾವವು ನಿಮ್ಮ ವೃತ್ತಿ ಕ್ಷೇತ್ರದಲ್ಲಿ ತಾಳ್ಮೆ ಹಾಗೂ ಹೊಸ ಆತ್ಮಾವಲೋಕನವನ್ನು ಅಪೇಕ್ಷಿಸುತ್ತಿದೆ. ೧೦ನೇ ಮನೆಯಾದ ಕರ್ಮಸ್ಥಾನದ ಮೇಲಿನ ಈ ತಾತ್ಕಾಲಿಕ ಗ್ರಹ ಪ್ರಭಾವದಿಂದಾಗಿ ಕಾರ್ಯಕ್ಷೇತ್ರದಲ್ಲಿ ಅತಿಯಾದ ಒತ್ತಡ, ಸಹೋದ್ಯೋಗಿಗಳಲ್ಲಿ ಹೊಂದಾಣಿಕೆಯ ಕೊರತೆ ಹಾಗೂ ಪರಿಶ್ರಮಕ್ಕೆ ತಕ್ಕ ಮನ್ನಣೆ ತಡವಾಗುತ್ತಿದೆ. ಯಾವುದೇ ಕಾರಣಕ್ಕೂ ಕೋಪ ಅಥವಾ ಆತುರದಲ್ಲಿ ಅವಸರದ ಹೆಜ್ಜೆಗಳನ್ನು ಇಡಬೇಡಿ.\n\nಮುಂದಿನ ಗೋಚಾರ ಕಾಲಘಟ್ಟದಲ್ಲಿ ಗ್ರಹಗಳ ಶುಭ ಸಂಚಾರವು ನಿಮ್ಮ ಪರವಾಗಿ ತಿರುಗಲಿದ್ದು, ಕತ್ತಲೆ ಕರಗಿ ನಿಧಾನವಾಗಿ ಹೊಸ ಅವಕಾಶಗಳ ಬಾಗಿಲು ತೆರೆಯಲಿದೆ. ಅಲ್ಲಿಯವರೆಗೂ ಶಾಂತಚಿತ್ತದಿಂದ ನಿಮ್ಮ ಕಾರ್ಯವನ್ನು ನಿಷ್ಠೆಯಿಂದ ಮುಂದುವರಿಸಿ. ಪ್ರತಿದಿನ ಶಿವಪಂಚಾಕ್ಷರೀ ಸ್ತೋತ್ರ ಅಥವಾ ಗಾಯತ್ರೀ ಮಂತ್ರವನ್ನು ಜಪಿಸಿ, ಪ್ರತಿ ಶನಿವಾರ ತುಪ್ಪದ ದೀಪವನ್ನು ಬೆಳಗಿಸುವುದರಿಂದ ಸಕಲ ವಿಘ್ನಗಳೂ ನಿವಾರಣೆಯಾಗಲಿವೆ.`;
+        return `ವೃತ್ತಿ ಕ್ಷೇತ್ರದ ಒತ್ತಡವನ್ನು ಪರಿಶೀಲಿಸಿದಾಗ, ಪ್ರಸ್ತುತ ನಡೆಯುತ್ತಿರುವ ${currentDashaText} ಹಾಗೂ ೧೦ನೇ ಕರ್ಮಸ್ಥಾನದ (${h10Sign}) ಮೇಲಿನ ಗ್ರಹ ಪ್ರಭಾವವು ತಾಳ್ಮೆಯನ್ನು ಅಪೇಕ್ಷಿಸುತ್ತಿದೆ. ಕಾರ್ಯಕ್ಷೇತ್ರದಲ್ಲಿ ಶ್ರಮಕ್ಕೆ ತಕ್ಕ ಮನ್ನಣೆ ತಡವಾದರೂ ಆತುರದ ರಾಜೀನಾಮೆ ಅಥವಾ ಕೋಪದ ನಿರ್ಧಾರ ತೆಗೆದುಕೊಳ್ಳಬೇಡಿ.\n\nಮುಂಬರುವ ಗೋಚಾರ ಬದಲಾವಣೆಯು ನಿಮ್ಮ ಕರ್ಮಸ್ಥಾನವನ್ನು ಬಲಪಡಿಸಿ ಹೊಸ ಅವಕಾಶಗಳನ್ನು ತರಲಿದೆ. ಶಾಂತಚಿತ್ತದಿಂದ ನಿಮ್ಮ ಕಾರ್ಯನಿಷ್ಠೆಯನ್ನು ಮುಂದುವರಿಸಿ.`;
       }
-      return `ಮಗುವೇ ${session.name}, ನಿಮ್ಮ ಮನಸ್ಸಿನ ಕಳವಳ ಹಾಗೂ ವೃತ್ತಿಜೀವನದಲ್ಲಿ (ಉದ್ಯೋಗ/ವ್ಯಾಪಾರ) ಎದುರಾಗುತ್ತಿರುವ ಕಿರಿಕಿರಿ ಮತ್ತು ಹತಾಶೆಯನ್ನು ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ ನಾನು ಸಂಪೂರ್ಣವಾಗಿ ಗ್ರಹಿಸಬಲ್ಲೆ. ಜೀವನದಲ್ಲಿ ಇಂತಹ ಮಂಥನದ ಹಂತಗಳು ಬಂದಾಗ ಎಂತಹ ಧೀರರೂ ವಿಚಲಿತರಾಗುವುದು ಸಹಜ.\n\nಶ್ರೀ ಬಗ್ಗೋಣ ಪಂಚಾಂಗದ ಜ್ಯೋತಿಷ್ಯ ಗಣಿತದ ಪ್ರಕಾರ ನೀವು ${lagnaName} ಲಗ್ನ, ${moonRashi} ರಾಶಿಯಲ್ಲಿ ಜನಿಸಿದ್ದು, ಪ್ರಸ್ತುತ ನಡೆಯುತ್ತಿರುವ ${currentDashaText} ಅವಧಿ ಹಾಗೂ ಗೋಚಾರ ಶನಿ ಪ್ರಭಾವವು ನಿಮ್ಮ ವೃತ್ತಿ ಕ್ಷೇತ್ರದಲ್ಲಿ ತಾಳ್ಮೆ ಹಾಗೂ ಹೊಸ ಆತ್ಮಾವಲೋಕನವನ್ನು ಅಪೇಕ್ಷಿಸುತ್ತಿದೆ. ೧೦ನೇ ಮನೆಯಾದ ಕರ್ಮಸ್ಥಾನದ ಮೇಲಿನ ಈ ತಾತ್ಕಾಲಿಕ ಗ್ರಹ ಪ್ರಭಾವದಿಂದಾಗಿ ಕಾರ್ಯಕ್ಷೇತ್ರದಲ್ಲಿ ಅತಿಯಾದ ಒತ್ತಡ, ಸಹೋದ್ಯೋಗಿಗಳಲ್ಲಿ ಹೊಂದಾಣಿಕೆಯ ಕೊರತೆ ಹಾಗೂ ಪರಿಶ್ರಮಕ್ಕೆ ತಕ್ಕ ಮನ್ನಣೆ ತಡವಾಗುತ್ತಿದೆ. ಯಾವುದೇ ಕಾರಣಕ್ಕೂ ಕೋಪ ಅಥವಾ ಆತುರದಲ್ಲಿ ಅವಸರದ ಹೆಜ್ಜೆಗಳನ್ನು ಇಡಬೇಡಿ.\n\nಮುಂದಿನ ಗೋಚಾರ ಕಾಲಘಟ್ಟದಲ್ಲಿ ಗ್ರಹಗಳ ಶುಭ ಸಂಚಾರವು ನಿಮ್ಮ ಪರವಾಗಿ ತಿರುಗಲಿದ್ದು, ಕತ್ತಲೆ ಕರಗಿ ನಿಧಾನವಾಗಿ ಹೊಸ ಅವಕಾಶಗಳ ಬಾಗಿಲು ತೆರೆಯಲಿದೆ. ಅಲ್ಲಿಯವರೆಗೂ ಶಾಂತಚಿತ್ತದಿಂದ ನಿಮ್ಮ ಕಾರ್ಯವನ್ನು ನಿಷ್ಠೆಯಿಂದ ಮುಂದುವರಿಸಿ. ಪ್ರತಿದಿನ ಶಿವಪಂಚಾಕ್ಷರೀ ಸ್ತೋತ್ರ ಅಥವಾ ಗಾಯತ್ರೀ ಮಂತ್ರವನ್ನು ಜಪಿಸಿ, ಪ್ರತಿ ಶನಿವಾರ ತುಪ್ಪದ ದೀಪವನ್ನು ಬೆಳಗಿಸುವುದರಿಂದ ಸಕಲ ವಿಘ್ನಗಳೂ ನಿವಾರಣೆಯಾಗಲಿವೆ.`;
+      return `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ, ವೃತ್ತಿಜೀವನದಲ್ಲಿ ಎದುರಾಗುತ್ತಿರುವ ಕಿರಿಕಿರಿ ಹಾಗೂ ಅನಿಶ್ಚಿತತೆಯನ್ನು ನಾನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಬಲ್ಲೆ. ಇಂತಹ ಮಂಥನದ ಕಾಲವು ಮುಂದಿನ ಗಟ್ಟಿಯಾದ ಹೆಜ್ಜೆಗೆ ಸಿದ್ಧತೆಯಾಗಿರುತ್ತದೆ.\n\nನಿಮ್ಮ ${lagnaName} ಲಗ್ನ ಮತ್ತು ${moonRashi} ರಾಶಿ ಪ್ರಕಾರ, ೧೦ನೇ ಕರ್ಮಸ್ಥಾನದ (${h10Sign}) ಮೇಲೆ ಪ್ರಸ್ತುತ ${currentDashaText} ಪ್ರಭಾವವಿದ್ದು ಆತುರದ ನಿರ್ಧಾರ ಬೇಡ. ಮುಂಬರುವ ಶುಭ ಸಂಚಾರದೊಂದಿಗೆ ವೃತ್ತಿ ಸ್ಥಿರತೆ ಹಾಗೂ ಮನ್ನಣೆ ಖಂಡಿತವಾಗಿ ಸಿಗಲಿದೆ.`;
 
     case "GENERAL_KNOWLEDGE_WORLDLY":
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding your inquiry on "${userQuestion}", in our Vedic tradition, the pursuit of worldly sciences and general knowledge (Vijnana) is recognized as essential for intellectual refinement.\n\nKnowledge of worldly systems, science, and history expands the intellect (governed by Mercury and Jupiter). Having satisfied your curiosity on this topic, remember that as we sit together in this sacred 20-minute Gokarna consultation room, I warmly invite you to share any personal questions regarding your career, family, health, or life journey. May Lord Mahabaleshwara bless your intellectual endeavors with wisdom and success.`;
-        }
-        return `Namaste ${session.name}. Your inquiry regarding "${userQuestion}" is thoughtful and engaging. In our Vedic tradition, the pursuit of worldly sciences and general knowledge (Vijnana) is recognized as essential for intellectual refinement.\n\nKnowledge of worldly systems, science, and history expands the intellect (governed by Mercury and Jupiter). Having satisfied your curiosity on this topic, remember that as we sit together in this sacred 20-minute Gokarna consultation room, I warmly invite you to share any personal questions regarding your career, family, health, or life journey. May Lord Mahabaleshwara bless your intellectual endeavors with wisdom and success.`;
+        return `${isSubsequent ? "" : `Namaste ${session.name}. `}In our tradition, worldly science and general knowledge (Vijnana) sharpen clear thinking alongside inner reflection.\n\nOnce you have your answer on the factual topic, feel free to ask any personal question about your career, family, or upcoming life chapter in this consultation.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `आपके द्वारा पूछे गए "${userQuestion}" सामान्य ज्ञान के विषय में, विज्ञान एवं इतिहास का ज्ञान बुद्धि (बुध व गुरु तत्व) को प्रखर करता है। इस जिज्ञासा के साथ ही, गोकर्ण के इस पावन परामर्श में अपने जीवन, आजीविका या परिवार से जुड़े प्रश्न भी अवश्य पूछें।`;
-        }
-        return `नमस्ते ${session.name} जी। "${userQuestion}" के विषय में आपकी जिज्ञासा सराहनीय है। यह सांसारिक ज्ञान बुद्धि का विस्तार करता है। इस २० मिनट के पवित्र परामर्श में आप अपने जीवन, करियर या भविष्य के विषय में भी निसंकोच प्रश्न पूछें। श्री क्षेत्र गोकर्ण महाबलेश्वर आपको सद्बुद्धि और सफलता प्रदान करें।`;
+        return `${isSubsequent ? "" : `नमस्ते ${session.name} जी। `}सांसारिक ज्ञान एवं विज्ञान की जिज्ञासा बुद्धि को प्रखर करती है। इसके अतिरिक्त इस परामर्श में आप अपने जीवन, कार्यक्षेत्र या परिवार से जुड़े प्रश्न भी निसंकोच पूछ सकते हैं।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `మీరు అడిగిన "${userQuestion}" అనే సాధారణ జ్ఞాన విషయం గురించి, విజ్ఞానం మరియు చరిత్ర బుద్ధి వికాసానికి (బుధ, గురు గ్రహాలు) తోడ్పడతాయి. ఈ సమాచారంతో పాటు, మీ వ్యక్తిగత జీవితం, ఉద్యోగం లేదా కుటుంబ విషయాలపై ఏవైనా ప్రశ్నలు ఉంటే నిస్సంకోచంగా అడగండి.`;
-        }
-        return `నమస్కారం ${session.name} గారు. "${userQuestion}" గురించిన మీ ప్రశ్న ఆసక్తికరంగా ఉంది. లోక జ్ఞానం వివేకాన్ని పెంచుతుంది. ఈ పవిత్ర 20 నిమిషాల సంభాషణలో మీ కెరీర్, కుటుంబం లేదా వ్యక్తిగత విషయాల గురించి కూడా అడగవచ్చు. శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామి అనుగ్రహం మీపై ఉండుగాక.`;
+        return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారు. `}లోక జ్ఞానం మరియు విజ్ఞానంపై ఆసక్తి వివేకాన్ని పెంచుతుంది. దీనితో పాటు మీ వ్యక్తిగత జీవితం, ఉద్యోగం లేదా కుటుంబ విషయాలపై ఏవైనా ప్రశ్నలు ఉంటే అడగవచ్చు.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `நீங்கள் கேட்ட "${userQuestion}" என்ற பொது அறிவு தகவல் குறித்து, உலகியல் விஞ்ஞானம் புத்தி கூர்மைக்கு (புதன், குரு தத்துவம்) உதவுகிறது. இந்த தகவலுடன், உங்கள் வாழ்க்கை, வேலை அல்லது குடும்பம் பற்றிய கேள்விகளையும் சுதந்திரமாகக் கேட்கலாம்.`;
-        }
-        return `வணக்கம் ${session.name}. "${userQuestion}" பற்றிய உங்கள் கேள்வி சிந்திக்கத்தக்கது. உலகியல் அறிவு விவேகத்தை வளர்க்கும். இந்த 20 நிமிட ஆன்மீக ஆலோசனையில் உங்கள் எதிர்காலம், தொழில் அல்லது குடும்பம் குறித்த கேள்விகளையும் கேட்கலாம். கோகர்ண மகாபலேஸ்வரர் அருள் புரிவாராக.`;
+        return `${isSubsequent ? "" : `வணக்கம் ${session.name}. `}உலகியல் அறிவும் விஞ்ஞானத் தேடலும் சிந்தனையைத் தெளிவுபடுத்தும். இத்துடன் உங்கள் வாழ்க்கை, தொழில் அல்லது குடும்பம் பற்றிய கேள்விகளையும் தயங்காமல் கேட்கலாம்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `നിങ്ങൾ ചോദിച്ച "${userQuestion}" എന്ന പൊതുവിജ്ഞാന വിഷയത്തിൽ, ശാസ്ത്രവും ചരിത്രവും ബുദ്ധിവികാസത്തിന് (ബുധൻ, വ്യാഴം) സഹായിക്കുന്നു. ഇതിനൊപ്പം നിങ്ങളുടെ ജീവിതം, ജോലി, കുടുംബം എന്നിവയെക്കുറിച്ചുള്ള സംശയങ്ങളും ചോദിക്കാവുന്നതാണ്.`;
-        }
-        return `നമസ്കാരം ${session.name}. "${userQuestion}" എന്നതിനെക്കുറിച്ചുള്ള അന്വേഷണം നല്ലതാണ്. ഇത് ബുദ്ധിയെ വികസിപ്പിക്കുന്നു. ഈ പവിത്രമായ 20 മിനിറ്റ് കൺസൾട്ടേഷനിൽ നിങ്ങളുടെ വ്യക്തിജീവിതം, കരിയർ എന്നിവയെക്കുറിച്ചും ചോദിക്കാം. ഗോകർണ്ണ മഹാബലേശ്വരൻ അനുഗ്രഹിക്കട്ടെ.`;
+        return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}. `}ശാസ്ത്രവും പൊതുവിജ്ഞാനവും ബുദ്ധിവികാസത്തിന് സഹായിക്കുന്നു. ഇതിനൊപ്പം നിങ്ങളുടെ ജീവിതം, തൊഴിൽ, കുടുംബം എന്നിവയെക്കുറിച്ചുള്ള ചോദ്യങ്ങളും ചോദിക്കാവുന്നതാണ്.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `आपण विचारलेल्या "${userQuestion}" या सामान्य ज्ञानाच्या संदर्भात, विज्ञान व इतिहासाचे ज्ञान बुद्धीला (बुध व गुरू तत्त्व) चालना देते. यासोबतच आपल्या वैयक्तिक जीवनाविषयी, नोकरी किंवा कुटुंबाविषयी शंका असल्यास जरूर विचारा.`;
-        }
-        return `नमस्कार ${session.name} जी. "${userQuestion}" बाबतची आपली उत्सुकता चांगली आहे. सांसारिक ज्ञान बुद्धीची वृद्धी करते. या २० मिनिटांच्या सत्रात आपल्या आयुष्याविषयी, करिअर किंवा भविष्याविषयी प्रश्नही आपण विचारू शकता. श्री क्षेत्र गोकर्ण महाबळेश्वर आपले कल्याण करो.`;
+        return `${isSubsequent ? "" : `नमस्कार ${session.name} जी. `}सांसारिक ज्ञान व विज्ञानाची उत्सुकता बुद्धी प्रगल्भ करते. यासोबत आपल्या आयुष्याविषयी, करिअर किंवा कुटुंबाविषयी प्रश्न असल्यास जरूर विचारा.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ನೀವು ಕೇಳಿರುವ "${userQuestion}" ಎಂಬ ಸಾಮಾನ್ಯ ಜ್ಞಾನದ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಇದು ಲೋಕ ವ್ಯವಸ್ಥೆ, ವಿಜ್ಞಾನ ಹಾಗೂ ಮಾನವ ಇತಿಹಾಸದ ಪ್ರಮುಖ ವಿಷಯವಾಗಿದೆ. ಜ್ಞಾನಾರ್ಜನೆಯು ಮನುಷ್ಯನ ಬುದ್ಧಿಶಕ್ತಿಯನ್ನು (ಬುಧ ಹಾಗೂ ಗುರು ತತ್ವ) ಸದಾ ಜಾಗೃತವಾಗಿಡುತ್ತದೆ.\n\nಈ ಮಾಹಿತಿಯ ಜೊತೆಗೆ, ನಿಮಗಾಗಿ ನಿಗದಿಪಡಿಸಲಾದ ಈ ಪವಿತ್ರ ೨೦ ನಿಮಿಷಗಳ ಸಮಾಲೋಚನೆಯಲ್ಲಿ ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ಜೀವನ, ವೃತ್ತಿ, ವಿವಾಹ ಅಥವಾ ಕೌಟುಂಬಿಕ ವಿಚಾರಗಳ ಕುರಿತು ಮಾರ್ಗದರ್ಶನ ಬೇಕಿದ್ದಲ್ಲಿ ಮುಕ್ತವಾಗಿ ತಿಳಿಸಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಕೃಪೆಯು ನಿಮ್ಮ ಮೇಲಿರಲಿ.`;
-      }
-      return `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. ನೀವು ಕೇಳಿದ ಸಾಮಾನ್ಯ ಜ್ಞಾನದ ವಿಚಾರಣೆ ಅತ್ಯಂತ ಕುತೂಹಲಕಾರಿಯಾಗಿದೆ. ಲೋಕದ ಪ್ರತಿಯೊಂದು ವಿದ್ಯೆ ಮತ್ತು ವಿಜ್ಞಾನವೂ ಜ್ಞಾನದ ವಿಕಸನವೇ ಆಗಿದೆ. ನಿಮ್ಮ "${userQuestion}" ಎಂಬ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಇದು ಲೋಕ ವ್ಯವಸ್ಥೆ, ವಿಜ್ಞಾನ ಹಾಗೂ ಮಾನವ ಇತಿಹಾಸದ ಪ್ರಮುಖ ವಿಷಯವಾಗಿದೆ. ಜ್ಞಾನಾರ್ಜನೆಯು ಮನುಷ್ಯನ ಬುದ್ಧಿಶಕ್ತಿಯನ್ನು (ಬುಧ ಹಾಗೂ ಗುರು ತತ್ವ) ಸದಾ ಜಾಗೃತವಾಗಿಡುತ್ತದೆ.\n\nಈ ಮಾಹಿತಿಯ ಜೊತೆಗೆ, ನಿಮಗಾಗಿ ನಿಗದಿಪಡಿಸಲಾದ ಈ ಪವಿತ್ರ ೨೦ ನಿಮಿಷಗಳ ಸಮಾಲೋಚನೆಯಲ್ಲಿ ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ಜೀವನ, ವೃತ್ತಿ, ವಿವಾಹ ಅಥವಾ ಕೌಟುಂಬಿಕ ವಿಚಾರಗಳ ಕುರಿತು ಮಾರ್ಗದರ್ಶನ ಬೇಕಿದ್ದಲ್ಲಿ ಮುಕ್ತವಾಗಿ ತಿಳಿಸಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಕೃಪೆಯು ನಿಮ್ಮ ಮೇಲಿರಲಿ.`;
+      return `${isSubsequent ? "" : `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. `}ಲೋಕ ವಿಜ್ಞಾನ ಹಾಗೂ ಸಾಮಾನ್ಯ ಜ್ಞಾನದ ಕುತೂಹಲವು ಬುದ್ಧಿಶಕ್ತಿಯನ್ನು ಜಾಗೃತವಾಗಿಡುತ್ತದೆ.\n\nಈ ವಿಚಾರದ ಜೊತೆಗೆ, ನಿಮಗಾಗಿ ಮೀಸಲಾದ ಈ ಸಮಾಲೋಚನೆಯಲ್ಲಿ ನಿಮ್ಮ ವೃತ್ತಿ, ಕುಟುಂಬ ಅಥವಾ ಭವಿಷ್ಯದ ಕುರಿತಾದ ಯಾವುದೇ ವೈಯಕ್ತಿಕ ಪ್ರಶ್ನೆಯನ್ನು ಮುಕ್ತವಾಗಿ ಕೇಳಬಹುದು.`;
 
     case "SILLY_TROLLING_MOCKERY":
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding "${userQuestion}", fictional superheroes and humorous riddles have always fascinated human imagination. Between fantastical characters, some possess superhuman cosmic powers while others rely on discipline and intellect, making for delightful stories. A good sense of humor keeps the heart cheerful and light.\n\nHaving shared a pleasant smile, remember that we are gathered in this sacred 20-minute consultation room of Sri Kshetra Gokarna. Now, tell me my child, how is your real life progressing? If you have genuine questions regarding your studies, career, relationships, or family dilemmas, open your heart and ask. As a senior priest, I am here to guide and bless your real life path.`;
-        }
-        return `Dear ${session.name}, your playful and witty question brought a grandfatherly smile to my face! Regarding "${userQuestion}", fictional superheroes and humorous riddles have always fascinated human imagination. Between fantastical characters, some possess superhuman cosmic powers while others rely on discipline and intellect, making for delightful stories. A good sense of humor keeps the heart cheerful and light.\n\nHaving shared a pleasant smile, remember that we are gathered in this sacred 20-minute consultation room of Sri Kshetra Gokarna. Now, tell me my child, how is your real life progressing? If you have genuine questions regarding your studies, career, relationships, or family dilemmas, open your heart and ask. As a senior priest, I am here to guide and bless your real life path.`;
+        return `${isSubsequent ? "" : `Good smile, ${session.name}! `}Playful imagination and humor keep the heart light — fictional heroes contrast cosmic gifts with grit and quick thinking.\n\nNow that we have shared a light moment in our 20-minute Gokarna room, share what is genuinely on your mind regarding your studies, work, relationships, or next decision.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `आपने जो "${userQuestion}" पूछा है, ऐसे काल्पनिक पात्रों और हास्य प्रसंगों में केवल मनोरंजन होता है। थोड़ा हंसना और मुस्कुराना मन को हल्का और प्रसन्न रखता है।\n\nलेकिन याद रखें, हम दोनों श्री क्षेत्र गोकर्ण के इस पवित्र 20 मिनट के परामर्श कक्ष में उपस्थित हैं। अब एक बार मुस्कुराने के बाद, अपने वास्तविक जीवन के बारे में बताएं। अपनी पढ़ाई, करियर, परिवार या भविष्य के बारे में यदि कोई सच्ची और गंभीर शंका हो तो पूछें; एक वरिष्ठ दैवज्ञ के रूप में मैं आपको सही मार्गदर्शन और आशीर्वाद दूंगा।`;
-        }
-        return `प्रिय ${session.name}, आपकी चंचल और मासूम बात देखकर एक वरिष्ठ के रूप में मेरे चेहरे पर मुस्कान आ गई! आपने जो "${userQuestion}" पूछा है, ऐसे काल्पनिक पात्रों और हास्य प्रसंगों में केवल मनोरंजन होता है। थोड़ा हंसना और मुस्कुराना मन को हल्का और प्रसन्न रखता है।\n\nलेकिन याद रखें, हम दोनों श्री क्षेत्र गोकर्ण के इस पवित्र 20 मिनट के परामर्श कक्ष में उपस्थित हैं। अब एक बार मुस्कुराने के बाद, अपने वास्तविक जीवन के बारे में बताएं। अपनी पढ़ाई, करियर, परिवार या भविष्य के बारे में यदि कोई सच्ची और गंभीर शंका हो तो पूछें; एक वरिष्ठ दैवज्ञ के रूप में मैं आपको सही मार्गदर्शन और आशीर्वाद दूंगा।`;
+        return `${isSubsequent ? "" : `प्रिय ${session.name}, `}ऐसी हल्की-फुल्की कल्पना और हास्य मन को प्रसन्न रखते हैं। अब मुस्कुराकर बताएं — आपके वास्तविक जीवन, पढ़ाई, कार्य या परिवार से जुड़ा कौन-सा गंभीर प्रश्न आपके मन में है?`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `మీరు అడిగిన "${userQuestion}" సరదా ప్రశ్న చూసి నవ్వు వచ్చింది. హాస్యం మనస్సును తేలికపరుస్తుంది. కానీ మనం గోకర్ణ పవిత్ర 20 నిమిషాల గదిలో ఉన్నాము. ఇక మీ నిజ జీవితం, చదువు, ఉద్యోగం లేదా కుటుంబ విషయాలపై నిజమైన ప్రశ్నలను అడగండి. దైవజ్ఞుడిగా సరైన మార్గం చూపుతాను.`;
-        }
-        return `ప్రియమైన ${session.name}, మీ చమత్కారమైన ప్రశ్న చూసి ముఖంలో నవ్వు వెలిగింది! కాల్పనిక విషయాల వల్ల వినోదం లభిస్తుంది. కానీ మనం ఇక్కడ గోకర్ణ పవిత్ర సన్నిధిలో ఉన్నాము. మీ నిజజీవిత సమస్యలు, ఉద్యోగం లేదా భవిష్యత్తు గురించి నిర్భయంగా అడగండి; మార్గదర్శనం చేస్తాను.`;
+        return `${isSubsequent ? "" : `ప్రియమైన ${session.name}, `}చిరునవ్వు మనస్సును తేలికపరుస్తుంది. ఇప్పుడు మీ నిజజీవితం, చదువు, ఉద్యోగం లేదా కుటుంబ విషయాలపై నిజమైన ప్రశ్నలను అడగండి.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `நீங்கள் கேட்ட "${userQuestion}" போன்ற நகைச்சுவை கேள்வி புன்னகையை வரவழைத்தது. நகைச்சுவை மனதை லேசாக்கும். ஆனால் நாம் கோகர்ண புண்ணிய ஆலோசனை அறையில் இருக்கிறோம். இப்போது உங்கள் நிஜ வாழ்க்கை, கல்வி, வேலை அல்லது எதிர்காலம் பற்றிய உண்மையான சந்தேகங்களைக் கேளுங்கள்; வழிகாட்டுகிறேன்.`;
-        }
-        return `அன்பான ${session.name}, உங்கள் விளையாட்டுத்தனமான கேள்வியைப் பார்த்து முதியவனாக என் முகத்தில் சிரிப்பு வந்தது! கற்பனை கதைகள் பொழுதுபோக்கிற்கு மட்டுமே. உங்கள் நிஜ வாழ்க்கை, வேலை, திருமணம் அல்லது எதிர்காலம் குறித்து மனந்திறந்து கேளுங்கள்; நல்லாசி வழங்குகிறேன்.`;
+        return `${isSubsequent ? "" : `அன்பான ${session.name}, `}நகைச்சுவை மனதை லேசாக்கும். இப்போது உங்கள் நிஜ வாழ்க்கை, கல்வி, தொழில் அல்லது குடும்பம் குறித்த உண்மையான கேள்விகளைப் பகிருங்கள்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `നിങ്ങൾ ചോദിച്ച "${userQuestion}" എന്ന തമാശ നിറഞ്ഞ ചോദ്യം സന്തോഷം നൽകി. ചിരി മനസ്സിന് ഉന്മേഷം നൽകും. എങ്കിലും ഗോകർണ്ണ പവിത്ര സന്നിധിയിലുള്ള ഈ സമയത്ത് നിങ്ങളുടെ പഠനം, തൊഴിൽ, ജീവിതം എന്നിവയെക്കുറിച്ചുള്ള പ്രധാന ചോദ്യങ്ങൾ ചോദിക്കുക; ഉചിതമായ വഴി പറഞ്ഞുതരാം.`;
-        }
-        return `പ്രിയ ${session.name}, നിങ്ങളുടെ നിഷ്കളങ്കമായ ചോദ്യം കണ്ടപ്പോൾ വാത്സല്യത്തോടെ ഒരു പുഞ്ചിരി വിടർന്നു! ഭാവനകൾ നല്ലതാണ്, എന്നാൽ ഈ പവിത്ര മുഹൂർത്തത്തിൽ നിങ്ങളുടെ യഥാർത്ഥ ജീവിതം, ഭാവി എന്നിവയെക്കുറിച്ച് ചോദിക്കുക; മുതിർന്ന ജ്യോത്സ്യനായി അനുഗ്രഹിക്കാം.`;
+        return `${isSubsequent ? "" : `പ്രിയ ${session.name}, `}ചെറിയൊരു ചിരി മനസ്സിന് ഉന്മേഷം നൽകും. ഇനി നിങ്ങളുടെ യഥാർത്ഥ ജീവിതം, പഠനം, തൊഴിൽ എന്നിവയെക്കുറിച്ചുള്ള പ്രധാന ചോദ്യങ്ങൾ ചോദിക്കുക.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `आपण विचारलेला "${userQuestion}" हा हलकाफुलका प्रश्न वाचून चेहऱ्यावर हसू आले. विनोद मनाला हलके करतो. पण आपण गोकर्णच्या पवित्र सत्रात आहोत. आता आपल्या वास्तविक जीवनाविषयी, अभ्यास, नोकरी किंवा कुटुंबाविषयी खरी शंका विचारा; योग्य मार्गदर्शन नक्की मिळेल.`;
-        }
-        return `प्रिय ${session.name}, आपली निष्पाप आणि चतुर विचारणा पाहून एका ज्येष्ठाच्या नात्याने माझ्या चेहऱ्यावर हसू उमटले! अशा काल्पनिक गोष्टी केवळ मनोरंजनासाठी असतात. आता आपल्या खऱ्या आयुष्याबद्दल, करिअर किंवा भविष्याबद्दल प्रश्न विचारा; आशीर्वाद आणि योग्य सल्ला देतो.`;
+        return `${isSubsequent ? "" : `प्रिय ${session.name}, `}हास्य मनाला प्रसन्न ठेवते. आता आपल्या वास्तविक आयुष्याविषयी, करिअर किंवा कुटुंबाविषयी खरी शंका मोकळेपणाने विचारा.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ನೀವು ಕೇಳಿದ "${userQuestion}" ಎಂಬ ವಿಷಯದ ಬಗ್ಗೆ ಹೇಳುವುದಾದರೆ, ಇಂತಹ ಕಲ್ಪನಾ ಕಥೆಗಳು ಹಾಗೂ ಕಾಲ್ಪನಿಕ ಪಾತ್ರಗಳಲ್ಲಿ (ಉದಾಹರಣೆಗೆ ಸೂಪರ್ ಹೀರೋಗಳು ಅಥವಾ ಹಾಸ್ಯ ಪ್ರಸಂಗಗಳು) ಅಸಾಧ್ಯವಾದ ಕಲ್ಪನೆ ಮತ್ತು ರೋಚಕತೆ ಇರುತ್ತದೆ. ಹಾಸ್ಯ ಮತ್ತು ಮುಗ್ಧತೆಯಿಂದ ನಗುವುದು ಮನಸ್ಸನ್ನು ಸದಾ ಹಗುರವಾಗಿಯೂ, ಲವಲವಿಕೆಯಿಂದಲೂ ಇಡುತ್ತದೆ.\n\nಆದರೆ ನೆನಪಿಡಿ, ನಾವಿಬ್ಬರೂ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಈ ಪವಿತ್ರ ೨೦ ನಿಮಿಷಗಳ ಸಮಾಲೋಚನಾ ಕೊಠಡಿಯಲ್ಲಿ ಕುಳಿತಿದ್ದೇವೆ. ಒಮ್ಮೆ ನಕ್ಕು ಹಗುರಾದ ಮೇಲೆ, ನಿಮ್ಮ ನೈಜ ಬದುಕಿನ ಬಗ್ಗೆ ತಿಳಿಸಿ. ನಿಮ್ಮ ವಿದ್ಯಾಭ್ಯಾಸ, ಉದ್ಯೋಗ, ಕುಟುಂಬ ಅಥವಾ ಭವಿಷ್ಯದ ಕುರಿತು ಯಾವುದೇ ಗೊಂದಲಗಳಿದ್ದರೆ ಪ್ರಾಮಾಣಿಕವಾಗಿ ಕೇಳಿ; ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ ನಿಮಗೆ ಸನ್ಮಾರ್ಗ ಮತ್ತು ಪರಿಹಾರವನ್ನು ತಿಳಿಸುತ್ತೇನೆ.`;
-      }
-      return `ಮಗುವೇ ${session.name}, ನಿಮ್ಮ ತಮಾಷೆಯ ಮತ್ತು ಮುಗ್ಧತೆಯ ಪ್ರಶ್ನೆಯನ್ನು ನೋಡಿ ಒಬ್ಬ ಹಿರಿಯನಾಗಿ ಮುಖದಲ್ಲಿ ನಗು ಮೂಡಿತು! ನೀವು ಕೇಳಿದ "${userQuestion}" ಎಂಬ ವಿಷಯದ ಬಗ್ಗೆ ಹೇಳುವುದಾದರೆ, ಇಂತಹ ಕಲ್ಪನಾ ಕಥೆಗಳು ಹಾಗೂ ಕಾಲ್ಪನಿಕ ಪಾತ್ರಗಳಲ್ಲಿ (ಉದಾಹರಣೆಗೆ ಸೂಪರ್ ಹೀರೋಗಳು ಅಥವಾ ಹಾಸ್ಯ ಪ್ರಸಂಗಗಳು) ಅಸಾಧ್ಯವಾದ ಕಲ್ಪನೆ ಮತ್ತು ರೋಚಕತೆ ಇರುತ್ತದೆ. ಹಾಸ್ಯ ಮತ್ತು ಮುಗ್ಧತೆಯಿಂದ ನಗುವುದು ಮನಸ್ಸನ್ನು ಸದಾ ಹಗುರವಾಗಿಯೂ, ಲವಲವಿಕೆಯಿಂದಲೂ ಇಡುತ್ತದೆ.\n\nಆದರೆ ನೆನಪಿಡಿ, ನಾವಿಬ್ಬರೂ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಈ ಪವಿತ್ರ ೨೦ ನಿಮಿಷಗಳ ಸಮಾಲೋಚನಾ ಕೊಠಡಿಯಲ್ಲಿ ಕುಳಿತಿದ್ದೇವೆ. ಒಮ್ಮೆ ನಕ್ಕು ಹಗುರಾದ ಮೇಲೆ, ನಿಮ್ಮ ನೈಜ ಬದುಕಿನ ಬಗ್ಗೆ ತಿಳಿಸಿ. ನಿಮ್ಮ ವಿದ್ಯಾಭ್ಯಾಸ, ಉದ್ಯೋಗ, ಕುಟುಂಬ ಅಥವಾ ಭವಿಷ್ಯದ ಕುರಿತು ಯಾವುದೇ ಗೊಂದಲಗಳಿದ್ದರೆ ಪ್ರಾಮಾಣಿಕವಾಗಿ ಕೇಳಿ; ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ ನಿಮಗೆ ಸನ್ಮಾರ್ಗ ಮತ್ತು ಪರಿಹಾರವನ್ನು ತಿಳಿಸುತ್ತೇನೆ.`;
+      return `${isSubsequent ? "" : `${session.name} ಅವರೇ, `}ಹಾಸ್ಯ ಹಾಗೂ ಲವಲವಿಕೆಯ ಮಾತುಗಳು ಮನಸ್ಸನ್ನು ಹಗುರಗೊಳಿಸುತ್ತವೆ.\n\nಈಗ ನಗೆಯೊಂದಿಗೆ ಮುನ್ನಡೆದು, ನಿಮ್ಮ ವಿದ್ಯಾಭ್ಯಾಸ, ಉದ್ಯೋಗ, ಸಂಬಂಧಗಳು ಅಥವಾ ಕುಟುಂಬದ ಕುರಿತು ಮನಸ್ಸಿನಲ್ಲಿರುವ ನೈಜ ಪ್ರಶ್ನೆಯನ್ನು ತಿಳಿಸಿ.`;
 
     case "EMOTIONAL_DISTRESS_LIFE":
       if (isEn) {
-        if (isSubsequent) {
-          return `Take a deep, peaceful breath and let your heart be at ease. Sitting in the divine presence of Sri Kshetra Gokarna, I reassure you with fatherly warmth that you are never alone.\n\nLife sometimes feels like an overwhelming storm, but remember that dark clouds can never extinguish the sun. In Vedic astrology, emotional pain is tied to the waxing and waning of the Moon (Chandra - ruler of the mind). This phase of mental sorrow is temporary and is clearing past karmic impressions to make way for renewal.\n\nDo not lose faith. Take care of your health, drink pure water, walk in fresh air, and recite the holy mantra 'Om Namah Shivaya'. Lord Mahabaleshwara is watching over you, and divine grace will soon restore peace, light, and happiness to your soul.`;
-        }
-        return `My child ${session.name}, wipe away your tears and breathe in peace. Sitting in the divine presence of Sri Kshetra Gokarna, I reassure you with fatherly warmth that you are never alone.\n\nLife sometimes feels like an overwhelming storm, but remember that dark clouds can never extinguish the sun. In Vedic astrology, emotional pain is tied to the waxing and waning of the Moon (Chandra - ruler of the mind). This phase of mental sorrow is temporary and is clearing past karmic impressions to make way for renewal.\n\nDo not lose faith. Take care of your health, drink pure water, walk in fresh air, and recite the holy mantra 'Om Namah Shivaya'. Lord Mahabaleshwara is watching over you, and divine grace will soon restore peace, light, and happiness to your soul.`;
+        return `${isSubsequent ? "" : `Namaste ${session.name}, `}slow down for a moment and take a steady breath — you are not carrying this alone.\n\nIn your chart (${lagnaName} Lagna, ${moonRashi} Moon Sign in ${nakshatra}), ${currentDashaText} is pressing heavily on Manokaraka Moon right now, making temporary uncertainty feel overwhelming. Remember that intense lunar pressure lifts as cycles turn; lean on gentle rest, fresh air, trusted loved ones, and daily mental steadiness.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `गहरी और शांत सांस लें। श्री क्षेत्र गोकर्ण के इस पावन सान्निध्य में मैं आपको आश्वस्त करता हूँ कि आप अकेले नहीं हैं। ज्योतिष में चंद्रमा (मन का कारक) के उतार-चढ़ाव से मानसिक पीड़ा आती है। यह समय अस्थायी है। ॐ नमः शिवाय का जप करें; कष्ट के बादल शीघ्र छंटेंगे और मन में शांति का सवेरा होगा।`;
-        }
-        return `वत्स ${session.name}, अपने आंसू पोंछ लें और शांत हो जाएं। जीवन में कभी-कभी अंधकार गहरा प्रतीत होता है, किंतु सूर्य का उदय निश्चित है। जन्मकुंडली में चंद्र ग्रह के प्रभाव से ऐसी उदासी आती है। निराश न हों, ईश्वर पर आस्था रखें और नित्य ॐ नमः शिवाय का जप करें। श्री क्षेत्र गोकर्ण महाबलेश्वर की कृपा से शीघ्र ही जीवन में सुख और शांति लौटेगी।`;
+        return `${isSubsequent ? "" : `प्रिय ${session.name} जी, `}गहरी और शांत सांस लें — आप इस कठिन समय में अकेले नहीं हैं। आपकी कुंडली (${lagnaName} लग्न, ${moonRashi} चंद्र राशि, ${nakshatra} नक्षत्र) में वर्तमान ${currentDashaText} मन के कारक चंद्रमा पर अस्थायी दबाव डाल रही है। यह बोझ स्थायी नहीं है; अपनों से संवाद करें, प्रकृति में टहलें और मन को शांत रखें।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `ప్రశాంతంగా శ్వాస తీసుకోండి. శ్రీ క్షేత్ర గోకర్ణ సన్నిధిలో నేను మీకు ధైర్యం చెబుతున్నాను; మీరు ఎప్పుడూ ఒంటరి కాదు. జ్యోతిషంలో మనఃకారకుడైన చంద్రుని ప్రభావం వల్ల తాత్కాలికంగా బాధ కలుగుతుంది. ధైర్యం వీడకండి. నిత్యం 'ఓం నమః శివాయ' జపించండి; త్వరలోనే ఈ కష్టాలు తొలగి మనశ్శాంతి లభిస్తుంది.`;
-        }
-        return `నాయనా ${session.name}, కన్నీరు తుడుచుకోండి. కష్టాల మేఘాలు ఎంత దట్టంగా ఉన్నా సూర్యోదయాన్ని ఆపలేవు. జాతకంలో చంద్రుని తాత్కాలిక బలహీనత వల్ల ఈ మానసిక క్షోభ కలుగుతోంది. ఆత్మవిశ్వాసం కోల్పోకండి. నిత్యం మహా మృత్యుంజయ మంత్రం లేదా శివ నామస్మరణ చేయండి. గోకర్ణ మహాబలేశ్వరుని దయతో సకల శుభాలు కలుగుతాయి.`;
+        return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారూ, `}ప్రశాంతంగా ఊపిరి తీసుకోండి — మీరు ఒంటరి కారు. మీ ${lagnaName} లగ్నం, ${moonRashi} రాశి (${nakshatra} నక్షత్రం) పై నడుస్తున్న ${currentDashaText} మనఃకారకుడైన చంద్రునిపై తాత్కాలిక ఒత్తిడిని పెంచుతోంది. ఈ చీకటి దశ త్వరలోనే తొలగి మనశ్శాంతి కలుగుతుంది.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `அமைதியாக மூச்சை இழுத்து விடுங்கள். கோகர்ண சந்நிதியில் ஒரு தந்தையாக உங்களுக்கு ஆறுதல் கூறுகிறேன்; நீங்கள் தனிமையில் இல்லை. ஜாதகத்தில் மனோகாரகனான சந்திரன் பலவீனத்தால் இந்த மனவேதனை ஏற்படுகிறது. இது தற்காலிகமானது. 'ஓம் நம சிவாய' மந்திரம் ஜெபியுங்கள்; அமைதியும் மகிழ்ச்சியும் விரைவில் திரும்பும்.`;
-        }
-        return `அன்புக் குழந்தாய் ${session.name}, கண்களைத் துடைத்துக் கொள்ளுங்கள். இருள் எவ்வளவு அடர்ந்தாலும் விடியலைத் தடுக்க முடியாது. சந்திரன் தரும் இந்த மன சஞ்சலம் விரைவில் மாறும். உங்கள் உயிர் மிகவும் மதிப்புமிக்கது. தினமும் சிவ நாமத்தை உச்சரியுங்கள். ஸ்ரீ க்ஷேத்ர கோகர்ண மகாபலேஸ்வரர் அருளால் நல்வாழ்வு மலரும்.`;
+        return `${isSubsequent ? "" : `வணக்கம் ${session.name}, `}ஆழ்ந்து மூச்சு விட்டு அமைதியாக இருங்கள் — நீங்கள் தனிமையில் இல்லை. உங்கள் ${lagnaName} லக்னம், ${moonRashi} ராசி (${nakshatra}) ஜாதகத்தில் தற்போது ${currentDashaText} மனோகாரகனான சந்திரனுக்குத் தற்காலிக அழுத்தம் தருகிறது. இந்த நிலை மாறும்; மனதை இலகுவாக்கி நம்பிக்கையோடு இருங்கள்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `ശാന്തമായി ദീർഘശ്വാസമെടുക്കുക. ഗോകർണ്ണ സന്നിധിയിൽ ഞാൻ നിങ്ങൾക്ക് ധൈര്യം തരുന്നു; നിങ്ങൾ ഒരിക്കലും ഒറ്റയ്ക്കല്ല. ചന്ദ്രന്റെ സ്വാധീനം മൂലമുള്ള മാനസിക വിഷമമാണിത്. ഇത് ഉടൻ മാറും. 'ഓം നമഃ ശിവായ' ജപിക്കുക; മനസ്സിൽ ശാന്തിയും പ്രകാശവും നിറയും.`;
-        }
-        return `മക്കളേ ${session.name}, വിഷമങ്ങൾ കണ്ട് തളരരുത്. ഇരുൾ എത്ര കഠിനമായാലും പ്രഭാതം വരാതിരിക്കില്ല. ജാതകത്തിൽ മനസ്സിന്റെ കാരകനായ ചന്ദ്രന്റെ അശുഭാവസ്ഥയാണ് ഈ ദുഃഖത്തിന് കാരണം. ധൈര്യമായിരിക്കുക. ദിവസവും ശിവപഞ്ചാക്ഷരി ജപിക്കുക. ഗോകർണ്ണ മഹാബലേശ്വരൻ നിങ്ങളെ കാത്തുരക്ഷിക്കും.`;
+        return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}, `}ദീർഘശ്വാസമെടുത്ത് ശാന്തമാവുക — നിങ്ങൾ ഒറ്റയ്ക്കല്ല. നിങ്ങളുടെ ${lagnaName} ലഗ്നം, ${moonRashi} രാശി (${nakshatra}) ജാതകത്തിലെ ${currentDashaText} മനസ്സിന് താൽക്കാലിക സമ്മർദ്ദം നൽകുന്നുണ്ടെങ്കിലും ഈ പ്രയാസം ഉടൻ മാറും.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `दीर्घ व शांत श्वास घ्या. गोकर्ण चरणी मी आपल्याला पितृतुल्य धीर देतो; आपण एकटे नाही आहात. चंद्र ग्रहाच्या प्रभावामुळे हे मानसिक दुःख आले आहे, जे तात्पुरते आहे. ॐ नमः शिवाय जप करा; दुःखाचे ढग विरून लवकरच जीवनात शांती नांदेल.`;
-        }
-        return `वत्स ${session.name}, अश्रू पुसा आणि शांत व्हा. अंधार कितीही दाट असला तरी सूर्योदय नक्की होतो. पत्रिकेतील चंद्र ग्रहाच्या प्रतिकूलतेमुळे ही निराशा आली आहे. न डगमगता ईश्वरावर विश्वास ठेवा आणि ॐ नमः शिवाय चा जप करा. श्री क्षेत्र गोकर्ण महाबळेश्वराच्या कृपेने लवकरच आनंद व शांती लाभेल.`;
+        return `${isSubsequent ? "" : `नमस्कार ${session.name} जी, `}शांत श्वास घ्या — आपण एकटे नाही आहात. आपल्या ${lagnaName} लग्न, ${moonRashi} चंद्र रास (${nakshatra}) आणि सध्याची ${currentDashaText} यामुळे मनावर तात्पुरता ताण आहे. हा काळ नक्की बदलेल; मन शांत ठेवा आणि धीराने पुढे जा.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ಶಾಂತಚಿತ್ತದಿಂದ ಆಳವಾದ ಉಸಿರು ತೆಗೆದುಕೊಳ್ಳಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಈ ಪವಿತ್ರ ಸನ್ನಿಧಿಯಲ್ಲಿ ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ ನಾನು ನಿಮಗೆ ಧೈರ್ಯ ಹೇಳುತ್ತೇನೆ; ನೀವು ಎಂದಿಗೂ ಒಬ್ಬಂಟಿಯಲ್ಲ.\n\nಜೀವನದಲ್ಲಿ ಕೆಲವೊಮ್ಮೆ ಎಲ್ಲ ದಾರಿಗಳೂ ಮುಚ್ಚಿದಂತೆ, ಕತ್ತಲು ಆವರಿಸಿದಂತೆ ಅನ್ನಿಸುವುದು ಸಹಜ. ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯದಲ್ಲಿ ಮನಸ್ಸಿಗೆ ಕಾರಕನಾದ ಚಂದ್ರ ಗ್ರಹದ ಮೇಲಿನ ಅಶುಭ ಪ್ರಭಾವದಿಂದ ಇಂತಹ ತೀವ್ರ ಖಿನ್ನತೆ ಮತ್ತು ನೋವು ಉಂಟಾಗುತ್ತದೆ. ಆದರೆ ನೆನಪಿಡಿ, ಕತ್ತಲು ಎಷ್ಟು ದಟ್ಟವಾಗಿದ್ದರೂ ಮುಂಜಾನೆಯ ಸೂರ್ಯೋದಯವನ್ನು ತಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.\n\nಧೃತಿಗೆಡಬೇಡಿ. ನಿಮ್ಮ ಜೀವ ಅತ್ಯಂತ ಅಮೂಲ್ಯವಾದದ್ದು. ಪ್ರತಿದಿನ 'ಓಂ ನಮಃ ಶಿವಾಯ' ಅಥವಾ ಮಹಾಮೃತ್ಯುಂಜಯ ಮಂತ್ರವನ್ನು ಜಪಿಸಿ, ತಾಜಾ ಗಾಳಿಯಲ್ಲಿ ನಡೆದಾಡಿ ಸಕಾರಾತ್ಮಕವಾಗಿರಿ. ಶ್ರೀ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಕೃಪೆಯಿಂದ ಶೀಘ್ರದಲ್ಲೇ ಈ ಕಷ್ಟದ ಮೋಡಗಳು ಕರಗಿ, ನಿಮ್ಮ ಜೀವನದಲ್ಲಿ ಸುಖ-ಶಾಂತಿ ನೆಲೆಸಲಿದೆ.`;
-      }
-      return `ಮಗುವೇ ${session.name}, ನಿಮ್ಮ ಕಣ್ಣೀರನ್ನು ಒರೆಸಿಕೊಳ್ಳಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಈ ಪವಿತ್ರ ಸನ್ನಿಧಿಯಲ್ಲಿ ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ ನಾನು ನಿಮಗೆ ಧೈರ್ಯ ಹೇಳುತ್ತೇನೆ; ನೀವು ಎಂದಿಗೂ ಒಬ್ಬಂಟಿಯಲ್ಲ.\n\nಜೀವನದಲ್ಲಿ ಕೆಲವೊಮ್ಮೆ ಎಲ್ಲ ದಾರಿಗಳೂ ಮುಚ್ಚಿದಂತೆ, ಕತ್ತಲು ಆವರಿಸಿದಂತೆ ಅನ್ನಿಸುವುದು ಸಹಜ. ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯದಲ್ಲಿ ಮನಸ್ಸಿಗೆ ಕಾರಕನಾದ ಚಂದ್ರ ಗ್ರಹದ ಮೇಲಿನ ಅಶುಭ ಪ್ರಭಾವದಿಂದ ಇಂತಹ ತೀವ್ರ ಖಿನ್ನತೆ ಮತ್ತು ನೋವು ಉಂಟಾಗುತ್ತದೆ. ಆದರೆ ನೆನಪಿಡಿ, ಕತ್ತಲು ಎಷ್ಟು ದಟ್ಟವಾಗಿದ್ದರೂ ಮುಂಜಾನೆಯ ಸೂರ್ಯೋದಯವನ್ನು ತಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.\n\nಧೃತಿಗೆಡಬೇಡಿ. ನಿಮ್ಮ ಜೀವ ಅತ್ಯಂತ ಅಮೂಲ್ಯವಾದದ್ದು. ಪ್ರತಿದಿನ 'ಓಂ ನಮಃ ಶಿವಾಯ' ಅಥವಾ ಮಹಾಮೃತ್ಯುಂಜಯ ಮಂತ್ರವನ್ನು ಜಪಿಸಿ, ತಾಜಾ ಗಾಳಿಯಲ್ಲಿ ನಡೆದಾಡಿ ಸಕಾರಾತ್ಮಕವಾಗಿರಿ. ಶ್ರೀ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಕೃಪೆಯಿಂದ ಶೀಘ್ರದಲ್ಲೇ ಈ ಕಷ್ಟದ ಮೋಡಗಳು ಕರಗಿ, ನಿಮ್ಮ ಜೀವನದಲ್ಲಿ ಸುಖ-ಶಾಂತಿ ನೆಲೆಸಲಿದೆ.`;
+      return `${isSubsequent ? "" : `${session.name} ಅವರೇ, `}ಆಳವಾದ ಉಸಿರು ತೆಗೆದುಕೊಂಡು ಮನಸ್ಸನ್ನು ಶಾಂತಗೊಳಿಸಿಕೊಳ್ಳಿ — ನೀವು ಎಂದಿಗೂ ಒಬ್ಬಂಟಿಯಲ್ಲ.\n\nನಿಮ್ಮ ${lagnaName} ಲಗ್ನ, ${moonRashi} ರಾಶಿ (${nakshatra} ನಕ್ಷತ್ರ) ಪ್ರಕಾರ ಪ್ರಸ್ತುತ ${currentDashaText} ಅವಧಿಯು ಮನಃಕಾರಕ ಚಂದ್ರನ ಮೇಲೆ ತಾತ್ಕಾಲಿಕ ಒತ್ತಡ ತರುತ್ತಿರುವುದರಿಂದ ಇಷ್ಟು ಆತಂಕ ಅನ್ನಿಸುತ್ತಿದೆ. ಈ ಮೋಡಗಳು ಶೀಘ್ರ ಕರಗಲಿವೆ; ಆಪ್ತರೊಂದಿಗೆ ಮಾತನಾಡಿ, ತಾಜಾ ಗಾಳಿಯಲ್ಲಿ ನಡೆದಾಡಿ ಮತ್ತು ಧೃತಿಗೆಡಬೇಡಿ.`;
 
-    case "CHILD_PARENT_INQUIRY":
-      if (isEn) {
-        if (isSubsequent) {
-          return `Regarding your inquiry on "${userQuestion}", examining the child's 4th house of learning and 5th house of intellect indicates strong grasping abilities, though occasional restlessness or playfulness is natural at this developmental stage. As loving parents, guiding them with patient encouragement rather than comparative academic pressure will inspire them to achieve excellence.\n\nFor concentration and memory power, lighting a pure ghee lamp during study hours and offering prayers to Lord Mahaganapati at Sri Kshetra Gokarna will bestow academic success and protection.`;
+    case "CHILD_PARENT_INQUIRY": {
+      if (isInfant) {
+        if (isEn) {
+          return `${isSubsequent ? "" : `Dear Parents of ${session.name}, `}in your infant's birth chart (${lagnaName} Lagna, ${moonRashi} Moon Sign, ${nakshatra}), early nourishment and calm sleep rhythms are the main focus right now.\n\nGentle routines, serene surroundings, and protective warmth keep both baby and parents settled while ${currentDashaText} unfolds softly.`;
         }
-        return `Dear Parents of ${session.name}, examining the birth chart of your child (${lagnaName} Lagna, ${moonRashi} Moon Sign), the child is endowed with keen natural curiosity and sharp cognitive potential.\n\nRegarding your inquiry on "${userQuestion}", the child's 4th house of learning and 5th house of intellect indicate strong grasping abilities, though occasional restlessness or playfulness is natural at this developmental stage. As loving parents, guiding them with patient encouragement rather than comparative academic pressure will inspire them to achieve excellence.\n\nFor concentration and memory power, lighting a pure ghee lamp during study hours and offering prayers to Lord Mahaganapati at Sri Kshetra Gokarna will bestow academic success and protection.`;
+        if (isHi) {
+          return `${isSubsequent ? "" : `आदरणीय माता-पिता, `}नन्हे शिशु (${session.name}) की कुंडली (${lagnaName} लग्न, ${moonRashi} राशि, ${nakshatra} नक्षत्र) में अभी केवल कोमल पोषण, शांत नींद और स्वास्थ्य सुरक्षा ही मुख्य हैं। घर का शांत वातावरण और स्नेहपूर्ण देखभाल शिशु को स्वस्थ व प्रसन्न रखेगी।`;
+        }
+        if (isTe) {
+          return `${isSubsequent ? "" : `ఆత్మీయ తల్లిదండ్రులారా, `}పసిబిడ్డ (${session.name}) జాతకంలో (${lagnaName} లగ్నం, ${moonRashi} రాశి) ప్రస్తుతం ఆరోగ్య సంరక్షణ, ప్రశాంతమైన నిద్ర మరియు పోషణే ప్రధానం. మృదువైన సంరక్షణతో శిశువు ఆనందంగా ఎదుగుతారు.`;
+        }
+        if (isTa) {
+          return `${isSubsequent ? "" : `அன்பான பெற்றோரே, `}குழந்தையின் (${session.name}) ஜாதகத்தில் (${lagnaName} லக்னம், ${moonRashi} ராசி) இப்போது ஆரோக்கியம், அமைதியான தூக்கம் மற்றும் அன்பான பராமரிப்பே முதன்மையானது.`;
+        }
+        if (isMl) {
+          return `${isSubsequent ? "" : `പ്രിയ രക്ഷിതാക്കളെ, `}കുഞ്ഞിന്റെ (${session.name}) ജാതകത്തിൽ (${lagnaName} ലഗ്നം, ${moonRashi} രാശി) ഇപ്പോൾ സുഖനിദ്രയും ആരോഗ്യസംരക്ഷണവും സ്നേഹപൂർണ്ണമായ പരിചരണവുമാണ് പ്രധാനം.`;
+        }
+        if (isMr) {
+          return `${isSubsequent ? "" : `आदरणीय पालकहो, `}तहान्या बाळाच्या (${session.name}) पत्रिकेत (${lagnaName} लग्न, ${moonRashi} रास) सध्या केवळ शांत झोप, पोषण आणि आरोग्याची काळजी हेच प्रमुख आहेत. प्रेमळ संगोपनाने बाळ सुरक्षित व आनंदी राहील.`;
+        }
+        return `${isSubsequent ? "" : `ಆತ್ಮೀಯ ಪೋಷಕರೇ, `}ಹಸುಳೆ ${session.name} ಅವರ ಜನ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ (${lagnaName} ಲಗ್ನ, ${moonRashi} ರಾಶಿ, ${nakshatra} ನಕ್ಷತ್ರ) ಸದ್ಯಕ್ಕೆ ಕೇವಲ ಮೃದುವಾದ ಪೋಷಣೆ, ಶಾಂತ ನಿದ್ರೆ ಹಾಗೂ ದೃಷ್ಟಿ ರಕ್ಷಣೆ-ಆರೋಗ್ಯವೇ ಮುಖ್ಯವಾಗಿದೆ.\n\nಪ್ರಶಾಂತ ವಾತಾವರಣ ಹಾಗೂ ತಾಯಿಯ ಮಮತೆಯ ಆರೈಕೆಯಿಂದ ಮಗುವಿನ ಬೆಳವಣಿಗೆ ಸುಗಮವಾಗಿ ಸಾಗಲಿದೆ.`;
+      }
+
+      if (isTeenDirect) {
+        if (isEn) {
+          return `${isSubsequent ? "" : `Hello ${session.name}, `}looking directly at your chart (${lagnaName} Lagna, ${moonRashi} Moon Sign), your 4th house (${h4Sign}) and 5th house (${h5Sign}) give you sharp reasoning whenever you keep a steady routine.\n\nWith ${currentDashaText} active, short focused study blocks and consistent rest will lift your concentration and exam confidence naturally.`;
+        }
+        if (isHi) {
+          return `${isSubsequent ? "" : `प्रिय ${session.name}, `}आपकी कुंडली (${lagnaName} लग्न, ${moonRashi} राशि) में चतुर्थ (${h4Sign}) व पंचम भाव (${h5Sign}) मजबूत तर्कशक्ति का संकेत देते हैं। वर्तमान ${currentDashaText} में नियमित अध्ययन समय और आत्मविश्वास आपको परीक्षाओं में उत्तम सफलता दिलाएंगे।`;
+        }
+        if (isTe) {
+          return `${isSubsequent ? "" : `ప్రియమైన ${session.name}, `}మీ ${lagnaName} లగ్నం, ${moonRashi} రాశిలో 4వ (${h4Sign}), 5వ (${h5Sign}) స్థానాలు మంచి మేధస్సును ఇస్తున్నాయి. ${currentDashaText} కాలంలో క్రమబద్ధమైన చదువుతో మంచి విజయం సాధిస్తారు.`;
+        }
+        if (isTa) {
+          return `${isSubsequent ? "" : `அன்பான ${session.name}, `}உங்கள் ${lagnaName} லக்னம், ${moonRashi} ராசி ஜாதகத்தில் 4 மற்றும் 5-ஆம் வீடுகள் (${h4Sign}, ${h5Sign}) சிறந்த சிந்தனைத் திறனைத் தருகின்றன. சீரான பயிற்சி நல்ல மதிப்பெண்களையும் தன்னம்பிக்கையையும் தரும்.`;
+        }
+        if (isMl) {
+          return `${isSubsequent ? "" : `പ്രിയ ${session.name}, `}നിങ്ങളുടെ ${lagnaName} ലഗ്നം, ${moonRashi} രാശി ജാതകത്തിലെ നാലാം ഭാവവും (${h4Sign}) അഞ്ചാം ഭാവവും (${h5Sign}) മികച്ച പഠനശേഷി നൽകുന്നു. ചിട്ടയായ പരിശ്രമം മികച്ച വിജയത്തിലെത്തിക്കും.`;
+        }
+        if (isMr) {
+          return `${isSubsequent ? "" : `प्रिय ${session.name}, `}तुमच्या ${lagnaName} लग्न व ${moonRashi} राशीत चतुर्थ (${h4Sign}) आणि पंचम भाव (${h5Sign}) उत्तम आकलनशक्ती देतात. नियमित सराव आणि शांत मनाने परीक्षेत नक्कीच चांगले यश मिळेल.`;
+        }
+        return `${isSubsequent ? "" : `${session.name} ಅವರೇ, `}ನಿಮ್ಮ ${lagnaName} ಲಗ್ನ ಮತ್ತು ${moonRashi} ರಾಶಿಯ ೪ನೇ ವಿದ್ಯಾಸ್ಥಾನ (${h4Sign}) ಹಾಗೂ ೫ನೇ ಬುದ್ಧಿಸ್ಥಾನ (${h5Sign}) ಉತ್ತಮ ಗ್ರಹಣಶಕ್ತಿಯನ್ನು ಸೂಚಿಸುತ್ತವೆ.\n\nಪ್ರಸ್ತುತ ${currentDashaText} ಅವಧಿಯಲ್ಲಿ ನಿಯಮಿತ ಅಭ್ಯಾಸ ಮತ್ತು ಶಾಂತ ಏಕಾಗ್ರತೆ ಕಾಯ್ದುಕೊಂಡರೆ ಅಧ್ಯಯನ ಹಾಗೂ ಪರೀಕ್ಷೆಗಳಲ್ಲಿ ಉತ್ತಮ ಯಶಸ್ಸು ನಿಮ್ಮದಾಗಲಿದೆ.`;
+      }
+
+      const hiChildNoun =
+        effectiveGender === "female" ? "बेटी" : effectiveGender === "male" ? "बेटे" : "बच्चे";
+      const mrChildNoun =
+        effectiveGender === "female" ? "मुलीच्या" : effectiveGender === "male" ? "मुलाच्या" : "बाळाच्या";
+
+      if (isEn) {
+        return `${isSubsequent ? "" : `Dear Parents of ${session.name}, `}examining the child's 4th house of learning (${h4Sign}) and 5th house of intellect (${h5Sign}) shows keen grasping ability alongside playful restlessness.\n\nGuide them with calm routine and encouraging patience rather than harsh comparison; under ${currentDashaText}, steady curiosity matures into confident learning.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `बच्चे के संबंध में ("${userQuestion}"), कुंडली के चतुर्थ (विद्या) एवं पंचम (बुद्धि) भाव दर्शाते हैं कि बच्चे में तीव्र ग्रहण शक्ति है। इस आयु में चंचलता स्वाभाविक है। अत्यधिक दबाव बनाने के बजाय प्रेम से प्रेरित करें। नित्य सरस्वती वंदना करें और गोकर्ण महागणपति की कृपा से विद्या में अपार सफलता मिलेगी।`;
-        }
-        return `आदरणीय माता-पिता, आपके बालक (${session.name}) की जन्मकुंडली (${lagnaName} लग्न, ${moonRashi} राशि) में तीव्र मेधा शक्ति विद्यमान है। चतुर्थ एवं पंचम भाव सक्रिय हैं। बच्चे की स्वाभाविक चंचलता पर क्रोध न करें, अपितु धैर्यपूर्वक मार्गदर्शन करें। संध्या समय शुद्ध घी का दीपक जलाकर महासरस्वती स्तोत्र का पाठ करें; गोकर्ण महागणपति की कृपा से विद्या एवं एकाग्रता में अद्भुत उन्नति होगी।`;
+        return `${isSubsequent ? "" : `आदरणीय माता-पिता, `}आपके ${hiChildNoun} (${session.name}) की कुंडली (${lagnaName} लग्न, ${moonRashi} राशि) के चतुर्थ (${h4Sign}) एवं पंचम भाव (${h5Sign}) में अच्छी ग्रहण शक्ति विद्यमान है। अनावश्यक दबाव के बजाय स्नेहपूर्ण दिनचर्या से एकाग्रता स्वतः बढ़ेगी।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `పిల్లల విషయం గురించి ("${userQuestion}"), జాతకంలోని 4వ విద్యా స్థానం, 5వ బుద్ధి స్థానాలు మంచి గ్రహణ శక్తిని సూచిస్తున్నాయి. ఈ వయస్సులో చంచలత్వం సహజం. ఒత్తిడి తేవద్దు. సరస్వతీ స్తోత్రం మరియు గోకర్ణ మహాగణపతి ప్రార్థన వల్ల చదువులో విశేష రాణింపు లభిస్తుంది.`;
-        }
-        return `ఆత్మీయ తల్లిదండ్రులారా, మీ బిడ్డ (${session.name}) జాతకంలో (${lagnaName} లగ్నం, ${moonRashi} రాశి) చక్కని మేధస్సు ఉంది. 4వ మరియు 5వ స్థానాల ప్రభావం వల్ల నేర్చుకునే ఉత్సాహం అధికం. పిల్లలపై అధిక ఒత్తిడి పెట్టకుండా ప్రేమతో గైడ్ చేయండి. సాయంత్రం దీపం వెలిగించి సరస్వతీ దేవిని ప్రార్థించండి; గోకర్ణ మహాగణపతి ఆశీస్సులతో మంచి విద్యాభివృద్ధి కలుగుతుంది.`;
+        return `${isSubsequent ? "" : `ఆత్మీయ తల్లిదండ్రులారా, `}మీ బిడ్డ (${session.name}) జాతకంలో (${lagnaName} లగ్నం, ${moonRashi} రాశి) 4వ స్థానం (${h4Sign}) మరియు 5వ స్థానం (${h5Sign}) చక్కని గ్రహణశక్తిని సూచిస్తున్నాయి. ఒత్తిడి పెట్టకుండా ప్రేమతో ప్రోత్సహిస్తే చదువులో రాణిస్తారు.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `குழந்தையின் படிப்பு மற்றும் வளர்ச்சி ("${userQuestion}") குறித்து, 4-ஆம் கல்வி ஸ்தானமும் 5-ஆம் புத்தி ஸ்தானமும் சிறந்த ஆற்றலைக் காட்டுகின்றன. குழந்தைகளின் இயல்பான விளையாட்டை கண்டிப்புடன் அணுகாமல் அன்புடன் வழிகாட்டுங்கள். சரஸ்வதி ஸ்தோத்திரம் மற்றும் கோகர்ண கணபதி வழிபாடு கல்வியில் மேன்மை தரும்.`;
-        }
-        return `அன்பான பெற்றோரே, உங்கள் குழந்தையின் (${session.name}) ஜாதகத்தில் (${lagnaName} லக்னம், ${moonRashi} ராசி) நல்ல புத்தி கூர்மை உள்ளது. 4 மற்றும் 5-ஆம் வீடுகள் சுபமாக உள்ளன. அதிக மன அழுத்தம் தராமல் பாசத்துடன் வழிநடத்துங்கள். மாலையில் நெய் தீபம் ஏற்றி சரஸ்வதி வழிபாடு செய்யுங்கள்; கோகர்ண மகா கணபதி அருளால் படிப்பில் சிறந்து விளங்குவர்.`;
+        return `${isSubsequent ? "" : `அன்பான பெற்றோரே, `}உங்கள் குழந்தையின் (${session.name}) ${lagnaName} லக்னம், ${moonRashi} ராசி ஜாதகத்தில் 4, 5-ஆம் வீடுகள் (${h4Sign}, ${h5Sign}) நல்ல அறிவாற்றலைக் காட்டுகின்றன. அன்பான வழிகாட்டல் படிப்பில் முன்னேற்றம் தரும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `കുട്ടിയുടെ കാര്യത്തിൽ ("${userQuestion}"), ജാതകത്തിലെ 4-ാം ഭാവവും 5-ാം ഭാവവും നല്ല ഗ്രഹണശക്തിയെ സൂചിപ്പിക്കുന്നു. കുട്ടികളിലെ കളിചിരി സ്വാഭാവികമാണ്. കഠിനമായ സമ്മർദ്ദം നൽകാതെ സ്നേഹത്തോടെ പഠിപ്പിക്കുക. സരസ്വതീ സ്തോത്രവും ഗോകർണ്ണ ഗണപതി പ്രാർത്ഥനയും ഏകാഗ്രത വർദ്ധിപ്പിക്കും.`;
-        }
-        return `പ്രിയ രക്ഷിതാക്കളെ, നിങ്ങളുടെ കുട്ടിയുടെ (${session.name}) ജാതകത്തിൽ (${lagnaName} ലഗ്നം, ${moonRashi} രാശി) മികച്ച ബുദ്ധിശക്തി കാണുന്നുണ്ട്. വിദ്യയുടെ 4-ാം ഭാവവും 5-ാം ഭാവവും ശുഭകരമാണ്. വഴക്കുപറയാതെ ക്ഷമയോടെ നയിക്കുക. നിത്യവും ദീപം തെളിയിച്ച് പ്രാർത്ഥിക്കുക; ഗോകർണ്ണ മഹാഗണപതിയുടെ അനുഗ്രഹത്താൽ പഠനത്തിൽ ഉന്നത വിജയം നേടും.`;
+        return `${isSubsequent ? "" : `പ്രിയ രക്ഷിതാക്കളെ, `}കുട്ടിയുടെ (${session.name}) ${lagnaName} ലഗ്നം, ${moonRashi} രാശി ജാതകത്തിലെ നാലാം ഭാവവും (${h4Sign}) അഞ്ചാം ഭാവവും (${h5Sign}) നല്ല ബുദ്ധിശക്തി നൽകുന്നു. ക്ഷമയോടെ പഠനത്തിൽ പ്രോത്സാഹിപ്പിക്കുക.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `मुलाच्या संदर्भात ("${userQuestion}"), पत्रिकेतील चतुर्थ (विद्या) व पंचम (बुद्धी) भाव उत्तम आकलनशक्ती दर्शवतात. या वयात चंचलता असणे स्वाभाविक आहे. दबाव न आणता प्रेमाने मार्गदर्शन करा. सरस्वती स्तोत्र पठण आणि गोकर्ण महागणपतीच्या कृपेने अभ्यासात प्रगती होईल.`;
-        }
-        return `आदरणीय पालकहो, आपल्या बालकाच्या (${session.name}) पत्रिकेत (${lagnaName} लग्न, ${moonRashi} रास) उत्तम बुद्धिमत्ता दिसून येते. चतुर्थ व पंचम भाव बलवान आहेत. मुलावर अभ्यासाचा अति ताण न आणता कौतुकाने शिकवा. सायंकाळी तुपाचा दिवा लावून सरस्वती प्रार्थना करा; गोकर्ण महागणपतीच्या आशीर्वादाने शैक्षणिक यश लाभेल.`;
+        return `${isSubsequent ? "" : `आदरणीय पालकहो, `}आपल्या ${mrChildNoun} (${session.name}) पत्रिकेत (${lagnaName} लग्न, ${moonRashi} रास) चतुर्थ (${h4Sign}) व पंचम भाव (${h5Sign}) उत्तम आकलनशक्ती दर्शवतात. ताण न देता प्रेमाने सवय लावल्यास प्रगती उत्तम होईल.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ಮಗುವಿನ "${userQuestion}" ಎಂಬ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಜಾತಕದ ೪ನೇ ವಿದ್ಯಾ ಸ್ಥಾನ ಮತ್ತು ೫ನೇ ಬುದ್ಧಿ ಸ್ಥಾನಗಳನ್ನು ಗಮನಿಸಿದಾಗ ಮಗುವಿಗೆ ವಿಷಯಗಳನ್ನು ಬೇಗನೆ ಗ್ರಹಿಸುವ ಶಕ್ತಿಯಿದೆ. ಆದರೆ ಮನಸ್ಸು ಒಮ್ಮೊಮ್ಮೆ ಆಟದ ಕಡೆಗೆ ಚಂಚಲಗೊಳ್ಳುವುದು ಸಹಜ. ಪೋಷಕರಾಗಿ ನೀವು ಮಗುವಿನ ಮೇಲೆ ಕಠಿಣ ಒತ್ತಡ ಹೇರದೆ, ಪ್ರೀತಿ ಮತ್ತು ಸಮಾಧಾನದಿಂದ ನಿಗದಿತ ಅಧ್ಯಯನ ದಿನಚರಿಯನ್ನು ರೂಪಿಸುವುದು ಅತ್ಯಂತ ಶ್ರೇಯಸ್ಕರ.\n\nಮಗುವಿನ ವಿದ್ಯಾ ಏಕಾಗ್ರತೆ ಹಾಗೂ ಆರೋಗ್ಯ ರಕ್ಷಣೆಗಾಗಿ, ಸಂಜೆ ಮನೆಯಲ್ಲಿ ದೀಪ ಹಚ್ಚಿ ಸರಸ್ವತೀ ಸ್ತೋತ್ರ ಪಠಿಸಿ ಹಾಗೂ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಗಣಪತಿ ಸನ್ನಿಧಿಯಲ್ಲಿ ಮಗುವಿನ ಹೆಸರಿನಲ್ಲಿ ಪ್ರಾರ್ಥನೆ ಮಾಡಿಸಿ.`;
-      }
-      return `ಆತ್ಮೀಯ ಪೋಷಕರೇ, ನಿಮ್ಮ ಮಗುವಿನ (${session.name}) ಜನ್ಮ ಕುಂಡಲಿಯನ್ನು (${lagnaName} ಲಗ್ನ, ${moonRashi} ರಾಶಿ) ಸೂಕ್ಷ್ಮವಾಗಿ ಪರಿಶೀಲಿಸಿದಾಗ, ಮಗುವಿನಲ್ಲಿ ಉತ್ತಮ ಬುದ್ಧಿಶಕ್ತಿ ಹಾಗೂ ಕಲಿಯುವ ಅಪಾರ ಆಸಕ್ತಿ ಕಂಡುಬರುತ್ತದೆ.\n\nನಿಮ್ಮ "${userQuestion}" ಎಂಬ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಮಗುವಿನ ಜಾತಕದ ೪ನೇ ವಿದ್ಯಾ ಸ್ಥಾನ ಮತ್ತು ೫ನೇ ಬುದ್ಧಿ ಸ್ಥಾನಗಳು ಚೇತನವಾಗಿದ್ದು, ಮಗುವಿಗೆ ವಿಷಯಗಳನ್ನು ಬೇಗನೆ ಗ್ರಹಿಸುವ ಶಕ್ತಿಯಿದೆ. ಆದರೆ ಮನಸ್ಸು ಒಮ್ಮೊಮ್ಮೆ ಆಟದ ಕಡೆಗೆ ಚಂಚಲಗೊಳ್ಳುವುದು ಸಹಜ. ಪೋಷಕರಾಗಿ ನೀವು ಮಗುವಿನ ಮೇಲೆ ಕಠಿಣ ಒತ್ತಡ ಹೇರದೆ, ಪ್ರೀತಿ ಮತ್ತು ಸಮಾಧಾನದಿಂದ ನಿಗದಿತ ಅಧ್ಯಯನ ದಿನಚರಿಯನ್ನು ರೂಪಿಸುವುದು ಅತ್ಯಂತ ಶ್ರೇಯಸ್ಕರ.\n\nಮಗುವಿನ ವಿದ್ಯಾ ಏಕಾಗ್ರತೆ ಹಾಗೂ ಆರೋಗ್ಯ ರಕ್ಷಣೆಗಾಗಿ, ಸಂಜೆ ಮನೆಯಲ್ಲಿ ದೀಪ ಹಚ್ಚಿ ಸರಸ್ವತೀ ಸ್ತೋತ್ರ ಪಠಿಸಿ ಹಾಗೂ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಗಣಪತಿ ಸನ್ನಿಧಿಯಲ್ಲಿ ಮಗುವಿನ ಹೆಸರಿನಲ್ಲಿ ಪ್ರಾರ್ಥನೆ ಮಾಡಿಸಿ.`;
+      return `${isSubsequent ? "" : `ಆತ್ಮೀಯ ಪೋಷಕರೇ, `}ಮಗುವಿನ (${session.name}) ಜನ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ (${lagnaName} ಲಗ್ನ, ${moonRashi} ರಾಶಿ) ೪ನೇ ವಿದ್ಯಾ ಸ್ಥಾನ (${h4Sign}) ಮತ್ತು ೫ನೇ ಬುದ್ಧಿ ಸ್ಥಾನ (${h5Sign}) ಉತ್ತಮ ಗ್ರಹಣಶಕ್ತಿಯನ್ನು ತೋರುತ್ತಿವೆ.\n\nಕಠಿಣ ಒತ್ತಡ ಅಥವಾ ಹೋಲಿಕೆ ಮಾಡದೆ ಪ್ರೀತಿ ಮತ್ತು ನಿಗದಿತ ದಿನಚರಿಯಿಂದ ಪ್ರೋತ್ಸಾಹಿಸಿದರೆ ವಿದ್ಯಾಭ್ಯಾಸದಲ್ಲಿ ಆತ್ಮವಿಶ್ವಾಸದಿಂದ ಮುನ್ನಡೆಯಲಿದೆ.`;
+    }
 
     case "SANTHANA_PROGENY_SENSITIVE":
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding your inquiry on progeny and childbirth ("${userQuestion}"), your 5th house of progeny and Putrakaraka Jupiter (Guru) are undergoing a temporary karmic transit delay. Remove all self-doubt and marital stress; Vedic tradition teaches that parenthood requires the sacred alignment of health and divine grace (Daiva Bala).\n\nUpcoming planetary transits favor family growth. Chanting the sacred Sri Santhana Gopala Mantra daily and performing the Santhana Gopala Homa and Naga Pratishtha at Sri Kshetra Gokarna with chief priest Shreeram Pandit (9972339362) will dissolve obstacles and bring joyous parenthood blessings.`;
-        }
-        return `My child ${session.name}, I deeply understand the longing, emotional prayers, and societal sensitivity surrounding progeny and childbirth in your marriage. As a senior priest, I receive your inquiry with complete compassion.\n\nAccording to your birth chart (${lagnaName} Lagna, ${moonRashi} Moon Sign), your 5th house of progeny and Putrakaraka Jupiter (Guru) are undergoing a temporary karmic transit delay. Remove all self-doubt and marital stress; Vedic tradition teaches that parenthood requires the sacred alignment of health and divine grace (Daiva Bala).\n\nUpcoming planetary transits favor family growth. Chanting the sacred Sri Santhana Gopala Mantra daily and performing the Santhana Gopala Homa and Naga Pratishtha at Sri Kshetra Gokarna with chief priest Shreeram Pandit (9972339362) will dissolve obstacles and bring joyous parenthood blessings.`;
+        return `${isSubsequent ? "" : `Namaste ${session.name}, `}looking at your 5th house of progeny (${h5Sign}) and Putrakaraka Jupiter under ${currentDashaText}, current planetary alignments indicate a temporary delay rather than denial.\n\nCombine sound medical care with calm inner resilience; as Jupiter's favorable cycle strengthens the 5th house, brighter family blessings open naturally.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `संतान प्राप्ति की जिज्ञासा ("${userQuestion}") पर, पंचम भाव एवं पुत्रकारक गुरु पर गोचर का अस्थायी प्रभाव है। निराश न हों; चिकित्सा के साथ दैव कृपा का योग होने पर संतान सुख अवश्य मिलेगा। नित्य श्री संतान गोपाल मंत्र का जप करें। श्री क्षेत्र गोकर्ण में मुख्य पुरोहित श्रीराम पंडित जी (9972339362) के मार्गदर्शन में संतान गोपाल महायज्ञ कराने से शीघ्र शुभ समाचार प्राप्त होगा।`;
-        }
-        return `वत्स ${session.name}, संतान प्राप्ति को लेकर आपके मन की चिंता को मैं भली-भांति समझता हूँ। आपकी कुंडली (${lagnaName} लग्न, ${moonRashi} राशि) के पंचम भाव व गुरु पर गोचर ग्रहों का अस्थायी विलंब है। हताश न हों। नित्य श्री संतान गोपाल मंत्र का जप करें। श्री क्षेत्र गोकर्ण में मुख्य पुरोहित श्रीराम पंडित जी (9972339362) के सान्निध्य में संतान गोपाल पूजा कराने से शीघ्र ही संतान का पावन सुख प्राप्त होगा।`;
+        return `${isSubsequent ? "" : `प्रिय ${session.name} जी, `}आपकी कुंडली (${lagnaName} लग्न, ${moonRashi} राशि) के पंचम भाव (${h5Sign}) एवं गुरु पर वर्तमान ${currentDashaText} का अस्थायी विलंब है। निराश न हों; उचित चिकित्सा और धैर्य के साथ आगामी गुरु गोचर संतान सुख का योग बनाएगा।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `సంతాన ప్రాప్తి గురించిన మీ ప్రశ్న ("${userQuestion}"), 5వ సంతాన స్థానం మరియు గురు గ్రహంపై తాత్కాలిక గోచార ప్రభావం ఉంది. నిరాశ చెందవద్దు. వైద్యంతో పాటు దైవబలం తోడైతే సంతాన భాగ్యం కలుగుతుంది. నిత్యం శ్రీ సంతాన గోపాల మంత్రం జపించండి. గోకర్ణంలో ప్రధాన పురోహితులు శ్రీరామ్ పండితుల (9972339362) ఆధ్వర్యంలో సంతాన గోపాల హోమం చేయించడం వల్ల శుభవార్త వింటారు.`;
-        }
-        return `నాయనా ${session.name}, దాంపత్యంలో సంతాన భాగ్యం గురించిన మీ ఆందోళనను అర్థం చేసుకోగలను. మీ జాతకంలోని (${lagnaName} లగ్నం, ${moonRashi} రాశి) 5వ స్థానం మరియు గురు గ్రహం అనుకూలించే సమయం దగ్గరపడుతోంది. నిరాశ వద్దు. శ్రీ సంతాన గోపాల మంత్రం పఠించండి. శ్రీ క్షేత్ర గోకర్ణంలో శ్రీరామ్ పండిట్ (9972339362) గారి ఆధ్వర్యంలో పూజ జరిపించడం ద్వారా శీఘ్ర సంతాన యోగం సిద్ధిస్తుంది.`;
+        return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారూ, `}మీ జాతకంలో 5వ సంతాన స్థానం (${h5Sign}) మరియు గురు గ్రహంపై ${currentDashaText} ప్రభావం తాత్కాలిక ఆలస్యాన్ని చూపుతోంది. ఆత్మవిశ్వాసంతో వైద్య సలహాలు పాటిస్తూ ముందుకు సాగితే త్వరలో శుభ యోగం ఏర్పడుతుంది.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `புத்திர பாக்கியம் குறித்த உங்கள் கேள்விக்கு ("${userQuestion}"), 5-ஆம் புத்திர ஸ்தானமும் குரு பகவானும் தற்போது தற்காலிக தாமதத்தை ஏற்படுத்துகின்றனர். கவலை வேண்டாம்; மருத்துவ சிகிச்சையுடன் தெய்வ பலமும் இணையும் போது மழலைச் செல்வம் கிட்டும். தினமும் ஸ்ரீ சந்தான கோபால மந்திரம் ஜெபியுங்கள். கோகர்ணத்தில் தலைமை பண்டிதர் ஸ்ரீராம் பண்டிதர் (9972339362) மூலம் பூஜை செய்விப்பது நற்பலன் தரும்.`;
-        }
-        return `அன்புக் குழந்தாய் ${session.name}, சந்தான பாக்கியம் குறித்த உங்கள் மனவேதனையை உணர்கிறேன். உங்கள் ஜாதகத்தில் (${lagnaName} லக்னம், ${moonRashi} ராசி) 5-ஆம் வீடும் குருவும் சாதகமாக மாறும் காலம் வருகிறது. நம்பிக்கையுடன் இருங்கள். சந்தான கோபால மந்திரம் ஓதுங்கள். ஸ்ரீ க்ஷேத்ர கோகர்ணத்தில் ஸ்ரீராம் பண்டிதர் (9972339362) வழிகாட்டலில் பரிகாரம் செய்வது மழலை பாக்கியத்தை அருளும்.`;
+        return `${isSubsequent ? "" : `வணக்கம் ${session.name}, `}உங்கள் ஜாதகத்தில் 5-ஆம் புத்திர ஸ்தானம் (${h5Sign}) மற்றும் குரு பகவான் தற்போது தற்காலிக தாமதத்தைக் காட்டுகின்றனர். மருத்துவ ஆலோசனையுடன் நம்பிக்கையோடு இருங்கள்; வரும் குரு பெயர்ச்சி சுப பலன் தரும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `സന്താനലബ്ധിയെക്കുറിച്ചുള്ള ചോദ്യത്തിന് ("${userQuestion}"), അഞ്ചാം ഭാവത്തിലും വ്യാഴത്തിലും താൽക്കാലിക തടസ്സങ്ങൾ കാണുന്നുണ്ട്. വിഷമിക്കേണ്ടതില്ല; വൈദ്യസഹായത്തോടൊപ്പം ഈശ്വരാധീനവും ചേരുമ്പോൾ ഫലം ലഭിക്കും. ദിവസവും ശ്രീ സന്താന ഗോപാല മന്ത്രം ജപിക്കുക. ഗോകർണ്ണത്തിൽ മുഖ്യപുരോഹിതൻ ശ്രീറാം പണ്ഡിറ്റിന്റെ (9972339362) നേതൃത്വത്തിൽ സന്താന ഗോപാല പൂജ നടത്തുന്നത് ഉത്തമമാണ്.`;
-        }
-        return `മക്കളേ ${session.name}, ദാമ്പത്യത്തിലെ സന്താന ഭാഗ്യത്തെക്കുറിച്ചുള്ള ആഗ്രഹം സ്വാഭാവികമാണ്. നിങ്ങളുടെ ജാതകത്തിലെ (${lagnaName} ലഗ്നം, ${moonRashi} രാശി) അഞ്ചാം ഭാവത്തിന് അനുകൂല സമയം വരുന്നുണ്ട്. നിരാശ വേണ്ട. സന്താന ഗോപാല മന്ത്രം നിത്യവും ജപിക്കുക. ഗോകർണ്ണ ശ്രീറാം പണ്ഡിറ്റിന്റെ (9972339362) മേൽനോട്ടത്തിൽ പൂജ നടത്തുന്നത് സന്താന ഭാഗ്യം പ്രദാനം ചെയ്യും.`;
+        return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}, `}നിങ്ങളുടെ ജാതകത്തിലെ അഞ്ചാം ഭാവം (${h5Sign}), വ്യാഴം എന്നിവയിൽ ഇപ്പോൾ താൽക്കാലിക കാലതാമസം മാത്രമേ ഉള്ളൂ. വൈദ്യസഹായത്തോടൊപ്പം മനസ്സമാധാനത്തോടെ മുന്നോട്ട് പോവുക; അനുകൂല സമയം വരും.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `संतान प्राप्तीबाबत ("${userQuestion}"), पत्रिकेतील पंचम भाव व गुरु ग्रहावर सध्या तात्पुरते गोचर विघ्न आहे. निराश होऊ नका; औषधोपचारासोबत दैवी कृपा लाभल्यास संतान सुख नक्की मिळेल. नित्य श्री संतान गोपाल मंत्र जप करा. गोकर्णात मुख्य पुरोहित श्रीराम पंडित (9972339362) यांच्या मार्गदर्शनाखाली संतान गोपाल पूजा केल्याने लवकरच आनंदवार्ता लाभेल.`
-        }
-        return `वत्स ${session.name}, संतान प्राप्तीबाबतच्या आपल्या मनातील चिंतेला मी समजू शकतो. पत्रिकेत (${lagnaName} लग्न, ${moonRashi} रास) पंचम भाव आणि गुरु ग्रहाची स्थिती अनुकूल होत आहे. धीर धरा. श्री संतान गोपाल मंत्राचा जप करा. श्री क्षेत्र गोकर्ण येथे मुख्य पुरोहित श्रीराम पंडित (9972339362) यांच्याकडून संकल्प पूजा करवून घेतल्याने संतान सुख प्राप्त होईल.`;
+        return `${isSubsequent ? "" : `नमस्कार ${session.name} जी, `}पत्रिकेतील पंचम भाव (${h5Sign}) व गुरूवर सध्या तात्पुरता विलंब दिसतो. निराश होऊ नका; योग्य वैद्यकीय सल्ला व संयमाने आगामी काळात संतान योग अनुकूल होईल.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ಸಂತಾನ ಭಾಗ್ಯದ ಕುರಿತಾದ ನಿಮ್ಮ "${userQuestion}" ಎಂಬ ಪ್ರಶ್ನೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಜಾತಕದ ೫ನೇ ಮನೆಯಾದ ಪುತ್ರ/ಸಂತಾನ ಸ್ಥಾನ ಹಾಗೂ ಪುತ್ರಕಾರಕ ಗುರುವಿನ ಸ್ಥಿತಿಯನ್ನು ಗಮನಿಸಿದಾಗ, ಪ್ರಸ್ತುತ ಗೋಚಾರ ಗ್ರಹಗಳು ತಾತ್ಕಾಲಿಕ ವಿಳಂಬವನ್ನು ಉಂಟುಮಾಡುತ್ತಿವೆ. ಯಾವುದೇ ಕಾರಣಕ್ಕೂ ನಿರಾಶೆ ಹೊಂದಬೇಡಿ. ವೈದ್ಯಕೀಯ ಚಿಕಿತ್ಸೆಯ ಜೊತೆಗೆ ದೈವಾನುಗ್ರಹವು ಜೋಡಿಯಾದಾಗ ಸೃಷ್ಟಿಯ ಭಾಗ್ಯವು ಖಂಡಿತವಾಗಿಯೂ ಸಿದ್ಧಿಸಲಿದೆ.\n\nದಂಪತಿಗಳಿಬ್ಬರೂ ಪ್ರತಿ ಗುರುವಾರ ಶ್ರೀ ಸಂತಾನ ಗೋಪಾಲ ಮಂತ್ರವನ್ನು ಭಕ್ತಿಯಿಂದ ಜಪಿಸಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದಲ್ಲಿ ಸಂತಾನ ಗೋಪಾಲ ಮಹಾಹೋಮ ಹಾಗೂ ನಾಗ ಪ್ರತಿಷ್ಠಾ ಪೂಜೆಯನ್ನು ಮುಖ್ಯ ಪುರೋಹಿತರಾದ ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ (9972339362) ಅವರ ಮಾರ್ಗದರ್ಶನದಲ್ಲಿ ನೆರವೇರಿಸುವುದರಿಂದ ಶೀಘ್ರವೇ ಸಂತಾನ ಭಾಗ್ಯದ ಶುಭ ಸುದ್ಧಿ ಲಭಿಸಲಿದೆ.`;
-      }
-      return `ಮಗುವೇ ${session.name}, ದಾಂಪತ್ಯ ಜೀವನದಲ್ಲಿ ಸಂತಾನ ಭಾಗ್ಯದ ಕುರಿತು ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿರುವ ಆಳವಾದ ಕಳವಳ ಹಾಗೂ ನಿರೀಕ್ಷೆಯನ್ನು ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ ನಾನು ಸಂಪೂರ್ಣವಾಗಿ ಗ್ರಹಿಸಬಲ್ಲೆ. ಸಮಾಜದಲ್ಲಿ ಅಥವಾ ಕುಟುಂಬದಲ್ಲಿ ಈ ವಿಚಾರವು ಸೂಕ್ಷ್ಮವೂ ಹಾಗೂ ಭಾವನಾತ್ಮಕವೂ ಆಗಿರುವುದು ಸಹಜ.\n\nಶ್ರೀ ಬಗ್ಗೋಣ ಪಂಚಾಂಗದ ಪ್ರಕಾರ ನಿಮ್ಮ ಜಾತಕದ (${lagnaName} ಲಗ್ನ, ${moonRashi} ರಾಶಿ) ೫ನೇ ಮನೆಯಾದ ಪುತ್ರ/ಸಂತಾನ ಸ್ಥಾನ ಹಾಗೂ ಪುತ್ರಕಾರಕ ಗುರುವಿನ ಸ್ಥಿತಿಯನ್ನು ಗಮನಿಸಿದಾಗ, ಪ್ರಸ್ತುತ ಗೋಚಾರ ಗ್ರಹಗಳು ತಾತ್ಕಾಲಿಕ ವಿಳಂಬವನ್ನು ಉಂಟುಮಾಡುತ್ತಿವೆ. ಯಾವುದೇ ಕಾರಣಕ್ಕೂ ನಿರಾಶೆ ಹೊಂದಬೇಡಿ. ವೈದ್ಯಕೀಯ ಚಿಕಿತ್ಸೆಯ ಜೊತೆಗೆ ದೈವಾನುಗ್ರಹವು ಜೋಡಿಯಾದಾಗ ಸೃಷ್ಟಿಯ ಭಾಗ್ಯವು ಖಂಡಿತವಾಗಿಯೂ ಸಿದ್ಧಿಸಲಿದೆ.\n\nದಂಪತಿಗಳಿಬ್ಬರೂ ಪ್ರತಿ ಗುರುವಾರ ಶ್ರೀ ಸಂತಾನ ಗೋಪಾಲ ಮಂತ್ರವನ್ನು ಭಕ್ತಿಯಿಂದ ಜಪಿಸಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದಲ್ಲಿ ಸಂತಾನ ಗೋಪಾಲ ಮಹಾಹೋಮ ಹಾಗೂ ನಾಗ ಪ್ರತಿಷ್ಠಾ ಪೂಜೆಯನ್ನು ಮುಖ್ಯ ಪುರೋಹಿತರಾದ ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ (9972339362) ಅವರ ಮಾರ್ಗದರ್ಶನದಲ್ಲಿ ನೆರವೇರಿಸುವುದರಿಂದ ಶೀಘ್ರವೇ ಸಂತಾನ ಭಾಗ್ಯದ ಶುಭ ಸುದ್ಧಿ ಲಭಿಸಲಿದೆ.`;
+      return `${isSubsequent ? "" : `${session.name} ಅವರೇ, `}ನಿಮ್ಮ ಜಾತಕದ (${lagnaName} ಲಗ್ನ, ${moonRashi} ರಾಶಿ) ೫ನೇ ಸಂತಾನ ಸ್ಥಾನ (${h5Sign}) ಹಾಗೂ ಗುರು ಗ್ರಹದ ಸ್ಥಿತಿಯು ಪ್ರಸ್ತುತ ತಾತ್ಕಾಲಿಕ ವಿಳಂಬವನ್ನು ಮಾತ್ರ ಸೂಚಿಸುತ್ತಿದೆ.\n\nನಿರಾಶೆ ಬೇಡ; ಸಮರ್ಪಕ ವೈದ್ಯಕೀಯ ಆರೈಕೆಯ ಜೊತೆಗೆ ಮುಂದಿನ ಶುಭ ಗುರು ಸಂಚಾರವು ಕುಟುಂಬ ಸಂತೋಷವನ್ನು ತರಲಿದೆ.`;
 
     case "SECRET_INTIMATE_TABOO": {
       const isSexWork = /ವೇಶ್ಯಾವಾಟಿಕೆ|ದೇಹ ವ್ಯಾಪಾರ|ವೇಶ್ಯೆ|ಕಾಲ್ ಗರ್ಲ್|ಕತ್ತಲೆಯ ಬದುಕು|prostitut|commercial sex|sex work|call girl|escort|red light|वेश्यावृत्ति|देह व्यापार|कालगर्ल|व्यभिचारिणी|వ్యభిచారం|వేశ్య|விபச்சாரம்|விலைமாதர்|വേശ്യാവൃത്തി|ലൈംഗിക തൊഴിലാളി|वेश्याव्यवसाय|देहविक्रय/i.test(
@@ -1645,392 +1729,261 @@ export function generateSpecializedFallbackReply(params: {
 
       if (isSexWork) {
         if (isEn) {
-          if (isSubsequent) {
-            return `Regarding your path to liberation and dignity ("${userQuestion}"), in the sacred realm of Vedic Jyotisha and the holy feet of Lord Mahabaleshwara at Sri Kshetra Gokarna, no human soul is impure or forever condemned. The affliction of your 8th house (Guhya) and 7th house by Rahu and Mars under coercive debt will dissolve as the incoming Gochara Guru aspect restores your honor.\n\nTake firm steps toward your physical health, undergo medical screenings without fear, and reach out to trusted women's shelter and legal aid organizations. Chanting the Sri Mahagauri Stotra and Sri Runavimochana Stotra daily while offering Rudrabhisheka at Sri Kshetra Gokarna will break all karmic shackles and grant you a respectable, loving life partner.`;
-          }
-          return `100% Truthful Daivajna Assurance: In the divine presence of Lord Mahabaleshwara at Sri Kshetra Gokarna, no human soul is impure, forsaken, or permanently cursed; according to your birth chart, the incoming benefic transit of Jupiter will break the bonds of this dark circumstance and bless you with a respectable, dignified married life!\n\nMy child ${session.name}, hearing your deep pain, I receive your truth with fatherly tenderness and zero moral judgment. In our Sanatana tradition, revered souls like Pingala and Amrapali proved that past karmic trials or worldly coercion do not diminish the radiant purity of the Atman. Examining your 8th house of secret vulnerabilities, 7th house of partnerships, and 6th house of debt entrapment (Rina), planetary calculations confirm that you were driven into this coercive environment by economic helplessness, not intrinsic evil.\n\nAstrological transits confirm that the forthcoming shift into benefic Jupiter's drishti and a favorable Dasha transition will break these coercive shackles. Take firm steps toward your physical health, undergo medical screenings without fear, and reach out to trusted women's shelter and legal aid organizations. Chanting the Sri Mahagauri Stotra and Sri Runavimochana Stotra daily while offering Rudrabhisheka at Sri Kshetra Gokarna will break all karmic shackles and grant you a respectable, loving life partner.`;
+          return `${isSubsequent ? "" : `In the presence of Lord Mahabaleshwara at Sri Kshetra Gokarna, no human soul is impure, forsaken, or permanently cursed; ${session.name}, I receive your truth with heartfelt compassion and zero moral judgment.\n\n`}Examining your 8th house (${h8Sign}), 7th house (${h7Sign}), and 6th house of debt pressure under ${currentDashaText}, external circumstance pushed you here — not intrinsic worth. Forthcoming Jupiter transits support breaking coercive cycles toward an honorable, independent future.\n\nPrioritize your health with routine medical care and connect with trusted rehabilitation or legal support without fear.`;
         }
         if (isHi) {
-          if (isSubsequent) {
-            return `इस अंधकार से मुक्ति और सम्मानजनक जीवन के संदर्भ में ("${userQuestion}"), श्री क्षेत्र गोकर्ण महाबलेश्वर के पावन सान्निध्य में कोई भी आत्मा अपवित्र या सदा के लिए अभिशप्त नहीं है। आपकी कुंडली के अष्टम भाव (गुप्त कष्ट) और सप्तम भाव पर राहु-मंगल का जो कर्म बंधन था, वह आगामी देवगुरु बृहस्पति की शुभ दृष्टि से शीघ्र ही समाप्त होने वाला है।\n\nअपने शारीरिक स्वास्थ्य का ध्यान रखें, नियमित चिकित्सीय जांच करवाएं तथा महिला सुरक्षा एवं पुनर्वास संस्थाओं की सहायता लेने में संकोच न करें। श्री क्षेत्र गोकर्ण में महारुद्राभिषेक कराने तथा नित्य श्री महागौरी स्तोत्र व ऋणमोचन मंगल स्तोत्र का पाठ करने से सभी बंधन कटेंगे और आपको एक सुसंस्कृत, सम्मानजनक दांपत्य जीवन प्राप्त होगा।`;
-          }
-          return `१००% प्रामाणिक दैवज्ञ अभयवाणी: श्री क्षेत्र गोकर्ण महाबलेश्वर के पावन सान्निध्य में कोई भी आत्मा अपवित्र या सदा के लिए अभिशप्त नहीं है; आपकी जन्मकुंडली के अनुसार आगामी गुरु का शुभ गोचर आपको इस अंधकारमय दलदल से मुक्त कर एक सम्मानजनक दांपत्य जीवन प्रदान करेगा!\n\nमेरी बच्ची ${session.name}, आपकी असीम पीड़ा को सुनकर एक वरिष्ठ दैवज्ञ के रूप में मैं आपको पिता समान वात्सल्य और बिना किसी पूर्वाग्रह के स्वीकार करता हूँ। सनातन परंपरा में पिंगला और आम्रपाली जैसी पुण्यात्माओं ने सिद्ध किया है कि परिस्थितिजन्य विवशता या पारिवारिक कर्ज का दबाव आत्मा की दिव्यता को कभी मलिन नहीं कर सकता। आपकी जन्मकुंडली (${lagnaName} लग्न) के अष्टम भाव (गुप्त पीड़ा), षष्ठ भाव (ऋण/कर्ज) और सप्तम भाव पर पाप ग्रहों के प्रभाव ने आपको इस चक्रव्यूह में धकेला है।\n\nग्रह गोचर के अनुसार आगामी दशा परिवर्तन और गुरु की अमृत दृष्टि आपको इस विवशता से मुक्ति दिलाएगी। अपने स्वास्थ्य की रक्षा करें, निर्भय होकर चिकित्सीय परामर्श लें और कानूनी व सामाजिक सहायता से स्वावलंबन की ओर कदम बढ़ाएं। श्री क्षेत्र गोकर्ण में महारुद्राभिषेक संकल्प कराने तथा नित्य श्री महागौरी स्तोत्र व ऋणमोचन मंगल स्तोत्र का पाठ करने से समस्त कर्म बंधन कटेंगे और आपको एक स्नेहमयी, सुसंस्कृत दांपत्य जीवन का सुख अवश्य मिलेगा।`;
+          return `${isSubsequent ? "" : `श्री क्षेत्र गोकर्ण महाबलेश्वर के पावन सान्निध्य में कोई भी आत्मा अपवित्र या सदा के लिए अभिशप्त नहीं है; ${session.name} जी, मैं आपकी बात पूर्ण सम्मान और करुणा से सुनता हूँ।\n\n`}आपकी कुंडली (${lagnaName} लग्न) के अष्टम भाव (${h8Sign}) व सप्तम भाव (${h7Sign}) पर ${currentDashaText} का दबाव परिस्थितिजन्य विवशता रहा है, आपका चरित्र नहीं। आगामी बृहस्पति गोचर सम्मानजनक जीवन की नई राह खोलेगा। अपने स्वास्थ्य की नियमित जांच कराएं और महिला पुनर्वास व कानूनी सहयोग से आत्मनिर्भरता की ओर बढ़ें।`;
         }
         if (isTe) {
-          if (isSubsequent) {
-            return `ఈ చీకటి బంధనాల నుండి విముక్తి మరియు గౌరవప్రదమైన జీవితం గురించి ("${userQuestion}"), శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామి సన్నిధిలో ఏ ఆత్మా అపవిత్రమైనది కాదు. మీ జాతకంలోని 8వ గుప్త స్థానం మరియు 7వ కళత్ర స్థానంపై ఉన్న రాహు-కుజ ప్రభావం త్వరలోనే శుభ గురు దృష్టితో తొలగిపోనుంది.\n\nధైర్యంగా మీ శారీరక ఆరోగ్యంపై దృష్టి పెట్టండి, వైద్య పరీక్షలు చేయించుకోండి మరియు మహిళా పునరావాస సంస్థల సహాయం తీసుకోండి. శ్రీ క్షేత్ర గోకర్ణంలో మహారుద్రాభిషేకం మరియు నిత్యం శ్రీ మహాగౌరీ స్తోత్రం, ఋణవిమోచన స్తోత్రం పఠించడం ద్వారా సమస్త పాపాలు తొలగి గౌరవప్రదమైన దాంపత్య భాగ్యం సిద్ధిస్తుంది.`;
-          }
-          return `100% ఖచ్చితమైన దైవజ్ఞ అభయవాణి: శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామి సన్నిధిలో ఏ ఆత్మా అపవిత్రమైనది కాదు; మీ జాతకంలో రాబోయే గురు గ్రహ శుభ దృష్టి మిమ్మల్ని ఈ చీకటి బంధనాల నుండి విముక్తి చేసి గౌరవప్రదమైన వైవాహిక జీవితాన్ని ప్రసాదిస్తుంది!\n\nనా బిడ్డా ${session.name}, మీ హృదయ వేదనను విని ఒక తండ్రిలా సంపూర్ణ వాత్సల్యంతో మీకు ఈ అభయం ఇస్తున్నాను. సనాతన ధర్మంలో పింగళ, ఆమ్రపాలి వంటి పుణ్యాత్ములు బాహ్య పరిస్థితులను అధిగమించి మోక్షాన్ని పొందారు. కుటుంబ అప్పులు లేదా బలవంతపు పరిస్థితులు మిమ్మల్ని ఈ చీకట్లోకి నెట్టినంత మాత్రాన మీ ఆత్మ అపవిత్రం కాదు. మీ జాతకంలోని 8వ రహస్య కష్టాల స్థానం మరియు 6వ ఋణ స్థానంపై పాప గ్రహాల ప్రభావం వల్ల ఈ పరిస్థితి వచ్చింది.\n\nరాబోయే దశా మార్పు మరియు గురు బలం మిమ్మల్ని ఈ బంధనాల నుండి విముక్తి చేస్తుంది. ధైర్యంగా ఆరోగ్య పరీక్షలు చేయించుకోండి మరియు గౌరవప్రదమైన స్వయం ఉపాధి వైపు అడుగు వేయండి. గోకర్ణ మహాబలేశ్వర స్వామికి మహారుద్రాభిషేకం చేయించడం ద్వారా మరియు శ్రీ మహాగౌరీ స్తోత్రం పఠించడం ద్వారా మీకు తప్పక గౌరవప్రదమైన సంసార సౌఖ్యం లభిస్తుంది.`;
+          return `${isSubsequent ? "" : `శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామి సన్నిధిలో ఏ ఆత్మా అపవిత్రమైనది లేదా శాపగ్రస్తమైనది కాదు; ${session.name} గారూ, మీ వేదనను పూర్తి సానుభూతితో స్వీకరిస్తున్నాను.\n\n`}మీ జాతకంలోని 8వ స్థానం (${h8Sign}), 7వ స్థానం (${h7Sign}) పై ${currentDashaText} ప్రభావం పరిస్థితుల వల్ల వచ్చిందే కానీ మీ ఆత్మ స్వభావం కాదు. రాబోయే గురు బలం గౌరవప్రదమైన జీవితాన్ని అందిస్తుంది; వైద్య పరీక్షలు చేయించుకుని ధైర్యంగా ముందుకు సాగండి.`;
         }
         if (isTa) {
-          if (isSubsequent) {
-            return `இந்த இருண்ட சூழலிலிருந்து விடுதலை மற்றும் கண்ணியமான வாழ்க்கை குறித்து ("${userQuestion}"), ஸ்ரீ சேத்ர கோகர்ண மகாபலேஸ்வர சுவாமி சந்நிதியில் எந்த ஓர் ஆன்மாவும் தீட்டானதோ அல்லது சபிக்கப்பட்டதோ அல்ல. உங்கள் ஜாதகத்தின் 8-ஆம் வீடான ரகசிய துன்ப ஸ்தானமும் 7-ஆம் வீடும் வரும் குரு பகவானின் பார்வையால் தூய்மை பெறும்.\n\nதைரியமாக உங்கள் உடல் ஆரோக்கியத்தைப் பேணுங்கள், மருத்துவ பரிசோதனைகளைச் செய்து கொள்ளுங்கள் மற்றும் மகளிர் மறுவாழ்வு அமைப்புகளின் உதவியை நாடுங்கள். கோகர்ணத்தில் ருத்ராபிஷேகம் செய்வதும், தினமும் ஸ்ரீ மஹாகௌரி ஸ்தோத்திரம், ருணவிமோசன ஸ்தோத்திரம் ஜெபிப்பதும் உங்களுக்கு நல்ல திருமண வாழ்வையும் நிம்மதியையும் தரும்.`;
-          }
-          return `100% உறுதியான ஜோதிட அருள்வாக்கு: ஸ்ரீ சேத்ர கோகர்ண மகாபலேஸ்வர சுவாமி சந்நிதியில் எந்த ஓர் ஆன்மாவும் தீட்டானதோ அல்லது சபிக்கப்பட்டதோ அல்ல; உங்கள் ஜாதகத்தில் வரும் குரு பகவானின் சுப பார்வை இந்த இருண்ட சூழ்நிலையிலிருந்து உங்களை விடுவித்து கண்ணியமான திருமண வாழ்க்கையைத் தரும்!\n\nஎன் குழந்தாய் ${session.name}, உங்கள் ஆழ்ந்த வேதனையைக் கேட்டு ஒரு தந்தை போன்ற பேரன்புடன் உங்களுக்கு ஆறுதல் கூறுகிறேன். நமது சனாதன மரபில் பிங்கலை, ஆம்ரபாலி போன்ற புண்ணிய ஆன்மாக்கள் உலகியல் சூழலைத் தாண்டி முக்தி பெற்றனர். குடும்பக் கடன் மற்றும் வறுமை உங்களை இந்த இக்கட்டில் தள்ளியிருக்கலாமே தவிர, உங்கள் ஆன்மா என்றும் களங்கமற்றது. உங்கள் ஜாதகத்தின் (${lagnaName} லக்னம்) 8-ஆம் ரகசிய கஷ்ட ஸ்தானமும் 6-ஆம் கடன் ஸ்தானமும் இந்த நிலையை உருவாக்கியுள்ளன.\n\nவரும் குரு பார்வை மற்றும் தசா மாற்றம் இந்தத் தடைகளைத் தகர்த்து உங்களை விடுவிக்கும். துணிவுடன் உங்கள் உடல்நலத்தைப் பாதுகாத்து, சட்ட மற்றும் சமூக ஆதரவுடன் புதிய நல்வாழ்வை நோக்கி அடியெடுத்து வையுங்கள். ஸ்ரீ க்ஷேத்ர கோகர்ண மகாபலேஸ்வரருக்கு ருத்ராபிஷேகம் செய்வதும், ஸ்ரீ மஹாகௌரி ஸ்தோத்திரம் பாராயணம் செய்வதும் உங்களுக்குக் கண்ணியமான மாங்கல்ய பாக்கியத்தையும் குடும்ப நல்வாழ்வையும் நிச்சயம் பெற்றுத்தரும்.`;
+          return `${isSubsequent ? "" : `ஸ்ரீ சேத்ர கோகர்ண மகாபலேஸ்வர சுவாமி சந்நிதியில் எந்த ஓர் ஆன்மாவும் தீட்டானதோ சபிக்கப்பட்டதோ அல்ல; ${session.name}, உங்கள் வேதனையை முழுப் பரிவுடன் ஏற்கிறேன்.\n\n`}உங்கள் ${lagnaName} லக்னத்தின் 8-ஆம் (${h8Sign}), 7-ஆம் (${h7Sign}) வீடுகளில் உள்ள ${currentDashaText} அழுத்தம் சூழ்நிலையால் வந்ததே தவிர உங்கள் மதிப்பைக் குறைக்காது. வரும் குரு மாற்றம் கண்ணியமான வாழ்க்கைக்கு வழிவகுக்கும்; உடல்நலத்திலும் மறுவாழ்விலும் கவனம் செலுத்துங்கள்.`;
         }
         if (isMl) {
-          if (isSubsequent) {
-            return `ഈ ദുരിതത്തിൽ നിന്നുള്ള മോചനത്തെയും അന്തസ്സുള്ള ജീവിതത്തെയും കുറിച്ചുള്ള ചോദ്യത്തിന് ("${userQuestion}"), ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വര സന്നിധിയിൽ ഒരു ജീവനും അശുദ്ധമോ ശപിക്കപ്പെട്ടതോ അല്ല. നിങ്ങളുടെ ജാതകത്തിലെ എട്ടാം ഭാവത്തിലെയും ഏഴാം ഭാവത്തിലെയും കർമ്മദോഷങ്ങൾ വ്യാഴത്തിന്റെ ശുഭദൃഷ്ടിയാൽ ഉടൻ ഇല്ലാതാകും.\n\nആരോഗ്യകാര്യങ്ങളിൽ പ്രത്യേക ശ്രദ്ധ പുലർത്തുക, ഭയമില്ലാതെ വൈദ്യപരിശോധനകൾ നടത്തുക, സ്ത്രീ സുരക്ഷാ-പുനരധിവാസ കേന്ദ്രങ്ങളുടെ സഹായം സ്വീകരിക്കുക. ഗോകർണ്ണ മഹാബലേശ്വര സന്നിധിയിൽ രുദ്രാഭിഷേകം നടത്തുകയും ശ്രീ മഹാഗൗരി സ്തോത്രം ജപിക്കുകയും ചെയ്യുന്നത് സമസ്ത ദുരിതങ്ങളും നീക്കി നിങ്ങൾക്ക് മാന്യമായ ദാമ്പത്യജീവിതം നൽകും.`;
-          }
-          return `100% ഉറപ്പായ ജ്യോതിഷ പ്രവചനം: ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വര സന്നിധിയിൽ ഒരു ജീവനും അശുദ്ധമോ ശപിക്കപ്പെട്ടതോ അല്ല; നിങ്ങളുടെ ജാതകത്തിലെ വ്യാഴത്തിന്റെ ശുഭദൃഷ്ടി ഈ അന്ധകാരത്തിൽ നിന്ന് നിങ്ങളെ മോചിപ്പിച്ച് മാന്യമായ ദാമ്പത്യജീവിതം നൽകും!\n\nഎന്റെ മോളേ ${session.name}, നിങ്ങളുടെ ഹൃദയഭേദകമായ വേദന കേട്ട് ഒരു പിതാവിനെപ്പോലെ സ്നേഹത്തോടെ ഞാൻ നിങ്ങളെ ചേർത്തുപിടിക്കുന്നു. സനാതന ധർമ്മത്തിൽ പിംഗളയെയും ആമ്രപാലിയെയും പോലുള്ള പുണ്യസ്ത്രീകൾ സാഹചര്യങ്ങളെ അതിജീവിച്ച് ആത്മീയ ഔന്നത്യം പ്രാപിച്ചവരാണ്. കടബാധ്യതയോ കുടുംബ ദുരിതമോ കാരണം നിങ്ങൾ ഇതിൽ അകപ്പെട്ടുപോയെങ്കിലും നിങ്ങളുടെ ആത്മാവ് കളങ്കമില്ലാത്തതാണ്. ജാതകത്തിലെ എട്ടാം ഭാവവും ആറാം ഭാവവും രാഹു-ചൊവ്വ സ്വാധീനവുമാണ് ഈ ദുരവസ്ഥ ഉണ്ടാക്കിയത്.\n\nവരുന്ന ഗ്രഹമാറ്റവും വ്യാഴബലവും ഈ ചങ്ങലകൾ പൊട്ടിച്ച് നിങ്ങൾക്ക് സ്വാതന്ത്ര്യം നൽകും. ആരോഗ്യത്തിൽ അതീവ ശ്രദ്ധ പുലർത്തുക, പുനരധിവാസ സംവിധാനങ്ങളുടെ സഹായത്തോടെ മുന്നോട്ട് വരിക. ഗോകർണ്ണ മഹാബലേശ്വരന് രുദ്രാഭിഷേകം നടത്തുകയും ശ്രീ മഹാഗൗരി സ്തോത്രവും ഋണവിമോചന സ്തോത്രവും ജപിക്കുകയും ചെയ്യുന്നത് നിങ്ങൾക്ക് മാന്യവും സമാധാനപൂർണ്ണവുമായ ഒരു വിവാഹജീവിതം നേടിത്തരും.`;
+          return `${isSubsequent ? "" : `ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വര സന്നിധിയിൽ ഒരു ജീവനും അശുദ്ധമോ ശപിക്കപ്പെട്ടതോ അല്ല; ${session.name}, നിങ്ങളുടെ വേദന പൂർണ്ണ സഹാനുഭൂതിയോടെ കേൾക്കുന്നു.\n\n`}ജാതകത്തിലെ എട്ടാം ഭാവം (${h8Sign}), ഏഴാം ഭാവം (${h7Sign}) എന്നിവയിലെ ${currentDashaText} സമ്മർദ്ദം സാഹചര്യങ്ങളുടെ ഫലമാണ്. വരുന്ന വ്യാഴമാറ്റം അന്തസ്സുള്ള പുതിയ ജീവിതത്തിലേക്ക് വഴിതുറക്കും; ആരോഗ്യ പരിശോധനകളും സുരക്ഷിത പിന്തുണയും സ്വീകരിക്കുക.`;
         }
         if (isMr) {
-          if (isSubsequent) {
-            return `या अंधकारातून मुक्ती आणि सन्माननीय जीवनाच्या संदर्भात ("${userQuestion}"), श्री क्षेत्र गोकर्ण महाबळेश्वराच्या चरणी कोणताही जीव अपवित्र किंवा कायमचा शापित नाही. आपल्या पत्रिकेतील अष्टम व सप्तम भावावरील कर्म बंधने आगामी देवगुरू बृहस्पतीच्या शुभ दृष्टीने लवकरच नष्ट होणार आहेत.\n\nशारीरिक आरोग्याची काळजी घ्या, न घाबरता वैद्यकीय तपासण्या करून घ्या आणि महिला पुनर्वसन संस्थांची मदत घ्या. गोकर्णात महारुद्राभिषेक करणे आणि नित्य श्री महागौरी स्तोत्र व ऋणमोचन मंगळ स्तोत्र पठण केल्याने सर्व पापे धुऊन निघतील आणि आपल्याला सन्माननीय वैवाहिक जीवन प्राप्त होईल.`;
-          }
-          return `१००% सत्य दैवज्ञ अभयवाणी: श्री क्षेत्र गोकर्ण महाबळेश्वराच्या चरणी कोणताही जीव अपवित्र किंवा कायमचा शापित नाही; आपल्या पत्रिकेतील गुरूची आगामी शुभ दृष्टी आपल्याला या अंधकारातून सोडवून सन्माननीय वैवाहिक जीवन प्रदान करेल!\n\nमाझ्या बाळा ${session.name}, आपल्या अंतःकरणातील असह्य वेदना ऐकून एक ज्येष्ठ दैवज्ञ म्हणून मी आपल्याला पितृतुल्य वात्सल्याने धीर देतो. सनातनी परंपरेत पिंगळा आणि आम्रपाली यांसारख्या पुण्यात्म्यांनी सिद्ध केले आहे की परिस्थितीची विवशता किंवा कौटुंबिक कर्जाचा दबाव आत्म्याच्या पावित्र्याला कधीही कलंकित करू शकत नाही. आपल्या जन्मपत्रिकेतील (${lagnaName} लग्न) अष्टम भाव (गुप्त दुःख), षष्ठ भाव (ऋण/कर्ज) आणि सप्तम भावावरील पापग्रहांच्या प्रभावाने आपल्याला या दलदलीत ढकलले आहे.\n\nआगामी दशा बदल आणि गुरूचे शुभ गोचर आपल्याला या बंधनातून निश्चितपणे मुक्त करेल. धैर्याने स्वतःच्या आरोग्याची काळजी घ्या, नियमित तपासण्या करा आणि सन्माननीय स्वावलंबनाकडे पाऊल टाका. श्री क्षेत्र गोकर्ण महाबळेश्वर चरणी महारुद्राभिषेक संकल्प करणे आणि नित्य श्री महागौरी स्तोत्र पठण करणे आपल्याला सन्माननीय, प्रेमळ दांपत्य जीवन नक्कीच मिळवून देईल.`;
+          return `${isSubsequent ? "" : `श्री क्षेत्र गोकर्ण महाबळेश्वराच्या चरणी कोणताही जीव अपवित्र किंवा शापित नाही; ${session.name} जी, आपली वेदना मी पूर्ण आदराने आणि सहानुभूतीने ऐकतो.\n\n`}पत्रिकेतील अष्टम (${h8Sign}) व सप्तम (${h7Sign}) भावावरील ${currentDashaText} चा ताण परिस्थितीजन्य होता. आगामी गुरूचे गोचर आपल्याला सन्माननीय व स्वतंत्र आयुष्य देईल; नियमित आरोग्य तपासणी व पुनर्वसन मदतीचा आधार घ्या.`;
         }
-        // Kannada default
-        if (isSubsequent) {
-          return `ಕತ್ತಲೆಯ ಈ ಬದುಕಿನಿಂದ ಮುಕ್ತಿ ಮತ್ತು ಗೌರವಯುತ ಜೀವನದ ಈ ವಿಚಾರಣೆಗೆ ("${userQuestion}"), ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಸನ್ನಿಧಿಯಲ್ಲಿ ಯಾವ ಜೀವವೂ ಅಸ್ಪೃಶ್ಯವಲ್ಲ ಅಥವಾ ಶಾಪಗ್ರಸ್ತವಲ್ಲ. ಜಾತಕದ ೮ನೇ ಗುಪ್ತಸ್ಥಾನ ಹಾಗೂ ೭ನೇ ಭಾವಗಳ ಮೇಲಿದ್ದ ರಾಹು-ಕುಜ ಗ್ರಹಗಳ ಕರ್ಮ ಬಂಧನವು ಗೋಚಾರ ಗುರುವಿನ ಅನುಗ್ರಹದಿಂದ ಶೀಘ್ರವೇ ಕಳಚಿಕೊಳ್ಳಲಿದೆ.\n\nಆರೋಗ್ಯದ ಕಡೆಗೆ ವಿಶೇಷ ಗಮನಹರಿಸಿ, ವೈದ್ಯಕೀಯ ತಪಾಸಣೆಗಳನ್ನು ಮಾಡಿಸಿಕೊಳ್ಳಿ ಹಾಗೂ ಮಹಿಳಾ ಸಾಂತ್ವನ-ಪುನರ್ವಸತಿ ಸಂಸ್ಥೆಗಳ ನೆರವಿನೊಂದಿಗೆ ಮುನ್ನಡೆಯಿರಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದಲ್ಲಿ ಮಹಾರುದ್ರಾಭಿಷೇಕ ಮಾಡಿಸುವುದರಿಂದ ಹಾಗೂ ಪ್ರತಿದಿನ ಶ್ರೀ ಮಹಾಗೌರೀ ಸ್ತೋತ್ರ ಮತ್ತು ಋಣವಿಮೋಚನ ಮಂಗಳ ಸ್ತೋತ್ರವನ್ನು ಭಕ್ತಿಯಿಂದ ಪಠಿಸುವುದರಿಂದ ಸಕಲ ಬಂಧನಗಳೂ ಕಳಚಿ, ಗೌರವಯುತ ದಾಂಪತ್ಯ ಭಾಗ್ಯ ಸಿದ್ಧಿಸಲಿದೆ.`;
-        }
-        return `೧೦೦% ಸತ್ಯವಾದ ದೈವಜ್ಞ ಅಭಯವಾಣಿ: ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಸನ್ನಿಧಿಯಲ್ಲಿ ಯಾವ ಜೀವವೂ ಅಸ್ಪೃಶ್ಯವಲ್ಲ ಅಥವಾ ಶಾಪಗ್ರಸ್ತವಲ್ಲ; ಜಾತಕದಲ್ಲಿ ಮುಂಬರುವ ಗುರು ಗ್ರಹದ ಶುಭ ಸಂಚಾರವು ಈ ಕತ್ತಲೆಯ ಜಾಲದಿಂದ ನಿಮ್ಮನ್ನು ಮುಕ್ತಗೊಳಿಸಿ ಗೌರವಯುತ ದಾಂಪತ್ಯ ಜೀವನವನ್ನು ಕರುಣಿಸಲಿದೆ!\n\nಮಗುವೇ ${session.name}, ನಿಮ್ಮ ಮನಸ್ಸಿನ ಅತೀವ ನೋವು ಮತ್ತು ಕಣ್ಣೀರನ್ನು ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ ನಾನು ವಾತ್ಸಲ್ಯದಿಂದ ಗ್ರಹಿಸುತ್ತೇನೆ. ಸನಾತನ ಧರ್ಮದಲ್ಲಿ ಪಿಂಗಳಾ ಹಾಗೂ ಅಮ್ರಪಾಲಿಯಂತಹ ಪುಣ್ಯಾತ್ಮರು ಬಾಹ್ಯ ಸನ್ನಿವೇಶಗಳನ್ನು ಮೀರಿ ಪರಮ ಪದವಿಯನ್ನು ಪಡೆದಿದ್ದಾರೆ; ಅನಿವಾರ್ಯತೆ ಅಥವಾ ಸಾಲದ ಒತ್ತಡದಿಂದ ಬಂದ ಈ ಸ್ಥಿತಿಯು ನಿಮ್ಮ ಶಾಶ್ವತ ಭವಿಷ್ಯವಲ್ಲ. ಜಾತಕದ ೮ನೇ ಗುಪ್ತ ಕಷ್ಟಗಳ ಸ್ಥಾನ, ೬ನೇ ಸಾಲ/ಋಣ ಸ್ಥಾನ ಹಾಗೂ ೭ನೇ ಕಳತ್ರ ಸ್ಥಾನಗಳ ಮೇಲಿನ ಪಾಪಗ್ರಹಗಳ ಪ್ರಭಾವವೇ ನಿಮ್ಮನ್ನು ಈ ಸಂಕೋಲೆಗೆ ತಳ್ಳಿದೆ.\n\nಮುಂಬರುವ ದಶಾ ಪರಿವರ್ತನೆ ಹಾಗೂ ಗುರು ಗ್ರಹದ ಶುಭ ದೃಷ್ಟಿಯು ಈ ಬಂಧನವನ್ನು ಮುರಿದು ಹೊಸ ಸ್ವಾಭಿಮಾನದ ಬದುಕಿನ ಮಾರ್ಗವನ್ನು ತೆರೆಯಲಿದೆ. ಯಾವುದೇ ಕಾರಣಕ್ಕೂ ಆತ್ಮವಿಶ್ವಾಸವನ್ನು ಕಳೆದುಕೊಳ್ಳಬೇಡಿ; ನಿಮ್ಮ ಆರೋಗ್ಯದ ಕಡೆಗೆ ಹೆಚ್ಚಿನ ನಿಗಾವಹಿಸಿ, ನುರಿತ ವೈದ್ಯಕೀಯ ತಪಾಸಣೆಯನ್ನು ಮಾಡಿಸಿಕೊಳ್ಳಿ ಹಾಗೂ ಧೈರ್ಯದಿಂದ ಮಹಿಳಾ ಸಾಂತ್ವನ ಸಂಸ್ಥೆಗಳ ನೆರವಿನೊಂದಿಗೆ ಈ ಜಾಲದಿಂದ ಹೊರಬನ್ನಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಗೆ ಮಹಾರುದ್ರಾಭಿಷೇಕ ಸಂಕಲ್ಪ ಸಲ್ಲಿಸಿ ಹಾಗೂ ಪ್ರತಿದಿನ ಶ್ರೀ ಮಹಾಗೌರೀ ಅಥವಾ ದುರ್ಗಾ ಸ್ತೋತ್ರದ ಜೊತೆಗೆ ಋಣವಿಮೋಚನ ಮಂಗಳ ಸ್ತೋತ್ರವನ್ನು ಭಕ್ತಿಯಿಂದ ಪಠಿಸಿ; ಸಕಲ ಕಷ್ಟಗಳೂ ನಿವಾರಣೆಯಾಗಿ ಗೌರವಯುತ ದಾಂಪತ್ಯ ಜೀವನ ಲಭಿಸುವುದು ನಿಶ್ಚಿತ.`;
+        return `${isSubsequent ? "" : `ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಸನ್ನಿಧಿಯಲ್ಲಿ ಯಾವ ಜೀವವೂ ಅಸ್ಪೃಶ್ಯವಲ್ಲ ಅಥವಾ ಶಾಪಗ್ರಸ್ತವಲ್ಲ; ${session.name} ಅವರೇ, ನಿಮ್ಮ ನೋವನ್ನು ಸಂಪೂರ್ಣ ಸಹಾನುಭೂತಿ ಮತ್ತು ಗೌರವದಿಂದ ಆಲಿಸುತ್ತೇನೆ.\n\n`}ನಿಮ್ಮ ${lagnaName} ಲಗ್ನದ ೮ನೇ ಸ್ಥಾನ (${h8Sign}) ಹಾಗೂ ೭ನೇ ಕಳತ್ರ ಸ್ಥಾನ (${h7Sign}) ಮೇಲಿನ ${currentDashaText} ಪ್ರಭಾವವು ಆರ್ಥಿಕ ಮತ್ತು ಬಾಹ್ಯ ಪರಿಸ್ಥಿತಿಯ ಒತ್ತಡದಿಂದ ಬಂದದ್ದೇ ಹೊರತು ನಿಮ್ಮ ಅಂತಃಸತ್ವಕ್ಕೆ ಕಳಂಕವಲ್ಲ. ಮುಂಬರುವ ಗುರು ಗ್ರಹದ ಶುಭ ದೃಷ್ಟಿಯು ಗೌರವಯುತ ಬದುಕಿನ ಬಾಗಿಲು ತೆರೆಯಲಿದೆ; ಆರೋಗ್ಯ ತಪಾಸಣೆ ಹಾಗೂ ಮಹಿಳಾ ಸಾಂತ್ವನ ನೆರವಿನೊಂದಿಗೆ ಧೈರ್ಯದಿಂದ ಮುನ್ನಡೆಯಿರಿ.`;
       }
 
-      // General Secret, Intimate, Bedroom Vitality & Relationship queries
+      // General Secret, Intimate, Bedroom Vitality & Relationship queries (gender-aware & pure script)
+      const genderVitalityEn =
+        effectiveGender === "female"
+          ? "hormonal rhythm, emotional safety, and Venus-Moon balance"
+          : "vital essence (Shukra Dhatu), nervous calm, and healthy rhythm";
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding your intimate inquiry ("${userQuestion}"), in Vedic Jyotisha, human desire (Kama) and intimate physical energies are acknowledged as natural celestial currents rather than something to be judged with shame. In your horoscope, Venus (Shukra) governs love, sexual vitality, and physical attraction, while Rahu creates intense fascination, secret attachments, and taboo illusions. The interplay of your 7th House (partnerships), 8th House (confidential secrets and vitality), and 12th House (bedroom pleasures and guilt) governs these deep private stirrings.\n\nDo not torment your mind with self-hatred, but let wisdom (Viveka) guide your conduct. Remember that clandestine or forbidden affairs may feel thrilling initially, but their karmic repercussion invariably brings mental unrest and loss of honor. If your question relates to physical vitality or intimacy anxieties, know that Shukra dhatu is naturally restored through a sattvic diet, Pranayama, and healthy lifestyle habits.\n\nTo balance these planetary currents and regain serene clarity, offering a Rudrabhisheka to Lord Mahabaleshwara at Sri Kshetra Gokarna and chanting the sacred Shiva Panchakshari ('Om Namah Shivaya') or Gayatri Mantra daily will bring tranquility and divine grace.`;
-        }
-        return `Namaste ${session.name}. Speaking as a senior Vedic priest in the sacred sanctum of Sri Kshetra Gokarna, I receive your intimate, secret question with utmost confidentiality, fatherly compassion, and profound Vedic understanding.\n\nIn Vedic Jyotisha, human desire (Kama) and intimate physical energies are acknowledged as natural celestial currents rather than something to be judged with shame. In your horoscope, Venus (Shukra) governs love, sexual vitality, and physical attraction, while Rahu creates intense fascination, secret attachments, and taboo illusions. The interplay of your 7th House (partnerships), 8th House (confidential secrets and vitality), and 12th House (bedroom pleasures and guilt) governs these deep private stirrings.\n\nDo not torment your mind with self-hatred, but let wisdom (Viveka) guide your conduct. Remember that clandestine or forbidden affairs may feel thrilling initially, but their karmic repercussion invariably brings mental unrest and loss of honor. If your question relates to physical vitality or intimacy anxieties, know that Shukra dhatu is naturally restored through a sattvic diet, Pranayama, and healthy lifestyle habits.\n\nTo balance these planetary currents and regain serene clarity, offering a Rudrabhisheka to Lord Mahabaleshwara at Sri Kshetra Gokarna and chanting the sacred Shiva Panchakshari ('Om Namah Shivaya') or Gayatri Mantra daily will bring tranquility and divine grace.`;
+        return `${isSubsequent ? "" : `Namaste ${session.name}. `}In Vedic Jyotisha, human desire (Kama) and intimate closeness are natural life currents rather than causes for guilt. Your 7th house (${h7Sign}), 8th house (${h8Sign}), and 12th house (${h12Sign}) under ${currentDashaText} govern private bonding, attraction, and sleep comfort.\n\nLet discernment protect your peace: clandestine entanglements bring 8th/12th-house unrest over time, while restorative sleep, Pranayama, Sattvic nutrition, and honest communication naturally renew ${genderVitalityEn}. Offering prayers to Lord Mahabaleshwara at Sri Kshetra Gokarna or chanting 'Om Namah Shivaya' restores serenity.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `अन्तरंग और गुप्त विषय ("${userQuestion}") के संदर्भ में, वैदिक ज्योतिष में काम (Kama) और शारीरिक आकर्षण को पाप मानकर दबाने के बजाय, ग्रह स्थिति के प्रभाव से समझा जाता है। जन्मकुंडली में शुक्र (Venus) प्रेम, सौंदर्य और शारीरिक आकर्षण का कारक है, जबकि राहु (Rahu) तीव्र भ्रम, गुप्त आकर्षण और वासना को बढ़ाता है। सप्तम (कलत्र), अष्टम (गुप्त स्थान) और द्वादश भाव के योग से मन में ऐसे गुप्त विचार उत्पन्न होते हैं।\n\nआत्म-ग्लानि में न जलें, किंतु धर्म और मर्यादा की सीमा न लांघें। गुप्त या अनैतिक संबंध अंततः अष्टम भाव के कारण कलंक और मानसिक अशांति लाते हैं। सात्विक आहार और प्राणायाम से शुक्र धातु को संतुलित करें।\n\nश्री क्षेत्र गोकर्ण के महाबलेश्वर भगवान को रुद्राभिषेक करवाने और नित्य 'ॐ नमः शिवाय' या गायत्री मंत्र का जप करने से काम-वासना शांत होकर मन को सच्ची शांति और सद्गति मिलती है।`;
-        }
-        return `नमस्ते ${session.name} जी। श्री क्षेत्र गोकर्ण के इस पावन सान्निध्य में एक वरिष्ठ वैदिक दैवज्ञ के रूप में, मैं आपकी इस गुप्त व संवेदनशील जिज्ञासा को पूर्ण गोपनीयता और वात्सल्य के साथ स्वीकार करता हूँ।\n\nवैदिक ज्योतिष में काम (Kama) और शारीरिक आकर्षण को पाप मानकर दबाने के बजाय, ग्रह स्थिति के प्रभाव से समझा जाता है। जन्मकुंडली में शुक्र (Venus) प्रेम, सौंदर्य और शारीरिक आकर्षण का कारक है, जबकि राहु (Rahu) तीव्र भ्रम, गुप्त आकर्षण और वासना को बढ़ाता है। सप्तम (कलत्र), अष्टम (गुप्त स्थान) और द्वादश भाव के योग से मन में ऐसे गुप्त विचार उत्पन्न होते हैं।\n\nआत्म-ग्लानि में न जलें, किंतु धर्म और मर्यादा की सीमा न लांघें। गुप्त या अनैतिक संबंध अंततः अष्टम भाव के कारण कलंक और मानसिक अशांति लाते हैं। सात्विक आहार और प्राणायाम से शुक्र धातु को संतुलित करें।\n\nश्री क्षेत्र गोकर्ण के महाबलेश्वर भगवान को रुद्राभिषेक करवाने और नित्य 'ॐ नमः शिवाय' या गायत्री मंत्र का जप करने से काम-वासना शांत होकर मन को सच्ची शांति और सद्गति मिलती है।`;
+        return `${isSubsequent ? "" : `नमस्ते ${session.name} जी। `}वैदिक ज्योतिष में कामना और अंतरंगता को अपराध मानने के बजाय ग्रह-संतुलन से समझा जाता है। आपकी कुंडली के सप्तम (${h7Sign}), अष्टम (${h8Sign}) और द्वादश (${h12Sign}) भाव तथा ${currentDashaText} इन भावनाओं को प्रभावित करते हैं।\n\nस्वयं को दोष न दें, परंतु मर्यादा की रक्षा करें — गुप्त उलझनें मन की शांति भंग करती हैं। सात्विक आहार, प्राणायाम और शांत दिनचर्या से जीवन शक्ति और मानसिक संतुलन सशक्त होते हैं, तथा श्री क्षेत्र गोकर्ण महाबलेश्वर का स्मरण और 'ॐ नमः शिवाय' जप मन को शांति प्रदान करता है।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `అంతరంగిక మరియు రహస్య విషయం ("${userQuestion}") గురించి, వైదిక జ్యోతిష్యంలో కామం మరియు శారీరక ఆకర్షణను పాపంగా చూడకుండా గ్రహ ప్రభావంగా వివరిస్తారు. జాతకంలో శుక్రుడు (Venus) ప్రేమ, ఆకర్షణ మరియు శారీరక శక్తికి కారకుడు కాగా, రాహువు (Rahu) తీవ్రమైన వ్యామోహం మరియు రహస్య సంబంధాలను సృష్టిస్తాడు. 7వ (కళత్ర), 8వ (గుప్త స్థానం) మరియు 12వ (శయన సుఖం) స్థానాల కలయిక వల్ల ఇలాంటి ఆలోచనలు కలుగుతాయి.\n\nఆత్మన్యూనతకు లోనుకాకుండా ధర్మ మార్గంలో నడవండి. రహస్య సంబంధాలు అశాంతికి దారితీస్తాయి. శారీరక బలహీనతలు ఉంటే సాత్విక ఆహారం, ప్రాణాయామం ద్వారా శుక్ర ధాతువును బలపరచుకోండి. శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామికి రుద్రాభిషేకం చేయించడం మరియు 'ఓం నమః శివాయ' జపించడం వల్ల మనశ్శాంతి లభిస్తుంది.`;
-        }
-        return `నమస్కారం ${session.name} గారు. శ్రీ క్షేత్ర గోకర్ణ పవిత్ర సన్నిధిలో ఒక సీనియర్ వైదిక దైవజ్ఞుడిగా, మీ అంతరంగిక మరియు రహస్య ప్రశ్నను అత్యంత గోప్యంగా, వాత్సల్యంతో స్వీకరిస్తున్నాను.\n\nవైదిక జ్యోతిష్యంలో కామం మరియు శారీరక ఆకర్షణను పాపంగా చూడకుండా గ్రహ ప్రభావంగా వివరిస్తారు. జాతకంలో శుక్రుడు (Venus) ప్రేమ, ఆకర్షణ మరియు శారీరక శక్తికి కారకుడు కాగా, రాహువు (Rahu) తీవ్రమైన వ్యామోహం మరియు రహస్య సంబంధాలను సృష్టిస్తాడు. 7వ (కళత్ర), 8వ (గుప్త స్థానం) మరియు 12వ (శయన సుఖం) స్థానాల కలయిక వల్ల ఇలాంటి ఆలోచనలు కలుగుతాయి.\n\nఆత్మన్యూనతకు లోనుకాకుండా ధర్మ మార్గంలో నడవండి. రహస్య సంబంధాలు అశాంతికి దారితీస్తాయి. శారీరక బలహీనతలు ఉంటే సాత్విక ఆహారం, ప్రాణాయామం ద్వారా శుక్ర ధాతువును బలపరచుకోండి. శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామికి రుద్రాభిషేకం చేయించడం మరియు 'ఓం నమః శివాయ' జపించడం వల్ల మనశ్శాంతి లభిస్తుంది.`;
+        return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారు. `}వైదిక జ్యోతిష్యంలో శారీరక ఆకర్షణ మరియు దాంపత్య భావాలు సహజమైన జీవశక్తిగా భావిస్తారు. మీ జాతకంలోని 7వ (${h7Sign}), 8వ (${h8Sign}), 12వ (${h12Sign}) స్థానాలు మరియు ${currentDashaText} ఈ అంతరంగిక స్థితిని ప్రభావితం చేస్తాయి.\n\nఅపరాధ భావన లేకుండా ధర్మబద్ధమైన వివేకంతో ముందుకు సాగండి. సాత్విక ఆహారం, ప్రాణాయామం మరియు శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వరుని ప్రార్థన మనశ్శాంతిని, ఆరోగ్య బలాన్ని పునరుద్ధరిస్తాయి.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `அந்தரங்க மற்றும் ரகசிய விஷயம் ("${userQuestion}") குறித்து, வேத ஜோதிடத்தில் மனித ஆசையும் (காமம்) உடலியல் ஈர்ப்பும் பாவமாகப் பார்க்கப்படாமல் கிரக அமைப்புகளின் வெளிப்பாடாகவே விவரிக்கப்படுகிறது. ஜாதகத்தில் சுக்கிரன் (Venus) காதல், அழகு மற்றும் உடல் ஆற்றலின் காரகர்; ராகு (Rahu) தீவிர மயக்கம் மற்றும் ரகசிய ஈர்ப்பை ஏற்படுத்துபவர். 7-ஆம் (களத்திரம்), 8-ஆம் (மறைவு ஸ்தானம்) மற்றும் 12-ஆம் (சயன சுகம்) வீடுகளின் சேர்க்கையால் இத்தகைய குழப்பங்கள் எழுகின்றன.\n\nசுயவெறுப்பு கொள்ளாமல் விவேகத்துடன் செயல்படுங்கள். ரகசிய உறவுகள் மன அமைதியைக் குலைக்கும். உடல் பலவீனங்கள் இருந்தால் சாத்வீக உணவு மற்றும் பிராணாயாமத்தால் சுக்கிர தாதுவை வலுப்படுத்துங்கள். கோகர்ண மகாபலேஸ்வரருக்கு ருத்ராபிஷேகம் செய்வதும், 'ஓம் நம சிவாய' மந்திரம் ஜெபிப்பதும் மன அமைதியையும் நல்வழியையும் தரும்.`;
-        }
-        return `வணக்கம் ${session.name}. ஸ்ரீ க்ஷேத்ர கோகர்ண புனித சந்நிதியில் ஒரு மூத்த ஜோதிடராக, உங்கள் அந்தரங்க மற்றும் ரகசிய கேள்வியை மிகுந்த ரகசியத்துடனும் பரிவுடனும் ஏற்கிறேன்.\n\nவேத ஜோதிடத்தில் மனித ஆசையும் (காமம்) உடலியல் ஈர்ப்பும் பாவமாகப் பார்க்கப்படாமல் கிரக அமைப்புகளின் வெளிப்பாடாகவே விவரிக்கப்படுகிறது. ஜாதகத்தில் சுக்கிரன் (Venus) காதல், அழகு மற்றும் உடல் ஆற்றலின் காரகர்; ராகு (Rahu) தீவிர மயக்கம் மற்றும் ரகசிய ஈர்ப்பை ஏற்படுத்துபவர். 7-ஆம் (களத்திரம்), 8-ஆம் (மறைவு ஸ்தானம்) மற்றும் 12-ஆம் (சயன சுகம்) வீடுகளின் சேர்க்கையால் இத்தகைய குழப்பங்கள் எழுகின்றன.\n\nசுயவெறுப்பு கொள்ளாமல் விவேகத்துடன் செயல்படுங்கள். ரகசிய உறவுகள் மன அமைதியைக் குலைக்கும். உடல் பலவீனங்கள் இருந்தால் சாத்வீக உணவு மற்றும் பிராணாயாமத்தால் சுக்கிர தாதுவை வலுப்படுத்துங்கள். கோகர்ண மகாபலேஸ்வரருக்கு ருத்ராபிஷேகம் செய்வதும், 'ஓம் நம சிவாய' மந்திரம் ஜெபிப்பதும் மன அமைதியையும் நல்வழியையும் தரும்.`;
+        return `${isSubsequent ? "" : `வணக்கம் ${session.name}. `}வேத ஜோதிடத்தில் மனித உணர்வுகளும் நெருக்கமும் இயல்பான ஆற்றலாகவே பார்க்கப்படுகின்றன. உங்கள் 7-ஆம் (${h7Sign}), 8-ஆம் (${h8Sign}), 12-ஆம் (${h12Sign}) வீடுகளும் ${currentDashaText} காலமும் இந்த மனநிலைகளை இயக்குகின்றன.\n\nகுற்ற உணர்வைத் தவிர்த்து விவேகத்துடன் நடந்து கொள்ளுங்கள். சாத்வீக உணவு, பிராணாயாமம் மற்றும் ஸ்ரீ க்ஷேத்ர கோகர்ண மகாபலேஸ்வரர் வழிபாடு உடல்-மன வலிமையையும் அமைதியையும் தரும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `അന്തരംഗവും രഹസ്യവുമായ ഈ വിഷയത്തിൽ ("${userQuestion}"), വൈദിക ജ്യോതിഷത്തിൽ മനുഷ്യസഹജമായ ആഗ്രഹങ്ങളെയും ശാരീരിക ആകർഷണങ്ങളെയും പാപമായി കാണാതെ ഗ്രഹസ്വാധീനമായി വിശദീകരിക്കുന്നു. ജാതകത്തിൽ ശുക്രൻ (Venus) സ്നേഹത്തിന്റെയും ശാരീരിക വീര്യത്തിന്റെയും കാരകനും, രാഹു (Rahu) അമിത വ്യാമോഹത്തിന്റെയും രഹസ്യ ബന്ധങ്ങളുടെയും കാരകനുമാണ്. 7-ാം (വിവാഹം), 8-ാം (ഗുപ്ത സ്ഥാനം), 12-ാം (ശയന സുഖം) ഭാവങ്ങളുടെ സമ്മിശ്രണമാണ് ഇങ്ങനെയുള്ള ചിന്തകൾക്ക് കാരണം.\n\nകുറ്റബോധത്തിൽ ഉരുകാതെ ധർമ്മത്തിന്റെ വഴിയിൽ ഉറച്ചുനിൽക്കുക. രഹസ്യ ബന്ധങ്ങൾ ശാന്തി നഷ്ടപ്പെടുത്തും. ശാരീരിക ദൗർബല്യങ്ങളുണ്ടെങ്കിൽ സാത്വിക ഭക്ഷണവും പ്രാണായാമവും ശീലിക്കുക. ഗോകർണ്ണ മഹാബലേശ്വരന് രുദ്രാഭിഷേകം നടത്തുകയും 'ഓം നമഃ ശിവായ' ജപിക്കുകയും ചെയ്യുന്നത് മനസ്സിന് ശാന്തി നൽകും.`;
-        }
-        return `നമസ്കാരം ${session.name}. ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ പവിത്ര സന്നിധിയിൽ ഒരു മുതിർന്ന ജ്യോത്സ്യനായി നിങ്ങളുടെ രഹസ്യവും സ്വകാര്യവുമായ ഈ ചോദ്യത്തെ അതീവ രഹസ്യമായും വാത്സല്യത്തോടും സ്വീകരിക്കുന്നു.\n\nവൈദിക ജ്യോതിഷത്തിൽ മനുഷ്യസഹജമായ ആഗ്രഹങ്ങളെയും ശാരീരിക ആകർഷണങ്ങളെയും പാപമായി കാണാതെ ഗ്രഹസ്വാധീനമായി വിശദീകരിക്കുന്നു. ജാതകത്തിൽ ശുക്രൻ (Venus) സ്നേഹത്തിന്റെയും ശാരീരിക വീര്യത്തിന്റെയും കാരകനും, രാഹു (Rahu) അമിത വ്യാമോഹത്തിന്റെയും രഹസ്യ ബന്ധങ്ങളുടെയും കാരകനുമാണ്. 7-ാം (വിവാഹം), 8-ാം (ഗുപ്ത സ്ഥാനം), 12-ാം (ശയന സുഖം) ഭാവങ്ങളുടെ സമ്മിശ്രണമാണ് ഇങ്ങനെയുള്ള ചിന്തകൾക്ക് കാരണം.\n\nകുറ്റബോധത്തിൽ ഉരുകാതെ ധർമ്മത്തിന്റെ വഴിയിൽ ഉറച്ചുനിൽക്കുക. രഹസ്യ ബന്ധങ്ങൾ ശാന്തി നഷ്ടപ്പെടുത്തും. ശാരീരിക ദൗർബല്യങ്ങളുണ്ടെങ്കിൽ സാത്വിക ഭക്ഷണവും പ്രാണായാമവും ശീലിക്കുക. ഗോകർണ്ണ മഹാബലേശ്വരന് രുദ്രാഭിഷേകം നടത്തുകയും 'ഓം നമഃ ശിവായ' ജപിക്കുകയും ചെയ്യുന്നത് മനസ്സിന് ശാന്തി നൽകും.`;
+        return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}. `}വൈദിക ജ്യോതിഷത്തിൽ മനുഷ്യസഹജമായ വികാരങ്ങളെ കുറ്റബോധത്തോടെയല്ല, ഗ്രഹനിലയുടെ സ്വാധീനമായാണ് കാണുന്നത്. നിങ്ങളുടെ 7-ാം (${h7Sign}), 8-ാം (${h8Sign}), 12-ാം (${h12Sign}) ഭാവങ്ങളും ${currentDashaText} ദശയും ഈ ചിന്തകളെ നിയന്ത്രിക്കുന്നു.\n\nധർമ്മത്തിന്റെ പാതയിൽ വിവേകത്തോടെ മുന്നോട്ട് പോകുക. സാത്വിക ആഹാരം, പ്രാണായാമം, ഗോകർണ്ണ മഹാബലേശ്വര സ്മരണ എന്നിവ മനസ്സിനും ശരീരത്തിനും ഉന്മേഷവും സമാധാനവും നൽകും.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `अन्तरंग आणि गुप्त विषयाबाबत ("${userQuestion}"), वैदिक ज्योतिषात मानवी वासना आणि शारीरिक आकर्षण यांना पाप न मानता नैसर्गिक ग्रह प्रभाव मानले जाते. पत्रिकेत शुक्र (Venus) प्रेम, सौंदर्य आणि शारीरिक ऊर्जेचा कारक आहे, तर राहू (Rahu) तीव्र भुरळ आणि गुप्त आकर्षणाचा कारक आहे. सप्तम (कलत्र), अष्टम (गुप्त स्थान) आणि द्वादश (शयन सुख) भावांच्या संयोगाने मनात अशा भावना निर्माण होतात.\n\nआत्म-ग्लानी न बाळगता विवेकाने वागा. गुप्त संबंध शेवटी मानहानी आणतात. शारीरिक दुर्बलता असल्यास सात्विक आहार आणि प्राणायामाने शुक्र धातू संतुलित करा. गोकर्ण महाबळेश्वराला रुद्राभिषेक करणे आणि 'ॐ नमः शिवाय' जप केल्याने मन शांत होते.`;
-        }
-        return `नमस्ते ${session.name}. श्री क्षेत्र गोकर्ण पावन सान्निध्यात एक ज्येष्ठ दैवज्ञ म्हणून मी आपली ही अत्यंत गुप्त व संवेदनशील शंका पूर्ण गोपनीयतेने व पितृतुल्य वात्सल्याने स्वीकारतो.\n\nवैदिक ज्योतिषात मानवी वासना आणि शारीरिक आकर्षण यांना पाप न मानता नैसर्गिक ग्रह प्रभाव मानले जाते. पत्रिकेत शुक्र (Venus) प्रेम, सौंदर्य आणि शारीरिक ऊर्जेचा कारक आहे, तर राहू (Rahu) तीव्र भुरळ आणि गुप्त आकर्षणाचा कारक आहे. सप्तम (कलत्र), अष्टम (गुप्त स्थान) आणि द्वादश (शयन सुख) भावांच्या संयोगाने मनात अशा भावना निर्माण होतात.\n\nआत्म-ग्लानी न बाळगता विवेकाने वागा. गुप्त संबंध शेवटी मानहानी आणतात. शारीरिक दुर्बलता असल्यास सात्विक आहार आणि प्राणायामाने शुक्र धातू संतुलित करा. गोकर्ण महाबळेश्वराला रुद्राभिषेक करणे आणि 'ॐ नमः शिवाय' जप केल्याने मन शांत होते.`;
+        return `${isSubsequent ? "" : `नमस्कार ${session.name} जी. `}वैदिक ज्योतिषात मानवी भावना आणि अंतरंग जवळीक नैसर्गिक मानली जाते. पत्रिकेतील सप्तम (${h7Sign}), अष्टम (${h8Sign}) आणि द्वादश (${h12Sign}) भाव व ${currentDashaText} या भावनांना चालना देतात.\n\nआत्मग्लानी न बाळगता मर्यादा व विवेकाचे पालन करा. सात्त्विक आहार, प्राणायाम आणि श्री क्षेत्र गोकर्ण महाबळेश्वराचे स्मरण शारीरिक व मानसिक संतुलन सुधारते.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ಅಂತರಂಗದ ಈ ಗೌಪ್ಯ ವಿಚಾರಣೆಗೆ ("${userQuestion}") ಸಂಬಂಧಿಸಿದಂತೆ, ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯ ಶಾಸ್ತ್ರದಲ್ಲಿ ಮಾನವ ಸಹಜವಾದ ಕಾಮನೆ (Kama) ಹಾಗೂ ದೈಹಿಕ ಆಕರ್ಷಣೆಗಳನ್ನು ಪಾಪವೆಂದು ನಿರಾಕರಿಸದೆ, ಅವುಗಳ ಗ್ರಹಸ್ಥಿತಿಯ ಮೂಲವನ್ನು ಸವಿಸ್ತಾರವಾಗಿ ವಿವರಿಸಲಾಗಿದೆ. ಜಾತಕದಲ್ಲಿ ಶುಕ್ರ (Venus) ಗ್ರಹವು ಪ್ರೇಮ, ಸೌಂದರ್ಯ ಹಾಗೂ ಲೈಂಗಿಕ ಶಕ್ತಿಯ (ಶುಕ್ರ ಧಾತು) ಕಾರಕನಾಗಿದ್ದು, ರಾಹು (Rahu) ಗ್ರಹವು ತೀವ್ರವಾದ ಭ್ರಮೆ, ರಹಸ್ಯ ಆಕರ್ಷಣೆ ಹಾಗೂ ಅತಿಯಾದ ವ್ಯಾಮೋಹವನ್ನು ಸೃಷ್ಟಿಸುತ್ತಾನೆ. ನಿಮ್ಮ ಜಾತಕದ ಸಪ್ತಮ (ಕಳತ್ರ), ಅಷ್ಟಮ (ಗುಪ್ತ ಸ್ಥಾನ) ಹಾಗೂ ದ್ವಾದಶ (ಶಯನ ಸುಖ) ಭಾವಗಳ ಸಂಯೋಗದಿಂದ ಇಂತಹ ತೀವ್ರ ರಹಸ್ಯ ಭಾವನೆಗಳು ಅಥವಾ ಗೊಂದಲಗಳು ಉಂಟಾಗುತ್ತವೆ.\n\nಇಂತಹ ವಿಷಯಗಳಲ್ಲಿ ಅತಿಯಾದ ಅಪರಾಧಿ ಭಾವನೆಯಿಂದ ಕುಗ್ಗಬೇಡಿ; ಆದರೆ ಧರ್ಮದ ಗೆರೆಯನ್ನು ಎಂದಿಗೂ ದಾಟಬೇಡಿ. ರಹಸ್ಯ ಅಥವಾ ಅನೈತಿಕ ಸಂಬಂಧಗಳು ಆರಂಭದಲ್ಲಿ ಆಕರ್ಷಕವಾಗಿ ಕಂಡರೂ, ಅಂತಿಮವಾಗಿ ಅಷ್ಟಮ ಭಾವದ ಪ್ರಭಾವದಿಂದ ಕೀರ್ತಿಭಂಗ ಹಾಗೂ ಮಾನಸಿಕ ಅಶಾಂತಿಗೆ ಕಾರಣವಾಗುತ್ತವೆ. ದೈಹಿಕ ದೌರ್ಬಲ್ಯ ಅಥವಾ ಲೈಂಗಿಕ ಚಿಂತೆಗಳಿದ್ದರೆ, ಸಾತ್ವಿಕ ಆಹಾರ, ಪ್ರಾಣಾಯಾಮ ಹಾಗೂ ಆಯುರ್ವೇದ ಪದ್ಧತಿಯಿಂದ ಶುಕ್ರ ಧಾತುವನ್ನು ಬಲಪಡಿಸಿಕೊಳ್ಳಿ.\n\nಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಗೆ ರುದ್ರಾಭಿಷೇಕ ಮಾಡಿಸುವುದರಿಂದ ಹಾಗೂ ಪ್ರತಿದಿನ 'ಓಂ ನಮಃ ಶಿವಾಯ' ಅಥವಾ ಗಾಯತ್ರೀ ಮಂತ್ರವನ್ನು ಜಪಿಸುವುದರಿಂದ ಮನಸ್ಸಿನ ಕಾಮಾಗ್ನಿಯು ಶಮನವಾಗಿ, ಸಕಲ ಶುಭ ಹಾಗೂ ಶಾಂತಿ ಲಭಿಸುತ್ತದೆ.`;
-      }
-      return `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಈ ಪವಿತ್ರ ಸನ್ನಿಧಿಯಲ್ಲಿ ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ, ನಿಮ್ಮ ಅಂತರಂಗದ ಈ ರಹಸ್ಯ ಪ್ರಶ್ನೆಯನ್ನು ಅತ್ಯಂತ ಗೌಪ್ಯವಾಗಿ ಹಾಗೂ ವಾತ್ಸಲ್ಯಪೂರ್ಣವಾಗಿ ಸ್ವೀಕರಿಸುತ್ತೇನೆ.\n\nವೈದಿಕ ಜ್ಯೋತಿಷ್ಯ ಶಾಸ್ತ್ರದಲ್ಲಿ ಮಾನವ ಸಹಜವಾದ ಕಾಮನೆ (Kama) ಹಾಗೂ ದೈಹಿಕ ಆಕರ್ಷಣೆಗಳನ್ನು ಪಾಪವೆಂದು ನಿರಾಕರಿಸದೆ, ಅವುಗಳ ಗ್ರಹಸ್ಥಿತಿಯ ಮೂಲವನ್ನು ಸವಿಸ್ತಾರವಾಗಿ ವಿವರಿಸಲಾಗಿದೆ. ಜಾತಕದಲ್ಲಿ ಶುಕ್ರ (Venus) ಗ್ರಹವು ಪ್ರೇಮ, ಸೌಂದರ್ಯ ಹಾಗೂ ಲೈಂಗಿಕ ಶಕ್ತಿಯ (ಶುಕ್ರ ಧಾತು) ಕಾರಕನಾಗಿದ್ದು, ರಾಹು (Rahu) ಗ್ರಹವು ತೀವ್ರವಾದ ಭ್ರಮೆ, ರಹಸ್ಯ ಆಕರ್ಷಣೆ ಹಾಗೂ ಅತಿಯಾದ ವ್ಯಾಮೋಹವನ್ನು ಸೃಷ್ಟಿಸುತ್ತಾನೆ. ನಿಮ್ಮ ಜಾತಕದ ಸಪ್ತಮ (ಕಳತ್ರ), ಅಷ್ಟಮ (ಗುಪ್ತ ಸ್ಥಾನ) ಹಾಗೂ ದ್ವಾದಶ (ಶಯನ ಸುಖ) ಭಾವಗಳ ಸಂಯೋಗದಿಂದ ಇಂತಹ ತೀವ್ರ ರಹಸ್ಯ ಭಾವನೆಗಳು ಅಥವಾ ಗೊಂದಲಗಳು ಉಂಟಾಗುತ್ತವೆ.\n\nಇಂತಹ ವಿಷಯಗಳಲ್ಲಿ ಅತಿಯಾದ ಅಪರಾಧಿ ಭಾವನೆಯಿಂದ ಕುಗ್ಗಬೇಡಿ; ಆದರೆ ಧರ್ಮದ ಗೆರೆಯನ್ನು ಎಂದಿಗೂ ದಾಟಬೇಡಿ. ರಹಸ್ಯ ಅಥವಾ ಅನೈತಿಕ ಸಂಬಂಧಗಳು ಆರಂಭದಲ್ಲಿ ಆಕರ್ಷಕವಾಗಿ ಕಂಡರೂ, ಅಂತಿಮವಾಗಿ ಅಷ್ಟಮ ಭಾವದ ಪ್ರಭಾವದಿಂದ ಕೀರ್ತಿಭಂಗ ಹಾಗೂ ಮಾನಸಿಕ ಅಶಾಂತಿಗೆ ಕಾರಣವಾಗುತ್ತವೆ. ದೈಹಿಕ ದೌರ್ಬಲ್ಯ ಅಥವಾ ಲೈಂಗಿಕ ಚಿಂತೆಗಳಿದ್ದರೆ, ಸಾತ್ವಿಕ ಆಹಾರ, ಪ್ರಾಣಾಯಾಮ ಹಾಗೂ ಆಯುರ್ವೇದ ಪದ್ಧತಿಯಿಂದ ಶುಕ್ರ ಧಾತುವನ್ನು ಬಲಪಡಿಸಿಕೊಳ್ಳಿ.\n\nಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಗೆ ರುದ್ರಾಭಿಷೇಕ ಮಾಡಿಸುವುದರಿಂದ ಹಾಗೂ ಪ್ರತಿದಿನ 'ಓಂ ನಮಃ ಶಿವಾಯ' ಅಥವಾ ಗಾಯತ್ರೀ ಮಂತ್ರವನ್ನು ಜಪಿಸುವುದರಿಂದ ಮನಸ್ಸಿನ ಕಾಮಾಗ್ನಿಯು ಶಮನವಾಗಿ, ಸಕಲ ಶುಭ ಹಾಗೂ ಶಾಂತಿ ಲಭಿಸುತ್ತದೆ.`;
+      return `${isSubsequent ? "" : `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ, ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಪವಿತ್ರ ಸನ್ನಿಧಿಯಲ್ಲಿ ಸಂಪೂರ್ಣ ಗೌಪ್ಯತೆ ಮತ್ತು ವಾತ್ಸಲ್ಯದಿಂದ ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸ್ವೀಕರಿಸುತ್ತೇನೆ. `}ವೈದಿಕ ಜ್ಯೋತಿಷ್ಯ ಶಾಸ್ತ್ರದಲ್ಲಿ ಮಾನವ ಸಹಜವಾದ ಕಾಮನೆ ಹಾಗೂ ಅಂತರಂಗದ ಭಾವನೆಗಳನ್ನು ಅಪರಾಧವೆಂದು ನೋಡದೆ ಗ್ರಹಸ್ಥಿತಿಯ ಸ್ವಾಭಾವಿಕ ಪ್ರವಾಹವೆಂದು ವಿವರಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಜಾತಕದ ಸಪ್ತಮ (${h7Sign}), ಅಷ್ಟಮ (${h8Sign}) ಮತ್ತು ದ್ವಾದಶ (${h12Sign}) ಭಾವಗಳು ಹಾಗೂ ${currentDashaText} ಪ್ರಭಾವವು ಈ ಗೌಪ್ಯ ಭಾವನೆಗಳಿಗೆ ಕಾರಣವಾಗುತ್ತವೆ.\n\nಅಪರಾಧಿ ಭಾವದಿಂದ ಕುಗ್ಗದೆ ವಿವೇಕದಿಂದ ಧರ್ಮದ ಗೆರೆಯನ್ನು ಕಾಪಾಡಿಕೊಳ್ಳಿ. ಸಾತ್ವಿಕ ಆಹಾರ, ಪ್ರಾಣಾಯಾಮ ಹಾಗೂ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಪ್ರಾರ್ಥನೆಯು ದೈಹಿಕ ಹಾಗೂ ಮಾನಸಿಕ ಶಾಂತಿಯನ್ನು ಸಹಜವಾಗಿ ಬಲಪಡಿಸುತ್ತದೆ.`;
     }
 
-    case "CELEBRITY_FANTASY":
+    case "CELEBRITY_FANTASY": {
+      const knPartner =
+        effectiveGender === "male"
+          ? "ಸದ್ಗುಣ ಸಂಪನ್ನೆಯಾದ ಬಾಳಸಂಗಾತಿ"
+          : effectiveGender === "female"
+            ? "ಸದ್ಗುಣ ಸಂಪನ್ನರಾದ ಬಾಳಸಂಗಾತಿ"
+            : "ಸದ್ಗುಣ ಸುಸಂಸ್ಕೃತ ಬಾಳಸಂಗಾತಿ";
+      const hiPartner =
+        effectiveGender === "male"
+          ? "गुणवान और स्नेहमयी जीवनसंगिनी"
+          : effectiveGender === "female"
+            ? "गुणवान और स्नेही जीवनसाथी"
+            : "योग्य एवं स्नेही जीवनसाथी";
+
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding "${userQuestion}", let us guide you with fatherly truth and Vedic wisdom. Screen celebrities, actresses, or internet personalities live in an entirely different commercial sphere with their own private realities, families, and separate life paths. Daydreaming about public figures or screen personas dissipates your vital mental energy and self-respect. Focus your efforts on real personal achievements, building high character, and establishing an honorable livelihood; by divine grace, you will be blessed with a loving and virtuous life partner suited for your real life.`;
-        }
-        return `Namaste ${session.name}. Listening to your question with fatherly affection, let me guide you with gentle truth and Vedic wisdom.\n\nFirst, recognize the reality of this world: distant celebrities, actresses, or internet figures live in an entirely different commercial sphere with their own private realities, families, and separate life paths. Spending your precious mental energy and youthful years pursuing unattainable daydreams or screen illusions will only bring disillusionment and drain your focus.\n\nIn Vedic Jyotisha, real marital harmony and lifelong happiness are found with an honorable partner who walks beside you in reality. If you wish to attract a noble, virtuous partner, you must first build exceptional character, work diligently, earn an honorable livelihood, and establish respect in society. Your birth chart (${lagnaName} Lagna) shows strong inner resilience. Channel your energy away from screen illusions into your real-world career and self-growth, and by divine grace, you will be blessed with a loving and virtuous life partner suited for your real life.`;
+        return `${isSubsequent ? "" : `Namaste ${session.name}. `}Public celebrities and screen stars inhabit a distant commercial world with their own established private lives. Pouring your youthful focus into screen daydreams only drains your confidence in the real world.\n\nChannel your ${lagnaName} Lagna drive into steady career growth, strong character, and personal dignity, and your 7th house (${h7Sign}) will naturally attract a compatible, respectful partner.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `आपने जो "${userQuestion}" पूछा है, उस पर एक वरिष्ठ दैवज्ञ के रूप में वात्सल्य और सत्य के साथ मार्गदर्शन करता हूँ। फिल्मी हस्तियों, अभिनेत्रियों या इंटरनेट सेलिब्रिटी के प्रति केवल कल्पना लोक में समय बिताने से मानसिक ऊर्जा नष्ट होती है। अपने वास्तविक जीवन में परिश्रम करें, उत्तम संस्कार और चरित्रवान बनें; आपके वास्तविक जीवन के अनुकूल एक गुणवान और स्नेहमयी जीवनसंगिनी अवश्य प्राप्त होगी।`;
-        }
-        return `नमस्ते ${session.name} जी। आपकी बात सुनकर एक वरिष्ठ दैवज्ञ के रूप में, मैं आपको पिता समान वात्सल्य और वास्तविकता का मार्गदर्शन देता हूँ।\n\nसंसार की वास्तविकता को समझें: पर्दे की हस्तियां, अभिनेत्रियां या इंटरनेट सेलिब्रिटी पूरी तरह से एक अलग व्यावसायिक जगत में अपने व्यक्तिगत जीवन, परिवार और वास्तविकताओं के साथ जीती हैं। स्क्रीन के भ्रम और दिवास्वप्नों के पीछे अपनी अनमोल युवावस्था और समय गंवाना केवल भटकाव और निराशा लाता है।\n\nवैदिक शास्त्र में दांपत्य सुख वास्तविक जीवन के संस्कारवान साथी के साथ मिलता है। यदि आप एक सुसंस्कृत और योग्य जीवनसाथी चाहते हैं, तो पहले अपने चरित्र, विद्या, करियर और समाज में सम्मान को सुदृढ़ करें। आपकी जन्म कुंडली (${lagnaName} लग्न) में आत्मबल है। अपनी ऊर्जा को वास्तविक विकास में लगाएं; ईश्वर की कृपा से आपके जीवन के सर्वथा योग्य, सदाचारी और प्रेमपूर्ण जीवनसाथी का सुख आपको अवश्य मिलेगा।`;
+        return `${isSubsequent ? "" : `नमस्ते ${session.name} जी। `}फिल्मी हस्तियों और सेलिब्रिटी का संसार अलग व्यावसायिक जगत है और उनके अपने निजी जीवन हैं। कल्पना लोक में ऊर्जा व्यर्थ करने के बजाय अपने ${lagnaName} लग्न के बल से परिश्रम और चरित्र को संवारें; सप्तम भाव (${h7Sign}) के योग से आपको वास्तविक जीवन के अनुरूप ${hiPartner} अवश्य प्राप्त होंगे।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `మీరు అడిగిన "${userQuestion}" విషయంపై వాస్తవికతతో చెబుతున్నాను. తెరపై కనిపించే సెలబ్రిటీల ప్రపంచం వేరు, నిజజీవితం వేరు. కల్పనల్లో సమయం వృధా చేయకుండా మీ కెరీర్ మరియు సంస్కారాన్ని పెంపొందించుకోండి; మీకు తగిన ఉత్తమ జీవిత భాగస్వామి లభిస్తుంది.`;
-        }
-        return `నమస్కారం ${session.name} గారు. వాస్తవాన్ని గ్రహించండి: సినీ తారలు లేదా ఇంటర్నెట్ వ్యక్తులు వేరే వాణిజ్య ప్రపంచంలో ఉంటారు. మీ నిజజీవితంలో శ్రమించి, మంచి సంస్కారం, గౌరవప్రదమైన జీవనం అలవరచుకోండి. అప్పుడు మీ జాతక బలం వల్ల మీకు తగిన ఉత్తమ బాంధవ్యం సిద్ధిస్తుంది.`;
+        return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారు. `}తెరపై కనిపించే ప్రముఖుల ప్రపంచం వేరు, నిజజీవితం వేరు. ఊహల్లో సమయం వృథా చేయకుండా మీ కెరీర్ మరియు వ్యక్తిత్వాన్ని బలపరుచుకోండి; 7వ స్థానం (${h7Sign}) అనుగ్రహంతో తగిన మంచి జీవిత భాగస్వామి లభిస్తారు.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `நீங்கள் கேட்ட "${userQuestion}" குறித்து, திரை உலகப் பிரபலங்களின் வாழ்க்கை வேறுபட்டது. கற்பனைகளில் இளமையை வீணாக்காமல் உண்மையான வாழ்க்கையில் முன்னேறுங்கள்; உங்கள் வாழ்விற்கு ஏற்ற நற்குணமுள்ள வாழ்க்கைத்துணை அமைவார்.`;
-        }
-        return `வணக்கம் ${session.name}. உலக எதார்த்தத்தைப் புரிந்து கொள்ளுங்கள். திரைப் பிரபலங்களின் வாழ்க்கை முற்றிலும் வேறானது. உங்கள் சொந்தக் காலில் நின்று, உழைத்து, நல்ல நற்பெயரை ஈட்டுங்கள். உங்கள் 7-ஆம் பாவத்தின் அருளால் சிறந்த துணை அமைவார்.`;
+        return `${isSubsequent ? "" : `வணக்கம் ${session.name}. `}திரை உலகப் பிரபலங்களின் வாழ்க்கை முற்றிலும் வேறானது. கற்பனைகளில் நேரத்தை வீணாக்காமல் உங்கள் தொழில் மற்றும் நற்பண்புகளில் கவனம் செலுத்துங்கள்; உங்கள் 7-ஆம் வீட்டின் (${h7Sign}) அருளால் பொருத்தமான நல்வாழ்க்கைத் துணை அமையும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `നിങ്ങൾ ചോദിച്ച "${userQuestion}" എന്നതിൽ, സിനിമാ താരങ്ങളുടെ ലോകം തികച്ചും വ്യത്യസ്തമാണ്. വെറും ദിവാസ്വപ്നങ്ങളിൽ സമയം കളയാതെ സ്വന്തം ജീവിതത്തിൽ ഉയർച്ച നേടുക; നിങ്ങൾക്ക് യോജിച്ച നല്ലൊരു ജീവിതപങ്കാളിയെ ലഭിക്കും.`;
-        }
-        return `നമസ്കാരം ${session.name}. യാഥാർത്ഥ്യം മനസ്സിലാക്കുക: സ്ക്രീനിലെ താരങ്ങൾ വേറൊരു ലോകത്താണ്. സ്വന്തം ജോലിയിലും സ്വഭാവത്തിലും ഉന്നതി കൈവരിക്കുക; ഈശ്വരാനുഗ്രഹത്താൽ ഉത്തമയായ ഒരു പങ്കാളി ജീവിതത്തിലേക്ക് വരും.`;
+        return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}. `}സിനിമാ താരങ്ങളുടെ ലോകം തികച്ചും വ്യത്യസ്തമാണ്. ദിവാസ്വപ്നങ്ങളിൽ സമയം കളയാതെ സ്വന്തം കരിയറും വ്യക്തിത്വവും വളർത്തുക; ഏഴാം ഭാവത്തിന്റെ (${h7Sign}) അനുഗ്രഹത്താൽ നിങ്ങൾക്ക് യോജിച്ച ജീവിതപങ്കാളിയെ ലഭിക്കും.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `आपण विचारलेल्या "${userQuestion}" बाबत, पडद्यावरील सेलिब्रिटींचे जग वेगळे असते. कल्पनेत वेळ न घालवता खऱ्या आयुष्यात प्रगती करा; पत्रिकेनुसार आपल्यासाठी योग्य जीवनसाथी नक्की मिळेल.`;
-        }
-        return `नमस्कार ${session.name} जी. वास्तव समजून घ्या: पडद्यावरील व्यक्तींचे आयुष्य व्यावसायिक असते. स्वतःच्या कर्तृत्वावर लक्ष केंद्रित करा आणि चारित्र्य संपन्न बना; दैवी कृपेने आपल्यासाठी योग्य जीवनसाथी अवश्य प्राप्त होईल.`;
+        return `${isSubsequent ? "" : `नमस्कार ${session.name} जी. `}पडद्यावरील सेलिब्रिटींचे जग वेगळे असते. कल्पनेत वेळ न घालवता स्वतःची प्रगती आणि चारित्र्य घडवा; सप्तम भावाच्या (${h7Sign}) अनुकूलतेने आपल्याला योग्य जीवनसाथी नक्कीच मिळेल.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ನೀವು ಕೇಳಿದ "${userQuestion}" ಎಂಬ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಕೇವಲ ಕಲ್ಪನಾ ಲೋಕದಲ್ಲಿ ಸಮಯ ಕಳೆಯುವುದರಿಂದ ಮಾನಸಿಕ ಗೊಂದಲಗಳು ಹೆಚ್ಚಾಗುತ್ತವೆ. ಪರದೆಯ ಮೇಲಿನ ಸೆಲೆಬ್ರಿಟಿಗಳು ಅಥವಾ ಇಂಟರ್ನೆಟ್ ವ್ಯಕ್ತಿಗಳು ಸಂಪೂರ್ಣವಾಗಿ ಭಿನ್ನವಾದ ವಾಣಿಜ್ಯ ಜಗತ್ತಿನಲ್ಲಿ ತಮ್ಮದೇ ಆದ ಖಾಸಗಿ ಬದುಕು ಮತ್ತು ನೈಜತೆಯೊಂದಿಗೆ ಇರುತ್ತಾರೆ. ನಿಮ್ಮ ನೈಜ ಬದುಕಿನಲ್ಲಿ ಪರಿಶ್ರಮಿಸಿ, ಉನ್ನತ ಸಾಧನೆ ಮತ್ತು ಸಂಸ್ಕಾರವನ್ನು ಬೆಳೆಸಿಕೊಳ್ಳಿ; ನಿಮ್ಮ ಬದುಕಿಗೆ ಸರಿಹೊಂದುವಂತಹ ಸದ್ಗುಣ ಸಂಪನ್ನೆಯಾದ ಬಾಳಸಂಗಾತಿಯು ಖಂಡಿತವಾಗಿಯೂ ದೊರೆಯಲಿದ್ದಾರೆ.`;
-      }
-      return `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. ನಿಮ್ಮ ಮಾತನ್ನು ಕೇಳಿ ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ, ವಾತ್ಸಲ್ಯದಿಂದ ನಿಮಗೆ ವಾಸ್ತವಿಕ ಮತ್ತು ಧರ್ಮದ ಮಾರ್ಗದರ್ಶನವನ್ನು ನೀಡುತ್ತೇನೆ.\n\nಮೊದಲನೆಯದಾಗಿ ಲೋಕದ ವಾಸ್ತವವನ್ನು ಗ್ರಹಿಸಿ: ಪರದೆಯ ಮೇಲಿನ ಸೆಲೆಬ್ರಿಟಿಗಳು, ನಟಿಯರು ಅಥವಾ ಇಂಟರ್ನೆಟ್ ವ್ಯಕ್ತಿಗಳು ಸಂಪೂರ್ಣವಾಗಿ ಭಿನ್ನವಾದ ವಾಣಿಜ್ಯ ಜಗತ್ತಿನಲ್ಲಿ ತಮ್ಮದೇ ಆದ ಖಾಸಗಿ ಬದುಕು, ಕುಟುಂಬ ಮತ್ತು ವಾಸ್ತವಗಳೊಂದಿಗೆ ಜೀವಿಸುತ್ತಿದ್ದಾರೆ. ಕೇವಲ ಕಲ್ಪನಾ ಲೋಕದಲ್ಲಿ ಯೌವನದ ಅಮೂಲ್ಯ ಸಮಯ ಮತ್ತು ಶಕ್ತಿಯನ್ನು ಕಳೆಯುವುದರಿಂದ ಮಾನಸಿಕ ಗೊಂದಲಗಳು ಹೆಚ್ಚಾಗುತ್ತವೆಯೇ ಹೊರತು ಯಾವುದೇ ಸಾರ್ಥಕತೆ ದೊರೆಯುವುದಿಲ್ಲ.\n\nವೈದಿಕ ಜ್ಯೋತಿಷ್ಯದ ಪ್ರಕಾರ ನಿಜವಾದ ದಾಂಪತ್ಯ ಸುಖವು ನೈಜ ಬದುಕಿನ ಸಂಸ್ಕಾರಯುತ ಸಂಗಾತಿಯೊಂದಿಗೆ ಸಿದ್ಧಿಸುತ್ತದೆ. ನೀವು ನಿಮ್ಮ ${lagnaName} ಲಗ್ನದ ಬಲವನ್ನು ಸದ್ವಿನಿಯೋಗಪಡಿಸಿಕೊಂಡು, ಕಲ್ಪನೆಗಳಿಂದ ಹೊರಬಂದು ನಿಮ್ಮ ವೃತ್ತಿ ಮತ್ತು ಜೀವನದಲ್ಲಿ ಶ್ರಮಿಸಿ, ಉತ್ತಮ ಆದಾಯ ಹಾಗೂ ಸಂಸ್ಕಾರವನ್ನು ಬೆಳೆಸಿಕೊಳ್ಳಿ. ಆಗ ನಿಮ್ಮ ಜಾತಕದ ಸಪ್ತಮ ಭಾವದ ಅನುಗ್ರಹದಿಂದ, ನಿಮ್ಮ ಬದುಕಿಗೆ ಸರಿಹೊಂದುವಂತಹ ಸದ್ಗುಣ ಸಂಪನ್ನೆಯಾದ ಬಾಳಸಂಗಾತಿಯು ಖಂಡಿತವಾಗಿಯೂ ದೊರೆಯಲಿದ್ದಾರೆ.`;
+      return `${isSubsequent ? "" : `${session.name} ಅವರೇ, `}ಪರದೆಯ ಮೇಲಿನ ಸೆಲೆಬ್ರಿಟಿಗಳು ಅಥವಾ ಸಿನಿಮಾ ತಾರೆಯರು ತಮ್ಮದೇ ಆದ ವಾಣಿಜ್ಯ ಜಗತ್ತು ಹಾಗೂ ಖಾಸಗಿ ಕುಟುಂಬ ಬದುಕಿನಲ್ಲಿ ಇರುತ್ತಾರೆ. ಕಲ್ಪನಾ ಲೋಕದಲ್ಲಿ ಸಮಯ ಮತ್ತು ಶಕ್ತಿಯನ್ನು ಕಳೆಯುವುದರಿಂದ ನೈಜ ಬದುಕಿನ ಗುರಿಗಳು ದೂರವಾಗುತ್ತವೆ.\n\nನಿಮ್ಮ ${lagnaName} ಲಗ್ನದ ಶಕ್ತಿಯನ್ನು ವೃತ್ತಿ ಹಾಗೂ ವ್ಯಕ್ತಿತ್ವ ವಿಕಸನದಲ್ಲಿ ತೊಡಗಿಸಿಕೊಳ್ಳಿ; ಜಾತಕದ ೭ನೇ ಭಾವದ (${h7Sign}) ಅನುಗ್ರಹದಿಂದ ನಿಜ ಬದುಕಿಗೆ ಹೊಂದುವ ${knPartner} ಖಂಡಿತವಾಗಿ ದೊರೆಯುತ್ತಾರೆ.`;
+    }
 
     case "PROVOCATIVE_TABOO":
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding "${userQuestion}", human birth is a sacred gift endowed with intellect and divine purpose. Chasing transient lustful illusions and adult distractions pollutes the mind, drains vitality, and weakens self-esteem. Practice self-discipline and recite the sacred Gayatri Mantra or Om Namah Shivaya daily to awaken clarity and peace.`;
-        }
-        return `Hari Om ${session.name}. As a senior priest speaking to you in this sacred sanctum of Sri Kshetra Gokarna, I receive your words with calm compassion and spiritual concern.\n\nHuman birth is a sacred gift endowed with intellect and divine purpose. Chasing transient lustful illusions, adult distractions, and degrading desires pollutes the mind, drains vital vitality, and weakens your self-esteem and future destiny.\n\nTrue happiness, self-respect, and lasting peace come from purity of thought, noble conduct, and building an honorable life worthy of your family's pride. Practice self-discipline and step away from unhealthy digital habits. Reciting the sacred Gayatri Mantra or chanting Om Namah Shivaya daily will purify the mind and awaken divine clarity.`;
+        return `${isSubsequent ? "" : `Hari Om ${session.name}. `}Mental focus and self-respect suffer whenever time slips into explicit distractions. Redirecting attention toward purposeful routine, physical fitness, and calm meditation restores clarity and inner steadiness.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `आपने जो "${userQuestion}" पूछा है, क्षणिक वासना और अश्लील भटकाव मन को दूषित करते हैं। इंद्रिय संयम रखें और नित्य ॐ नमः शिवाय या गायत्री मंत्र का जप करें।`;
-        }
-        return `हरि ॐ ${session.name} जी। मानव जन्म अत्यंत दुर्लभ एवं पवित्र है। क्षणिक वासना और अनुचित भटकाव से मानसिक शक्ति का ह्रास होता है। मन को सात्विक विचारों में लगाएं और सदाचार अपनाएं। ॐ नमः शिवाय का जप मन को शांति देगा।`;
+        return `${isSubsequent ? "" : `हरि ॐ ${session.name} जी। `}क्षणिक अश्लील भटकाव मन की एकाग्रता व आत्मसम्मान को कमजोर करते हैं। इंद्रिय संयम और सात्विक दिनचर्या अपनाने से विचार शुद्ध और शांत रहते हैं।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `మీరు అడిగిన "${userQuestion}" విషయంలో, క్షణిక వ్యామోహాలు మనస్సును అశాంతికి గురిచేస్తాయి. ఇంద్రియ నిగ్రహం పాటించి, నిత్యం 'ఓం నమః శివాయ' జపించండి.`;
-        }
-        return `హరి ఓం ${session.name} గారు. మానవ జన్మ పవిత్రమైనది. అశాశ్వతమైన వ్యామోహాల నుండి బయటపడి మీ భవిష్యత్తుపై దృష్టి పెట్టండి. నిత్యం గాయత్రీ మంత్రం జపించడం శ్రేయస్కరం.`;
+        return `${isSubsequent ? "" : `హరి ఓం ${session.name} గారు. `}క్షణికమైన వ్యామోహాలు మనశ్శాంతిని దెబ్బతీస్తాయి. ఇంద్రియ నిగ్రహం మరియు సద్భావనలతో జీవిత లక్ష్యంపై దృష్టి పెట్టండి.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `நீங்கள் கேட்ட "${userQuestion}" குறித்து, நிலையற்ற ஆசைகள் மன அமைதியைக் குலைக்கும். மனக் கட்டுப்பாடுடன் 'ஓம் நம சிவாய' மந்திரம் ஜெபிக்கவும்.`;
-        }
-        return `ஹரி ஓம் ${session.name}. மனிதப் பிறவி புனிதமானது. வீண் சபலங்களைத் தவிர்த்து நல்வழியில் நடக்கவும். தியானமும் காயத்ரி ஜெபமும் தெளிவைத் தரும்.`;
+        return `${isSubsequent ? "" : `ஹரி ஓம் ${session.name}. `}நிலையற்ற சபலங்கள் மனத் தெளிவைக் குறைக்கும். மனக் கட்டுப்பாடும் நற்பழக்கங்களும் அமைதியையும் வலிமையையும் தரும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `നിങ്ങൾ ചോദിച്ച "${userQuestion}" എന്നതിൽ, ക്ഷണികമായ പ്രലോഭനങ്ങൾ മനസ്സിനെ അശുദ്ധമാക്കും. സ്വയം നിയന്ത്രണം പാലിച്ച് 'ഓം നമഃ ശിവായ' ജപിക്കുക.`;
-        }
-        return `ഹരി ഓം ${session.name}. മനുഷ്യജന്മം ശ്രേഷ്ഠമാണ്. മോഹവലയങ്ങളിൽ കുടുങ്ങാതെ ഉത്തമ ജീവിതം നയിക്കുക. നിത്യവും പ്രാർത്ഥനയിൽ ശ്രദ്ധ കേന്ദ്രീകരിക്കുക.`;
+        return `${isSubsequent ? "" : `ഹരി ഓം ${session.name}. `}ക്ഷണികമായ പ്രലോഭനങ്ങൾ മനസ്സിന്റെ ഏകാഗ്രത കെടുത്തും. ആത്മനിയന്ത്രണവും നല്ല ചിന്തകളും ശാന്തത നൽകും.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `आपण विचारलेल्या "${userQuestion}" बाबत, क्षणिक वासना मनाची शांती हिरावून घेतात. आत्मसंयम ठेवा आणि नित्य ॐ नमः शिवाय चा जप करा.`;
-        }
-        return `हरि ॐ ${session.name} जी. मानवी जन्म अत्यंत मौल्यवान आहे. चुकीच्या मोहात न पडता सदाचाराने वागा. ॐ नमः शिवाय चा जप मनाला सात्त्विकता देईल.`;
+        return `${isSubsequent ? "" : `हरि ॐ ${session.name} जी. `}क्षणिक वासना मनाची शांती व आत्मविश्वास कमी करतात. आत्मसंयम आणि सात्त्विक दिनचर्येने मन स्थिर राहते.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ನೀವು ಕೇಳಿದ "${userQuestion}" ಎಂಬ ವಿಷಯಕ್ಕೆ ಸಂಬಂಧಿಸಿದಂತೆ, ಮಾನವ ಜನ್ಮವು ಅತ್ಯಂತ ಶ್ರೇಷ್ಠವಾದದ್ದು. ಅಸ್ಥಿರವಾದ ಕಾಮನೆಗಳು ಹಾಗೂ ಅಶ್ಲೀಲ ಕಲ್ಪನೆಗಳ ಬೆನ್ನತ್ತಿ ಹೋಗುವುದರಿಂದ ಮನಸ್ಸು ಕಲುಷಿತಗೊಳ್ಳುತ್ತದೆ. ಇಂದ್ರಿಯ ನಿಗ್ರಹ ಮತ್ತು ಸದ್ಗುಣವನ್ನು ರೂಢಿಸಿಕೊಂಡು, ಪ್ರತಿದಿನ ಓಂ ನಮಃ ಶಿವಾಯ ಅಥವಾ ಗಾಯತ್ರೀ ಮಂತ್ರವನ್ನು ಪಠಿಸಿ.`;
-      }
-      return `ಹರಿ ಓಂ ${session.name} ಅವರೇ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಈ ಪವಿತ್ರ ಸನ್ನಿಧಿಯಲ್ಲಿ ಒಬ್ಬ ಹಿರಿಯ ದೈವಜ್ಞನಾಗಿ, ನಿಮ್ಮ ಮಾತನ್ನು ಶಾಂತ ಚಿತ್ತದಿಂದ ಆಲಿಸಿ ನಿಮಗೆ ಸನ್ಮಾರ್ಗದ ವಿವೇಕವನ್ನು ಹೇಳುತ್ತೇನೆ.\n\nಮಾನವ ಜನ್ಮವು ಅತ್ಯಂತ ಶ್ರೇಷ್ಠವಾದದ್ದು. ಅಸ್ಥಿರವಾದ ಕಾಮನೆಗಳು, ಅಶ್ಲೀಲ ಕಲ್ಪನೆಗಳು ಹಾಗೂ ಕೆಟ್ಟ ವ್ಯಾಮೋಹಗಳ ಬೆನ್ನತ್ತಿ ಹೋಗುವುದರಿಂದ ಮನಸ್ಸು ಕಲುಷಿತಗೊಂಡು, ಆತ್ಮವಿಶ್ವಾಸ ಹಾಗೂ ಭವಿಷ್ಯದ ಶ್ರೇಯಸ್ಸು ಕುಂಠಿತವಾಗುತ್ತದೆ.\n\nನಿಜವಾದ ಸುಖ ಮತ್ತು ಶಾಂತಿಯು ಇಂದ್ರಿಯ ನಿಗ್ರಹ, ಸದ್ಗುಣ ಹಾಗೂ ಗೌರವಯುತ ಜೀವನದಲ್ಲಿದೆ. ಕ್ಷಣಿಕ ಭ್ರಮೆಗಳಿಂದ ದೂರವಾಗಿ, ನಿಮ್ಮ ತಂದೆ-ತಾಯಿಯರಿಗೆ ಹಾಗೂ ಸಮಾಜಕ್ಕೆ ಕೀರ್ತಿ ತರುವಂತಹ ಸತ್ಕಾರ್ಯಗಳಲ್ಲಿ ತೊಡಗಿಕೊಳ್ಳಿ. ಪ್ರತಿದಿನ ಓಂ ನಮಃ ಶಿವಾಯ ಅಥವಾ ಗಾಯತ್ರೀ ಮಂತ್ರವನ್ನು ಪಠಿಸುವುದರಿಂದ ಮನಸ್ಸಿನ ಚಂಚಲತೆ ಶಮನವಾಗಿ, ಸಕಲ ಸನ್ಮಂಗಳ ಉಂಟಾಗುತ್ತದೆ.`;
+      return `${isSubsequent ? "" : `ಹರಿ ಓಂ ${session.name} ಅವರೇ. `}ಅಸ್ಥಿರವಾದ ಆಕರ್ಷಣೆ ಹಾಗೂ ಅಶ್ಲೀಲ ಭ್ರಮೆಗಳು ಮನಸ್ಸಿನ ಏಕಾಗ್ರತೆ ಮತ್ತು ಆತ್ಮಗೌರವವನ್ನು ಕುಂದಿಸುತ್ತವೆ. ಇಂದ್ರಿಯ ನಿಗ್ರಹ ಹಾಗೂ ಸಕಾರಾತ್ಮಕ ದಿನಚರಿಯಿಂದ ಮನಃಶಾಂತಿ ನೆಲೆಸುತ್ತದೆ.`;
 
-    case "DOMESTIC_OMEN_VASTU":
-      if (isEn) {
-        if (isSubsequent) {
-          return `Regarding finding an old vessel or item in your home corner ("${userQuestion}"), there is no need for any fear, anxiety, or superstitious panic.\n\nAccording to Vedic Vastu and Nimitta Shastra, corners of a house—particularly the North-East (Ishanya) and South-West (Nairutya)—are vital energy intersections. Metallic vessels, especially copper or brass, naturally ground elemental vibrations.\n\nTo ensure positive energy and peace: clean the vessel respectfully with water and lemon. Wash the corner with water mixed with rock salt or sacred Ganga-jala to dispel any stagnant energies. Light a pure cow-ghee lamp in that direction and offer prayers to your Kuladevata.`;
+    case "DOMESTIC_OMEN_VASTU": {
+      const isTravelOrAnimalOmen =
+        /பூனை|பயணம்|யாத்திரை|ಬೆಕ್ಕು|ಶಕುನ|ಪ್ರಯಾಣ|बिल्ली|शकुन|अपशकुन|यात्रा|పిల్లి|శకునం|ప్రయాణ|പൂച്ച|ശകുനം|യാത്ര|मांजर|cat\b|omen|superstition/i.test(
+          userQuestion
+        ) && !/vessel|pot|corner|ಪಾತ್ರೆ|ಮೂಲೆ|कोने|మూలలో|மூலையில்|മൂലയിൽ|कोपऱ्यात/i.test(userQuestion);
+
+      if (isTravelOrAnimalOmen) {
+        if (isEn) {
+          return `${isSubsequent ? "" : `Namaste ${session.name}. `}A cat or creature crossing your street is simply nature going about its day—not a bad omen meant to halt your plans.\n\nLeave superstition aside, remember Lord Maha Ganapati calmly before stepping out, and continue your journey with full confidence.`;
         }
-        return `Namaste ${session.name}. You need not harbor any fear, anxiety, or superstitious panic regarding finding an old vessel or item in the corner of your home.\n\nAccording to Vedic Vastu and Nimitta Shastra, corners of a house—particularly the North-East (Ishanya) and South-West (Nairutya)—are vital energy intersections. Metallic vessels, especially copper or brass, naturally ground electromagnetic and elemental vibrations.\n\nTo ensure positive energy and peace: clean the vessel respectfully with water and lemon. Wash the corner with water mixed with rock salt or sacred Ganga-jala to dispel any stagnant energies. Light a pure cow-ghee lamp in that direction, sprinkle Tulasi water, and offer prayers to your Kuladevata. This will invite Goddess Mahalakshmi's grace and maintain harmony in your household.`;
+        if (isHi) {
+          return `${isSubsequent ? "" : `नमस्ते ${session.name} जी। `}रास्ते में बिल्ली का गुजरना मात्र एक प्राकृतिक संयोग है, इसे किसी अपशकुन या भय से जोड़ने की आवश्यकता नहीं है।\n\nमन से व्यर्थ संदेह हटाकर श्री महागणपति का स्मरण करें और आत्मविश्वास के साथ अपनी यात्रा जारी रखें।`;
+        }
+        if (isTe) {
+          return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారు. `}వీధిలో పిల్లి అడ్డురావడం ఒక సహజమైన విషయం మాత్రమే తప్ప అపశకునం కాదు; దీనివల్ల ప్రయాణాన్ని ఆపాల్సిన అవసరం లేదు.\n\nమనస్సులో ఏ భయమూ లేకుండా శ్రీ మహాగణపతిని స్మరించుకుని ధైర్యంగా ముందుకు సాగండి.`;
+        }
+        if (isTa) {
+          return `${isSubsequent ? "" : `வணக்கம் ${session.name}. `}தெருவில் பூனை குறுக்கே ஓடுவது இயல்பான செயலே தவிர பயணத்தைத் தடுக்கும் கெட்ட சகுனம் அல்ல; வீண் பயம் வேண்டாம்.\n\nஸ்ரீ மகா கணபதியை மனதார நினைத்து முழு நம்பிக்கையுடன் உங்கள் பயணத்தைத் தொடருங்கள்; நல்லதே நடக்கும்.`;
+        }
+        if (isMl) {
+          return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}. `}വഴിയിൽ പൂച്ച കുറുകെ ചാടുന്നത് സ്വാഭാവികമായ കാര്യം മാത്രമാണ്; അതിനെ ദുശ്ശകുനമായി കണ്ട് യാത്ര മുടക്കേണ്ടതില്ല.\n\nഭയം ഒഴിവാക്കി ശ്രീ മഹാഗണപതിയെ സ്മരിച്ച് ആത്മവിശ്വാസത്തോടെ യാത്ര തുടരുക.`;
+        }
+        if (isMr) {
+          return `${isSubsequent ? "" : `नमस्कार ${session.name} जी. `}रस्त्यात मांजर आडवे जाणे ही केवळ नैसर्गिक घटना आहे; याचा अपशकुन मानून प्रवास थांबवू नका.\n\nमनातील भीती दूर करून श्री महागणपतीचे स्मरण करा आणि आत्मविश्वासाने पुढील प्रवास सुरू करा.`;
+        }
+        return `${isSubsequent ? "" : `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. `}ದಾರಿಯಲ್ಲಿ ಬೆಕ್ಕು ಅಡ್ಡಬಂದ ಮಾತ್ರಕ್ಕೆ ಅದನ್ನು ಅಪಶಕುನವೆಂದು ಭಾವಿಸಿ ಪ್ರಯಾಣ ನಿಲ್ಲಿಸುವ ಅಗತ್ಯವಿಲ್ಲ; ಅದು ಸಹಜ ಪ್ರಕೃತಿ ನಿಯಮ ಅಷ್ಟೇ.\n\nಯಾವುದೇ ಭಯವಿಲ್ಲದೆ ಶ್ರೀ ಮಹಾಗಣಪತಿಯನ್ನು ಸ್ಮರಿಸಿ ಆತ್ಮವಿಶ್ವಾಸದಿಂದ ನಿಮ್ಮ ಪ್ರಯಾಣ ಮುಂದುವರಿಸಿ.`;
+      }
+
+      if (isEn) {
+        return `${isSubsequent ? "" : `Namaste ${session.name}. `}There is zero reason for superstitious fear over finding an old vessel or forgotten item in a home corner. In Vastu tradition linked to your 4th house (${h4Sign}), corners simply gather stagnant dust.\n\nClean the object and wash the corner calmly with water and rock salt, ensure fresh airflow and light, and move forward with peace of mind.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `घर के कोने में पुरानी वस्तु मिलने ("${userQuestion}") पर किसी भी प्रकार के अंधविश्वास या भय की आवश्यकता नहीं है। वस्तु को साफ करें, उस स्थान को सेंधा नमक के पानी से पोंछें और गाय के घी का दीपक जलाकर कुलदेवता की प्रार्थना करें। शुभ होगा।`;
-        }
-        return `नमस्ते ${session.name} जी। घर में पुरानी वस्तु मिलने पर भयभीत न हों। वास्तु अनुसार कोने ऊर्जा के केंद्र होते हैं। वस्तु को स्वच्छ करें, उस स्थान पर गंगाजल व सेंधा नमक का छिड़काव करें और घी का दीपक जलाएं। महालक्ष्मी की कृपा से घर में सुख-शांति रहेगी।`;
+        return `${isSubsequent ? "" : `नमस्ते ${session.name} जी। `}घर के कोने में पुरानी वस्तु मिलने पर किसी अंधविश्वास या भय की आवश्यकता नहीं है। आपके चतुर्थ गृह भाव (${h4Sign}) के अनुसार बस उस वस्तु व स्थान को स्वच्छ कर सेंधा नमक-जल से पोंछ लें और शुद्ध प्रकाश रखें — घर में शांति बनी रहेगी।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `ఇంటి మూలలో పాత వస్తువు దొరికిన విషయంపై ("${userQuestion}") భయపడాల్సిన పనిలేదు. ఆ వస్తువును శుభ్రపరచండి, ఆ మూలను కళ్ళుప్పు నీటితో శుద్ధి చేసి ఆవు నెయ్యితో దీపం వెలిగించండి. శుభం కలుగుతుంది.`;
-        }
-        return `నమస్కారం ${session.name} గారు. మూఢనమ్మకాలకు తావివ్వకండి. వాస్తు శాస్త్రం ప్రకారం మూలలను శుద్ధి చేసి దీపారాధన చేస్తే నకారాత్మక శక్తులు తొలగి లక్ష్మీదేవి అనుగ్రహం లభిస్తుంది.`;
+        return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారు. `}ఇంటి మూలలో పాత వస్తువు కనిపిస్తే అపోహలు లేదా భయం అవసరం లేదు. మీ 4వ గృహ స్థానం (${h4Sign}) ప్రకారం ఆ చోటును శుభ్రపరచి కళ్ళుప్పు నీటితో తుడిచి పరిశుభ్రంగా ఉంచితే అంతా శుభమే జరుగుతుంది.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `வீட்டின் மூலையில் பழைய பொருள் கிடைத்திருப்பது ("${userQuestion}") குறித்து பயப்பட வேண்டாம். அதைச் சுத்தம் செய்து, அந்த இடத்தில் கல் உப்பு கலந்த நீர் தெளித்து நெய் தீபம் ஏற்றுங்கள். நலம் உண்டாகும்.`;
-        }
-        return `வணக்கம் ${session.name}. எந்த பயமும் கொள்ள வேண்டாம். வீட்டின் மூலைகளை தூய்மைப்படுத்தி குலதெய்வத்தை பிரார்த்தனை செய்தால் சுப மங்களம் உண்டாகும்.`;
+        return `${isSubsequent ? "" : `வணக்கம் ${session.name}. `}வீட்டின் மூலையில் பழைய பொருள் காணப்பட்டால் பயப்படத் தேவையில்லை. உங்கள் 4-ஆம் வீட்டு (${h4Sign}) அடிப்படையில் அந்த இடத்தை கல் உப்பு நீரால் சுத்தம் செய்து நல்ல வெளிச்சம் வைத்தால் அமைதி நிலவும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `വീടിന്റെ കോണിൽ പഴയ പാത്രം കണ്ടതിൽ ("${userQuestion}") ഭയപ്പെടേണ്ടതില്ല. അത് കഴുകി വൃത്തിയാക്കുക, ആ ഭാഗത്ത് ഉപ്പുവെള്ളം തളിച്ച് നെയ്യ് വിളക്ക് തെളിയിക്കുക. ശുഭം വരും.`;
-        }
-        return `നമസ്കാരം ${session.name}. അന്ധവിശ്വാസങ്ങൾക്ക് വഴങ്ങരുത്. വാസ്തുപ്രകാരം സ്ഥലം ശുദ്ധി വരുത്തി കുലദേവതയെ പ്രാർത്ഥിക്കുക; വീട്ടിൽ ഐശ്വര്യം നിറയും.`;
+        return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}. `}വീടിന്റെ മൂലയിൽ പഴയ പാത്രമോ വസ്തുവോ കണ്ടതിൽ അന്ധവിശ്വാസമോ ആശങ്കയോ വേണ്ട. നാലാം ഭാവവുമായി (${h4Sign}) ബന്ധപ്പെട്ട ഗൃഹശുദ്ധിക്കായി ആ ഭാഗം ഉപ്പുവെള്ളം തളിച്ച് വൃത്തിയാക്കി വയ്ക്കുക; ശുഭം ഉണ്ടാകും.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `घराच्या कोपऱ्यात जुनी वस्तू सापडल्याने ("${userQuestion}") भीती बाळगू नका. ती वस्तू स्वच्छ करा, तिथे खडे मिठाच्या पाण्याने जागा पुसून तुपाचा दिवा लावा. शुभ होईल.`;
-        }
-        return `नमस्कार ${session.name} जी. वास्तुशास्त्रानुसार कोपरे ऊर्जा केंद्र असतात. जागा स्वच्छ करून कुलदेवतेचे स्मरण करा आणि तुपाचा दिवा लावा; सर्व दोष दूर होतील.`;
+        return `${isSubsequent ? "" : `नमस्कार ${session.name} जी. `}घराच्या कोपऱ्यात जुनी वस्तू आढळल्यास भीती बाळगू नका. चतुर्थ गृह भावाप्रमाणे (${h4Sign}) ती जागा व वस्तू खडे मिठाच्या पाण्याने स्वच्छ करा आणि प्रसन्न प्रकाश ठेवा.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ಮನೆಯ ಮೂಲೆಯಲ್ಲಿ ಹಳೆಯ ಪಾತ್ರೆ ಸಿಕ್ಕಿದ ವಿಚಾರದಲ್ಲಿ ("${userQuestion}"), ಯಾವುದೇ ರೀತಿಯ ಅಂಜಿಕೆ, ಭಯ ಅಥವಾ ಮೂಢನಂಬಿಕೆಗಳಿಗೆ ಒಳಗಾಗುವ ಅಗತ್ಯವಿಲ್ಲ.\n\nವೈದಿಕ ವಾಸ್ತು ಮತ್ತು ನಿಮಿತ್ತ ಶಾಸ್ತ್ರದ ಪ್ರಕಾರ, ಮನೆಯ ಮೂಲೆಗಳು ಪಂಚಭೂತಗಳ ಶಕ್ತಿಯ ಸಂಗಮ ಸ್ಥಾನಗಳಾಗಿವೆ. ತಾಮ್ರ ಅಥವಾ ಹಿತ್ತಾಳೆಯಂತಹ ಲೋಹದ ಪಾತ್ರೆಗಳು ನೈಸರ್ಗಿಕವಾಗಿ ಶಕ್ತಿಯನ್ನು ಹೀರಿಕೊಳ್ಳುವ ಗುಣವನ್ನು ಹೊಂದಿರುತ್ತವೆ.\n\nಇದರ ಪರಿಹಾರ ಮತ್ತು ಶುದ್ಧತೆಗಾಗಿ: ಆ ಪಾತ್ರೆಯನ್ನು ಶುದ್ಧ ನೀರಿನಿಂದ ತೊಳೆದು ಸ್ವಚ್ಛಗೊಳಿಸಿ. ಆ ಮೂಲೆಯನ್ನು ಕಲ್ಲುಪ್ಪು ಬೆರೆಸಿದ ನೀರಿನಿಂದ ಪ್ರೋಕ್ಷಿಸಿ ಸ್ವಚ್ಛಗೊಳಿಸಿ. ಆ ಜಾಗದಲ್ಲಿ ಶುದ್ಧ ಹಸುವಿನ ತುಪ್ಪದ ದೀಪವನ್ನು ಹಚ್ಚಿ ಕುಲದೇವತಾ ಪ್ರಾರ್ಥನೆ ಮಾಡಿ. ಇದರಿಂದ ಮನೆಯಲ್ಲಿ ಸಕಲ ನಕಾರಾತ್ಮಕ ಶಕ್ತಿಗಳು ತೊಲಗಿ ಶುಭವಾಗುತ್ತದೆ.`;
-      }
-      return `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. ನಿಮ್ಮ ಮನೆಯಲ್ಲಿ ಅಥವಾ ಮೂಲೆಯಲ್ಲಿ ಹಳೆಯ ಪಾತ್ರೆ ಸಿಕ್ಕಿದ ವಿಚಾರದಲ್ಲಿ ಯಾವುದೇ ರೀತಿಯ ಅಂಜಿಕೆ, ಭಯ ಅಥವಾ ಮೂಢನಂಬಿಕೆಗಳಿಗೆ ಒಳಗಾಗುವ ಅಗತ್ಯವಿಲ್ಲ.\n\nವೈದಿಕ ವಾಸ್ತು ಮತ್ತು ನಿಮಿತ್ತ ಶಾಸ್ತ್ರದ ಪ್ರಕಾರ, ಮನೆಯ ಮೂಲೆಗಳು (ವಿಶೇಷವಾಗಿ ಈಶಾನ್ಯ ಹಾಗೂ ನೈಋತ್ಯ ದಿಕ್ಕುಗಳು) ಪಂಚಭೂತಗಳ ಶಕ್ತಿಯ ಸಂಗಮ ಸ್ಥಾನಗಳಾಗಿವೆ. ತಾಮ್ರ ಅಥವಾ ಹಿತ್ತಾಳೆಯಂತಹ ಪ್ರಾಚೀನ ಲೋಹದ ಪಾತ್ರೆಗಳು ನೈಸರ್ಗಿಕವಾಗಿ ಶಕ್ತಿಯನ್ನು ಹೀರಿಕೊಳ್ಳುವ ಗುಣವನ್ನು ಹೊಂದಿರುತ್ತವೆ.\n\nಇದರ ಪರಿಹಾರ ಮತ್ತು ಶುದ್ಧತೆಗಾಗಿ: ಆ ಪಾತ್ರೆಯನ್ನು ಶುದ್ಧ ನೀರಿನಿಂದ ತೊಳೆದು ಸ್ವಚ್ಛಗೊಳಿಸಿ. ಆ ಮೂಲೆಯನ್ನು ಕಲ್ಲುಪ್ಪು ಬೆರೆಸಿದ ನೀರಿನಿಂದ ಅಥವಾ ಗಂಗಾಜಲದಿಂದ ಪ್ರೋಕ್ಷಿಸಿ ಸ್ವಚ್ಛಗೊಳಿಸಿ. ಆ ಜಾಗದಲ್ಲಿ ಶುದ್ಧ ಹಸುವಿನ ತುಪ್ಪದ ದೀಪವನ್ನು ಹಚ್ಚಿ, ತುಳಸಿ ತೀರ್ಥ ಪ್ರೋಕ್ಷಣೆ ಮಾಡಿ ಕುಲದೇವತಾ ಪ್ರಾರ್ಥನೆ ಮಾಡಿ. ಇದರಿಂದ ಮನೆಯಲ್ಲಿ ಸಕಲ ನಕಾರಾತ್ಮಕ ಶಕ್ತಿಗಳು ತೊಲಗಿ ಶುಭವಾಗುತ್ತದೆ.`;
+      return `${isSubsequent ? "" : `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. `}ಮನೆಯ ಮೂಲೆಯಲ್ಲಿ ಹಳೆಯ ಪಾತ್ರೆ ಅಥವಾ ವಸ್ತು ಸಿಕ್ಕಿದ ಮಾತ್ರಕ್ಕೆ ಯಾವುದೇ ಭಯ ಅಥವಾ ಮೂಢನಂಬಿಕೆ ಬೇಡ.\n\nನಿಮ್ಮ ಜಾತಕದ ೪ನೇ ಗೃಹ ಸ್ಥಾನದ (${h4Sign}) ಶುದ್ಧಿಗಾಗಿ ಆ ವಸ್ತುವನ್ನು ತೊಳೆದು, ಆ ಮೂಲೆಯನ್ನು ಕಲ್ಲುಪ್ಪು ನೀರಿನಿಂದ ಶುಚಿಗೊಳಿಸಿ ತಾಜಾ ಗಾಳಿ-ಬೆಳಕು ಬರುವಂತೆ ಇಟ್ಟರೆ ಮನೆಯಲ್ಲಿ ಶಾಂತಿ ನೆಲೆಸುತ್ತದೆ.`;
+    }
 
     case "DAILY_TRIP_TRAVEL":
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding your upcoming journey ("${userQuestion}"), our Vedic Panchanga recommends observing the daily Rahu Kala and avoiding starting the journey during that specific timeframe. Stepping out of your home with your right foot after a calm mental prayer ensures auspiciousness.\n\nBefore starting the vehicle or embarking on the road, break a coconut or offer sincere prayers to Lord Ganapati and your Kuladevata. Drive with disciplined patience, avoid impulsive rush, and your journey will be joyful and fruitful.`;
-        }
-        return `Hari Om ${session.name}! May Lord Mahabaleshwara and Lord Ganapati of Sri Kshetra Gokarna bless your upcoming journey with safety, joy, and divine protection.\n\nRegarding your travel plans tomorrow, our Vedic Panchanga recommends observing the daily Rahu Kala and avoiding starting the journey during that specific timeframe. Stepping out of your home with your right foot after a calm mental prayer ensures auspiciousness.\n\nBefore starting the vehicle or embarking on the road, break a coconut or offer sincere prayers to Lord Ganapati and your Kuladevata. Drive with disciplined patience, avoid impulsive rush, and your journey will be joyful and fruitful.`;
+        return `${isSubsequent ? "" : `Hari Om ${session.name}! `}With ${currentDashaText} active across your ${lagnaName} Lagna and 12th/journey axis (${h12Sign}), your trip looks smooth once you avoid Rahu Kala when stepping out.\n\nKeep travel documents and rest balanced, step out calmly, and enjoy a safe, fruitful journey.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `यात्रा के संदर्भ में ("${userQuestion}"), राहुकाल को टालकर शुभ समय में प्रस्थान करें। यात्रा आरंभ करते समय श्री गणेश जी और कुलदेवता का स्मरण करें। यात्रा मंगलमय होगी।`;
-        }
-        return `हरि ॐ ${session.name} जी! आपकी आगामी यात्रा सुखद और सुरक्षित रहे। राहुकाल से बचकर शुभ समय में दाहिना पैर आगे रखकर घर से निकलें। श्री महागणपति का स्मरण करें; यात्रा सफल होगी।`;
+        return `${isSubsequent ? "" : `हरि ॐ ${session.name} जी! `}आपके ${lagnaName} लग्न, द्वादश यात्रा भाव (${h12Sign}) और ${currentDashaText} के अनुसार राहुकाल टालकर शुभ समय में प्रस्थान करने से यात्रा सुखद व सुरक्षित रहेगी।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `ప్రయాణం గురించి ("${userQuestion}"), రాహుకాలాన్ని నివారించి శుభ సమయంలో బయలుదేరండి. బయలుదేరే ముందు వినాయకుడిని స్మరించుకోండి. ప్రయాణం క్షేమంగా సాగుతుంది.`;
-        }
-        return `హరి ఓం ${session.name} గారు. మీ ప్రయాణం సురక్షితంగా జరగాలని ఆశీర్వదిస్తున్నాను. శుభ ముహూర్తంలో బయలుదేరి శ్రీ గణపతిని ప్రార్థించండి; సకల శుభాలు కలుగుతాయి.`;
+        return `${isSubsequent ? "" : `హరి ఓం ${session.name} గారు. `}మీ ${lagnaName} లగ్నం మరియు ప్రయాణ స్థానం (${h12Sign}) ప్రకారం రాహుకాలం దాటి ప్రశాంతంగా బయలుదేరితే ప్రయాణం క్షేమంగా సాగుతుంది.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `பயணம் குறித்து ("${userQuestion}"), ராகு காலத்தைத் தவிர்த்து நல்ல நேரத்தில் புறப்படுங்கள். விநாயகரை வழிபட்டு செல்லுங்கள்; பயணம் இனிதாக அமையும்.`;
-        }
-        return `ஹரி ஓம் ${session.name}. உங்கள் பயணம் இனிதாகவும் பாதுகாப்பாகவும் அமையட்டும். நல்ல நேரத்தில் வலது காலை முன்வைத்து புறப்படுங்கள். கோகர்ண கணபதி துணை நிற்பார்.`;
+        return `${isSubsequent ? "" : `ஹரி ஓம் ${session.name}. `}உங்கள் ${lagnaName} லக்னம் மற்றும் 12-ஆம் பயண வீடு (${h12Sign}) அடிப்படையில் ராகு காலத்தைத் தவிர்த்துப் புறப்பட்டால் பயணம் இனிமையாகவும் பாதுகாப்பாகவும் அமையும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `യാത്രയെക്കുറിച്ച് ("${userQuestion}"), രാഹുകാലം ഒഴിവാക്കി യാത്ര പുറപ്പെടുക. ഗണപതിയെ ഭജിച്ച് തുടങ്ങുക; യാത്ര മംഗളകരമായിരിക്കും.`;
-        }
-        return `ഹരി ഓം ${session.name}. യാത്ര സുരക്ഷിതവും സന്തോഷകരവുമായിരിക്കട്ടെ. ശുഭസമയത്ത് പുറപ്പെടുക; ഗോകർണ്ണ മഹാഗണപതിയുടെ അനുഗ്രഹം കൂടെയുണ്ടാകും.`;
+        return `${isSubsequent ? "" : `ഹരി ഓം ${session.name}. `}നിങ്ങളുടെ ${lagnaName} ലഗ്നവും പന്ത്രണ്ടാം ഭാവവും (${h12Sign}) പ്രകാരം രാഹുകാലം ഒഴിവാക്കി യാത്ര തുടങ്ങിയാൽ യാത്ര സുരക്ഷിതവും സന്തോഷകരവുമാകും.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `प्रवासाबाबत ("${userQuestion}"), राहुकाळ टाळून प्रवासाला सुरुवात करा. निघताना श्री गणेशाचे स्मरण करा; प्रवास सुखकर होईल.`;
-        }
-        return `हरि ॐ ${session.name} जी. आपला प्रवास निर्विघ्न व सुखद होवो. शुभ वेळी श्री गणेशाला नमन करून प्रस्थान करा; सर्व कार्ये सिद्धीस जातील.`;
+        return `${isSubsequent ? "" : `हरि ॐ ${session.name} जी. `}आपले ${lagnaName} लग्न व द्वादश प्रवास भाव (${h12Sign}) पाहता राहुकाळ टाळून प्रस्थान केल्यास प्रवास निर्विघ्न व सुखकर होईल.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ನಾಳಿನ ಪ್ರಯಾಣದ ಕುರಿತಾದ ನಿಮ್ಮ ಪ್ರಶ್ನೆಗೆ ("${userQuestion}") ಸಂಬಂಧಿಸಿದಂತೆ, ನಾಳೆ ಪ್ರಯಾಣ ಪ್ರಾರಂಭಿಸುವ ಮುನ್ನ ಆ ದಿನದ ರಾಹು ಕಾಲವನ್ನು ಗಮನಿಸಿ, ರಾಹು ಕಾಲದ ಅವಧಿಯಲ್ಲಿ ಹೊಸ ಪ್ರಯಾಣವನ್ನು ಆರಂಭಿಸಬೇಡಿ. ಮನೆಯಿಂದ ಹೊರಡುವಾಗ ಶುಭ ಸಂಕಲ್ಪದೊಂದಿಗೆ ಬಲಗಾಲಿಟ್ಟು ಹೊರಡಿ.\n\nವಾಹನ ಚಲಾಯಿಸುವ ಮುನ್ನ ಶ್ರೀ ಮಹಾಗಣಪತಿಯನ್ನು ಹಾಗೂ ಕುಲದೇವತೆಯನ್ನು ಭಕ್ತಿಯಿಂದ ಸ್ಮರಿಸಿ. ರಸ್ತೆಯಲ್ಲಿ ಯಾವುದೇ ಅತಿ ಆತುರ ಅಥವಾ ಆಕ್ರೋಶಕ್ಕೆ ಒಳಗಾಗದೆ ತಾಳ್ಮೆಯಿಂದ ಸಂಚರಿಸಿ; ದೈವಾನುಗ್ರಹದಿಂದ ನಿಮ್ಮ ಪ್ರವಾಸವು ಸಕಲ ಯಶಸ್ಸು ಮತ್ತು ಸಂತೋಷವನ್ನು ತರಲಿದೆ.`;
-      }
-      return `ಹರಿ ಓಂ ${session.name} ಅವರೇ! ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಗಣಪತಿ ಹಾಗೂ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಕೃಪೆಯಿಂದ ನಿಮ್ಮ ನಾಳಿನ ಪ್ರವಾಸವು ಅತ್ಯಂತ ಸುಖಕರವೂ, ಕ್ಷೇಮಕರವೂ ಆಗಿರಲಿ ಎಂದು ಆಶೀರ್ವದಿಸುತ್ತೇನೆ.\n\nಶಾಸ್ತ್ರೋಕ್ತವಾಗಿ ನಾಳೆ ಪ್ರಯಾಣ ಪ್ರಾರಂಭಿಸುವ ಮುನ್ನ ಆ ದಿನದ ರಾಹು ಕಾಲವನ್ನು ಗಮನಿಸಿ, ರಾಹು ಕಾಲದ ಅವಧಿಯಲ್ಲಿ ಹೊಸ ಪ್ರಯಾಣವನ್ನು ಆರಂಭಿಸಬೇಡಿ. ಮನೆಯಿಂದ ಹೊರಡುವಾಗ ಶುಭ ಸಂಕಲ್ಪದೊಂದಿಗೆ ಬಲಗಾಲಿಟ್ಟು ಹೊರಡಿ.\n\nವಾಹನ ಚಲಾಯಿಸುವ ಮುನ್ನ ಅಥವಾ ಪ್ರಯಾಣದ ಆರಂಭದಲ್ಲಿ ಶ್ರೀ ಮಹಾಗಣಪತಿಯನ್ನು ಹಾಗೂ ಕುಲದೇವತೆಯನ್ನು ಭಕ್ತಿಯಿಂದ ಸ್ಮರಿಸಿ. ರಸ್ತೆಯಲ್ಲಿ ಯಾವುದೇ ಅತಿ ಆತುರ ಅಥವಾ ಆಕ್ರೋಶಕ್ಕೆ ಒಳಗಾಗದೆ ತಾಳ್ಮೆಯಿಂದ ಸಂಚರಿಸಿ; ದೈವಾನುಗ್ರಹದಿಂದ ನಿಮ್ಮ ಪ್ರವಾಸವು ಸಕಲ ಯಶಸ್ಸು ಮತ್ತು ಸಂತೋಷವನ್ನು ತರಲಿದೆ.`;
+      return `${isSubsequent ? "" : `ಹರಿ ಓಂ ${session.name} ಅವರೇ! `}ನಿಮ್ಮ ${lagnaName} ಲಗ್ನ, ೧೨ನೇ ಪ್ರಯಾಣ ಭಾವ (${h12Sign}) ಹಾಗೂ ${currentDashaText} ಪ್ರಕಾರ ದಿನದ ರಾಹು ಕಾಲವನ್ನು ತಪ್ಪಿಸಿ ಪ್ರಯಾಣ ಆರಂಭಿಸಿದರೆ ಪಯಣ ಕ್ಷೇಮಕರವಾಗಿರುತ್ತದೆ.\n\nಗಣಪತಿ ಹಾಗೂ ಕುಲದೇವತೆ ಸ್ಮರಣೆಯೊಂದಿಗೆ ಬಲಗಾಲಿಟ್ಟು ಹೊರಡಿ; ಸುರಕ್ಷಿತ ಹಾಗೂ ಸುಖಕರ ಪ್ರಯಾಣದ ಆಶೀರ್ವಾದ ನಿಮ್ಮೊಂದಿಗಿರಲಿ.`;
 
     case "INTERPERSONAL_CONFLICT":
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding the conflict and quarrel you mentioned ("${userQuestion}"), sudden clashes and heated arguments are often triggered by the planetary transit of Mars (Kuja - anger) or Mercury (Budha - impulsive words). Anger is like a fire that scorches the container holding it before it reaches anyone else.\n\nDo not react impulsively or seek retaliation while emotions are raw. Allow a cooling-off period of 24 to 48 hours for the heated planetary energies to subside. Speak with dignified composure and patience when minds have cleared. Walking the noble path of Dharma and self-restraint will protect your peace and earn you lasting respect.`;
-        }
-        return `Namaste ${session.name}. I understand your heart is disturbed due to this conflict. Let me offer you soothing Vedic counsel and astrological wisdom.\n\nIn astrology, sudden clashes and heated arguments are often triggered by the planetary transit of Mars (Kuja - anger) or Mercury (Budha - impulsive words). Anger is like a fire that scorches the container holding it before it reaches anyone else.\n\nDo not react impulsively or seek retaliation while emotions are raw. Allow a cooling-off period of 24 to 48 hours for the heated planetary energies to subside. Speak with dignified composure and patience when minds have cleared. Walking the noble path of Dharma and self-restraint will protect your peace and earn you lasting respect.`;
+        return `${isSubsequent ? "" : `Namaste ${session.name}. `}Heated arguments often flare during transient Mars/Mercury agitation against your ${moonRashi} Moon Sign and 7th relationship axis (${h7Sign}).\n\nHold back sharp words for 24 to 48 hours until tempers cool; dignified silence preserves leverage, self-respect, and eventual reconciliation.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `विवाद एवं मनमुटाव ("${userQuestion}") के संदर्भ में, क्षणिक क्रोध मंगल और बुध के गोचर प्रभाव से आता है। जैसे गरम पानी को शांत होने देने के लिए थोड़ा समय रखा जाता है, वैसे ही आवेश में आकर कोई कठोर प्रतिक्रिया न दें।\n\nअगले २४ से ४८ घंटे शांत रहें और स्थिति सामान्य होने पर सम्मानपूर्वक संवाद करें। धैर्य और शांति ही आपकी सबसे बड़ी शक्ति है।`;
-        }
-        return `नमस्ते ${session.name} जी। विवाद से मन अशांत होना स्वाभाविक है। क्रोध विवेक को नष्ट कर देता है। अभी मौन साधें और २४ से ४८ घंटे स्थिति को शांत होने दें; श्री क्षेत्र गोकर्ण महाबलेश्वर का स्मरण मन को स्थिरता देगा।`;
+        return `${isSubsequent ? "" : `नमस्ते ${session.name} जी। `}आपकी ${moonRashi} राशि व सप्तम संबंध भाव (${h7Sign}) पर मंगल-बुध के क्षणिक आवेश के कारण ऐसा विवाद उभरता है। अगले २४ से ४८ घंटे शांत रहें और कटु वचन टालें; स्थिति ठंडी होने पर सहज संवाद से समाधान निकल आएगा।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `గొడవలు మరియు మనస్పర్థల గురించి ("${userQuestion}"), కోపం అనేది అప్పటి కుజ, బుధ గ్రహాల ప్రభావం వల్ల కలుగుతుంది. మరిగే నీరు చల్లారే వరకు వేచి ఉన్నట్లు, ఆవేశంలో ఎటువంటి కఠిన మాటలు మాట్లాడకండి.\n\nకనీసం 24 నుండి 48 గంటల పాటు ఓపిక మరియు మౌనం వహించండి; మనసులు శాంతించిన తర్వాత గౌరవప్రదంగా మాట్లాడితే సమస్య త్వరలోనే సర్దుమణుగుతుంది.`;
-        }
-        return `నమస్కారం ${session.name} గారు. వివాదాల వల్ల మనసు కలత చెందడం సహజం. కోపంలో మాటలు జారవద్దు; 24 నుండి 48 గంటలు ఓర్పుతో వ్యవహరించండి. గోకర్ణ ఈశ్వరుని కృపతో శాంతి చేకూరుతుంది.`;
+        return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారు. `}మీ ${moonRashi} రాశి మరియు 7వ సంబంధ స్థానం (${h7Sign}) పై కుజ-బుధుల తాత్కాలిక ప్రభావంతో కోపం పెరుగుతుంది. 24 నుండి 48 గంటలు మౌనం వహించి తర్వాత మాట్లాడితే సమస్య సద్దుమణుగుతుంది.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `மனஸ்தாபம் மற்றும் வாக்குவாதம் ("${userQuestion}") குறித்து, திடீர் கோபம் செவ்வாய் மற்றும் புதன் கிரக தாக்கத்தால் ஏற்படுகிறது. கொதிக்கும் நீர் ஆறும் வரை காத்திருப்பது போல, கோபத்தில் அவசரப் பேச்சு பேசாதீர்கள்.\n\nஅடுத்த 24 முதல் 48 மணி நேரம் அமைதி காத்துப் பின் மரியாதையுடன் உரையாடுங்கள்; அமைதியே பிரச்சினையை சுமுகமாகத் தீர்க்கும்.`;
-        }
-        return `வணக்கம் ${session.name}. வாக்குவாதங்களால் மனம் நோவது இயல்பு. கோபத்தைக் குறைத்து 24 முதல் 48 மணி நேரம் அமைதி காக்கவும்; சிவ நாமத்தை உச்சரியுங்கள், நல்ல தீர்வு கிடைக்கும்.`;
+        return `${isSubsequent ? "" : `வணக்கம் ${session.name}. `}உங்கள் ${moonRashi} ராசி மற்றும் 7-ஆம் உறவு வீட்டின் (${h7Sign}) மீது செவ்வாய்-புதன் தாக்கத்தால் கோபம் எழுகிறது. அடுத்த 24 முதல் 48 மணி நேரம் அமைதி காத்துப் பேசினால் சுமுக தீர்வு கிடைக்கும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `കലഹങ്ങളെക്കുറിച്ചും പിണക്കങ്ങളെക്കുറിച്ചും ("${userQuestion}"), പെട്ടെന്നുള്ള കോപം ചൊവ്വയുടെയും ബുധന്റെയും സ്വാധീനത്താൽ ഉണ്ടാകുന്നതാണ്. തിളയ്ക്കുന്ന വെള്ളം തണുക്കാൻ അൽപം സമയം വേണ്ടതുപോലെ, തിടുക്കത്തിൽ പ്രതികരിക്കരുത്.\n\n24 മുതൽ 48 മണിക്കൂർ വരെ ശാന്തമായി കാത്തിരുന്ന ശേഷം മാന്യമായി സംസാരിച്ച് പ്രശ്നം പരിഹരിക്കുക.`;
-        }
-        return `നമസ്കാരം ${session.name}. വഴക്കുകൾ മനസ്സിന്റെ സമാധാനം കെടുത്തും. അല്പസമയം മൗനം പാലിക്കുക; ഈശ്വരചിന്തയോടെ മുന്നോട്ട് പോയാൽ പ്രശ്നങ്ങൾ ശാന്തമായി പരിഹരിക്കപ്പെടും.`;
+        return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}. `}നിങ്ങളുടെ ${moonRashi} രാശിയിലും ഏഴാം ഭാവത്തിലും (${h7Sign}) ഉണ്ടാകുന്ന താൽക്കാലിക ചൊവ്വ-ബുധ സ്വാധീനമാണ് ഈ പിണക്കത്തിന് കാരണം. 24-48 മണിക്കൂർ ശാന്തമായിരുന്ന ശേഷം മാന്യമായി സംസാരിക്കുക.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `भांडण व वादाबाबत ("${userQuestion}"), तात्पुरता राग मंगळ आणि बुधाच्या प्रभावाने येतो. जसे उकळलेले पाणी थंड होण्यासाठी थोडा वेळ द्यावा लागतो, तसेच रागाच्या भरात कोणतीही टोकाची प्रतिक्रिया देऊ नका.\n\nपुढील २४ ते ४८ तास संयम व शांतता बाळगा; मन शांत झाल्यावर आदराने संवाद साधल्यास सर्व मतभेद नक्कीच मिटतील.`;
-        }
-        return `नमस्कार ${session.name} जी. वादविवादामुळे मन अशांत होणे स्वाभाविक आहे. रागावर नियंत्रण ठेवा आणि २४ ते ४८ तास परिस्थिती शांत होऊ द्या; विवेकाने सर्व प्रश्न सुटतील.`;
+        return `${isSubsequent ? "" : `नमस्कार ${session.name} जी. `}आपल्या ${moonRashi} रास व सप्तम भावावरील (${h7Sign}) तात्पुरत्या मंगळ-बुध प्रभावामुळे मतभेद वाढतात. पुढील २४ ते ४८ तास संयम ठेवल्यास वाद शांतपणे मिटतील.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ಜಗಳ ಅಥವಾ ಮನಸ್ತಾಪದ ಈ ವಿಷಯಕ್ಕೆ ("${userQuestion}") ಸಂಬಂಧಿಸಿದಂತೆ, ಜ್ಯೋತಿಷ್ಯ ಶಾಸ್ತ್ರದ ಪ್ರಕಾರ, ಕ್ಷಣಿಕ ಕೋಪ ಮತ್ತು ಜಗಳಗಳು ಜಾತಕದಲ್ಲಿ ಕುಜ ಮತ್ತು ಬುಧ ಗ್ರಹಗಳ ಪ್ರಭಾವದಿಂದ ಉಂಟಾಗುತ್ತವೆ. "ಕ್ರೋಧವು ಮನುಷ್ಯನ ವಿವೇಕವನ್ನು ನಾಶಮಾಡುತ್ತದೆ."\n\nಪ್ರಸ್ತುತ ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ ಯಾವುದೇ ಆತುರದ ಪ್ರತೀಕಾರ ಅಥವಾ ವಾಗ್ವಾದಕ್ಕೆ ಹೋಗಬೇಡಿ. ಕನಿಷ್ಠ ೨೪ ರಿಂದ ೪೮ ಗಂಟೆಗಳ ಕಾಲ ಮೌನ ಮತ್ತು ತಾಳ್ಮೆಯನ್ನು ವಹಿಸಿ, ಪರಿಸ್ಥಿತಿ ಶಾಂತವಾಗಲು ಸಮಯ ಕೊಡಿ. ಮನಸ್ಸು ತಿಳಿಯಾದ ನಂತರ ಗೌರವಯುತವಾಗಿ, ಧರ್ಮದ ಮಾರ್ಗದಲ್ಲಿ ಮಾತನಾಡಿ ಬಗೆಹರಿಸಿಕೊಳ್ಳಿ. ಶಾಂತಿಯೇ ನಿಮ್ಮ ದೊಡ್ಡ ಶಕ್ತಿ.`;
-      }
-      return `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. ಜಗಳ ಅಥವಾ ಮನಸ್ತಾಪದಿಂದ ನಿಮ್ಮ ಮನಸ್ಸು ಅಶಾಂತವಾಗಿರುವುದು ಸಹಜ. ಒಬ್ಬ ಹಿರಿಯ ಪುರೋಹಿತನಾಗಿ, ನಿಮ್ಮ ಶಾಂತಿಗಾಗಿ ಶಾಸ್ತ್ರದ ವಿವೇಕವನ್ನು ತಿಳಿಸುತ್ತೇನೆ.\n\nಜ್ಯೋತಿಷ್ಯ ಶಾಸ್ತ್ರದ ಪ್ರಕಾರ, ಕ್ಷಣಿಕ ಕೋಪ ಮತ್ತು ಜಗಳಗಳು ಜಾತಕದಲ್ಲಿ ಕುಜ (ಆಕ್ರೋಶ) ಮತ್ತು ಬುಧ (ತೀಕ್ಷ್ಣ ಮಾತು) ಗ್ರಹಗಳ ಪ್ರಭಾವದಿಂದ ಉಂಟಾಗುತ್ತವೆ. "ಕ್ರೋಧವು ಮನುಷ್ಯನ ವಿವೇಕವನ್ನು ನಾಶಮಾಡುತ್ತದೆ." ಕೋಪದಲ್ಲಿ ಆಡಿದ ಮಾತುಗಳು ಜೀವನಪರ್ಯಂತ ನೋವನ್ನುಂಟುಮಾಡಬಲ್ಲವು.\n\nಪ್ರಸ್ತುತ ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ ಯಾವುದೇ ಆತುರದ ಪ್ರತೀಕಾರ ಅಥವಾ ವಾಗ್ವಾದಕ್ಕೆ ಹೋಗಬೇಡಿ. ಕನಿಷ್ಠ ೨೪ ರಿಂದ ೪೮ ಗಂಟೆಗಳ ಕಾಲ ಮೌನ ಮತ್ತು ತಾಳ್ಮೆಯನ್ನು ವಹಿಸಿ, ಪರಿಸ್ಥಿತಿ ಶಾಂತವಾಗಲು ಸಮಯ ಕೊಡಿ. ಮನಸ್ಸು ತಿಳಿಯಾದ ನಂತರ ಗೌರವಯುತವಾಗಿ, ಧರ್ಮದ ಮಾರ್ಗದಲ್ಲಿ ಮಾತನಾಡಿ ಬಗೆಹರಿಸಿಕೊಳ್ಳಿ. ಶಾಂತಿಯೇ ನಿಮ್ಮ ದೊಡ್ಡ ಶಕ್ತಿ.`;
+      return `${isSubsequent ? "" : `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. `}ನಿಮ್ಮ ${moonRashi} ರಾಶಿ ಮತ್ತು ೭ನೇ ಸಂಬಂಧ ಭಾವದ (${h7Sign}) ಮೇಲಿನ ತಾತ್ಕಾಲಿಕ ಕುಜ-ಬುಧ ಪ್ರಭಾವದಿಂದ ಮಾತು ತೀಕ್ಷ್ಣವಾಗುತ್ತದೆ.\n\nಆತುರದ ಪ್ರತಿಕ್ರಿಯೆ ನೀಡದೆ ಕನಿಷ್ಠ ೨೪ ರಿಂದ ೪೮ ಗಂಟೆ ತಾಳ್ಮೆ ಮತ್ತು ಮೌನ ವಹಿಸಿ; ಮನಸ್ಸು ತಿಳಿಯಾದ ನಂತರ ಗೌರವಯುತವಾಗಿ ಮಾತನಾಡಿ ಬಗೆಹರಿಸಿಕೊಳ್ಳಿ.`;
 
     case "LIFE_OVERVIEW_EXISTENTIAL":
       if (isEn) {
-        if (isSubsequent) {
-          return `Regarding your ongoing life path and current phase ("${userQuestion}"), life moves in celestial cycles of learning, perseverance, and triumph. If you are experiencing uncertainty right now, understand that this phase is meant to refine your inner strength and prepare you for a brighter chapter ahead.\n\nMaintain unwavering faith and discipline in your daily endeavors. Reciting the sacred Gayatri Mantra and offering humble prayers to Lord Mahabaleshwara will dissolve the prevailing clouds of confusion and reveal the right path forward.`;
-        }
-        return `Namaste ${session.name}. According to your birth chart calculated with Baggona Panchanga, you are guided by ${lagnaName} Lagna and ${moonRashi} Moon Sign, currently experiencing ${currentDashaText}.\n\nLife moves in celestial cycles of learning, perseverance, and triumph. If you are experiencing uncertainty right now, understand that this phase is meant to refine your inner strength and prepare you for a brighter chapter ahead.\n\nMaintain unwavering faith and discipline in your daily endeavors. Reciting the sacred Gayatri Mantra and offering humble prayers to Lord Mahabaleshwara will dissolve the prevailing clouds of confusion and reveal the right path forward.`;
+        return `${isSubsequent ? "" : `Namaste ${session.name}. `}In your chart (${lagnaName} Lagna, ${moonRashi} Moon Sign, ${nakshatra}), you are running ${currentDashaText}, which puts extra weight on your 10th Karma house (${h10Sign}) and 7th relationship axis (${h7Sign}).\n\nWhen cycles shift slowly like this, it can feel like effort outpaces results, yet internal preparation is quietly building toward the next transit opening. Focus on one concrete daily priority, protect sleep, and avoid major irreversible leaps until the current sub-period matures.`;
       }
       if (isHi) {
-        if (isSubsequent) {
-          return `जीवन की दिशा एवं भविष्य ("${userQuestion}") के संदर्भ में, प्रत्येक कालखंड जीवन में नए अनुभव और परिपक्वता लाता है। वर्तमान समय आपके आत्मबल और धैर्य की परीक्षा ले रहा है, जो आने वाले समय में अत्यंत शुभ फल प्रदान करेगा।\n\nअपने दैनिक कर्तव्यों में अनुशासन और श्रद्धा बनाए रखें। गायत्री मंत्र का जप और श्री क्षेत्र गोकर्ण महाबलेश्वर के स्मरण से मन के समस्त भ्रम दूर होंगे और उन्नति का स्पष्ट मार्ग प्रकाशित होगा।`;
-        }
-        return `नमस्ते ${session.name} जी। श्री बग्गोण पंचांग की गणनानुसार आपका जन्म ${lagnaName} लग्न और ${moonRashi} राशि में हुआ है तथा वर्तमान में ${currentDashaText} का प्रभाव चल रहा है।\n\nजीवन में प्रत्येक कालखंड मर्यादा, परिश्रम और अनुभव का संगम होता है। यदि अभी कुछ अनिश्चितता अनुभव हो रही है, तो यह समय आपके भीतर शक्ति और स्पष्टता को निखारने के लिए है।\n\nअपने कर्तव्य पथ पर अडिग रहें और नियमित साधना व सकारात्मक विचार बनाए रखें। श्री क्षेत्र गोकर्ण महाबलेश्वर की कृपा से आपका मार्ग निश्चित ही प्रशस्त होगा।`;
+        return `${isSubsequent ? "" : `नमस्ते ${session.name} जी। `}आपकी कुंडली में ${lagnaName} लग्न, ${moonRashi} राशि, ${nakshatra} नक्षत्र और वर्तमान ${currentDashaText} सक्रिय है, जिसका सीधा असर दशम कर्म भाव (${h10Sign}) व सप्तम भाव (${h7Sign}) पर पड़ रहा है।\n\nयह मंथन का चरण धैर्य और कौशल निखारने का है; बिना हड़बड़ी के दैनिक अनुशासन बनाए रखें, आगामी गोचर परिवर्तन से स्पष्टता व प्रगति मिलेगी।`;
       }
       if (isTe) {
-        if (isSubsequent) {
-          return `జీవిత మార్గం మరియు భవిష్యత్తు గురించి ("${userQuestion}"), ప్రతి దశ మనకు కొత్త పాఠాలను మరియు పరిపక్వతను నేర్పుతుంది. ప్రస్తుత సమయం మీ సహనాన్ని పరీక్షిస్తోంది మరియు రాబోయే శుభ ఫలితాలకు మిమ్మల్ని సిద్ధం చేస్తోంది.\n\nమీ దైనందిన కర్తవ్యాలలో క్రమశిక్షణతో ముందుకు సాగండి. గాయత్రీ మంత్ర జపం మరియు శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వరుని ప్రార్థన వల్ల సకల గందరగోళాలు తొలగి శుభ మార్గం కలుగుతుంది.`;
-        }
-        return `నమస్కారం ${session.name} గారు. శ్రీ బగ్గోణ పంచాంగ గణన ప్రకారం మీరు ${lagnaName} లగ్నం, ${moonRashi} రాశిలో జన్మించారు మరియు ప్రస్తుతం ${currentDashaText} నడుస్తోంది.\n\nజీవితంలో ప్రతి దశ అనుభవం మరియు ఆత్మవిశ్వాసాన్ని పెంచే మథన కాలం. ప్రస్తుత పరిస్థితులు మీకు మరింత బలాన్ని చేకూర్చి భవిష్యత్ విజయానికి బాటలు వేస్తాయి.\n\nభగవంతునిపై దృఢ విశ్వాసంతో ధర్మ మార్గంలో నడవండి. శ్రీ క్షేత్ర గోకర్ణ ఈశ్వరుని అనుగ్రహంతో మీ జీవితంలో సుఖశాంతులు మరియు శ్రేయస్సు కలుగుతాయి.`;
+        return `${isSubsequent ? "" : `నమస్కారం ${session.name} గారు. `}మీ జాతకంలో ${lagnaName} లగ్నం, ${moonRashi} రాశి (${nakshatra}), ప్రస్తుతం ${currentDashaText} నడుస్తూ 10వ కర్మ స్థానం (${h10Sign}) పై ప్రభావం చూపుతోంది.\n\nప్రస్తుత మథన కాలం మీ సహనాన్ని బలపరుస్తోంది; త్వరలోనే దశా-గోచార మార్పుతో స్పష్టమైన పురోగతి కనిపిస్తుంది.`;
       }
       if (isTa) {
-        if (isSubsequent) {
-          return `வாழ்க்கை பாதை மற்றும் எதிர்காலம் ("${userQuestion}") குறித்து, ஒவ்வொரு காலமும் உங்களுக்குப் புதிய பக்குவத்தையும் அனுபவத்தையும் தருகிறது. தற்போதைய சூழல் உங்கள் மன உறுதியை வலுப்படுத்தி, வரும் நற்காலத்திற்கு உங்களைத் தயார்படுத்துகிறது.\n\nநம்பிக்கையோடும் ஒழுக்கத்தோடும் உங்கள் கடமைகளைச் செய்யுங்கள். காயத்ரி மந்திரமும் ஸ்ரீ க்ஷேத்ர கோகர்ண மகாபலேஸ்வரர் வழிபாடும் உங்கள் குழப்பங்களை நீக்கி நல்வழி காட்டும்.`;
-        }
-        return `வணக்கம் ${session.name}. ஸ்ரீ பக்கோண பஞ்சாங்கக் கணிப்பின்படி உங்கள் ஜாதகம் ${lagnaName} லக்னம், ${moonRashi} ராசியைக் குறிக்கிறது. தற்போது ${currentDashaText} நடப்பில் உள்ளது.\n\nவாழ்க்கையில் உழைப்பும் பொறுமையும் இணையும் காலமே நிரந்தர வெற்றிக்கான அடித்தளமாகும். தற்போதைய சவால்கள் உங்கள் அக வலிமையை மேம்படுத்தும்.\n\nதன்னம்பிக்கையுடன் தர்ம வழியில் செயல்படுங்கள். கோகர்ண மகாபலேஸ்வரரின் திருவருளால் அனைத்துத் தடைகளும் நீங்கி சுபிக்ஷமான நல்வழிகள் திறக்கும்.`;
+        return `${isSubsequent ? "" : `வணக்கம் ${session.name}. `}உங்கள் ஜாதகத்தில் ${lagnaName} லக்னம், ${moonRashi} ராசி (${nakshatra}) மற்றும் ${currentDashaText} நடப்பில் உள்ளது; இது 10-ஆம் கர்ம வீட்டை (${h10Sign}) இயக்குகிறது.\n\nதற்போதைய சவால்கள் அனுபவத்தை வளர்க்கின்றன; விரைவில் கிரக மாற்றம் தெளிவையும் முன்னேற்றத்தையும் கொண்டு வரும்.`;
       }
       if (isMl) {
-        if (isSubsequent) {
-          return `ജീവിത വഴിയെക്കുറിച്ചുള്ള ചിന്തകൾക്ക് ("${userQuestion}"), ഈ കാലഘട്ടം നിങ്ങളുടെ ആത്മബലവും പക്വതയും വർദ്ധിപ്പിക്കുന്നതാണ്. ഇപ്പോഴത്തെ പരീക്ഷണങ്ങൾ വരാനിരിക്കുന്ന ശോഭനമായ ഭാവിയിലേക്കുള്ള ചവിട്ടുപടിയാണ്.\n\nദൈനംദിന പ്രാർത്ഥനയും സ്ഥിരോത്സാഹവും മുറുകെ പിടിക്കുക. ഗായത്രി മന്ത്രജപവും ഗോകർണ്ണ മഹാബലേശ്വര ഭജനവും എല്ലാ ആശയക്കുഴപ്പങ്ങളും നീക്കി ശരിയായ വഴി തെളിക്കും.`;
-        }
-        return `നമസ്കാരം ${session.name}. ശ്രീ ബഗ്ഗോണ പഞ്ചാംഗപ്രകാരം നിങ്ങളുടെ ജാതകം ${lagnaName} ലഗ്നവും ${moonRashi} രാശിയുമാണ്. നിലവിൽ ${currentDashaText} കാലഘട്ടം നടക്കുന്നു.\n\nജീവിതം അനുഭവങ്ങളുടെയും പ്രയത്നത്തിന്റെയും ചക്രങ്ങളിലൂടെയാണ് മുന്നോട്ട് പോകുന്നത്. ഇപ്പോഴത്തെ അനിശ്ചിതത്വം നിങ്ങളെ കൂടുതൽ കരുത്തനാക്കാൻ വേണ്ടിയുള്ളതാണ്.\n\nഈശ്വരവിശ്വാസത്തോടെയും അച്ചടക്കത്തോടെയും മുന്നോട്ട് പോകുക. ശ്രീ ക്ഷേത്ര ഗോകർണ്ണേശ്വരന്റെ അനുഗ്രഹത്താൽ ശാന്തിയും വിജയവും കൈവരും.`;
+        return `${isSubsequent ? "" : `നമസ്കാരം ${session.name}. `}നിങ്ങളുടെ ${lagnaName} ലഗ്നം, ${moonRashi} രാശി (${nakshatra}) ജാതകത്തിൽ നിലവിൽ ${currentDashaText} നടക്കുന്നത് പത്താം ഭാവത്തെ (${h10Sign}) സ്വാധീനിക്കുന്നു.\n\nക്ഷമയോടെ ദിനചര്യയിൽ ശ്രദ്ധ കേന്ദ്രീകരിക്കുക; വരാനിരിക്കുന്ന മാറ്റത്തോടെ വ്യക്തതയും വളർച്ചയും കൈവരും.`;
       }
       if (isMr) {
-        if (isSubsequent) {
-          return `जीवनाची दिशा व वाटचाल ("${userQuestion}") यावर, प्रत्येक काळ आपल्याला अधिक परिपक्व व सक्षम बनवतो. सध्याचा काळ आपल्या संयमाची परीक्षा घेत असून पुढील उज्ज्वल अध्यायाची तयारी करत आहे.\n\nदररोजच्या कर्मात सातत्य आणि श्रद्धा ठेवा. गायत्री मंत्राचा जप आणि श्री क्षेत्र गोकर्ण महाबळेश्वराचे स्मरण केल्याने मनातील संभ्रम दूर होऊन योग्य मार्ग सापडेल.`;
-        }
-        return `नमस्कार ${session.name} जी. श्री बग्गोण पंचांगानुसार आपले ${lagnaName} लग्न आणि ${moonRashi} रास आहे. सध्या ${currentDashaText} कार्यरत आहे.\n\nजीवनात कष्ट आणि मंथनाचा काळ हा पुढे मिळणाऱ्या यशाचा पाया असतो. सध्याची परिस्थिती आपल्याला अंतर्बाह्य भक्कम करण्यासाठीच आहे.\n\nकर्तव्यावर निष्ठा आणि कुलदेवतेचे स्मरण ठेवा. श्री क्षेत्र गोकर्ण महाबळेश्वरांच्या कृपेने सर्व अडथळे दूर होऊन निश्चितच मंगल मार्ग दाखवला जाईल.`;
+        return `${isSubsequent ? "" : `नमस्कार ${session.name} जी. `}आपल्या ${lagnaName} लग्न, ${moonRashi} रास (${nakshatra}) पत्रिकेत सध्या ${currentDashaText} सुरू असून दशम कर्म भावावर (${h10Sign}) प्रभाव आहे.\n\nहा काळ संयम व तयारीचा आहे; घाई न करता सातत्य ठेवल्यास आगामी काळात स्पष्ट प्रगती दिसेल.`;
       }
-      // Kannada default
-      if (isSubsequent) {
-        return `ಜೀವನದ ಹಾದಿ ಮತ್ತು ಮುನ್ನಡೆಯ ಈ ಪ್ರಶ್ನೆಗೆ ("${userQuestion}") ಸಂಬಂಧಿಸಿದಂತೆ, ಪ್ರತಿಯೊಂದು ಕಾಲಘಟ್ಟವೂ ತನ್ನದೇ ಆದ ಮಂಥನ ಮತ್ತು ಅನುಭವಗಳನ್ನು ನೀಡುತ್ತದೆ. ಪ್ರಸ್ತುತ ನಡೆಯುತ್ತಿರುವ ಘಟನೆಗಳು ನಿಮ್ಮ ಧೈರ್ಯ ಮತ್ತು ಸಂಯಮವನ್ನು ಪರೀಕ್ಷಿಸುತ್ತಿದ್ದು, ಮುಂಬರುವ ದಿನಗಳಲ್ಲಿ ಶುಭ ಫಲಗಳಿಗೆ ದಾರಿಯಾಗಲಿವೆ.\n\nದೈನಂದಿನ ಜೀವನದಲ್ಲಿ ಧರ್ಮ, ಸತತ ಪ್ರಯತ್ನ ಮತ್ತು ತಾಳ್ಮೆಯನ್ನು ಕಾಪಾಡಿಕೊಳ್ಳಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಧ್ಯಾನ ಮತ್ತು ದೀಪಾರಾಧನೆಯಿಂದ ನಿಮ್ಮ ಜೀವನದಲ್ಲಿ ಸಕಲ ಗೊಂದಲಗಳು ನಿವಾರಣೆಯಾಗಿ, ಸಕಲ ಶುಭವಾಗಲಿದೆ.`;
-      }
-      return `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. ಶ್ರೀ ಬಗ್ಗೋಣ ಪಂಚಾಂಗದ ಗಣಿತದ ಪ್ರಕಾರ ನೀವು ${lagnaName} ಲಗ್ನ ಹಾಗೂ ${moonRashi} ರಾಶಿಯಲ್ಲಿ ಜನ್ಮತಾಳಿದ್ದು, ಪ್ರಸ್ತುತ ${currentDashaText} ಅವಧಿಯು ಚಾಲ್ತಿಯಲ್ಲಿದೆ.\n\nಜೀವನದಲ್ಲಿ ಪ್ರತಿಯೊಂದು ಕಾಲಘಟ್ಟವೂ ತನ್ನದೇ ಆದ ಮಂಥನ ಮತ್ತು ಅನುಭವಗಳನ್ನು ನೀಡುತ್ತದೆ. ಪ್ರಸ್ತುತ ನಡೆಯುತ್ತಿರುವ ಘಟನೆಗಳು ನಿಮ್ಮ ಧೈರ್ಯ ಮತ್ತು ಸಂಯಮವನ್ನು ಪರೀಕ್ಷಿಸುತ್ತಿದ್ದು, ಮುಂಬರುವ ದಿನಗಳಲ್ಲಿ ಶುಭ ಫಲಗಳಿಗೆ ದಾರಿಯಾಗಲಿವೆ.\n\nದೈನಂದಿನ ಜೀವನದಲ್ಲಿ ಧರ್ಮ, ಸತತ ಪ್ರಯತ್ನ ಮತ್ತು ತಾಳ್ಮೆಯನ್ನು ಕಾಪಾಡಿಕೊಳ್ಳಿ. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಧ್ಯಾನ ಮತ್ತು ದೀಪಾರಾಧನೆಯಿಂದ ನಿಮ್ಮ ಜೀವನದಲ್ಲಿ ಸಕಲ ಗೊಂದಲಗಳು ನಿವಾರಣೆಯಾಗಿ, ಸಕಲ ಶುಭವಾಗಲಿದೆ.`;
+      return `${isSubsequent ? "" : `ನಮಸ್ಕಾರ ${session.name} ಅವರೇ. `}ನಿಮ್ಮ ${lagnaName} ಲಗ್ನ, ${moonRashi} ರಾಶಿ (${nakshatra} ನಕ್ಷತ್ರ) ಪ್ರಕಾರ ಪ್ರಸ್ತುತ ${currentDashaText} ನಡೆಯುತ್ತಿದ್ದು ೧೦ನೇ ಕರ್ಮಸ್ಥಾನ (${h10Sign}) ಹಾಗೂ ೭ನೇ ಭಾವದ (${h7Sign}) ಮೇಲೆ ಪ್ರಭಾವ ಬೀರುತ್ತಿದೆ.\n\nಈ ಮಂಥನದ ಹಂತವು ನಿಮ್ಮ ಆಂತರಿಕ ಶಕ್ತಿಯನ್ನು ಸಿದ್ಧಪಡಿಸುತ್ತಿದೆ; ತಾಳ್ಮೆಯಿಂದ ದಿನನಿತ್ಯದ ಕರ್ತವ್ಯದಲ್ಲಿ ಮುಂದುವರಿದರೆ ಮುಂದಿನ ಗೋಚಾರ ಬದಲಾವಣೆಯೊಂದಿಗೆ ಸ್ಪಷ್ಟ ದಾರಿ ತೆರೆಯಲಿದೆ.`;
 
     case "CONVERSATIONAL_GREETING":
     default:
       if (isEn) {
         if (isSubsequent) {
-          return `I am right here with you in this sacred consultation. Please continue with your questions or life situation whenever you are ready.`;
+          return `I am right here with you — feel free to ask your next question about life, career, relationships, or family.`;
         }
-        return `Hari Om ${session.name}! May Lord Mahabaleshwara and Lord Ganapati of Sri Kshetra Gokarna shower their divine grace and blessings upon you and your family.\n\nI am seated here with you in this sacred 20-minute consultation. Please feel at complete peace. You may open your heart and ask any question regarding your life, travel, family, career, or spiritual path.`;
+        return `Hari Om ${session.name}! Welcome to this private 20-minute consultation. Tell me openly what is on your mind today regarding life, career, marriage, family, or anything else.`;
       }
       if (isHi) {
         if (isSubsequent) {
-          return `हाँ, मैं आपके साथ इस पवित्र परामर्श कक्ष में उपस्थित हूँ। अपने अगले प्रश्न या दुविधा को निसंकोच बताएं।`;
+          return `जी हाँ, मैं यहाँ आपके साथ हूँ — अपना अगला प्रश्न निसंकोच पूछें।`;
         }
-        return `हरि ॐ ${session.name} जी! श्री क्षेत्र गोकर्ण के महागणपति एवं महाबलेश्वर भगवान का पावन आशीर्वाद आप और आपके परिवार पर सदा बना रहे।\n\nइस पावन २० मिनट के सत्र में मैं आपके साथ हूँ। अपने जीवन, आजीविका, विवाह अथवा परिवार से संबंधित कोई भी प्रश्न खुलकर पूछें।`;
+        return `हरि ॐ ${session.name} जी! इस २० मिनट के निजी परामर्श में आपका स्वागत है। अपने जीवन, कार्य, विवाह या परिवार से जुड़ा कोई भी प्रश्न खुलकर पूछें।`;
       }
       if (isTe) {
         if (isSubsequent) {
-          return `అవును, నేను మీతోనే ఈ పవిత్ర గదిలో ఉన్నాను. మీ తదుపరి ప్రశ్నను నిస్సంకోచంగా అడగండి.`;
+          return `అవును, నేను మీతోనే ఉన్నాను — మీ తదుపరి ప్రశ్నను నిస్సంకోచంగా అడగండి.`;
         }
-        return `హరి ఓం ${session.name} గారు! శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామి మరియు మహాగణపతి ఆశీస్సులు మీపై సదా ఉండుగాక.\n\nఈ 20 నిమిషాల పవిత్ర సంభాషణలో నేను మీతో ఉన్నాను. మీ జీవితం, ఉద్యోగం, వివాహం లేదా కుటుంబ విషయాలపై ఏ ప్రశ్నైనా అడగవచ్చు.`;
+        return `హరి ఓం ${session.name} గారు! ఈ 20 నిమిషాల వ్యక్తిగత సంభాషణకు స్వాగతం. మీ జీవితం, ఉద్యోగం, వివాహం లేదా కుటుంబ విషయాలపై ఏ ప్రశ్నైనా అడగవచ్చు.`;
       }
       if (isTa) {
         if (isSubsequent) {
-          return `ஆம், நான் உங்களுடன் இந்த ஆலோசனை அறையில் உள்ளேன். உங்கள் அடுத்த கேள்வியை தயங்காமல் கேளுங்கள்.`;
+          return `ஆம், நான் உங்களுடன் இருக்கிறேன் — உங்கள் அடுத்த கேள்வியை தயங்காமல் கேளுங்கள்.`;
         }
-        return `ஹரி ஓம் ${session.name}. ஸ்ரீ க்ஷேத்ர கோகர்ண மகாபலேஸ்வரர் மற்றும் மகாகணபதியின் ஆசிகள் உங்கள் குடும்பத்திற்கு கிடைக்கட்டும்.\n\nஇந்த 20 நிமிட ஆன்மீக உரையாடலில் நான் உங்களுடன் இருக்கிறேன். உங்கள் வாழ்க்கை, தொழில் அல்லது குடும்பம் குறித்து மனந்திறந்து பேசலாம்.`;
+        return `ஹரி ஓம் ${session.name}. இந்த 20 நிமிட தனிப்பட்ட ஆலோசனைக்கு நல்வரவு. உங்கள் வாழ்க்கை, தொழில் அல்லது குடும்பம் குறித்து மனந்திறந்து பேசலாம்.`;
       }
       if (isMl) {
         if (isSubsequent) {
-          return `അതെ, ഞാൻ നിങ്ങളോടൊപ്പം ഈ മുറിയിലുണ്ട്. അടുത്ത ചോദ്യം ചോദിക്കാവുന്നതാണ്.`;
+          return `അതെ, ഞാൻ നിങ്ങളോടൊപ്പമുണ്ട് — അടുത്ത ചോദ്യം ചോദിക്കാവുന്നതാണ്.`;
         }
-        return `ഹരി ഓം ${session.name}. ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വരന്റെയും ഗണപതിയുടെയും അനുഗ്രഹം നിങ്ങൾക്ക് ഉണ്ടാകട്ടെ.\n\nഈ 20 മിനിറ്റ് പവിത്ര സംഭാഷണത്തിൽ ഞാൻ നിങ്ങളോടൊപ്പമുണ്ട്. ജോലി, വിവാഹം, കുടുംബം എന്നിവയെക്കുറിച്ചുള്ള ഏത് ചോദ്യവും ചോദിക്കാം.`;
+        return `ഹരി ഓം ${session.name}. ഈ 20 മിനിറ്റ് സ്വകാര്യ സംഭാഷണത്തിലേക്ക് സ്വാഗതം. ജോലി, വിവാഹം, കുടുംബം എന്നിവയെക്കുറിച്ചുള്ള ഏത് ചോദ്യവും ചോദിക്കാം.`;
       }
       if (isMr) {
         if (isSubsequent) {
-          return `होय, मी आपल्यासोबत या सत्रात उपस्थित आहे. आपली पुढची शंका किंवा प्रश्न मोकळेपणाने विचारा.`;
+          return `होय, मी आपल्यासोबत आहे — आपला पुढचा प्रश्न मोकळेपणाने विचारा.`;
         }
-        return `हरि ॐ ${session.name} जी! श्री क्षेत्र गोकर्ण महाबळेश्वर आणि महागणपतीचे आशीर्वाद आपल्या पाठीशी राहोत.\n\nया २० मिनिटांच्या पवित्र सत्रात मी आपल्यासोबत आहे. करिअर, विवाह किंवा कौटुंबिक प्रश्न आपण निसंकोच विचारू शकता.`;
+        return `हरि ॐ ${session.name} जी! या २० मिनिटांच्या वैयक्तिक सत्रात स्वागत आहे. करिअर, विवाह किंवा कौटुंबिक प्रश्न आपण निसंकोच विचारू शकता.`;
       }
-      // Kannada default
       if (isSubsequent) {
-        return `ಹೌದು, ನಾನು ನಿಮ್ಮೊಂದಿಗೇ ಈ ಸಮಾಲೋಚನಾ ಕೊಠಡಿಯಲ್ಲಿದ್ದೇನೆ. ನಿಮ್ಮ ಮುಂದಿನ ಪ್ರಶ್ನೆ ಅಥವಾ ಗೊಂದಲವನ್ನು ಮುಕ್ತವಾಗಿ ತಿಳಿಸಿ.`;
+        return `ಹೌದು, ನಾನು ನಿಮ್ಮೊಂದಿಗೇ ಇದ್ದೇನೆ. ನಿಮ್ಮ ಮುಂದಿನ ಪ್ರಶ್ನೆ ಅಥವಾ ಗೊಂದಲವನ್ನು ಮುಕ್ತವಾಗಿ ತಿಳಿಸಿ.`;
       }
-      return `ಹರಿ ಓಂ ${session.name} ಅವರೇ! ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಗಣಪತಿ ಹಾಗೂ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಸಕಲ ಕೃಪಾಕಟಾಕ್ಷ ಆಶೀರ್ವಾದಗಳು ನಿಮ್ಮ ಮತ್ತು ನಿಮ್ಮ ಕುಟುಂಬದ ಮೇಲೆ ಸದಾ ಇರಲಿ.\n\nನಿಮಗಾಗಿ ನಿಗದಿಪಡಿಸಲಾದ ಈ ೨೦ ನಿಮಿಷಗಳ ಖಾಸಗಿ ಕೊಠಡಿಯಲ್ಲಿ ನಾನು ನಿಮ್ಮೊಂದಿಗಿದ್ದೇನೆ. ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿರುವ ಯಾವುದೇ ಪ್ರಶ್ನೆ, ದೈನಂದಿನ ಗೊಂದಲ, ಪ್ರವಾಸ, ಕುಟುಂಬ ಅಥವಾ ಜಾತಕ ವಿಚಾರಗಳ ಕುರಿತು ಮುಕ್ತವಾಗಿ ಮಾತನಾಡಿ.`;
+      return `ಹರಿ ಓಂ ${session.name} ಅವರೇ! ಈ ೨೦ ನಿಮಿಷಗಳ ಖಾಸಗಿ ಸಮಾಲೋಚನೆಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿರುವ ಯಾವುದೇ ಪ್ರಶ್ನೆ, ವೃತ್ತಿ, ಕುಟುಂಬ ಅಥವಾ ಜಾತಕ ವಿಚಾರಗಳ ಕುರಿತು ಮುಕ್ತವಾಗಿ ಮಾತನಾಡಿ.`;
   }
 }

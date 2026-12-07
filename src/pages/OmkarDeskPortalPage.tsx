@@ -103,6 +103,11 @@ export default function OmkarDeskPortalPage(): JSX.Element {
   // Poster 3 Live Consultation Link State
   const [isGeneratingLiveLink, setIsGeneratingLiveLink] = useState(false);
   const [liveSessionUrl, setLiveSessionUrl] = useState<string>("");
+  const [liveConsultPkg, setLiveConsultPkg] = useState<"consult_250" | "consult_vip_499">("consult_250");
+  const [livePayMode, setLivePayMode] = useState<"cash" | "upi" | "razorpay">("cash");
+  const [livePayConfirmed, setLivePayConfirmed] = useState(false);
+  const [livePayRef, setLivePayRef] = useState("");
+  const [livePayError, setLivePayError] = useState("");
   const [liveSessionQrUrl, setLiveSessionQrUrl] = useState<string>("");
   const [copiedLinkToast, setCopiedLinkToast] = useState(false);
 
@@ -866,8 +871,17 @@ export default function OmkarDeskPortalPage(): JSX.Element {
     }
   };
 
-  // Action: Generate 20-Minute Instant Live Link
+  // Action: Generate 20-Minute Instant Live Link (Payment-Verified)
   const handleGenerateLiveSession = async () => {
+    if (!livePayConfirmed) {
+      setLivePayError("ದಯವಿಟ್ಟು ಪಾವತಿ ದೃಢೀಕರಣ (Cash / UPI / Razorpay) ಚೆಕ್‌ಬಾಕ್ಸ್ ಆಯ್ಕೆಮಾಡಿ.");
+      return;
+    }
+    if ((livePayMode === "upi" || livePayMode === "razorpay") && !livePayRef.trim()) {
+      setLivePayError("UPI UTR ಅಥವಾ Razorpay ರಸೀದಿ ಸಂಖ್ಯೆಯನ್ನು ಕಡ್ಡಾಯವಾಗಿ ನಮೂದಿಸಿ.");
+      return;
+    }
+    setLivePayError("");
     setIsGeneratingLiveLink(true);
     try {
       const resolvedTimezone = inferBirthTimezoneOffsetHours(
@@ -876,6 +890,8 @@ export default function OmkarDeskPortalPage(): JSX.Element {
         latitude,
         longitude
       );
+      const pkgAmountInr = liveConsultPkg === "consult_vip_499" ? 499 : 250;
+      const pkgTier = liveConsultPkg === "consult_vip_499" ? "vip" : "standard";
       const session = await createConsultationSession({
         name: effectiveDevoteeName,
         dob: birthDate,
@@ -884,22 +900,37 @@ export default function OmkarDeskPortalPage(): JSX.Element {
         lat: latitude,
         lng: longitude,
         timezone: resolvedTimezone,
-        language: (["kn", "en", "hi", "te", "ta", "ml", "mr"].includes(selectedLang) ? selectedLang : "kn") as any
+        language: (["kn", "en", "hi", "te", "ta", "ml", "mr"].includes(selectedLang) ? selectedLang : "kn") as any,
+        paymentStatus: "paid",
+        amountInr: pkgAmountInr,
+        packageTier: pkgTier,
+        razorpayOrderId: livePayRef.trim() || `OMKAR_${livePayMode.toUpperCase()}_${Date.now()}`
       });
 
-      const secureToken = encodeSecureConsultationToken(session.id);
+      const secureToken = encodeSecureConsultationToken(session.id, {
+        packageTier: pkgTier
+      });
       const baseUrl = typeof window !== "undefined" ? window.location.origin : "https://baggonapanchanga.com";
       const fullUrl = `${baseUrl}/consultation?id=${encodeURIComponent(secureToken)}&session=${session.id}`;
       setLiveSessionUrl(fullUrl);
 
       const qr = await QRCode.toDataURL(fullUrl, {
+        errorCorrectionLevel: "L",
         width: 280,
         margin: 2,
         color: { dark: "#701a75", light: "#ffffff" }
       });
       setLiveSessionQrUrl(qr);
 
-      void dispatchOrderNotification("Poster 3: 20-Min Live Priest Session Link", 450, `Live URL: ${fullUrl} for ${effectiveDevoteeName}`);
+      const pkgLabel =
+        liveConsultPkg === "consult_vip_499"
+          ? "VIP 20-Min Live + Sampoorna 25-Ch PDF (consult_vip_499)"
+          : "Standard 20-Min Live Consultation (consult_250)";
+      void dispatchOrderNotification(
+        `Poster 3: ${pkgLabel}`,
+        pkgAmountInr,
+        `Live URL: ${fullUrl} for ${effectiveDevoteeName} · Payment: ${livePayMode.toUpperCase()}${livePayRef.trim() ? ` (Ref: ${livePayRef.trim()})` : ""}`
+      );
     } catch (err: any) {
       alert("Error generating live consultation link: " + (err?.message || "Error"));
     } finally {
@@ -1512,10 +1543,186 @@ export default function OmkarDeskPortalPage(): JSX.Element {
                 </div>
               </div>
 
-              {/* COLLAPSED OPTIONAL TOOLS: 30-DAY CALENDAR & LIVE SESSION */}
+              {/* PROMINENT STEP 2 DESK: 20-MINUTE LIVE AI CONSULTATION (PAYMENT VERIFIED) */}
+              <div className="bg-slate-900 border-2 border-purple-400/60 rounded-2xl p-5 shadow-lg space-y-4">
+                <div className="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-3">
+                  <div>
+                    <h4 className="font-black text-amber-200 text-sm sm:text-base flex items-center gap-1.5">
+                      <span>🎙️</span>
+                      <span>೨೦ ನಿಮಿಷಗಳ ಲೈವ್ ದೈವಜ್ಞ AI ಸಮಾಲೋಚನೆ (Live 20-Min Desk)</span>
+                    </h4>
+                    <p className="text-[11px] text-slate-300 mt-0.5">
+                      20-Min Live Voice + Q&A + 6-Hour Read & PDF Grace Window · Canonical Pricing
+                    </p>
+                  </div>
+                  <span className="text-emerald-300 bg-emerald-950/70 border border-emerald-500/40 px-3 py-1 rounded-full text-xs font-black">
+                    {liveConsultPkg === "consult_vip_499" ? "₹499 VIP Bundle" : "₹250 Standard"}
+                  </span>
+                </div>
+
+                {/* Canonical Package Selector */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setLiveConsultPkg("consult_250")}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      liveConsultPkg === "consult_250"
+                        ? "bg-purple-950/80 border-amber-400 text-amber-100 shadow-sm"
+                        : "bg-slate-950/60 border-slate-700 text-slate-300 hover:border-purple-400/50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-black">
+                      <span>🎙️ Standard 20-Min Live</span>
+                      <span className="text-emerald-400">₹250</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      20-Min AI Voice + Kundli Q&A + 6-Hour Transcript & PDF (`consult_250`)
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLiveConsultPkg("consult_vip_499")}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      liveConsultPkg === "consult_vip_499"
+                        ? "bg-amber-950/70 border-amber-400 text-amber-100 shadow-sm"
+                        : "bg-slate-950/60 border-slate-700 text-slate-300 hover:border-amber-400/50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-black">
+                      <span>👑 VIP Live + Sampoorna PDF</span>
+                      <span className="text-amber-300">₹499</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      20-Min Live Session + 25-Chapter Sampoorna Report Bundle (`consult_vip_499`)
+                    </p>
+                  </button>
+                </div>
+
+                {/* Explicit Payment Verification Gate */}
+                <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-700 space-y-3 text-xs">
+                  <div className="font-bold text-amber-200 flex items-center justify-between">
+                    <span>💳 ಪಾವತಿ ವಿಧಾನ ಮತ್ತು ದೃಢೀಕರಣ (Explicit Payment Gate)</span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Required before issuing link
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["cash", "upi", "razorpay"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setLivePayMode(mode);
+                          setLivePayError("");
+                        }}
+                        className={`py-2 px-2.5 rounded-lg font-bold border text-center cursor-pointer transition-all ${
+                          livePayMode === mode
+                            ? "bg-emerald-900/70 border-emerald-400 text-emerald-100"
+                            : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500"
+                        }`}
+                      >
+                        {mode === "cash" ? "💵 Cash" : mode === "upi" ? "📲 UPI" : "💳 Razorpay"}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(livePayMode === "upi" || livePayMode === "razorpay") && (
+                    <div>
+                      <label className="block text-[11px] text-slate-300 font-semibold mb-1">
+                        {livePayMode === "upi" ? "UPI UTR / Transaction ID" : "Razorpay Payment / Order ID"}
+                      </label>
+                      <input
+                        type="text"
+                        value={livePayRef}
+                        onChange={(e) => {
+                          setLivePayRef(e.target.value);
+                          setLivePayError("");
+                        }}
+                        placeholder={livePayMode === "upi" ? "ಉದಾ: 412398765432" : "ಉದಾ: pay_Q1xYz..."}
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-amber-200 font-mono text-xs focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                  )}
+
+                  <label className="flex items-start gap-2 cursor-pointer select-none text-[11px] text-amber-100">
+                    <input
+                      type="checkbox"
+                      checked={livePayConfirmed}
+                      onChange={(e) => {
+                        setLivePayConfirmed(e.target.checked);
+                        setLivePayError("");
+                      }}
+                      className="mt-0.5 w-4 h-4 accent-emerald-500 rounded"
+                    />
+                    <span>
+                      ಪಾವತಿ ₹{liveConsultPkg === "consult_vip_499" ? 499 : 250} ({livePayMode.toUpperCase()}) ಸ್ವೀಕರಿಸಿ ದೃಢೀಕರಿಸಲಾಗಿದೆ · Live link generation authorized
+                    </span>
+                  </label>
+
+                  {livePayError && (
+                    <div className="p-2 rounded-lg bg-red-950/70 border border-red-500/60 text-red-200 text-[11px] font-bold">
+                      ⚠️ {livePayError}
+                    </div>
+                  )}
+                </div>
+
+                {!liveSessionUrl ? (
+                  <button
+                    type="button"
+                    onClick={handleGenerateLiveSession}
+                    disabled={
+                      isGeneratingLiveLink ||
+                      !livePayConfirmed ||
+                      ((livePayMode === "upi" || livePayMode === "razorpay") && !livePayRef.trim())
+                    }
+                    className="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black rounded-xl cursor-pointer shadow-md"
+                  >
+                    {isGeneratingLiveLink
+                      ? "ರಚಿಸಲಾಗುತ್ತಿದೆ..."
+                      : `⚡ ಪಾವತಿ ದೃಢೀಕೃತ ಲಿಂಕ್ ರಚಿಸಿ (₹${liveConsultPkg === "consult_vip_499" ? 499 : 250})`}
+                  </button>
+                ) : (
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <input
+                      type="text"
+                      readOnly
+                      value={liveSessionUrl}
+                      className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-amber-300 font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(liveSessionUrl);
+                        setCopiedLinkToast(true);
+                        setTimeout(() => setCopiedLinkToast(false), 2000);
+                      }}
+                      className="px-3 py-1.5 bg-slate-800 text-amber-300 font-bold rounded-lg cursor-pointer border border-slate-600"
+                    >
+                      {copiedLinkToast ? "✓ ಕಾಪಿ ಆಯಿತು" : "📋 ಕಾಪಿ"}
+                    </button>
+                    <a
+                      href={liveSessionUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 bg-purple-700 text-white font-bold rounded-lg"
+                    >
+                      🌐 ತೆರೆಯಿರಿ
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleSendLiveSessionWhatsapp}
+                      className="px-3 py-1.5 bg-emerald-600 text-white font-bold rounded-lg cursor-pointer"
+                    >
+                      📲 WhatsApp
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* COLLAPSED OPTIONAL TOOLS: 30-DAY CALENDAR */}
               <details className="bg-slate-900/40 border border-slate-800 rounded-2xl p-4 text-xs text-slate-400">
                 <summary className="cursor-pointer font-bold text-slate-400 hover:text-amber-300 select-none">
-                  ⚡ ಹೆಚ್ಚುವರಿ ಪರಿಕರಗಳು: ೩೦ ದಿನಗಳ ಕ್ಯಾಲೆಂಡರ್ & ಲೈವ್ ಲಿಂಕ್ (ಐಚ್ಛಿಕ / Optional)
+                  ⚡ ಹೆಚ್ಚುವರಿ ಪರಿಕರಗಳು: ೩೦ ದಿನಗಳ ಕ್ಯಾಲೆಂಡರ್ (ಐಚ್ಛಿಕ / Optional)
                 </summary>
                 <div className="mt-4 space-y-6 pt-2 border-t border-slate-800">
                   {/* CARD 2: POSTER 2 — 30-DAY PERSONALIZED CALENDAR */}
@@ -1556,59 +1763,6 @@ export default function OmkarDeskPortalPage(): JSX.Element {
                         📲 WhatsApp ಗೆ ಕಳುಹಿಸಿ
                       </button>
                     </div>
-                  </div>
-
-                  {/* CARD 3: POSTER 3 — 20-MINUTE LIVE SESSION */}
-                  <div className="bg-slate-900 border border-purple-500/30 rounded-xl p-5">
-                    <div className="flex justify-between items-center mb-3">
-                      <h4 className="font-black text-amber-200">೨೦ ನಿಮಿಷಗಳ ಲೈವ್ ದೈವಜ್ಞ ಸಮಾಲೋಚನೆ</h4>
-                      <span className="text-emerald-400 font-bold">₹450</span>
-                    </div>
-                    {!liveSessionUrl ? (
-                      <button
-                        type="button"
-                        onClick={handleGenerateLiveSession}
-                        disabled={isGeneratingLiveLink}
-                        className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-lg cursor-pointer"
-                      >
-                        {isGeneratingLiveLink ? "ರಚಿಸಲಾಗುತ್ತಿದೆ..." : "⚡ ಲೈವ್ ಸೆಷನ್ ಲಿಂಕ್ ರಚಿಸಿ"}
-                      </button>
-                    ) : (
-                      <div className="flex flex-wrap gap-2 items-center">
-                        <input
-                          type="text"
-                          readOnly
-                          value={liveSessionUrl}
-                          className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-amber-300 font-mono"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(liveSessionUrl);
-                            setCopiedLinkToast(true);
-                            setTimeout(() => setCopiedLinkToast(false), 2000);
-                          }}
-                          className="px-3 py-1.5 bg-slate-800 text-amber-300 font-bold rounded-lg cursor-pointer border border-slate-600"
-                        >
-                          {copiedLinkToast ? "✓ ಕಾಪಿ ಆಯಿತು" : "📋 ಕಾಪಿ"}
-                        </button>
-                        <a
-                          href={liveSessionUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1.5 bg-purple-700 text-white font-bold rounded-lg"
-                        >
-                          🌐 ತೆರೆಯಿರಿ
-                        </a>
-                        <button
-                          type="button"
-                          onClick={handleSendLiveSessionWhatsapp}
-                          className="px-3 py-1.5 bg-emerald-600 text-white font-bold rounded-lg cursor-pointer"
-                        >
-                          📲 WhatsApp
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
               </details>

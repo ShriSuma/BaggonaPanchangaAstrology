@@ -344,13 +344,19 @@ export function calculateComprehensiveDoshas(
   const eighthLordName = signLord(eighthRashiIdx);
   const eighthLord = getPlanet(kundli, eighthLordName);
 
+  const directedHouseDistance = (fromHouse: number, toHouse: number): number =>
+    ((toHouse - fromHouse + 12) % 12) + 1;
+
   // Compute Active Running Mahadasha and Bhukti using canonical birthTime + place + currentDate
   const currentAge = ageDecimalYearsAt(
     input.birthDate,
     input.birthTime || "12:00",
     input.latitude ?? 14.5479,
     input.longitude ?? 74.3188,
-    currentDate
+    currentDate,
+    input.timezoneOffsetMinutes,
+    input.timezoneIana,
+    input.pincode ?? ""
   );
   const bhuktiInfo = findBhuktiAtAge(kundli, currentAge);
   const fallbackTimeline = bhuktiInfo ? null : generateDashaTimeline(kundli, 120);
@@ -547,10 +553,11 @@ export function calculateComprehensiveDoshas(
     }
   }
 
-  const isPitruMitigatedByJupiter =
+  const isPitruMitigatedByJupiter = Boolean(
     jupiter !== undefined &&
-    ((sun && [1, 5, 9].includes(Math.abs(jupiter.house - sun.house))) ||
-     (rahu && rahu.house === 9 && [1, 5, 9].includes(Math.abs(jupiter.house - 9))));
+    ((sun && [1, 5, 7, 9].includes(directedHouseDistance(jupiter.house, sun.house))) ||
+     (rahu && rahu.house === 9 && [1, 5, 7, 9].includes(directedHouseDistance(jupiter.house, 9))))
+  );
 
   const isPitruActive = pitruReasonsKn.length > 0 && !(pitruReasonsKn.length === 1 && isPitruMitigatedByJupiter);
   const pitruSeverity: DoshaSeverity =
@@ -617,10 +624,18 @@ export function calculateComprehensiveDoshas(
       ],
       lordshipsInvolved: ["9th Lord (Bhagya)", "5th Lord (Purva Punya)"],
       scripturalReference: "ಬೃಹತ್ ಪರಾಶರ ಹೋರಾ ಶಾಸ್ತ್ರ, ಪಿತೃದೋಷಾಧ್ಯಾಯ (BPHS, Pitru Dosha Adhyaya)",
-      hasBhangaOrMitigation: !isPitruActive,
+      hasBhangaOrMitigation: pitruReasonsKn.length > 0 && isPitruMitigatedByJupiter,
       bhangaDescription: {
-        kn: isPitruActive ? "ಪಿತೃ ಋಣವು ಪ್ರತ್ಯಕ್ಷವಾಗಿದ್ದು, ವೈದಿಕ ತರ್ಪಣ ಮತ್ತು ತಿಲ ಹೋಮದ ಶಾಂತಿ ಅತ್ಯಗತ್ಯವಾಗಿದೆ." : "ಯಾವುದೇ ಪಿತೃ ಋಣವಿಲ್ಲ.",
-        en: isPitruActive ? "Requires consecrated Tila Homa and ancestral Tarpanam; planetary mitigations alone do not absolve pitru debt." : "Unafflicted."
+        kn: pitruReasonsKn.length > 0 && isPitruMitigatedByJupiter
+          ? (isPitruActive
+            ? "ಗುರುವಿನ ಶುಭ ದೃಷ್ಟಿಯಿಂದ ಭಾಗಶಃ ಉಪಶಮನವಿದೆ; ಆದರೂ ಪ್ರಧಾನ ಪಿತೃ ತರ್ಪಣ/ತಿಲ ಹೋಮ ಶಾಂತಿ ಉಪಯುಕ್ತ."
+            : "ಗುರುವಿನ ಶುಭ ದೃಷ್ಟಿ/ಯುತಿಯಿಂದ ಪಿತೃ ದೋಷವು ಉಪಶಮನಗೊಂಡಿದೆ.")
+          : (isPitruActive ? "ಪಿತೃ ಋಣವು ಪ್ರತ್ಯಕ್ಷವಾಗಿದ್ದು, ವೈದಿಕ ತರ್ಪಣ ಮತ್ತು ತಿಲ ಹೋಮದ ಶಾಂತಿ ಅತ್ಯಗತ್ಯವಾಗಿದೆ." : "ಯಾವುದೇ ಪಿತೃ ಋಣವಿಲ್ಲ."),
+        en: pitruReasonsKn.length > 0 && isPitruMitigatedByJupiter
+          ? (isPitruActive
+            ? "Jupiter's 1st/5th/7th/9th aspect offers partial mitigation; consecrated Tila Homa & Tarpanam remain advised for multi-factor triggers."
+            : "Jupiter's auspicious conjunction or 5th/7th/9th aspect mitigates the single Pitru Dosha trigger.")
+          : (isPitruActive ? "Requires consecrated Tila Homa and ancestral Tarpanam; planetary mitigations alone do not absolve pitru debt." : "Unafflicted.")
       }
     },
     technicalWhy: {
@@ -942,7 +957,9 @@ Performing the sacred Narayana Bali rites dissolves these ancestral burdens, tra
       isKalaSarpa = true;
       const matched = KALA_SARPA_TYPES.find((t) => t.house === rahu.house);
       if (matched) kalaSarpaTypeObj = matched;
-      if (sideBCount === 7) isKalaAmrita = true;
+      // Planets in Rahu -> Ketu arc (moving forward toward Ketu) = Kala Amrita Yoga;
+      // Planets in Ketu -> Rahu arc (moving forward toward Rahu's mouth) = active Kala Sarpa Dosha.
+      if (sideACount === 7) isKalaAmrita = true;
     }
   }
 
@@ -1536,25 +1553,72 @@ Cultivating clean Ayurvedic lifestyle habits and Mahamrityunjaya chanting sustai
   // ==========================================================================
   // 7. KUJA / MANGLIK DOSHA (ಕುಜ / ಮಾಂಗಲಿಕ ದೋಷ)
   // ==========================================================================
-  let isKujaDosha = false;
-  const kujaHouses: number[] = [];
+  const KUJA_DOSHA_HOUSES = [1, 2, 4, 7, 8, 12];
+  const kujaHouseFromLagna = mars?.house;
+  const kujaHouseFromMoon =
+    mars && moon ? directedHouseDistance(moon.rashi.index + 1, mars.rashi.index + 1) : undefined;
+  const kujaHouseFromVenus =
+    mars && venus ? directedHouseDistance(venus.rashi.index + 1, mars.rashi.index + 1) : undefined;
 
-  if (mars) {
-    if ([1, 2, 4, 7, 8, 12].includes(mars.house)) {
-      isKujaDosha = true;
-      kujaHouses.push(mars.house);
-    }
+  const fromLagnaKuja = kujaHouseFromLagna !== undefined && KUJA_DOSHA_HOUSES.includes(kujaHouseFromLagna);
+  const fromMoonKuja = kujaHouseFromMoon !== undefined && KUJA_DOSHA_HOUSES.includes(kujaHouseFromMoon);
+  const fromVenusKuja = kujaHouseFromVenus !== undefined && KUJA_DOSHA_HOUSES.includes(kujaHouseFromVenus);
+
+  const isKujaDosha = fromLagnaKuja || fromMoonKuja || fromVenusKuja;
+  const kujaHouses: number[] = [];
+  if (fromLagnaKuja && kujaHouseFromLagna !== undefined) kujaHouses.push(kujaHouseFromLagna);
+  if (fromMoonKuja && kujaHouseFromMoon !== undefined && !kujaHouses.includes(kujaHouseFromMoon)) {
+    kujaHouses.push(kujaHouseFromMoon);
+  }
+  if (fromVenusKuja && kujaHouseFromVenus !== undefined && !kujaHouses.includes(kujaHouseFromVenus)) {
+    kujaHouses.push(kujaHouseFromVenus);
   }
 
-  // Manglik Bhanga (Mars in Aries 1st, Capricorn 4th, Scorpio 8th, or Jupiter aspect)
+  // Manglik Bhanga (Mars in Aries 1st, Capricorn 4th, Scorpio 8th, or directed Jupiter aspect 1/5/7/9)
   const isKujaBhanga =
     mars !== undefined &&
     ((mars.house === 1 && mars.rashi.index === 0) ||
       (mars.house === 4 && mars.rashi.index === 9) ||
       (mars.house === 8 && mars.rashi.index === 7) ||
-      (jupiter !== undefined && [1, 5, 9].includes(Math.abs(jupiter.house - mars.house))));
+      (jupiter !== undefined && [1, 5, 7, 9].includes(directedHouseDistance(jupiter.house, mars.house))));
 
-  const kujaSeverity: DoshaSeverity = isKujaDosha ? (isKujaBhanga ? "mild" : [7, 8].includes(mars?.house || 0) ? "high" : "moderate") : "none";
+  const kujaSeverity: DoshaSeverity = !isKujaDosha
+    ? "none"
+    : isKujaBhanga
+    ? "mild"
+    : (fromLagnaKuja && [7, 8].includes(kujaHouseFromLagna!)) ||
+      (fromMoonKuja && [7, 8].includes(kujaHouseFromMoon!))
+    ? "high"
+    : fromLagnaKuja || (fromMoonKuja && fromVenusKuja)
+    ? "moderate"
+    : "mild";
+
+  const kujaRefsEn: string[] = [];
+  const kujaRefsKn: string[] = [];
+  const kujaRefsHi: string[] = [];
+  const kujaRefsTe: string[] = [];
+  const kujaRefsTa: string[] = [];
+  if (fromLagnaKuja && kujaHouseFromLagna !== undefined) {
+    kujaRefsEn.push(`${kujaHouseFromLagna}th from Lagna`);
+    kujaRefsKn.push(`ಲಗ್ನದಿಂದ ${kujaHouseFromLagna}ನೇ ಮನೆ`);
+    kujaRefsHi.push(`लग्न से ${kujaHouseFromLagna}वां भाव`);
+    kujaRefsTe.push(`లగ్నం నుండి ${kujaHouseFromLagna}వ స్థానం`);
+    kujaRefsTa.push(`லக்னத்திலிருந்து ${kujaHouseFromLagna} ஆம் வீடு`);
+  }
+  if (fromMoonKuja && kujaHouseFromMoon !== undefined) {
+    kujaRefsEn.push(`${kujaHouseFromMoon}th from Moon`);
+    kujaRefsKn.push(`ಚಂದ್ರನಿಂದ ${kujaHouseFromMoon}ನೇ ಮನೆ`);
+    kujaRefsHi.push(`चंद्र से ${kujaHouseFromMoon}वां भाव`);
+    kujaRefsTe.push(`చంద్రుని నుండి ${kujaHouseFromMoon}వ స్థానం`);
+    kujaRefsTa.push(`சந்திரனிலிருந்து ${kujaHouseFromMoon} ஆம் வீடு`);
+  }
+  if (fromVenusKuja && kujaHouseFromVenus !== undefined) {
+    kujaRefsEn.push(`${kujaHouseFromVenus}th from Venus`);
+    kujaRefsKn.push(`ಶುಕ್ರನಿಂದ ${kujaHouseFromVenus}ನೇ ಮನೆ`);
+    kujaRefsHi.push(`शुक्र से ${kujaHouseFromVenus}वां भाव`);
+    kujaRefsTe.push(`శుక్రుని నుండి ${kujaHouseFromVenus}వ స్థానం`);
+    kujaRefsTa.push(`சுக்கிரனிலிருந்து ${kujaHouseFromVenus} ஆம் வீடு`);
+  }
 
   const kujaShanti = buildShantiNarratives(
     "kuja_dosha",
@@ -1609,7 +1673,11 @@ Cultivating clean Ayurvedic lifestyle habits and Mahamrityunjaya chanting sustai
     },
     technicalDetail: {
       houseNumbers: kujaHouses,
-      grahasInvolved: ["Mars"],
+      grahasInvolved: [
+        "Mars",
+        ...(fromMoonKuja ? ["Moon (Chandra Kuja)"] : []),
+        ...(fromVenusKuja ? ["Venus (Shukra Kuja)"] : [])
+      ],
       grahaDegrees: mars ? [{ name: "Mars", rashi: RASHI_NAMES_EN[mars.rashi.index], degreeFormatted: formatDegMin(mars.degree) }] : [],
       scripturalReference: "ಮುಹೂರ್ತ ಚಿಂತಾಮಣಿ & ಪರಾಶರ ಸಂಹಿತಾ (Muhurtha Chintamani & Parashara)",
       hasBhangaOrMitigation: isKujaBhanga,
@@ -1624,20 +1692,20 @@ Cultivating clean Ayurvedic lifestyle habits and Mahamrityunjaya chanting sustai
     },
     technicalWhy: {
       kn: isKujaDosha && mars
-        ? `ನಿಮ್ಮ ಜನ್ಮ ಲಗ್ನದಿಂದ ಕುಜ ಗ್ರಹವು ${mars.house}ನೇ ಮನೆಯಲ್ಲಿ (${RASHI_NAMES_KN[mars.rashi.index]} ರಾಶಿ) ಸ್ಥಿತನಾಗಿದ್ದಾನೆ. ಜ್ಯೋತಿಷ ಶಾಸ್ತ್ರದ ಪ್ರಕಾರ ಲಗ್ನ, ೨, ೪, ೭, ೮, ೧೨ನೇ ಮನೆಗಳಲ್ಲಿ ಕುಜನು ನೆಲೆಸಿದಾಗ ಮಾಂಗಲಿಕ ದೋಷವು ಸಿದ್ಧಿಸುತ್ತದೆ.${isKujaBhanga ? " ಆದರೆ ಶಾಸ್ತ್ರೋಕ್ತ ರದ್ದತಿ ನಿಯಮಗಳಿಂದ ಇದು ಭಂಗಗೊಂಡಿದೆ." : ""}`
-        : "ಕುಜನು ಮಂಗಳಕರವಾದ ಕೇಂದ್ರ/ತ್ರಿಕೋಣಗಳಲ್ಲಿ ನೆಲೆಸಿದ್ದು ಮಾಂಗಲಿಕ ದೋಷವಿರುವುದಿಲ್ಲ.",
+        ? `ನಿಮ್ಮ ಜಾತಕದಲ್ಲಿ ಕುಜ ಗ್ರಹವು (${RASHI_NAMES_KN[mars.rashi.index]} ರಾಶಿ) ${kujaRefsKn.join(", ")} ಸ್ಥಾನಗಳಲ್ಲಿ ನೆಲೆಸಿದ್ದಾನೆ. ಜ್ಯೋತಿಷ ಶಾಸ್ತ್ರದ ಪ್ರಕಾರ ಲಗ್ನ, ಚಂದ್ರ ಮತ್ತು ಶುಕ್ರರಿಂದ ೧, ೨, ೪, ೭, ೮, ೧೨ನೇ ಮನೆಗಳಲ್ಲಿ ಕುಜನು ಸ್ಥಿತನಾದಾಗ ಮಾಂಗಲಿಕ ದೋಷವು ಸಿದ್ಧಿಸುತ್ತದೆ.${isKujaBhanga ? " ಆದರೆ ಶಾಸ್ತ್ರೋಕ್ತ ರದ್ದತಿ ನಿಯಮಗಳಿಂದ ಇದು ಭಂಗಗೊಂಡಿದೆ." : ""}`
+        : "ಲಗ್ನ, ಚಂದ್ರ ಮತ್ತು ಶುಕ್ರರಿಂದ ಕುಜನು ಮಂಗಳಕರ ಸ್ಥಾನಗಳಲ್ಲಿ ನೆಲೆಸಿದ್ದು ಮಾಂಗಲಿಕ ದೋಷವಿರುವುದಿಲ್ಲ.",
       hi: isKujaDosha && mars
-        ? `जन्म लग्न से मंगल ${mars.house}वें भाव (${RASHI_NAMES_EN[mars.rashi.index]}) में स्थित है, जिससे मांगलिक दोष का निर्माण होता है।${isKujaBhanga ? " यद्यपि शास्त्रीय नियमों से दोष भंग हो गया है।" : ""}`
-        : "कुंडली में मंगल शुभ भाव में है। मांगलिक दोष नहीं है।",
+        ? `कुंडली में मंगल (${RASHI_NAMES_EN[mars.rashi.index]}) ${kujaRefsHi.join(", ")} में स्थित है, जिससे मांगलिक दोष का निर्माण होता है।${isKujaBhanga ? " यद्यपि शास्त्रीय नियमों से दोष भंग हो गया है।" : ""}`
+        : "लग्न, चंद्र व शुक्र से मंगल शुभ भाव में है। मांगलिक दोष नहीं है।",
       te: isKujaDosha && mars
-        ? `లగ్నం నుండి కుజుడు ${mars.house}వ స్థానంలో ఉండటం వల్ల కుజ దోషం ఏర్పడింది.`
-        : "కుజుడు శుభ స్థానాలలో నెలేకొని ఉన్నందున ఎలాంటి మాంగళిక దోషం లేదు.",
+        ? `మీ జాతకంలో కుజుడు ${kujaRefsTe.join(", ")}లో ఉండటం వల్ల కుజ దోషం ఏర్పడింది.`
+        : "లగ్న, చంద్ర, శుక్రుల నుండి కుజుడు శుభ స్థానాలలో ఉన్నందున మాంగళిక దోషం లేదు.",
       ta: isKujaDosha && mars
-        ? `லக்னத்திலிருந்து செவ்வாய் ${mars.house} ஆம் வீட்டில் சஞ்சரிப்பதால் செவ்வாய் தோஷம் உண்டாகியுள்ளது.`
-        : "செவ்வாய் பகவான் சுப ஸ்தானங்களில் அமர்ந்துள்ளதால் எவ்வித மாங்கல்ய தோஷமும் இல்லை.",
+        ? `உங்கள் ஜாதகத்தில் செவ்வாய் ${kujaRefsTa.join(", ")} சஞ்சரிப்பதால் செவ்வாய் தோஷம் உண்டாகியுள்ளது.`
+        : "லக்னம், சந்திரன், சுக்கிரன் ஆகியவற்றிலிருந்து செவ்வாய் சுப ஸ்தானத்தில் உள்ளதால் செவ்வாய் தோஷம் இல்லை.",
       en: isKujaDosha && mars
-        ? `Mars occupies the ${mars.house}th house (${RASHI_NAMES_EN[mars.rashi.index]}) from Lagna. Placement across houses 1, 2, 4, 7, 8, or 12 triggers classical Manglik energy.${isKujaBhanga ? " Scriptural cancellation criteria apply, greatly mitigating domestic severity." : ""}`
-        : "Mars is positioned outside sensitive marital houses. No Manglik Dosha present."
+        ? `Mars in ${RASHI_NAMES_EN[mars.rashi.index]} falls in sensitive marital houses (${kujaRefsEn.join(", ")}). Classical Tri-Lagna evaluation across Lagna, Moon, and Venus in houses 1, 2, 4, 7, 8, or 12 triggers Kuja Dosha.${isKujaBhanga ? " Scriptural cancellation criteria apply, greatly mitigating domestic severity." : ""}`
+        : "Mars lies outside houses 1, 2, 4, 7, 8, and 12 from Lagna, Moon, and Venus. No Manglik Dosha present."
     },
     currentLifeProblems: {
       kn: "ಪ್ರಸ್ತುತ ನಿಮ್ಮ ನಡವಳಿಕೆಯಲ್ಲಿ ಹಠಾತ್ ಕೋಪ, ಅಸಹನೆ, ಸಣ್ಣಪುಟ್ಟ ತಪ್ಪುಗಳಿಗೂ ಸಂಗಾತಿ ಅಥವಾ ಕುಟುಂಬ ಸದಸ್ಯರ ಮೇಲೆ ಕಿರುಚಾಡುವುದು, ದಾಂಪತ್ಯದಲ್ಲಿ ಸೈದ್ಧಾಂತಿಕ ಘರ್ಷಣೆಗಳು ಹಾಗೂ ಆತುರದ ನಿರ್ಧಾರಗಳಿಂದಾಗಿ ಸಂಬಂಧಗಳಲ್ಲಿ ಬಿರುಕು ಮೂಡುವ ಅಪಾಯ ಎದುರಾಗುತ್ತಿದೆ.",
@@ -2485,18 +2553,18 @@ Avoid impetuous vocational disruptions or speculative commitments during this th
   }
 
   const isAshtamaShani = liveSaturnHouseFromMoon === 8;
-  const isKantakaShani = liveSaturnHouseFromMoon === 4;
+  const isKantakaShani = liveSaturnHouseFromMoon === 4 || liveSaturnHouseFromMoon === 10;
 
   const isGocharaAfflicted = isSadeSati || isAshtamaShani || isKantakaShani;
   const gocharaSeverity: DoshaSeverity = isAshtamaShani ? "critical" : isSadeSati ? "high" : isKantakaShani ? "moderate" : "none";
 
   const gocharaShaniShanti = buildShantiNarratives(
     "gochara_shani",
-    isAshtamaShani ? "ಅಷ್ಟಮ ಶನಿ ಗೋಚಾರ" : isSadeSati ? "ಸಾಡೇಸಾತಿ ಶನಿ" : "ಶನಿ ಗೋಚಾರ",
-    isAshtamaShani ? "Ashtama Shani Transit" : isSadeSati ? "Sade Sati Saturn Transit" : "Saturn Transit",
-    isAshtamaShani ? "अष्टम शनि गोचर" : isSadeSati ? "साढ़ेसाती शनि" : "शनि गोचर",
-    "శని గోచార దోషం",
-    "சனி பெயர்ச்சி தோஷம்",
+    isAshtamaShani ? "ಅಷ್ಟಮ ಶನಿ ಗೋಚಾರ" : isSadeSati ? "ಸಾಡೇಸಾತಿ ಶನಿ" : isKantakaShani ? "ಕಂಟಕ ಶನಿ ಗೋಚಾರ" : "ಶನಿ ಗೋಚಾರ",
+    isAshtamaShani ? "Ashtama Shani Transit" : isSadeSati ? "Sade Sati Saturn Transit" : isKantakaShani ? "Kantaka Shani Transit" : "Saturn Transit",
+    isAshtamaShani ? "अष्टम शनि गोचर" : isSadeSati ? "साढ़ेसाती शनि" : isKantakaShani ? "कंटक शनि गोचर" : "शनि गोचर",
+    isAshtamaShani ? "అష్టమ శని గోచారం" : isSadeSati ? "సాడేసాతి శని" : isKantakaShani ? "కంటక శని గోచారం" : "శని గోచార దోషం",
+    isAshtamaShani ? "அஷ்டம சனி" : isSadeSati ? "ஏழரை சனி" : isKantakaShani ? "கண்டக சனி" : "சனி பெயர்ச்சி தோஷம்",
     "ಗೋಕರ್ಣ ಶನಿ ಶಾಂತಿ ಮಹಾ ಪೂಜೆ & ತೈಲಾಭಿಷೇಕ",
     "Gokarna Shani Shanti Maha Puja & Tailabhishekam"
   );
@@ -2515,10 +2583,18 @@ Avoid impetuous vocational disruptions or speculative commitments during this th
         ? "अष्टम शनि गोचर (Ashtama Shani)"
         : isSadeSati
         ? `साढ़ेसाती शनि - ${sadeSatiPhaseEn}`
+        : isKantakaShani
+        ? "कंटक शनि गोचर (Kantaka Shani)"
         : "शनि गोचर प्रभाव (Saturn Transit)",
-      te: isAshtamaShani ? "అష్టమ శని గోచారం" : isSadeSati ? "సాడేసాతి శని" : "శని గోచారం",
-      ta: isAshtamaShani ? "அஷ்டம சனி" : isSadeSati ? "ஏழரை சனி" : "சனி பெயர்ச்சி",
-      en: isAshtamaShani ? "Ashtama Shani Transit (8th Saturn)" : isSadeSati ? `Sade Sati Saturn (${sadeSatiPhaseEn})` : "Saturn Transit"
+      te: isAshtamaShani ? "అష్టమ శని గోచారం" : isSadeSati ? "సాడేసాతి శని" : isKantakaShani ? "కంటక శని గోచారం" : "శని గోచారం",
+      ta: isAshtamaShani ? "அஷ்டம சனி" : isSadeSati ? "ஏழரை சனி" : isKantakaShani ? "கண்டக சனி" : "சனி பெயர்ச்சி",
+      en: isAshtamaShani
+        ? "Ashtama Shani Transit (8th Saturn)"
+        : isSadeSati
+        ? `Sade Sati Saturn (${sadeSatiPhaseEn})`
+        : isKantakaShani
+        ? `Kantaka Shani Transit (${liveSaturnHouseFromMoon}th Saturn)`
+        : "Saturn Transit"
     },
     category: "gochara",
     isDetected: isGocharaAfflicted,
@@ -2526,7 +2602,7 @@ Avoid impetuous vocational disruptions or speculative commitments during this th
     statusBadge: {
       kn: gocharaShaniShanti.shantiStatus === "completed"
         ? `✓ ಸಿದ್ಧ ಶಾಂತಿ (${gocharaShaniShanti.completedYear || "ನೆರವೇರಿದೆ"})`
-        : (isGocharaAfflicted ? (isAshtamaShani ? "ತೀವ್ರ ಅಷ್ಟಮ ಶನಿ" : "ಸಕ್ರಿಯ ಶನಿ ಗೋಚಾರ") : "ಶುಭ ಶನಿ ಗೋಚಾರ"),
+        : (isGocharaAfflicted ? (isAshtamaShani ? "ತೀವ್ರ ಅಷ್ಟಮ ಶನಿ" : isKantakaShani ? "ಸಕ್ರಿಯ ಕಂಟಕ ಶನಿ" : "ಸಕ್ರಿಯ ಶನಿ ಗೋಚಾರ") : "ಶುಭ ಶನಿ ಗೋಚಾರ"),
       hi: gocharaShaniShanti.shantiStatus === "completed"
         ? "✓ शांति संपन्न (मुक्त)"
         : (isGocharaAfflicted ? "सक्रिय शनि प्रभाव" : "शुभ शनि गोचर"),
@@ -2538,7 +2614,7 @@ Avoid impetuous vocational disruptions or speculative commitments during this th
         : (isGocharaAfflicted ? "சனி தாக்கம் உள்ளது" : "சுப கோசாரம்"),
       en: gocharaShaniShanti.shantiStatus === "completed"
         ? "✓ SHANTI COMPLETED"
-        : (isGocharaAfflicted ? (isAshtamaShani ? "CRITICAL ASHTAMA SHANI" : "ACTIVE SADE SATI") : "BENEFIC SATURN TRANSIT")
+        : (isGocharaAfflicted ? (isAshtamaShani ? "CRITICAL ASHTAMA SHANI" : isKantakaShani ? "ACTIVE KANTAKA SHANI" : "ACTIVE SADE SATI") : "BENEFIC SATURN TRANSIT")
     },
     shantiStatus: gocharaShaniShanti.shantiStatus,
     completedYear: gocharaShaniShanti.completedYear,
@@ -2564,20 +2640,20 @@ Avoid impetuous vocational disruptions or speculative commitments during this th
     },
     technicalWhy: {
       kn: isGocharaAfflicted
-        ? `ಪ್ರಸ್ತುತ ಶನಿ ಭಗವಾನರು ಖಗೋಳದಲ್ಲಿ ${RASHI_NAMES_KN[liveSaturnRashi]} ರಾಶಿಯಲ್ಲಿ ಸಂಚರಿಸುತ್ತಿದ್ದು, ನಿಮ್ಮ ಜನ್ಮ ಚಂದ್ರ ರಾಶಿಯಾದ ${RASHI_NAMES_KN[moonRashiIdx]} ದಿಂದ ನಿಖರವಾಗಿ ${liveSaturnHouseFromMoon}ನೇ ಭಾವದಲ್ಲಿದ್ದಾರೆ. ಶಾಸ್ತ್ರದಂತೆ ಇದು ${isAshtamaShani ? "ಅತ್ಯಂತ ಕಠಿಣವಾದ 'ಅಷ್ಟಮ ಶನಿ'" : isSadeSati ? `'ಸಾಡೇಸಾತಿ ಶನಿಯ ${sadeSatiPhaseKn}'` : "'ಕಂಟಕ ಶನಿ'"} ಯಾಗಿದ್ದು, ಕರ್ಮದ ಕಠಿಣ ಪರೀಕ್ಷೆಯನ್ನು ಸೂಚಿಸುತ್ತದೆ.`
-        : `ಪ್ರಸ್ತುತ ಶನಿಯು ನಿಮ್ಮ ಜನ್ಮ ಚಂದ್ರನಿಂದ ${liveSaturnHouseFromMoon}ನೇ ಅನುಕೂಲಕರ ಭಾವದಲ್ಲಿದ್ದು, ಯಾವುದೇ ಸಾಡೇಸಾತಿ ಅಥವಾ ಅಷ್ಟಮ ಶನಿ ಬಾಧೆ ಇರುವುದಿಲ್ಲ.`,
+        ? `ಪ್ರಸ್ತುತ ಶನಿ ಭಗವಾನರು ಖಗೋಳದಲ್ಲಿ ${RASHI_NAMES_KN[liveSaturnRashi]} ರಾಶಿಯಲ್ಲಿ ಸಂಚರಿಸುತ್ತಿದ್ದು, ನಿಮ್ಮ ಜನ್ಮ ಚಂದ್ರ ರಾಶಿಯಾದ ${RASHI_NAMES_KN[moonRashiIdx]} ದಿಂದ ನಿಖರವಾಗಿ ${liveSaturnHouseFromMoon}ನೇ ಭಾವದಲ್ಲಿದ್ದಾರೆ. ಶಾಸ್ತ್ರದಂತೆ ಇದು ${isAshtamaShani ? "ಅತ್ಯಂತ ಕಠಿಣವಾದ 'ಅಷ್ಟಮ ಶನಿ'" : isSadeSati ? `'ಸಾಡೇಸಾತಿ ಶನಿಯ ${sadeSatiPhaseKn}'` : "'ಕಂಟಕ ಶನಿ' (೪/೧೦ನೇ ಭಾವ)"} ಯಾಗಿದ್ದು, ಕರ್ಮದ ಕಠಿಣ ಪರೀಕ್ಷೆಯನ್ನು ಸೂಚಿಸುತ್ತದೆ.`
+        : `ಪ್ರಸ್ತುತ ಶನಿಯು ನಿಮ್ಮ ಜನ್ಮ ಚಂದ್ರನಿಂದ ${liveSaturnHouseFromMoon}ನೇ ಅನುಕೂಲಕರ ಭಾವದಲ್ಲಿದ್ದು, ಯಾವುದೇ ಸಾಡೇಸಾತಿ, ಕಂಟಕ ಶನಿ ಅಥವಾ ಅಷ್ಟಮ ಶನಿ ಬಾಧೆ ಇರುವುದಿಲ್ಲ.`,
       hi: isGocharaAfflicted
-        ? `वर्तमान में गोचर के शनि आपकी जन्म चंद्र राशि (${RASHI_NAMES_EN[moonRashiIdx]}) से ${liveSaturnHouseFromMoon}वें भाव में भ्रमण कर रहे हैं, जो ${isAshtamaShani ? "अष्टम शनि" : "साढ़ेसाती"} की स्थिति निर्मित करता है।`
+        ? `वर्तमान में गोचर के शनि आपकी जन्म चंद्र राशि (${RASHI_NAMES_EN[moonRashiIdx]}) से ${liveSaturnHouseFromMoon}वें भाव में भ्रमण कर रहे हैं, जो ${isAshtamaShani ? "अष्टम शनि" : isSadeSati ? "साढ़ेसाती" : "कंटक शनि"} की स्थिति निर्मित करता है।`
         : "शनि का गोचर वर्तमान में अनुकूल है।",
       te: isGocharaAfflicted
         ? `ప్రస్తుతం శని మీ జన్మ చంద్ర రాశి నుండి ${liveSaturnHouseFromMoon}వ స్థానంలో సంచరిస్తున్నారు.`
-        : "ప్రస్తుతం శని భగవానుడు జన్మ చంద్రుని నుండి అనుకూల స్థానంలో ఉండి, సాడేసాతి లేదా అష్టమ శని ప్రభావం లేదు.",
+        : "ప్రస్తుతం శని భగవానుడు జన్మ చంద్రుని నుండి అనుకూల స్థానంలో ఉండి, సాడేసాతి, కంటక లేదా అష్టమ శని ప్రభావం లేదు.",
       ta: isGocharaAfflicted
         ? `தற்பொழுது சனி பகவான் உங்கள் சந்திர ராசியிலிருந்து ${liveSaturnHouseFromMoon} ஆம் இடத்தில் சஞ்சரிக்கிறார்.`
-        : "தற்போது சனி பகவான் சந்திர ராசிக்கு சாதகமான இடத்தில் உள்ளதால் ஏழரை சனி அல்லது அஷ்டம சனி தாக்கம் இல்லை.",
+        : "தற்போது சனி பகவான் சந்திர ராசிக்கு சாதகமான இடத்தில் உள்ளதால் ஏழரை, கண்டக அல்லது அஷ்டம சனி தாக்கம் இல்லை.",
       en: isGocharaAfflicted
-        ? `Live astronomical Saturn is transiting ${RASHI_NAMES_EN[liveSaturnRashi]}, which falls in the ${liveSaturnHouseFromMoon}th house counted from your natal Moon sign (${RASHI_NAMES_EN[moonRashiIdx]}). Parashara principles classify this as ${isAshtamaShani ? "critical Ashtama Shani" : `Sade Sati (${sadeSatiPhaseEn})`}.`
-        : `Current transiting Saturn resides in the auspicious ${liveSaturnHouseFromMoon}th house from natal Moon; no Sade Sati or Ashtama Shani affliction.`
+        ? `Live astronomical Saturn is transiting ${RASHI_NAMES_EN[liveSaturnRashi]}, which falls in the ${liveSaturnHouseFromMoon}th house counted from your natal Moon sign (${RASHI_NAMES_EN[moonRashiIdx]}). Parashara principles classify this as ${isAshtamaShani ? "critical Ashtama Shani" : isSadeSati ? `Sade Sati (${sadeSatiPhaseEn})` : `Kantaka Shani (${liveSaturnHouseFromMoon}th from Moon)`}.`
+        : `Current transiting Saturn resides in the auspicious ${liveSaturnHouseFromMoon}th house from natal Moon; no Sade Sati, Kantaka Shani, or Ashtama Shani affliction.`
     },
     currentLifeProblems: {
       kn: "ಪ್ರಸ್ತುತ ಶನಿಯ ಗೋಚಾರ ಪ್ರಭಾವದಿಂದಾಗಿ ಕಚೇರಿಯಲ್ಲಿ ವಿಪರೀತ ಕೆಲಸದ ಒತ್ತಡ, ಮೇಲಧಿಕಾರಿಗಳೊಂದಿಗೆ ಅಸಮಾಧಾನ, ಸಾಲದ ಹೊರೆ ತೀರಿಸುವಲ್ಲಿ ತಡ, ಆರೋಗ್ಯದಲ್ಲಿ ನಿಶ್ಯಕ್ತಿ ಹಾಗೂ ಪ್ರತಿಯೊಂದು ಕೆಲಸಕ್ಕೂ ಎರಡರಷ್ಟು ಶ್ರಮ ಪಡಬೇಕಾದ ಪರಿಸ್ಥಿತಿ ನಿರ್ಮಾಣವಾಗಿದೆ.",

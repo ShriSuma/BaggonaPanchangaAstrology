@@ -20,6 +20,12 @@ import { normalizeDegree, getAyanamsa, degreeToNakshatraPada } from "../../core/
 import { calculateKundliWithPlaceSun } from "../../core/KundliEngine";
 import { findBhuktiAtAge } from "../../core/DashaBhuktiEngine";
 import { ageDecimalYearsAt } from "../../core/birthTime";
+import { resolveSunTimesForJyotish } from "../../core/hinduSunTimes";
+import {
+  getLunarMonthAndYear,
+  getLocalizedSamvatsara,
+  getLocalizedMasa
+} from "../../core/VedicCalculations";
 import { convertTextIfLanguageDiffers } from "../../utils/transliterator";
 import type { ConsultationSession, ConsultationLanguage } from "./consultationTypes";
 
@@ -49,6 +55,10 @@ export interface DevoteePanchangaProfile {
   karana: string;
   runningDasha: string;
   currentDasha: string;
+  samvatsara?: string;
+  masa?: string;
+  shakaYear?: number;
+  gender?: "male" | "female" | "other" | "unspecified";
   labels: PanchangaPatrikaLabels;
 }
 
@@ -643,21 +653,44 @@ export async function computeDevoteePanchangaProfile(
   const birthPlaceNoonMs = Date.UTC(y, m - 1, d, 12, 0, 0) - timezoneOffsetMinutes * 60 * 1000;
   const civilDate = new Date(birthPlaceNoonMs);
 
-  // 3. SunCalc Sun Times to determine true Vedic Vaara (Ahargana: sunrise to sunrise) and Janma Hora
+  // 3. Jyotish (Hindu disk-center) Sun Times to determine true Vedic Vaara (Ahargana: sunrise to sunrise) and Janma Hora
   let birthSunrise = new Date(civilDate.getTime() - 6 * 3600 * 1000);
   let birthSunset = new Date(civilDate.getTime() + 6 * 3600 * 1000);
   let nextSunrise = new Date(birthSunrise.getTime() + 24 * 3600 * 1000);
 
-  try {
-    const sunTimesToday = SunCalc.getTimes(civilDate, lat, lng);
-    if (sunTimesToday && sunTimesToday.sunrise && !isNaN(sunTimesToday.sunrise.getTime())) {
-      birthSunrise = sunTimesToday.sunrise;
+  const resolveJyotishSun = (noonRef: Date): { sunrise: Date; sunset: Date } | null => {
+    try {
+      const rawTimes = SunCalc.getTimes(noonRef, lat, lng);
+      if (rawTimes && rawTimes.sunrise && rawTimes.sunset && !isNaN(rawTimes.sunrise.getTime()) && !isNaN(rawTimes.sunset.getTime())) {
+        const jyotish = resolveSunTimesForJyotish(
+          { sunrise: rawTimes.sunrise, sunset: rawTimes.sunset },
+          lat,
+          lng
+        );
+        if (!isNaN(jyotish.sunrise.getTime()) && !isNaN(jyotish.sunset.getTime())) {
+          return { sunrise: jyotish.sunrise, sunset: jyotish.sunset };
+        }
+      }
+    } catch {
+      // Keep fallback
     }
-    if (sunTimesToday && sunTimesToday.sunset && !isNaN(sunTimesToday.sunset.getTime())) {
-      birthSunset = sunTimesToday.sunset;
+    return null;
+  };
+
+  const todayJyotish = resolveJyotishSun(civilDate);
+  if (kundli.birthSunTimes?.sunriseUtc && kundli.birthSunTimes?.sunsetUtc) {
+    const kSunrise = new Date(kundli.birthSunTimes.sunriseUtc);
+    const kSunset = new Date(kundli.birthSunTimes.sunsetUtc);
+    if (!isNaN(kSunrise.getTime()) && !isNaN(kSunset.getTime())) {
+      birthSunrise = kSunrise;
+      birthSunset = kSunset;
+    } else if (todayJyotish) {
+      birthSunrise = todayJyotish.sunrise;
+      birthSunset = todayJyotish.sunset;
     }
-  } catch {
-    // Keep fallback
+  } else if (todayJyotish) {
+    birthSunrise = todayJyotish.sunrise;
+    birthSunset = todayJyotish.sunset;
   }
 
   // Vedic Vaara: Gregorian weekday of birthplace calendar date; if birth occurred before local sunrise, belongs to previous Vedic weekday
@@ -669,27 +702,21 @@ export async function computeDevoteePanchangaProfile(
   if (birthUtc.getTime() < birthSunrise.getTime()) {
     vedicVaaraIdx = (civilDayIdx + 6) % 7;
     const yesterdayDate = new Date(birthPlaceNoonMs - 24 * 3600 * 1000);
-    try {
-      const yesterdayTimes = SunCalc.getTimes(yesterdayDate, lat, lng);
-      if (yesterdayTimes && yesterdayTimes.sunrise && !isNaN(yesterdayTimes.sunrise.getTime())) {
-        vedicSunrise = yesterdayTimes.sunrise;
-      }
-      if (yesterdayTimes && yesterdayTimes.sunset && !isNaN(yesterdayTimes.sunset.getTime())) {
-        vedicSunset = yesterdayTimes.sunset;
-      }
-    } catch {
+    const yesterdayJyotish = resolveJyotishSun(yesterdayDate);
+    if (yesterdayJyotish) {
+      vedicSunrise = yesterdayJyotish.sunrise;
+      vedicSunset = yesterdayJyotish.sunset;
+    } else {
       vedicSunrise = new Date(birthSunrise.getTime() - 24 * 3600 * 1000);
       vedicSunset = new Date(birthSunset.getTime() - 24 * 3600 * 1000);
     }
     nextSunrise = birthSunrise;
   } else {
     const tomorrowDate = new Date(birthPlaceNoonMs + 24 * 3600 * 1000);
-    try {
-      const tomorrowTimes = SunCalc.getTimes(tomorrowDate, lat, lng);
-      if (tomorrowTimes && tomorrowTimes.sunrise && !isNaN(tomorrowTimes.sunrise.getTime())) {
-        nextSunrise = tomorrowTimes.sunrise;
-      }
-    } catch {
+    const tomorrowJyotish = resolveJyotishSun(tomorrowDate);
+    if (tomorrowJyotish) {
+      nextSunrise = tomorrowJyotish.sunrise;
+    } else {
       nextSunrise = new Date(birthSunrise.getTime() + 24 * 3600 * 1000);
     }
   }
@@ -783,11 +810,28 @@ export async function computeDevoteePanchangaProfile(
   }
   const karanaName = (KARANAS_I18N[lang] || KARANAS_I18N.kn)[karanaIdx];
 
-  // 11. Current Running Dasha-Bhukti
-  const ageYears = ageDecimalYearsAt(session.dob, session.tob || "12:00", lat, lng, new Date());
+  // 11. Current Running Dasha-Bhukti & Lunar Samvatsara / Masa
+  const ageYears = ageDecimalYearsAt(
+    session.dob,
+    session.tob || "12:00",
+    lat,
+    lng,
+    new Date(),
+    timezoneOffsetMinutes
+  );
+  const lunarMeta = getLunarMonthAndYear(birthUtc, "lahiri");
+  const samvatsaraName = getLocalizedSamvatsara(lang, lunarMeta.samvatsaraIndex);
+  const masaName = getLocalizedMasa(lang, lunarMeta.monthIndex, lunarMeta.isAdhika);
+  const shakaYear = lunarMeta.shakaYear;
+  const rawGender = (session as { gender?: string }).gender?.toLowerCase();
+  const normalizedGender: "male" | "female" | "other" | "unspecified" =
+    rawGender === "male" || rawGender === "female" || rawGender === "other"
+      ? rawGender
+      : "unspecified";
+
   let runningDashaStr = "";
   try {
-    const bhukti = findBhuktiAtAge(kundli, ageYears);
+    const bhukti = findBhuktiAtAge(kundli, ageYears, birthUtc);
     if (bhukti) {
       const pDict = PLANET_NAMES_I18N[lang] || PLANET_NAMES_I18N.kn;
       const mahaName = pDict[bhukti.maha.planet] || bhukti.maha.planet;
@@ -879,6 +923,10 @@ export async function computeDevoteePanchangaProfile(
     karana: karanaName,
     runningDasha: runningDashaStr,
     currentDasha: runningDashaStr,
+    samvatsara: samvatsaraName,
+    masa: masaName,
+    shakaYear,
+    gender: normalizedGender,
     labels
   };
 }

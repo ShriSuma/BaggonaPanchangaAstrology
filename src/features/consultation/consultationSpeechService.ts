@@ -378,12 +378,19 @@ export class ContinuousSpeechEngine {
         return;
       }
       console.warn("[ContinuousSpeechEngine] Speech error:", err);
-      if (err === "not-allowed" || err === "service-not-allowed") {
+      const fatalMessages: Record<string, string> = {
+        "not-allowed": "Microphone access was denied. Please allow microphone permissions in your browser.",
+        "service-not-allowed": "Microphone access was denied. Please allow microphone permissions in your browser.",
+        "audio-capture": "No microphone was detected or it is busy in another app.",
+        "network": "Speech recognition network error. Check your internet connection or use your phone keyboard mic.",
+        "language-not-supported": "Voice dictation for this language is unavailable in this browser. Use your keyboard mic or type below."
+      };
+      const fatalMsg = fatalMessages[err];
+      if (fatalMsg) {
         this.isExplicitlyActive = false;
         this.stop();
-        if (callbacks.onError) {
-          callbacks.onError("Microphone access was denied. Please allow microphone permissions in your browser.");
-        }
+        callbacks.onStateChange?.(false);
+        callbacks.onError?.(fatalMsg);
       }
     };
 
@@ -479,6 +486,11 @@ export class ContinuousSpeechEngine {
       return true;
     } catch (err) {
       console.warn("[ContinuousSpeechEngine] Failed to start:", err);
+      this.stop();
+      callbacks.onStateChange?.(false);
+      callbacks.onError?.(
+        "Could not start microphone dictation. Please allow mic permission or type your question."
+      );
       return false;
     }
   }
@@ -541,17 +553,18 @@ export async function refineSpokenConsultationQuestion(params: {
     return sanitized;
   }
 
-  // Never rewrite short/direct questions, Kanglish voice input inside a regional language session,
-  // or open-ended / proof-seeking / presence-fear questions into a different unrelated question.
+  // Never rewrite very short utterances (< 5 words) or open-ended / proof-seeking / presence-fear
+  // questions into a different unrelated question, while allowing AI refinement down to wordCount >= 5
+  // and permitting mixed Latin/Kanglish speech cleanup in regional sessions.
   const wordCount = sanitized.split(/\s+/).filter(Boolean).length;
   const hasLatinLetters = /[a-z]/i.test(sanitized);
-  const isKanglishInRegionalSession = language !== "en" && hasLatinLetters;
+  const isMixedLatinInRegionalSession = language !== "en" && hasLatinLetters;
   const isDirectOrSensitiveVoice =
-    /neenu\s+helu|neeve\s+heli|nanage\s+gothilla|naanu\s+gothilla|gothilla|gottilla|sala\s*bad|maduve|kelasa|how are you (so )?sure|why 202\d|roaming around|following me|ನೀನು ಹೇಳು|ನೀವೇ ಹೇಳಿ|ನನಗೆ ಗೊತ್ತಿಲ್ಲ|ಹೇಗೆ ಖಚಿತ|ಯಾಕೆ ಹಾಗೆ|ಸುತ್ತ ಯಾರೋ/i.test(
+    /neenu\s+helu|neeve\s+heli|nanage\s+gothilla|naanu\s+gothilla|gothilla|gottilla|sala\s*bad|how are you (so )?sure|why 202\d|roaming around|following me|ನೀನು ಹೇಳು|ನೀವೇ ಹೇಳಿ|ನನಗೆ ಗೊತ್ತಿಲ್ಲ|ಹೇಗೆ ಖಚಿತ|ಯಾಕೆ ಹಾಗೆ|ಸುತ್ತ ಯಾರೋ/i.test(
       sanitized
     );
 
-  if (isKanglishInRegionalSession || isDirectOrSensitiveVoice || wordCount <= 14) {
+  if (isDirectOrSensitiveVoice || wordCount < 5) {
     return sanitized;
   }
 
@@ -569,6 +582,9 @@ export async function refineSpokenConsultationQuestion(params: {
   }
 
   const targetLang = LANGUAGE_DISPLAY_NAMES[language] || "Kannada (ಕನ್ನಡ)";
+  const translitRule = isMixedLatinInRegionalSession
+    ? `\n3. Since the devotee spoke transliterated or mixed-Latin regional words in a ${targetLang} consultation, rewrite their spoken question naturally into pure ${targetLang} native script while keeping 100% of their exact meaning and intent.`
+    : "";
 
   const prompt = `You are Sri Shreeram Pandit's Vedic consultation sanctuary assistant at Sri Kshetra Gokarna.
 A devotee has just spoken their personal question to the priest in ${targetLang}.
@@ -576,13 +592,13 @@ Spoken transcript:
 "${sanitized}"
 
 TASK:
-Clean only speech recognition duplicates or missing punctuation in this exact spoken transcript in ${targetLang}.
+Clean speech recognition glitches, duplicates, or missing punctuation in this exact spoken transcript in ${targetLang}.
 
 RULES:
-1. Smooth out ONLY speech recognition glitches, accidental repeated words, or broken punctuation.
-2. Faithfully preserve 100% of the devotee's exact original intent and words. NEVER invent a new topic, NEVER replace an open-ended query with another question, and NEVER ask a related question back.
-3. Return ONLY the lightly cleaned question string in ${targetLang}.
-4. Zero prefixes, zero quotation marks, zero robotic introductions.`;
+1. Smooth out speech recognition glitches, accidental repeated words, or broken punctuation.
+2. Faithfully preserve 100% of the devotee's exact original intent and core nouns. NEVER invent a new topic, NEVER replace an open-ended query with another question, and NEVER ask a related question back.${translitRule}
+${isMixedLatinInRegionalSession ? "4" : "3"}. Return ONLY the cleanly refined question string in ${targetLang}.
+${isMixedLatinInRegionalSession ? "5" : "4"}. Zero prefixes, zero quotation marks, zero robotic introductions.`;
 
   try {
     const genAI = new GoogleGenerativeAI(effectiveKey);

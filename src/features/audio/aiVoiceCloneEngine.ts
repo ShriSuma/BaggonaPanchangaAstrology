@@ -20,6 +20,7 @@ import {
   registerAudioContext
 } from "./globalAudioManager";
 import { transliterateIndicToLatin } from "../../utils/transliterator";
+import { recordSarvamAudioUsage } from "./sarvamQuotaService";
 
 export type VoiceCloneProvider = "studio_stream" | "indic_parler" | "elevenlabs" | "huggingface_xtts" | "web_dsp";
 
@@ -295,6 +296,7 @@ export async function handleGenerateAudio(
     const notifyStart = () => {
       if (!hasStarted) {
         hasStarted = true;
+        void recordSarvamAudioUsage(cleanText.length, cleanText.slice(0, 64)).catch(() => {});
         if (onStart) onStart();
       }
     };
@@ -431,12 +433,13 @@ export function splitTextIntoSentences(text: string): string[] {
  */
 export function streamSentencePipeline(
   text: string,
-  lang: SevaLang | "sa" = "kn",
+  lang: SevaLang | "sa" | "ml" | "mr" = "kn",
   voiceId?: string,
   onEnd?: () => void,
   onStart?: () => void,
   onError?: (err: any) => void
 ): () => void {
+  const cleanFullText = sanitizeTextForSpeech(text);
   const targetVoiceId = getVoiceIdForLanguage(lang, voiceId);
   const sentences = splitTextIntoSentences(text);
   if (sentences.length === 0) {
@@ -459,6 +462,9 @@ export function streamSentencePipeline(
   const notifyStart = () => {
     if (!hasStarted && !isCancelled) {
       hasStarted = true;
+      if (cleanFullText) {
+        void recordSarvamAudioUsage(cleanFullText.length, cleanFullText.slice(0, 64)).catch(() => {});
+      }
       if (onStart) onStart();
     }
   };
@@ -729,10 +735,10 @@ export async function synthesizeAndPlayClonedVoice(
   // Never fire robotic browser fallback prematurely while third-party API is generating!
   fallbackWaitTimer = setTimeout(() => {
     if (!apiStreamStarted && !isCancelled && !isFallbackActive) {
-      console.warn("[AIVoiceCloneEngine] Third-party API stream did not produce sound within 25000ms. Engaging fallback.");
+      console.warn("[AIVoiceCloneEngine] Third-party API stream did not produce sound within 12000ms. Engaging fallback.");
       void triggerFallback();
     }
-  }, 25000);
+  }, 12000);
 
   try {
     const audioPromise = handleGenerateAudio(
@@ -822,7 +828,10 @@ export async function streamCustomStudioTTS(
  * Fetches and stores the first sentence blob ahead of time in client RAM cache,
  * ensuring 0ms audio playback when devotee clicks.
  */
-export async function prewarmIndicAudio(text: string, lang: SevaLang = "kn"): Promise<string | null> {
+export async function prewarmIndicAudio(
+  text: string,
+  lang: SevaLang | "sa" | "ml" | "mr" = "kn"
+): Promise<string | null> {
   if (!text || typeof fetch === "undefined") return null;
   try {
     const sentences = splitTextIntoSentences(text);
@@ -1082,7 +1091,12 @@ export async function playStrictlyMaleWebSpeechDSP(
 
       if (keepAliveTimer) clearInterval(keepAliveTimer);
       keepAliveTimer = setInterval(() => {
-        if (typeof window !== "undefined" && window.speechSynthesis && window.speechSynthesis.speaking) {
+        if (
+          typeof window !== "undefined" &&
+          window.speechSynthesis &&
+          window.speechSynthesis.speaking &&
+          !window.speechSynthesis.paused
+        ) {
           window.speechSynthesis.pause();
           window.speechSynthesis.resume();
         }

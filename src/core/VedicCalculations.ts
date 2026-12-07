@@ -228,6 +228,34 @@ export const getNewMoonsAround = (date: Date): { previous: Date; next: Date } =>
   return { previous: prev.date, next: next.date };
 };
 
+export const ML_SAMVATSARAS = [
+  "പ്രഭവ", "വിഭവ", "ശുക്ല", "പ്രമോദൂത", "പ്രജോത്പത്തി", "ആംഗിരസ", "ശ്രീമുഖ", "ഭാവ", "യുവ", "ധാതൃ",
+  "ഈശ്വര", "ബഹുധാന്യ", "പ്രമാഥി", "വിക്രമ", "വൃഷ", "ചിത്രഭാനു", "സ്വഭാനു", "താരണ", "പാർത്ഥിവ", "വ്യയ",
+  "സർവ്വജിത്ത്", "സർവ്വധാരി", "വിരോധി", "വികൃതി", "ഖര", "നന്ദന", "വിജയ", "ജയ", "മന്മഥ", "ദുർമുഖ",
+  "ഹേവിളംബി", "വിളംബി", "വികാരി", "ശാർവ്വരി", "പ്ലവ", "ശുഭകൃത്", "ശോഭകൃത്", "ക്രോധി", "വിശ്വാവസു", "പരാഭവ",
+  "പ്ലവംഗ", "കീലക", "സൗമ്യ", "സാധാരണ", "വിരോധകൃത്", "പരിധാവി", "പ്രമാദീച", "ആനന്ദ", "രാക്ഷസ", "നള",
+  "പിംഗള", "കാളയുക്തി", "സിദ്ധാർത്ഥി", "രൗദ്രി", "ദുർമതി", "ദുന്ദുഭി", "രുധിരോദ്ഗാരി", "രക്താക്ഷി", "ക്രോധന", "ക്ഷയ"
+];
+
+export const MR_SAMVATSARAS = [
+  "प्रभव", "विभव", "शुक्ल", "प्रमोदूत", "प्रजोत्पत्ति", "आंगिरस", "श्रीमुख", "भाव", "युवा", "धाता",
+  "ईश्वर", "बहुधान्य", "प्रमाथी", "विक्रम", "वृष", "चित्रभानु", "स्वभानु", "तारण", "पार्थिव", "व्यय",
+  "सर्वजित", "सर्वधारी", "विरोधी", "विकृती", "खर", "नंदन", "विजय", "जय", "मन्मथ", "दुर्मुख",
+  "हेवलंबी", "विलंबी", "विकारी", "शार्वरी", "प्लव", "शुभकृत", "शोभकृत", "क्रोधी", "विश्वावसू", "पराभव",
+  "प्लवंग", "कीलक", "सौम्य", "साधारण", "विरोधकृत", "परिधावी", "प्रमादीच", "आनंद", "राक्षस", "नल",
+  "पिंगल", "कालयुक्त", "सिद्धार्थी", "रौद्री", "दुर्मती", "दुंदुभी", "रुधिरोद्गारी", "रक्ताक्षी", "क्रोधन", "क्षय"
+];
+
+export const ML_MASAS = [
+  "ചൈത്രം", "വൈശാഖം", "ജ്യേഷ്ഠം", "ആഷാഢം", "ശ്രാവണം", "ഭാദ്രപദം",
+  "ആശ്വിനം", "കാർത്തികം", "മാർഗ്ഗശീർഷം", "പൗഷം", "മാഘം", "ഫാൽഗുണം"
+];
+
+export const MR_MASAS = [
+  "चैत्र", "वैशाख", "ज्येष्ठ", "आषाढ", "श्रावण", "भाद्रपद",
+  "आश्विन", "कार्तिक", "मार्गशीर्ष", "पौष", "माघ", "फाल्गुन"
+];
+
 // Computes the Lunar month and Jovian year cycle index
 export const getLunarMonthAndYear = (
   birthUtc: Date,
@@ -245,22 +273,14 @@ export const getLunarMonthAndYear = (
   const isAdhika = prevSunRashi === nextSunRashi;
   const monthIndex = (prevSunRashi + 1) % 12;
   
-  const gYear = birthUtc.getFullYear();
+  const gYear = birthUtc.getUTCFullYear();
+  const gMonth = birthUtc.getUTCMonth();
   let shakaYear = gYear - 78;
   let samvatsaraIndex = (gYear - 1987 + 60) % 60;
   
-  // If birth is before Chaitra Shukla Pratipada of the birth year:
-  // Chaitra Shukla Pratipada is monthIndex === 0 (Chaitra) in Shukla Paksha.
-  // The year changes at monthIndex = 0.
-  // So if monthIndex is Phalguni (11), or if it is Chaitra (0) but still Krishna Paksha:
-  // We check the Paksha of the birth time:
-  const birthSun = siderealLongitudes(birthUtc, model).sun;
-  const birthMoon = siderealLongitudes(birthUtc, model).moon;
-  const tithiAngle = normalizeDegree(birthMoon - birthSun);
-  const tithiIdx = Math.floor(tithiAngle / 12) % 30;
-  const isKrishna = tithiIdx >= 15;
-  
-  const isBeforeNewYear = (monthIndex === 11) || (monthIndex === 0 && isKrishna);
+  // Amanta Hindu lunar new year starts at Chaitra Shukla Pratipada (March/April).
+  // Early Gregorian months (Jan-Apr) still in Margashira(8)..Phalguna(11) precede the new year.
+  const isBeforeNewYear = gMonth <= 3 && monthIndex >= 8;
   if (isBeforeNewYear) {
     shakaYear -= 1;
     samvatsaraIndex = (samvatsaraIndex - 1 + 60) % 60;
@@ -274,8 +294,10 @@ export const getLocalizedSamvatsara = (lang: string, index: number): string => {
   const base = lang.split("-")[0] ?? lang;
   if (base === "kn") return KN_SAMVATSARAS[i]!;
   if (base === "hi") return HI_SAMVATSARAS[i] || EN_SAMVATSARAS[i]!;
+  if (base === "mr") return MR_SAMVATSARAS[i] || HI_SAMVATSARAS[i] || EN_SAMVATSARAS[i]!;
   if (base === "te") return TE_SAMVATSARAS[i] || EN_SAMVATSARAS[i]!;
   if (base === "ta") return TA_SAMVATSARAS[i] || EN_SAMVATSARAS[i]!;
+  if (base === "ml") return ML_SAMVATSARAS[i] || EN_SAMVATSARAS[i]!;
   return EN_SAMVATSARAS[i]!;
 };
 
@@ -283,13 +305,15 @@ export const getLocalizedMasa = (lang: string, index: number, isAdhika: boolean)
   const i = ((index % 12) + 12) % 12;
   const base = lang.split("-")[0] ?? lang;
   const prefix = isAdhika 
-    ? (base === "kn" ? "ಅಧಿಕ " : base === "hi" ? "अधिक " : base === "te" ? "అధిక " : base === "ta" ? "அதிக " : "Adhika ") 
+    ? (base === "kn" ? "ಅಧಿಕ " : base === "hi" || base === "mr" ? "अधिक " : base === "te" ? "అధిక " : base === "ta" ? "அதிக " : base === "ml" ? "അധിക " : "Adhika ") 
     : "";
   let name = EN_MASAS[i]!;
   if (base === "kn") name = KN_MASAS[i]!;
   else if (base === "hi") name = HI_MASAS[i]!;
+  else if (base === "mr") name = MR_MASAS[i]!;
   else if (base === "te") name = TE_MASAS[i]!;
   else if (base === "ta") name = TA_MASAS[i]!;
+  else if (base === "ml") name = ML_MASAS[i]!;
   return prefix + name;
 };
 

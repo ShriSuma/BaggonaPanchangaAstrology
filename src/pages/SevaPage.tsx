@@ -320,6 +320,125 @@ export default function SevaPage(): JSX.Element {
         </Card>
       )}
 
+      {/* High-Trust 20-Min Live Consultation & Direct Priest Conversion Card */}
+      <Card>
+        {(() => {
+          const consultQs = new URLSearchParams({
+            mode: "consult",
+            name: identity.personName || "Devotee",
+            dob: identity.dob || "",
+            tob: identity.tob || "",
+            place: identity.placeLabel || "Gokarna",
+            lat: String(session?.input?.latitude ?? 14.5385),
+            lng: String(session?.input?.longitude ?? 74.3188),
+            gender: session?.input?.gender || "Male",
+            lang: String(lang || "kn")
+          }).toString();
+          const bookQs = new URLSearchParams({
+            book: "1",
+            name: identity.personName || "Devotee",
+            dob: identity.dob || "",
+            tob: identity.tob || "",
+            place: identity.placeLabel || "Gokarna",
+            lat: String(session?.input?.latitude ?? 14.5385),
+            lng: String(session?.input?.longitude ?? 74.3188),
+            gender: session?.input?.gender || "Male",
+            lang: String(lang || "kn")
+          }).toString();
+          return (
+            <div className="rounded-2xl bg-gradient-to-br from-amber-950 via-slate-900 to-amber-950 p-4 sm:p-5 text-amber-50 border border-amber-400/70 shadow-lg space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <span className="inline-block rounded-full bg-amber-500/20 border border-amber-400/50 px-2.5 py-0.5 text-[10px] font-black text-amber-300">
+                    {pick(
+                      {
+                        kn: "೨೦-ನಿಮಿಷ ನೇರ ಸಮಾಲೋಚನೆ · ೬ ಗಂಟೆ ವರದಿ",
+                        en: "20-MIN LIVE CONSULTATION · VOICE Q&A + 6 HR PDF",
+                        hi: "२०-मिनट सीधा परामर्श · ६ घंटे रिपोर्ट",
+                        te: "20-నిమిషాల ప్రత్యక్ష సంప్రదింపు · 6 గంటల నివేదిక",
+                        ta: "20-நிமிட நேரடி ஆலோசனை · 6 மணி நேர அறிக்கை"
+                      },
+                      lang
+                    )}
+                  </span>
+                  <h3 className="mt-1.5 text-sm sm:text-base font-black text-amber-100">
+                    {pick(
+                      {
+                        kn: "ಸೇವಾ ಸಂಕಲ್ಪದ ಜೊತೆಗೆ ೨೦-ನಿಮಿಷ ನೇರ ಜ್ಯೋತಿಷ್ಯ ಸಮಾಲೋಚನೆ ಪಡೆಯಿರಿ (₹೨೫೦ / ₹೪೯೯)",
+                        en: "Add a 20-Min Live AI Consultation with Your Seva Sankalpa (₹250 · VIP ₹499)",
+                        hi: "सेवा संकल्प के साथ २०-मिनट सीधा ज्योतिष परामर्श प्राप्त करें (₹२५० / ₹४९९)",
+                        te: "సేవా సంకల్పంతో పాటు 20-నిమిషాల ప్రత్యక్ష జ్యೋతిష్య సంప్రదింపు పొందండి (₹250 / ₹499)",
+                        ta: "சேவா சங்கல்பத்துடன் 20-நிமிட நேரடி ஜோதிட ஆலோசனை பெறுங்கள் (₹250 / ₹499)"
+                      },
+                      lang
+                    )}
+                  </h3>
+                  <p className="mt-1 text-xs text-amber-100/80">
+                    {pick(
+                      {
+                        kn: "ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ ಮಾರ್ಗದರ್ಶನ (9972339362) · ನಿಮ್ಮ ಜನ್ಮ ವಿವರಗಳು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಭರ್ತಿಯಾಗುತ್ತವೆ.",
+                        en: "Guided by Shreeram Pandit (9972339362) · Birth chart & Gokarna Seva context pre-filled.",
+                        hi: "श्रीराम पंडित मार्गदर्शन (9972339362) · जन्म विवरण स्वतः भरे रहेंगे।",
+                        te: "శ్రీరామ్ పండిట్ మార్గదర్శనం (9972339362) · మీ జన్మ వివరాలు స్వయంచాలకంగా చేర్చబడతాయి.",
+                        ta: "ஸ்ரீராம் பண்டிட் வழிகாட்டுதல் (9972339362) · பிறப்பு விவரங்கள் தானாக நிரப்பப்படும்."
+                      },
+                      lang
+                    )}
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                  <a
+                    href={`/antaranga?${consultQs}`}
+                    className="rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 px-4 py-2.5 text-center text-xs font-black text-slate-950 shadow hover:from-amber-400 hover:to-yellow-300"
+                  >
+                    {pick(
+                      {
+                        kn: "🎙️ ೨೦-ನಿಮಿಷ ಸಮಾಲೋಚನೆ (₹೨೫೦) ➔",
+                        en: "🎙️ Book 20-Min Live (₹250) ➔",
+                        hi: "🎙️ २०-मिनट परामर्श (₹२५०) ➔",
+                        te: "🎙️ 20-నిమిషాల సంప్రదింపు (₹250) ➔",
+                        ta: "🎙️ 20-நிமிட ஆலோசனை (₹250) ➔"
+                      },
+                      lang
+                    )}
+                  </a>
+                  <a
+                    href={`/consultation?${bookQs}`}
+                    className="rounded-xl border border-amber-400/50 bg-slate-900 px-3.5 py-2.5 text-center text-xs font-bold text-amber-200 hover:bg-slate-800"
+                  >
+                    {pick(
+                      {
+                        kn: "⚡ ನೇರ ಬುಕಿಂಗ್",
+                        en: "⚡ Direct Booking",
+                        hi: "⚡ त्वरित बुकिंग",
+                        te: "⚡ తక్షణ బుకింగ్",
+                        ta: "⚡ உடனடி முன்பதிவு"
+                      },
+                      lang
+                    )}
+                  </a>
+                  <a
+                    href="tel:+919972339362"
+                    className="rounded-xl border border-emerald-400/50 bg-emerald-950/70 px-3.5 py-2.5 text-center text-xs font-bold text-emerald-200 hover:bg-emerald-900"
+                  >
+                    {pick(
+                      {
+                        kn: "📞 ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ (9972339362)",
+                        en: "📞 Shreeram Pandit (9972339362)",
+                        hi: "📞 श्रीराम पंडित (9972339362)",
+                        te: "📞 శ్రీరామ్ పండిట్ (9972339362)",
+                        ta: "📞 ஸ்ரீராம் பண்டிட் (9972339362)"
+                      },
+                      lang
+                    )}
+                  </a>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </Card>
+
       {/* 6-Month Calendar & QR Code Sync Modal */}
       <SevaCalendarSyncModal
         days={rhythm.days}

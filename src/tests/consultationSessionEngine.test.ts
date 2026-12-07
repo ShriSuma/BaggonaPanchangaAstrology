@@ -1400,14 +1400,14 @@ describe("Baggona 20-Minute Consultation Engine Test Suite", () => {
       // Must be routed to career frustration
       expect(reply.sensedContext.category).toBe("CAREER_FRUSTRATION_DISTRESS");
 
-      // 1. Emotional connection with fatherly warmth
-      expect(reply.fullText).toMatch(/(ಮಗುವೇ|ಕಳವಳ|ಹತಾಶೆ|ಗ್ರಹಿಸಬಲ್ಲೆ|ಅರ್ಥಮಾಡಿಕೊಳ್ಳಬಲ್ಲೆ)/);
+      // 1. Emotional connection with warm validation (zero child-vocative "ಮಗುವೇ")
+      expect(reply.fullText).toMatch(/(ಜವಾಬ್ದಾರಿ|ದಣಿದಿರುವುದು|ಕಳವಳ|ಹತಾಶೆ|ಗ್ರಹಿಸಬಲ್ಲೆ|ಅರ್ಥಮಾಡಿಕೊಳ್ಳಬಲ್ಲೆ)/);
 
       // 2. Exact astrological root cause (10th house Karmasthana, Dasha, Shani Gochara)
       expect(reply.fullText).toMatch(/(ಕರ್ಮಸ್ಥಾನ|೧೦ನೇ|ಶನಿ|ದಶಾ|ಗೋಚಾರ|ಲಗ್ನ)/);
 
-      // 3. Clear turning point timeline & practical remedies
-      expect(reply.fullText).toMatch(/(ಗೋಚಾರ|ತಿರುಗಲಿದ್ದು|ತಾಳ್ಮೆ|ಶಿವಪಂಚಾಕ್ಷರೀ|ಗಾಯತ್ರೀ|ದೀಪ)/);
+      // 3. Clear turning point timeline & practical career counsel
+      expect(reply.fullText).toMatch(/(ಗೋಚಾರ|ತಾಳ್ಮೆ|ಪರ್ಯಾಯ|ನಿರ್ಧಾರ|ಸ್ಥಿರತೆ|ಶಿವಪಂಚಾಕ್ಷರೀ|ಗಾಯತ್ರೀ)/);
 
       // 4. Must populate dedicated activeDoshaCard with priest Shreeram Pandit
       expect(reply.activeDoshaCard).toBeDefined();
@@ -1607,9 +1607,9 @@ describe("Baggona 20-Minute Consultation Engine Test Suite", () => {
         questionIndex: 0
       });
 
-      // Turn 1 must contain introductory greeting and astrological foundation
+      // Turn 1 must contain devotee name, respectful address (zero ಮಗುವೇ), and astrological foundation
       expect(turn1.fullText).toContain("ರಮೇಶ್ ಕುಮಾರ್");
-      expect(turn1.fullText).toMatch(/(ಮಗುವೇ|ಕಂದ|ನಮಸ್ಕಾರ|ಆತ್ಮೀಯ)/);
+      expect(turn1.fullText).toMatch(/(ಅವರೇ|ನಮಸ್ಕಾರ|ಆತ್ಮೀಯ)/);
       expect(turn1.fullText).toMatch(/(ಲಗ್ನ|ರಾಶಿ|ದಶೆ|ತತ್ತ್ವ|ಪ್ರವೃತ್ತಿ)/);
 
       // Turn 2: Follow-up question asked by devotee
@@ -1644,8 +1644,9 @@ describe("Baggona 20-Minute Consultation Engine Test Suite", () => {
         isSubsequentQuestion: false,
         questionIndex: 0
       });
-      expect(turn1.fullText).toMatch(/(My child Ramesh|Namaste Ramesh|Welcome to your consultation)/i);
-      expect(turn1.fullText).toMatch(/(Lagna|Moon Sign|temperament|element)/i);
+      expect(turn1.fullText).toContain("Ramesh Kumar");
+      expect(turn1.fullText).not.toMatch(/My child/i);
+      expect(turn1.fullText).toMatch(/(Lagna|Moon|Nakshatra|Dasha)/i);
 
       // Turn 2
       const turn2 = await generateConsultationAnswer({
@@ -1995,7 +1996,7 @@ describe("Baggona 20-Minute Consultation Engine Test Suite", () => {
       expect(turnSwitchAnalysis.contextualBridge).toContain("ಹಿಂದಿನ ವಿಚಾರದ ಜೊತೆಗೆ, ಈಗ ನಿಮ್ಮ ಹೊಸ ಪ್ರಶ್ನೆಯಾದ");
     });
 
-    it("computes an authentic astrological timeline with Dasha-Bhukti transition and 98% certainty", async () => {
+    it("computes an authentic astrological timeline with dynamic Dasha-Bhukti transition and honest computed confidence", async () => {
       const astro = await computeDevoteeKundli(mockSession);
       const timeline = calculateAstrologicalTimeline(
         astro.kundli,
@@ -2004,15 +2005,16 @@ describe("Baggona 20-Minute Consultation Engine Test Suite", () => {
         "kn"
       );
 
-      expect(timeline.probableAccuracyPercent).toBe(98);
-      expect(timeline.minMonths).toBeGreaterThanOrEqual(4);
+      expect(timeline.probableAccuracyPercent).toBeGreaterThanOrEqual(65);
+      expect(timeline.probableAccuracyPercent).toBeLessThanOrEqual(96);
+      expect(timeline.minMonths).toBeGreaterThanOrEqual(1);
       expect(timeline.maxMonths).toBeGreaterThan(timeline.minMonths);
       expect(timeline.monthsToDashaChange).toBeGreaterThanOrEqual(1);
       expect(timeline.currentMahaName.trim().length).toBeGreaterThan(0);
       expect(timeline.currentBhuktiName.trim().length).toBeGreaterThan(0);
       expect(timeline.nextBhuktiName.trim().length).toBeGreaterThan(0);
       expect(timeline.rangeSummary).toMatch(/ಮುಂದಿನ \d+ ರಿಂದ \d+ ತಿಂಗಳುಗಳ ಒಳಗೆ/);
-      expect(timeline.astrologicalRationale).toMatch(/ದೇವಗುರು ಬೃಹಸ್ಪತಿಯು ಒಂದು ವರ್ಷದೊಳಗೆ/);
+      expect(timeline.astrologicalRationale).toMatch(/(ಭುಕ್ತಿಯು|ಗೋಚಾರದಲ್ಲಿ ಗುರು)/);
     });
 
     it("executes seamless 2-turn priest consultation: Turn 1 (Marriage delay + Kuja dosha) -> Turn 2 (When will I get married?)", async () => {
@@ -2054,11 +2056,11 @@ describe("Baggona 20-Minute Consultation Engine Test Suite", () => {
       // 1. Starts from the prior conversation acknowledging Kuja Dosha
       expect(reading2.fullText).toMatch(/(ಕುಜ ದೋಷ|ಮೊದಲೇ ಗಮನಿಸಿದ್ದೇವೆ|ವಿವಾಹದ ವಿಚಾರವಾಗಿ ಮುಂದುವರಿದು)/);
 
-      // 2. Explains Dasha-Bhukti transition and Guru Gochara 1-year transit cycle
-      expect(reading2.fullText).toMatch(/(ದೇವಗುರು ಬೃಹಸ್ಪತಿಯು ಸುಮಾರು ಒಂದು ವರ್ಷದ ಅವಧಿಯಲ್ಲಿ|ಗುರು ಗ್ರಹವು|ದಶಾ-ಭುಕ್ತಿ)/);
+      // 2. Explains Dasha-Bhukti transition and live Guru Gochara position
+      expect(reading2.fullText).toMatch(/(ಗೋಚಾರದಲ್ಲಿ ಗುರು|ಗುರು ಗ್ರಹವು|ಭುಕ್ತಿಯು|ದಶಾ-ಭುಕ್ತಿ)/);
 
-      // 3. Delivers concrete timeline range with 98% probability
-      expect(reading2.fullText).toMatch(/(ಶೇಕಡಾ ೯೮|ಮುಂದಿನ \d+ ರಿಂದ \d+ ತಿಂಗಳುಗಳ ಒಳಗೆ)/);
+      // 3. Delivers real computed timeline range (without fake 98% certainty string)
+      expect(reading2.fullText).toMatch(/(ಮುಂದಿನ \d+ ರಿಂದ \d+ ತಿಂಗಳುಗಳ ಒಳಗೆ|202\d)/);
 
       // 4. Does not repeat introductory greetings or basic character profiling
       expect(reading2.fullText).not.toMatch(/^ನಮಸ್ಕಾರ/);
@@ -2068,7 +2070,7 @@ describe("Baggona 20-Minute Consultation Engine Test Suite", () => {
       expect(reading2.activeDoshaCard).toBeUndefined();
     });
 
-    it("verifies English follow-up timing delivers 98% accuracy window and Guru 1-year transit", async () => {
+    it("verifies English follow-up timing delivers real chart-computed window and Dasha/Gochara alignment", async () => {
       const enSession: ConsultationSession = {
         ...mockSession,
         language: "en"
@@ -2089,9 +2091,8 @@ describe("Baggona 20-Minute Consultation Engine Test Suite", () => {
       });
 
       expect(readingEn.fullText).toContain("Kuja Dosha");
-      expect(readingEn.fullText).toMatch(/(98% certainty|98% probability)/);
-      expect(readingEn.fullText).toMatch(/(next \d+ to \d+ months)/);
-      expect(readingEn.fullText).toMatch(/(1-year transit cycle|Vimshottari Dasha)/);
+      expect(readingEn.fullText).toMatch(/(\d+ to \d+ months|202\d)/);
+      expect(readingEn.fullText).toMatch(/(completes in \d+ months|transit Jupiter|Vimshottari Dasha)/i);
       expect(readingEn.fullText).not.toMatch(/^Namaste/);
     });
   });

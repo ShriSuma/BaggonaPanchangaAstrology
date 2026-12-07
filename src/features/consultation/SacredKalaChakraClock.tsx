@@ -902,3 +902,68 @@ export const SacredKalaChakraClock: React.FC<SacredKalaChakraClockProps> = ({
     </div>
   );
 };
+
+export interface SlimKalaChakraPadaStripProps {
+  remainingSeconds: number;
+  totalDurationSeconds?: number;
+  language: ConsultationLanguage;
+  onOpenDetails?: () => void;
+}
+
+/**
+ * Ultra-compact 4-Pada Ghati progress strip rendered directly under the active chat header.
+ * Tapping anywhere opens the full SacredKalaChakraClock modal.
+ */
+export const SlimKalaChakraPadaStrip: React.FC<SlimKalaChakraPadaStripProps> = ({
+  remainingSeconds,
+  totalDurationSeconds = 1200,
+  language,
+  onOpenDetails
+}) => {
+  const locale = CLOCK_I18N[language] || CLOCK_I18N.kn;
+  const elapsedSeconds = Math.max(0, totalDurationSeconds - remainingSeconds);
+  const currentPadaIndex = Math.min(3, Math.floor(elapsedSeconds / 300));
+
+  return (
+    <button
+      type="button"
+      onClick={onOpenDetails}
+      title={locale.detailsTooltip}
+      aria-label={locale.detailsTooltip}
+      data-testid="slim-pada-progress-strip"
+      className="w-full bg-[#F6EFE0]/95 hover:bg-amber-100/70 border-t border-amber-200/90 transition text-left cursor-pointer"
+    >
+      <div className="max-w-2xl mx-auto px-2 sm:px-3 py-1 grid grid-cols-4 gap-1">
+        {[0, 1, 2, 3].map((idx) => {
+          const isActive = idx === currentPadaIndex;
+          const isCompleted = idx < currentPadaIndex;
+          return (
+            <div
+              key={idx}
+              className={`rounded-md px-1.5 py-0.5 border flex items-center gap-1 min-w-0 transition ${
+                isActive
+                  ? "bg-gradient-to-r from-amber-200/90 to-yellow-100/90 border-amber-500 text-amber-950 font-black shadow-2xs"
+                  : isCompleted
+                    ? "bg-amber-100/70 border-amber-300 text-amber-800 font-semibold"
+                    : "bg-white/60 border-amber-200/70 text-stone-500 font-medium"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  isActive
+                    ? "bg-amber-600 animate-pulse"
+                    : isCompleted
+                      ? "bg-emerald-600"
+                      : "bg-stone-300"
+                }`}
+              />
+              <span className="text-[10px] leading-tight truncate">
+                {locale.padaNames[idx]}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </button>
+  );
+};

@@ -61,6 +61,8 @@ import { HindinaJanmaPage } from "../../pages/HindinaJanmaPage";
 import PublicKundliPage from "../../pages/PublicKundliPage";
 import GuidedPoojaPage from "../../pages/GuidedPoojaPage";
 import { ConsultationGeneratorPage } from "../consultation/ConsultationGeneratorPage";
+import { createConsultationSession, encodeSecureConsultationToken } from "../consultation/consultationDbService";
+import type { ConsultationLanguage } from "../consultation/consultationTypes";
 import HotelTableQrPage from "../../pages/HotelTableQrPage";
 import { FloatingCoinDeductionBadge } from "../../components/wallet/FloatingCoinDeductionBadge";
 import { KundliChakraLoader } from "../../components/loaders/KundliChakraLoader";
@@ -226,6 +228,7 @@ export const PriestMobilePortal: React.FC = () => {
 
   const { getCoins } = usePricingConfigStore();
   const kundliCost = getCoins("KUNDLI_CALCULATION", 500);
+  const consult20Cost = getCoins("CONSULTATION_20MIN", 1500);
   const stdPdfCost = getCoins("STANDARD_JANANA_KUNDLI_PDF", 1000);
   const premPdfCost = getCoins("PREMIUM_KUNDLI_PDF", 3500);
   const questionCost = getCoins("ASTROLOGY_QUESTION", 500);
@@ -292,9 +295,9 @@ export const PriestMobilePortal: React.FC = () => {
     }
     // Sacred Guided Pooja Desk
     tabs.push({ id: "guided_pooja", label: "ಪೂಜಾ ಮಾರ್ಗದರ್ಶನ", icon: "🪔" });
-    // 20-Minute Consultation Link Generator Desk (Strictly Super Admin Only)
+    // 20-Minute Consultation Link Generator Desk (Verified Priests & Super Admin)
+    tabs.push({ id: "consultation_generator", label: "೨೦-ನಿಮಿಷ ಚಾಟ್", icon: "🎙️" });
     if (isSuperAdmin) {
-      tabs.push({ id: "consultation_generator", label: "೨೦-ನಿಮಿಷ ಚಾಟ್", icon: "🔗" });
       tabs.push({ id: "hotel_table_qr", label: "ಹೋಟೆಲ್ QR", icon: "🍽️" });
     }
     // Always include Wallet tab
@@ -393,6 +396,85 @@ export const PriestMobilePortal: React.FC = () => {
 
   // Recharge Modal State
   const [isRechargeOpen, setIsRechargeOpen] = useState(false);
+  const [priestConsultLang, setPriestConsultLang] = useState<ConsultationLanguage>("kn");
+  const [priestConsultUrl, setPriestConsultUrl] = useState<string>("");
+  const [priestConsultQr, setPriestConsultQr] = useState<string>("");
+  const [isGeneratingPriestConsult, setIsGeneratingPriestConsult] = useState(false);
+  const [copiedPriestConsult, setCopiedPriestConsult] = useState(false);
+
+  const executeGeneratePriestConsultLink = async (cost: number) => {
+    setIsGeneratingPriestConsult(true);
+    setFeedback(null);
+    const effectiveDevotee = devoteeName.trim() || "ಭಕ್ತರು (Devotee)";
+    const deductRes = await deductForService(
+      cost,
+      "೨೦-ನಿಮಿಷ ಲೈವ್ AI ಸಮಾಲೋಚನೆ ಲಿಂಕ್",
+      effectiveDevotee
+    );
+    if (!deductRes.success) {
+      setFeedback({ type: "error", text: deductRes.error || "ನಾಣ್ಯ ಕಡಿತ ವಿಫಲವಾಗಿದೆ." });
+      setIsGeneratingPriestConsult(false);
+      return;
+    }
+
+    try {
+      const session = await createConsultationSession({
+        name: effectiveDevotee,
+        dob: birthDate || "1995-05-15",
+        tob: birthTime || "12:00",
+        place: placeName || "ಗೋಕರ್ಣ",
+        lat: latitude || 14.54,
+        lng: longitude || 74.31,
+        timezone: 5.5,
+        language: priestConsultLang
+      });
+      const secureToken = encodeSecureConsultationToken(session.id);
+      const origin = typeof window !== "undefined" ? window.location.origin : "https://baggonapanchanga.com";
+      const fullUrl = `${origin}/consultation?id=${encodeURIComponent(secureToken)}&session=${session.id}`;
+      setPriestConsultUrl(fullUrl);
+      const qrDataUrl = await QRCode.toDataURL(fullUrl, {
+        width: 240,
+        margin: 2,
+        errorCorrectionLevel: "L",
+        color: { dark: "#0f172a", light: "#ffffff" }
+      });
+      setPriestConsultQr(qrDataUrl);
+      setFeedback({
+        type: "success",
+        text: `೨೦-ನಿಮಿಷ ಲೈವ್ AI ಸಮಾಲೋಚನೆ ಲಿಂಕ್ ಸಿದ್ಧವಾಗಿದೆ! (${cost} ನಾಣ್ಯಗಳು ಕಡಿತಗೊಂಡಿವೆ · ಚಿಲ್ಲರೆ ಮೌಲ್ಯ ₹೨೫೦)`
+      });
+    } catch (err) {
+      console.error("[PriestMobilePortal] Failed to create consultation link:", err);
+      setFeedback({ type: "error", text: "ಲೈವ್ ಸಮಾಲೋಚನೆ ಲಿಂಕ್ ರಚಿಸಲು ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ." });
+    } finally {
+      setIsGeneratingPriestConsult(false);
+    }
+  };
+
+  const handleRequestPriestConsultLink = () => {
+    const cost = consult20Cost;
+    if (coinBalance < cost) {
+      setFeedback({
+        type: "error",
+        text: `ನಾಣ್ಯಗಳ ಕೊರತೆ ಇದೆ. ೨೦-ನಿಮಿಷ ಲೈವ್ AI ಸಮಾಲೋಚನೆ ಲಿಂಕ್‌ಗೆ ${cost} ನಾಣ್ಯಗಳು (₹${Math.round(cost / 10)}) ಅಗತ್ಯವಿದೆ. ಪ್ರಸ್ತುತ ${coinBalance} ನಾಣ್ಯಗಳಿವೆ.`
+      });
+      setIsRechargeOpen(true);
+      return;
+    }
+    setPendingDeduction({
+      isOpen: true,
+      serviceTitle: "20-Min Live AI Consultation Link",
+      serviceTitleKannada: "೨೦-ನಿಮಿಷ ಲೈವ್ AI ಸಮಾಲೋಚನೆ ಲಿಂಕ್",
+      costCoins: cost,
+      inrEquivalent: Math.round(cost / 10),
+      devoteeName: devoteeName || "ಭಕ್ತರು",
+      description: `ಭಕ್ತರಿಗೆ ₹250 ಮೌಲ್ಯದ 20-ನಿಮಿಷ ಧ್ವನಿ + Q&A ಲೈವ್ ಚಾಟ್ ಲಿಂಕ್ ಹಾಗೂ 6-ಗಂಟೆ PDF ಡೌನ್‌ಲೋಡ್ ಸೌಲಭ್ಯ ರಚಿಸಿ (ವಾಲೆಟ್: ${cost} ನಾಣ್ಯಗಳು).`,
+      icon: "🎙️",
+      onConfirm: async () => {
+        await executeGeneratePriestConsultLink(cost);
+      }
+    });
+  };
   const [upiUtrInput, setUpiUtrInput] = useState("");
   const [rechargeQrUrl, setRechargeQrUrl] = useState<string>("");
   const [rechargeFeedback, setRechargeFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -1865,6 +1947,30 @@ export const PriestMobilePortal: React.FC = () => {
         </div>
       </div>
 
+      {/* Prominent Quick Action Banner: Generate 20-Min Live AI Consultation Link */}
+      {activeTab !== "consultation_generator" && (
+        <div className="px-2 sm:px-4 mt-2.5">
+          <div className="bg-gradient-to-r from-amber-950 via-slate-900 to-indigo-950 border-2 border-amber-400/70 rounded-2xl p-3 sm:p-3.5 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-amber-50">
+            <div className="min-w-0">
+              <div className="text-[11px] sm:text-xs font-black text-amber-300 flex items-center gap-1.5">
+                <span>🎙️</span>
+                <span>Generate 20-Min Live AI Consultation Link (೨೦-ನಿಮಿಷ ಲೈವ್ ಚಾಟ್)</span>
+              </div>
+              <p className="text-[10px] sm:text-[11px] text-amber-100/85 mt-0.5 font-semibold">
+                Retail Value ₹250 · VIP Bundle ₹499 · Priest Wallet Cost: 🪙 {consult20Cost} Coins (₹{Math.round(consult20Cost / 10)})
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("consultation_generator")}
+              className="shrink-0 w-full sm:w-auto px-3.5 py-2 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs rounded-xl shadow-sm transition-all active:scale-95"
+            >
+              🔗 ಲಿಂಕ್ ರಚಿಸಿ ➔
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Pre-Action Coin Deduction Confirmation Modal */}
       {pendingDeduction && (
         <CoinDeductionModal
@@ -2340,6 +2446,28 @@ export const PriestMobilePortal: React.FC = () => {
               >
                 <span>❓ ಪ್ರಶ್ನೋತ್ತರ ವಿಭಾಗಕ್ಕೆ ತೆರಳಿ (ಸಮಾಲೋಚನೆ) ➔</span>
               </button>
+
+              {/* High-Conversion Upsell CTA: Generate 20-Min Live AI Consultation Link */}
+              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-900 via-amber-950 to-slate-900 border-2 border-amber-400/80 shadow-md space-y-2 text-amber-50">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black text-amber-300">
+                    🎙️ Generate 20-Min Live AI Consultation Link
+                  </span>
+                  <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/60 text-amber-200">
+                    ₹250 / VIP ₹499 · 🪙 {consult20Cost}
+                  </span>
+                </div>
+                <p className="text-[10px] text-amber-100/85 leading-relaxed">
+                  ಭಕ್ತರಿಗೆ 20 ನಿಮಿಷಗಳ ಲೈವ್ AI ಧ್ವನಿ ಸಮಾಲೋಚನೆ + 6 ಗಂಟೆಗಳ PDF ಉಚಿತ ಪ್ರವೇಶ ಲಿಂಕ್ ನೀಡಿ (ವಾಲೆಟ್ ದರ: {consult20Cost} ನಾಣ್ಯಗಳು).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("consultation_generator")}
+                  className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs rounded-xl shadow-sm transition-all active:scale-95"
+                >
+                  🎙️ ೨೦-ನಿಮಿಷ ಲೈವ್ ಚಾಟ್ ಲಿಂಕ್ ರಚಿಸಿ (🪙 {consult20Cost}) ➔
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -2628,8 +2756,153 @@ export const PriestMobilePortal: React.FC = () => {
 
       {/* 20-Minute Consultation Link Generator Desk */}
       {activeTab === "consultation_generator" && (
-        <div className="px-1 mt-2">
-          <ConsultationGeneratorPage />
+        <div className="px-2 sm:px-4 mt-2">
+          {isSuperAdmin ? (
+            <ConsultationGeneratorPage />
+          ) : (
+            <div className="bg-[#FFFDF7] border-2 border-amber-400/80 rounded-3xl p-4 sm:p-5 shadow-md space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
+                <div>
+                  <h2 className="text-sm font-black text-amber-950 flex items-center gap-1.5">
+                    <span>🎙️</span>
+                    <span>Generate 20-Min Live AI Consultation Link</span>
+                  </h2>
+                  <p className="text-[11px] text-amber-800 font-semibold mt-0.5">
+                    ೨೦-ನಿಮಿಷ ಲೈವ್ AI ಧ್ವನಿ ಸಮಾಲೋಚನೆ + 6 ಗಂಟೆ ಓದು & PDF ಡೌನ್‌ಲೋಡ್
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono font-black text-amber-950 bg-[#FFF5D6] px-3 py-1 rounded-full border border-amber-400">
+                  🪙 {consult20Cost} ನಾಣ್ಯ (₹{Math.round(consult20Cost / 10)})
+                </span>
+              </div>
+
+              {/* Retail Value vs Priest Margin Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300">
+                  <div className="text-[10px] font-bold text-amber-700 uppercase">Standard Retail</div>
+                  <div className="text-sm font-black text-amber-950">₹250 · 20-Min Live</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-300">
+                  <div className="text-[10px] font-bold text-indigo-700 uppercase">VIP Bundle Value</div>
+                  <div className="text-sm font-black text-indigo-950">₹499 · Live + Sampoorna PDF</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300">
+                  <div className="text-[10px] font-bold text-emerald-700 uppercase">Priest Wallet Cost</div>
+                  <div className="text-sm font-black text-emerald-950">🪙 {consult20Cost} Coins (₹{Math.round(consult20Cost / 10)})</div>
+                </div>
+              </div>
+
+              {/* Devotee Summary & Quick Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block text-amber-950 font-bold mb-1">ಭಕ್ತರ ಹೆಸರು (Devotee Name)</label>
+                  <input
+                    type="text"
+                    value={devoteeName}
+                    onChange={(e) => setDevoteeName(e.target.value)}
+                    placeholder="ಉದಾ: ರಮೇಶ್ ಹೆಗಡೆ"
+                    className="w-full px-3 py-2 bg-[#FEFCF4] border-2 border-amber-300 rounded-xl text-slate-900 font-bold focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-amber-950 font-bold mb-1">ಭಾಷೆ (Session Language)</label>
+                  <select
+                    value={priestConsultLang}
+                    onChange={(e) => setPriestConsultLang(e.target.value as ConsultationLanguage)}
+                    className="w-full px-3 py-2 bg-[#FEFCF4] border-2 border-amber-300 rounded-xl text-slate-900 font-bold focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="kn">ಕನ್ನಡ (Kannada)</option>
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी (Hindi)</option>
+                    <option value="te">తెలుగు (Telugu)</option>
+                    <option value="ta">தமிழ் (Tamil)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-amber-950 font-bold mb-1">ಜನ್ಮ ದಿನಾಂಕ (DOB)</label>
+                  <input
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#FEFCF4] border-2 border-amber-300 rounded-xl text-slate-900 font-bold focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-amber-950 font-bold mb-1">ಜನ್ಮ ಸಮಯ & ಸ್ಥಳ ({placeName || "ಗೋಕರ್ಣ"})</label>
+                  <input
+                    type="time"
+                    value={birthTime}
+                    onChange={(e) => setBirthTime(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#FEFCF4] border-2 border-amber-300 rounded-xl text-slate-900 font-bold focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleRequestPriestConsultLink}
+                disabled={isGeneratingPriestConsult}
+                className="w-full py-3.5 px-4 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-400 hover:from-amber-500 hover:to-amber-300 text-slate-950 font-black text-sm rounded-2xl shadow-lg border-2 border-amber-400 flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-60"
+              >
+                {isGeneratingPriestConsult ? (
+                  <span>⏳ ಲೈವ್ ಸಮಾಲೋಚನೆ ಲಿಂಕ್ ರಚಿಸಲಾಗುತ್ತಿದೆ...</span>
+                ) : (
+                  <span>🎙️ Generate 20-Min Live AI Consultation Link (🪙 {consult20Cost} ನಾಣ್ಯ)</span>
+                )}
+              </button>
+
+              {priestConsultUrl && (
+                <div className="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 space-y-3">
+                  <div className="text-xs font-black text-emerald-950 flex items-center justify-between">
+                    <span>✅ ಲೈವ್ 20-ನಿಮಿಷ ಸಮಾಲೋಚನೆ ಲಿಂಕ್ ಸಿದ್ಧವಾಗಿದೆ!</span>
+                    <span className="text-[10px] font-mono bg-emerald-200 px-2 py-0.5 rounded-full">20m Live + 6h Read/PDF</span>
+                  </div>
+                  {priestConsultQr && (
+                    <div className="flex justify-center">
+                      <img src={priestConsultQr} alt="20-Min Consultation QR" className="w-36 h-36 rounded-xl border border-emerald-300 bg-white p-1.5 shadow-sm" />
+                    </div>
+                  )}
+                  <input
+                    type="text"
+                    readOnly
+                    value={priestConsultUrl}
+                    className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-[11px] font-mono text-slate-800"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(priestConsultUrl);
+                        setCopiedPriestConsult(true);
+                        setTimeout(() => setCopiedPriestConsult(false), 2000);
+                      }}
+                      className="py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-amber-300 font-black rounded-xl"
+                    >
+                      {copiedPriestConsult ? "✅ ನಕಲಿಸಲಾಗಿದೆ!" : "📋 ಲಿಂಕ್ ಕಾಪಿ ಮಾಡಿ"}
+                    </button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        `॥ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ — ೨೦ ನಿಮಿಷಗಳ ಲೈವ್ ದೈವಜ್ಞ ಸಮಾಲೋಚನೆ ॥\n\nನಮಸ್ಕಾರ ${devoteeName || "ಭಕ್ತರೇ"},\nನಿಮ್ಮ ಖಾಸಗಿ 20-ನಿಮಿಷ ಲೈವ್ AI ಜ್ಯೋತಿಷ್ಯ ಸಮಾಲೋಚನಾ ಲಿಂಕ್ (ಮೌಲ್ಯ ₹250) ಸಿದ್ಧವಾಗಿದೆ:\n${priestConsultUrl}\n\n• 20 ನಿಮಿಷ ಲೈವ್ ಪ್ರಶ್ನೋತ್ತರ + ಧ್ವನಿ ವಾಚನ\n• ಮುಕ್ತಾಯದ ನಂತರ 6 ಗಂಟೆ ಓದು ಮತ್ತು PDF ಡೌನ್‌ಲೋಡ್\n• ಸಂಪರ್ಕ: ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ (9972339362)`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-center"
+                    >
+                      💬 WhatsApp ಮೂಲಕ ಕಳುಹಿಸಿ
+                    </a>
+                    <a
+                      href={priestConsultUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2.5 px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-center"
+                    >
+                      🔗 ಲಿಂಕ್ ತೆರೆಯಿರಿ ➔
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

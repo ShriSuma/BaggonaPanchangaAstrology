@@ -379,7 +379,7 @@ describe("20-Minute Isolated Consultation Session Memory & Ulta-Palta Anti-Contr
         reply.fullText.includes("ದಶಾ") ||
         reply.fullText.includes("ಗ್ರಹ")
       ).toBe(true);
-      expect(reply.fullText).toContain("ಗೋಕರ್ಣ");
+      expect(reply.fullText).toMatch(/ನಿರ್ಧಾರ|ತಾಳ್ಮೆ|ಗೋಚಾರ|ಸಂಧಿ|ಸ್ಥಿರತೆ/);
     });
   });
 });

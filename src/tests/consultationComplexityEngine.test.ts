@@ -292,7 +292,7 @@ describe("Consultation Complexity & 80/20 Dynamic Length Engine", () => {
       });
 
       expect(res.paragraphs.length).toBeLessThanOrEqual(3);
-      expect(res.fullText).toMatch(/೯೮|98/); // timeline calculated
+      expect(res.fullText).toMatch(/ತಿಂಗಳು|ಭುಕ್ತಿ|202\d/); // dynamic timeline calculated without hardcoded 98%
       // Should not include a 4th dosha chapter
       expect(res.fullText).not.toContain("॥ ವೈದಿಕ ದೋಷ ನಿವಾರಣೆ ಹಾಗೂ ಗೋಕರ್ಣ ಪರಿಹಾರ ಅಧ್ಯಾಯ ॥");
     });

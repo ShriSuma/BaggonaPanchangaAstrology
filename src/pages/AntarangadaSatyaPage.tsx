@@ -113,7 +113,8 @@ import {
 } from "../features/hotelSecret/hotelCategoryOfferings";
 import {
   createConsultationSession,
-  encodeSecureConsultationToken
+  encodeSecureConsultationToken,
+  getConsultationSession
 } from "../features/consultation/consultationDbService";
 import { inferBirthTimezoneOffsetHours } from "../core/birthTime";
 import {
@@ -1840,6 +1841,13 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       const t = params.get("table") || params.get("t") || "";
       const h = params.get("hotel") || params.get("h") || "";
       const l = params.get("lang") || params.get("l") || "";
+      const qName = params.get("name") || "";
+      const qDob = params.get("dob") || "";
+      const qTob = params.get("tob") || "";
+      const qPlace = params.get("place") || "";
+      const qLat = parseFloat(params.get("lat") || "");
+      const qLng = parseFloat(params.get("lng") || "");
+      const qGender = (params.get("gender") || "").trim().toLowerCase();
       const rawMode = (params.get("mode") || params.get("option") || params.get("service") || "").trim().toLowerCase();
 
       if (t) {
@@ -1853,6 +1861,17 @@ export default function AntarangadaSatyaPage(): JSX.Element {
       if (l && ANTARANGA_LANGUAGES.some((item) => item.code === l)) {
         setSelectedLang(l as AntarangaLang);
       }
+      if (qName.trim()) setDevoteeName(qName.trim());
+      if (/^\d{4}-\d{2}-\d{2}$/.test(qDob.trim())) setBirthDate(qDob.trim());
+      if (/^\d{2}:\d{2}/.test(qTob.trim())) setBirthTime(qTob.trim().slice(0, 5));
+      if (qPlace.trim()) setSelectedCityName(qPlace.trim());
+      if (Number.isFinite(qLat) && Number.isFinite(qLng)) {
+        setLatitude(qLat);
+        setLongitude(qLng);
+      }
+      if (qGender === "male" || qGender === "female") {
+        setGender(qGender);
+      }
       // Keep UI anchored strictly to Janma Kundali while preserving package query shortcuts
       setServiceMode("kundli");
       if (rawMode) {
@@ -1862,7 +1881,7 @@ export default function AntarangadaSatyaPage(): JSX.Element {
         } else if (rawMode === "calendar" || rawMode === "1month" || rawMode === "30day") {
           setSelectedPackage("calendar_250");
           setOfferCategoryFilter("calendar");
-        } else if (rawMode === "fiveyear" || rawMode === "25ch") {
+        } else if (rawMode === "fiveyear" || rawMode === "25ch" || rawMode === "pdf") {
           setSelectedPackage("standard_350");
           setOfferCategoryFilter("pdfs");
         } else {
@@ -2384,6 +2403,37 @@ export default function AntarangadaSatyaPage(): JSX.Element {
     };
   }, [activeOrderId, packagePrice, selectedPackage, serviceMode]);
 
+  // Verify included 25-Chapter Sampoorna Report entitlement for VIP (₹499) consultation devotees
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const csid = (params.get("csid") || "").trim();
+    const rawMode = (params.get("mode") || params.get("option") || params.get("service") || "").trim().toLowerCase();
+    if (!csid || (rawMode !== "pdf" && rawMode !== "fiveyear" && rawMode !== "25ch")) return;
+
+    let cancelled = false;
+    void getConsultationSession(csid).then((sess) => {
+      if (
+        !cancelled &&
+        sess &&
+        sess.packageTier === "vip" &&
+        sess.paymentStatus === "paid" &&
+        (sess.amountInr ?? 0) >= 499 &&
+        sess.status !== "deleted"
+      ) {
+        markServiceModePaid(
+          sess.razorpayOrderId || activeOrderId,
+          sess.razorpayOrderId || `VIP_${csid}`,
+          "standard_350",
+          "kundli"
+        );
+      }
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeOrderId]);
+
   // App-Switch detection: Listen for user returning from PhonePe / GPay / Paytm
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -2489,10 +2539,18 @@ export default function AntarangadaSatyaPage(): JSX.Element {
             lat: latitude,
             lng: longitude,
             timezone: resolvedTz,
-            language: selectedLang
+            language: selectedLang,
+            gender,
+            paymentStatus: "paid",
+            amountInr: packagePrice,
+            packageTier: "standard",
+            razorpayOrderId: activeOrderId
           });
 
-          const secureToken = encodeSecureConsultationToken(session.id);
+          const secureToken = encodeSecureConsultationToken(session.id, {
+            gender,
+            packageTier: "standard"
+          });
           const origin =
             typeof window !== "undefined" && window.location?.origin
               ? window.location.origin

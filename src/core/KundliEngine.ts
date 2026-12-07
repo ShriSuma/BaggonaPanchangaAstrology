@@ -166,7 +166,15 @@ export const calculateKundliWithPlaceSun = async (
   input: KundliInput,
   options?: Omit<CalculateKundliOptions, "sunTimes">
 ): Promise<KundliOutput> => {
-  const birthUtc = wallClockBirthToUtc(input.birthDate, input.birthTime, input.latitude, input.longitude);
+  const birthUtc = wallClockBirthToUtc(
+    input.birthDate,
+    input.birthTime,
+    input.latitude,
+    input.longitude,
+    input.pincode ?? "",
+    input.timezoneIana,
+    input.timezoneOffsetMinutes
+  );
   const sunTimes = await resolveBirthSunTimes(birthUtc, input.latitude, input.longitude, input.pincode ?? "");
   return calculateKundli(input, { ...options, sunTimes });
 };

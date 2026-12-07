@@ -31,6 +31,8 @@ const webhookProcessedTxs = new Set<string>();
 const webhookOrdersMap = new Map<string, VerifiedWebhookOrder>();
 
 export const CANONICAL_PACKAGE_PRICES: Record<string, number> = {
+  consult_trial_49: 49,
+  consult_ext10_99: 99,
   express_149: 149,
   palm_150: 150,
   face_150: 150,
@@ -45,7 +47,9 @@ export const CANONICAL_PACKAGE_PRICES: Record<string, number> = {
   trinetra_all3_349: 349,
   current_remedy_350: 350,
   standard_350: 350,
-  remedy_450: 450
+  consult_family2_399: 399,
+  remedy_450: 450,
+  consult_vip_499: 499
 };
 
 export function isServerPackageCompatible(paidPkg?: string, expectedPkg?: string): boolean {
@@ -57,6 +61,18 @@ export function isServerPackageCompatible(paidPkg?: string, expectedPkg?: string
     return true;
   }
   if (paidPkg === "samudrika_combo_249" && ["palm_150", "face_150"].includes(expectedPkg)) {
+    return true;
+  }
+  if (
+    paidPkg === "consult_vip_499" &&
+    ["consult_250", "consult_320", "consult_trial_49", "consult_ext10_99", "consult_family2_399"].includes(expectedPkg)
+  ) {
+    return true;
+  }
+  if (paidPkg === "consult_family2_399" && ["consult_250", "consult_trial_49"].includes(expectedPkg)) {
+    return true;
+  }
+  if (paidPkg === "consult_250" && expectedPkg === "consult_trial_49") {
     return true;
   }
   return false;
@@ -89,7 +105,9 @@ export function timingSafeCompare(a: string, b: string): boolean {
 }
 
 function inferPackageFromAmount(amountInr: number): string {
+  if (amountInr >= 499) return "consult_vip_499";
   if (amountInr >= 450) return "remedy_450";
+  if (amountInr >= 399) return "consult_family2_399";
   if (amountInr >= 350) return "standard_350";
   if (amountInr >= 349) return "trinetra_all3_349";
   if (amountInr >= 320) return "consult_320";
@@ -98,7 +116,9 @@ function inferPackageFromAmount(amountInr: number): string {
   if (amountInr >= 249) return "samudrika_combo_249";
   if (amountInr >= 200) return "prashna_200";
   if (amountInr >= 150) return "palm_150";
-  return "express_149";
+  if (amountInr >= 149) return "express_149";
+  if (amountInr >= 99) return "consult_ext10_99";
+  return "consult_trial_49";
 }
 
 function verifyWebhookRequestSignature(
@@ -169,7 +189,8 @@ function verifyWebhookRequestSignature(
 }
 
 export async function mirrorVerifiedOrderToFirestoreRest(order: VerifiedWebhookOrder, devoteeName?: string): Promise<void> {
-  const projectId = process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID;
+  const projectId =
+    process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || "baggona-panchanga";
   const apiKey = process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY;
   if (!projectId) return;
 
@@ -203,9 +224,52 @@ export async function mirrorVerifiedOrderToFirestoreRest(order: VerifiedWebhookO
           ...(devoteeName ? { devoteeName: { stringValue: devoteeName } } : {})
         }
       })
-    }).catch(() => {});
+    }).catch(() => { });
   } catch {
     // Non-blocking mirror
+  }
+}
+
+export async function fetchVerifiedOrderFromFirestoreRest(
+  orderId: string
+): Promise<VerifiedWebhookOrder | null> {
+  const projectId =
+    process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || "baggona-panchanga";
+  const apiKey = process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY;
+  if (!projectId) return null;
+
+  try {
+    const normId = orderId.trim().toUpperCase();
+    const qs = apiKey ? `?key=${encodeURIComponent(apiKey)}` : "";
+    const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/hotel_table_orders/${encodeURIComponent(normId)}${qs}`;
+    const resp = await fetch(endpoint);
+    if (!resp.ok) return null;
+    const docData = (await resp.json()) as { fields?: Record<string, any> };
+    const fields = docData?.fields;
+    if (!fields) return null;
+
+    const status = String(fields.status?.stringValue || "").toUpperCase();
+    if (status !== "VERIFIED" && status !== "PAID") return null;
+
+    const amountInr = Number(
+      fields.amountInr?.doubleValue ?? fields.amountInr?.integerValue ?? 0
+    );
+    const recovered: VerifiedWebhookOrder = {
+      orderId: normId,
+      status: "PAID",
+      paymentId: String(fields.paymentId?.stringValue || ""),
+      utr: String(fields.utr?.stringValue || fields.transactionId?.stringValue || ""),
+      amountInr,
+      packageType: String(fields.packageType?.stringValue || "standard_350"),
+      verificationSource: (fields.verificationSource?.stringValue ||
+        "FIRESTORE_REST_CACHE") as VerifiedWebhookOrder["verificationSource"],
+      webhookSignatureVerified: true,
+      timestamp: String(fields.verifiedAt?.stringValue || new Date().toISOString())
+    };
+    registerServerVerifiedOrder(recovered);
+    return recovered;
+  } catch {
+    return null;
   }
 }
 
@@ -236,7 +300,7 @@ export async function notifyPaymentAdminEmail(order: VerifiedWebhookOrder, devot
         subject,
         html
       })
-    }).catch(() => {});
+    }).catch(() => { });
   } else if (brevoApiKey) {
     void fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
@@ -247,7 +311,7 @@ export async function notifyPaymentAdminEmail(order: VerifiedWebhookOrder, devot
         subject,
         htmlContent: html
       })
-    }).catch(() => {});
+    }).catch(() => { });
   }
 }
 
@@ -271,7 +335,8 @@ export default async function handler(req: any, res: any) {
       const expectedPackage = url.searchParams.get("expectedPackage") || undefined;
       if (orderId) {
         const normId = orderId.trim().toUpperCase();
-        const orderData = webhookOrdersMap.get(normId);
+        const orderData =
+          webhookOrdersMap.get(normId) || (await fetchVerifiedOrderFromFirestoreRest(normId));
         if (
           orderData &&
           orderData.webhookSignatureVerified &&

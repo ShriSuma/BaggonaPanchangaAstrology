@@ -588,6 +588,9 @@ export default function App(): JSX.Element {
       if (allowed.includes("vahana_muhurtha")) allowedPages.push("vahanamuhurtha", "muhurtha");
       allowedPages.push("settings");
       allowedPages.push("antaranga");
+      if (role === "priest") {
+        allowedPages.push("consultation_generator");
+      }
 
       // Auto-redirect unauthorized pages back to their designated allowed module
       if (!allowedPages.includes(currentPage)) {
@@ -680,8 +683,8 @@ export default function App(): JSX.Element {
 
   // STRICT AUTHENTICATION LOCK FOR EXTERNAL CHILD QUEST RECIPIENTS:
   // If an unauthenticated visitor arrived via /bala-quest external link, block navigation
-  // to any other portal or page unless they authenticate first.
-  if (!isAuthenticated && isExternallyLockedToChildQuest && !isBalaQuestRoute) {
+  // to any other portal or page unless they authenticate first (except standalone /consultation links).
+  if (!isAuthenticated && isExternallyLockedToChildQuest && !isBalaQuestRoute && !isConsultationRoute) {
     return <LoginPage />;
   }
 
@@ -744,7 +747,8 @@ export default function App(): JSX.Element {
   }
 
   if (isConsultationGeneratorRoute) {
-    if (!isAuthenticated || !isMasterOrSuperAdmin) {
+    const canAccessConsultationGenerator = isAuthenticated && (isMasterOrSuperAdmin || role === "priest");
+    if (!canAccessConsultationGenerator) {
       return <LoginPage />;
     }
     return (
@@ -983,7 +987,7 @@ export default function App(): JSX.Element {
         {currentPage === "sandhyavandana" && <SandhyavandanaPage />}
         {currentPage === "karma_mandala" && <KarmaMandalaPage />}
         {currentPage === "consultation_generator" && (
-          isMasterOrSuperAdmin ? <ConsultationGeneratorPage /> : <LoginPage />
+          (isMasterOrSuperAdmin || role === "priest") ? <ConsultationGeneratorPage /> : <LoginPage />
         )}
         {currentPage === "omkar_desk" && <OmkarDeskPortalPage />}
         {currentPage === "poster" && (

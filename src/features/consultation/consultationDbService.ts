@@ -26,9 +26,15 @@ import type {
   ConsultationReview,
   DevoteeQuestionGroup,
   ConsultationTelemetry,
-  ConsultationRulingRecord
+  ConsultationRulingRecord,
+  ConsultationGender,
+  ConsultationPackageTier,
+  ConsultationPaymentStatus
 } from "./consultationTypes";
-import { getInitialPriestGreeting } from "./consultationTypes";
+import {
+  getInitialPriestGreeting,
+  normalizeConsultationGender
+} from "./consultationTypes";
 
 const SESSIONS_COL = "consultation_sessions";
 const QUESTIONS_COL = "consultation_questions";
@@ -47,8 +53,17 @@ const CIPHER_SALT = "BAGGONA_GOKARNA_VEDIC_CONSULTATION_2026";
 export function generateSessionToken(): string {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   let rand = "";
-  for (let i = 0; i < 10; i++) {
-    rand += chars.charAt(Math.floor(Math.random() * chars.length));
+  const cryptoObj = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+    const bytes = new Uint8Array(10);
+    cryptoObj.getRandomValues(bytes);
+    for (let i = 0; i < 10; i++) {
+      rand += chars.charAt(bytes[i] % chars.length);
+    }
+  } else {
+    for (let i = 0; i < 10; i++) {
+      rand += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
   }
   return `bgn_${rand}`;
 }
@@ -66,19 +81,39 @@ export function computeTokenChecksum(str: string): string {
   return hash.toString(36);
 }
 
+export interface SecureTokenMeta {
+  gender?: ConsultationGender;
+  packageTier?: ConsultationPackageTier;
+}
+
 /**
  * Obfuscates and encodes a session token with an integrity checksum.
- * Prevents casual inspection of raw IDs and fails immediately if any single character is altered.
+ * Optional metadata (gender / packageTier) is encoded backward-compatibly:
+ * 1-arg calls produce the exact compact sessionId token as before.
  */
-export function encodeSecureConsultationToken(sessionId: string): string {
+export function encodeSecureConsultationToken(
+  sessionId: string,
+  meta?: SecureTokenMeta
+): string {
+  const normalizedGender = meta?.gender ? normalizeConsultationGender(meta.gender) : undefined;
+  const metaSuffixParts: string[] = [];
+  if (normalizedGender && normalizedGender !== "unspecified") {
+    metaSuffixParts.push(`g=${normalizedGender}`);
+  }
+  if (meta?.packageTier) {
+    metaSuffixParts.push(`t=${meta.packageTier}`);
+  }
+  const plainPayload =
+    metaSuffixParts.length > 0 ? `${sessionId}|${metaSuffixParts.join("|")}` : sessionId;
+
   const key = CIPHER_SALT;
   const chars: string[] = [];
-  for (let i = 0; i < sessionId.length; i++) {
-    const code = sessionId.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+  for (let i = 0; i < plainPayload.length; i++) {
+    const code = plainPayload.charCodeAt(i) ^ key.charCodeAt(i % key.length);
     chars.push(String.fromCharCode(code));
   }
   const rawObfuscated = chars.join("");
-  
+
   // Convert to Base64URL
   let encodedPayload = "";
   try {
@@ -100,11 +135,14 @@ export function encodeSecureConsultationToken(sessionId: string): string {
 
 /**
  * Decodes and verifies the integrity of an encoded consultation token.
+ * Supports both legacy 1-arg session tokens and new tokens carrying optional gender/packageTier metadata.
  * If modified, tampered, or corrupted, returns isValid: false.
  */
 export function decodeSecureConsultationToken(rawToken: string): {
   isValid: boolean;
   sessionId: string | null;
+  gender?: ConsultationGender;
+  packageTier?: ConsultationPackageTier;
   error?: string;
 } {
   if (!rawToken || typeof rawToken !== "string") {
@@ -150,11 +188,40 @@ export function decodeSecureConsultationToken(rawToken: string): {
         const code = binaryStr.charCodeAt(i) ^ key.charCodeAt(i % key.length);
         chars.push(String.fromCharCode(code));
       }
-      const sessionId = chars.join("");
-      if (!sessionId.startsWith("bgn_")) {
+      const decrypted = chars.join("");
+      const segments = decrypted.split("|");
+      const sessionId = segments[0];
+      if (!sessionId || !sessionId.startsWith("bgn_")) {
         return { isValid: false, sessionId: null, error: "Decrypted session ID invalid" };
       }
-      return { isValid: true, sessionId };
+
+      let gender: ConsultationGender | undefined;
+      let packageTier: ConsultationPackageTier | undefined;
+      for (let i = 1; i < segments.length; i++) {
+        const seg = segments[i];
+        if (seg.startsWith("g=")) {
+          gender = normalizeConsultationGender(seg.slice(2));
+        } else if (seg.startsWith("t=")) {
+          const t = seg.slice(2) as ConsultationPackageTier;
+          if (
+            t === "trial" ||
+            t === "standard" ||
+            t === "extension" ||
+            t === "family" ||
+            t === "vip" ||
+            t === "karma"
+          ) {
+            packageTier = t;
+          }
+        }
+      }
+
+      return {
+        isValid: true,
+        sessionId,
+        ...(gender ? { gender } : {}),
+        ...(packageTier ? { packageTier } : {})
+      };
     } catch {
       return { isValid: false, sessionId: null, error: "Failed to decode token" };
     }
@@ -381,6 +448,8 @@ export async function processSessionLifecycle(session: ConsultationSession): Pro
  */
 export async function createConsultationSession(input: CreateConsultationInput): Promise<ConsultationSession> {
   const id = generateSessionToken();
+  const normalizedGender =
+    input.gender !== undefined ? normalizeConsultationGender(input.gender) : undefined;
   const session: ConsultationSession = {
     id,
     name: input.name.trim() || "ಭಕ್ತರು",
@@ -391,6 +460,16 @@ export async function createConsultationSession(input: CreateConsultationInput):
     lng: input.lng !== undefined ? input.lng : 74.3188,
     timezone: input.timezone !== undefined ? input.timezone : 5.5,
     language: input.language,
+    ...(normalizedGender ? { gender: normalizedGender } : {}),
+    ...(input.paymentStatus ? { paymentStatus: input.paymentStatus } : {}),
+    ...(input.amountInr !== undefined ? { amountInr: input.amountInr } : {}),
+    ...(input.packageTier ? { packageTier: input.packageTier } : {}),
+    ...(input.razorpayOrderId ? { razorpayOrderId: input.razorpayOrderId } : {}),
+    ...(input.paidExtensionsCount !== undefined
+      ? { paidExtensionsCount: input.paidExtensionsCount }
+      : input.paymentStatus === "paid"
+        ? { paidExtensionsCount: 0 }
+        : {}),
     createdAt: new Date().toISOString(),
     status: "pending",
     startedAt: null,
@@ -457,11 +536,11 @@ export async function getConsultationSession(id: string): Promise<ConsultationSe
 }
 
 /**
- * Updates Devotee Contact Information (Mobile or Email)
+ * Updates Devotee Contact Information (Mobile, Email, and optional Gender)
  */
 export async function updateDevoteeContact(
   id: string,
-  contact: { phone?: string; email?: string }
+  contact: { phone?: string; email?: string; gender?: ConsultationGender | string }
 ): Promise<ConsultationSession> {
   const current = await getConsultationSession(id);
   if (!current) {
@@ -469,7 +548,13 @@ export async function updateDevoteeContact(
   }
   if (contact.phone) current.userPhone = contact.phone.trim();
   if (contact.email) current.userEmail = contact.email.trim();
-  current.hasProvidedContact = true;
+  if (contact.gender !== undefined) {
+    current.gender = normalizeConsultationGender(contact.gender);
+  }
+  const hasContactDetails = Boolean(contact.phone || contact.email || current.hasProvidedContact);
+  if (hasContactDetails) {
+    current.hasProvidedContact = true;
+  }
 
   try {
     if (firestore) {
@@ -479,7 +564,8 @@ export async function updateDevoteeContact(
         sanitize({
           userPhone: current.userPhone || null,
           userEmail: current.userEmail || null,
-          hasProvidedContact: true
+          gender: current.gender || null,
+          hasProvidedContact: current.hasProvidedContact || false
         }),
         { merge: true }
       );
@@ -490,6 +576,15 @@ export async function updateDevoteeContact(
 
   saveLocalSession(current);
   return current;
+}
+
+function estimateAgeYearsFromDob(dob?: string): number | undefined {
+  if (!dob || typeof dob !== "string") return undefined;
+  const parsed = new Date(`${dob.trim()}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  const age = (Date.now() - parsed.getTime()) / (365.25 * 24 * 60 * 60 * 1000);
+  if (!Number.isFinite(age) || age < 0) return undefined;
+  return Math.floor(age);
 }
 
 /**
@@ -521,7 +616,21 @@ export async function startConsultationTimer(id: string): Promise<ConsultationSe
 
   // Automatically insert the personalized priest welcome greeting if empty
   if (!current.messages || current.messages.length === 0) {
-    const greetingText = getInitialPriestGreeting(current.language, current.name);
+    const snap = current.kundliSnapshot;
+    const greetingText = getInitialPriestGreeting(
+      current.language,
+      current.name,
+      snap
+        ? {
+            lagna: snap.lagnaRashi,
+            moonRashi: snap.moonRashi,
+            nakshatra: snap.nakshatra,
+            currentDasha: snap.currentDasha,
+            ageYears: estimateAgeYearsFromDob(current.dob),
+            gender: current.gender
+          }
+        : undefined
+    );
     const welcomeMsg: ConsultationChatMessage = {
       id: `welcome_${Date.now()}`,
       sender: "astrologer",
@@ -572,9 +681,10 @@ export async function claimBonusMinute(id: string): Promise<ConsultationSession>
   const currentExpiry = current.expiresAt ? new Date(current.expiresAt).getTime() : Date.now();
   const newExpiry = new Date(currentExpiry + 60 * 1000); // +1 minute (60,000ms)
   const newDeleteAt = new Date(newExpiry.getTime() + READ_ONLY_PDF_GRACE_MINUTES * 60 * 1000); // Keep full 6-hour read/PDF grace after Q&A ends
+  const nextDurationMinutes = (current.durationMinutes || 20) + 1;
   current.expiresAt = newExpiry.toISOString();
   current.deleteAt = newDeleteAt.toISOString();
-  current.durationMinutes = 21;
+  current.durationMinutes = nextDurationMinutes;
   current.graceDeleteMinutes = READ_ONLY_PDF_GRACE_MINUTES;
   current.bonusMinuteClaimed = true;
 
@@ -586,7 +696,7 @@ export async function claimBonusMinute(id: string): Promise<ConsultationSession>
         sanitize({
           expiresAt: current.expiresAt,
           deleteAt: current.deleteAt,
-          durationMinutes: 21,
+          durationMinutes: nextDurationMinutes,
           graceDeleteMinutes: READ_ONLY_PDF_GRACE_MINUTES,
           bonusMinuteClaimed: true
         }),
@@ -602,50 +712,184 @@ export async function claimBonusMinute(id: string): Promise<ConsultationSession>
 }
 
 /**
+ * Canonical alias for 1-minute last-minute grace extension alongside paid extensions.
+ */
+export const grantLastMinuteGraceExtension = claimBonusMinute;
+
+/**
+ * Extends an active or recently expired consultation session by paid minutes (e.g. +10 min Razorpay top-up)
+ * while maintaining the full 6-hour read & downloadable PDF window afterward.
+ */
+export async function extendConsultationPaidMinutes(
+  sessionId: string,
+  additionalMinutes: number = 10,
+  paymentMeta?: {
+    amountInr?: number;
+    razorpayOrderId?: string;
+    packageTier?: ConsultationPackageTier;
+    paymentStatus?: ConsultationPaymentStatus;
+  }
+): Promise<ConsultationSession> {
+  if (!Number.isFinite(additionalMinutes) || additionalMinutes <= 0) {
+    throw new Error("Additional minutes must be a positive number.");
+  }
+  const current = await getConsultationSession(sessionId);
+  if (!current) {
+    throw new Error("Consultation session not found.");
+  }
+  if (current.status === "deleted") {
+    throw new Error("Cannot extend a permanently deleted consultation session.");
+  }
+
+  const now = Date.now();
+  const existingExpiryMs = current.expiresAt ? new Date(current.expiresAt).getTime() : now;
+  const baseMs =
+    current.status === "active" && Number.isFinite(existingExpiryMs) && existingExpiryMs > now
+      ? existingExpiryMs
+      : now;
+
+  const newExpiry = new Date(baseMs + additionalMinutes * 60 * 1000);
+  const newDeleteAt = new Date(newExpiry.getTime() + READ_ONLY_PDF_GRACE_MINUTES * 60 * 1000);
+
+  current.startedAt = current.startedAt || new Date(now).toISOString();
+  current.expiresAt = newExpiry.toISOString();
+  current.deleteAt = newDeleteAt.toISOString();
+  current.graceDeleteMinutes = READ_ONLY_PDF_GRACE_MINUTES;
+  current.durationMinutes = (current.durationMinutes || 20) + additionalMinutes;
+  current.status = "active";
+  current.paidExtensionsCount = (current.paidExtensionsCount || 0) + 1;
+  current.paymentStatus = paymentMeta?.paymentStatus || "paid";
+
+  if (paymentMeta?.amountInr !== undefined) {
+    current.amountInr = (current.amountInr || 0) + paymentMeta.amountInr;
+  }
+  if (paymentMeta?.razorpayOrderId) {
+    current.razorpayOrderId = paymentMeta.razorpayOrderId;
+  }
+  if (paymentMeta?.packageTier) {
+    current.packageTier = paymentMeta.packageTier;
+  }
+
+  try {
+    if (firestore) {
+      const docRef = doc(firestore, SESSIONS_COL, sessionId);
+      await setDoc(
+        docRef,
+        sanitize({
+          startedAt: current.startedAt,
+          expiresAt: current.expiresAt,
+          deleteAt: current.deleteAt,
+          graceDeleteMinutes: current.graceDeleteMinutes,
+          durationMinutes: current.durationMinutes,
+          status: "active",
+          paidExtensionsCount: current.paidExtensionsCount,
+          paymentStatus: current.paymentStatus,
+          amountInr: current.amountInr,
+          razorpayOrderId: current.razorpayOrderId,
+          packageTier: current.packageTier
+        }),
+        { merge: true }
+      );
+    }
+  } catch (err) {
+    console.warn("[consultationDb] Firestore paid extension update notice:", err);
+  }
+
+  saveLocalSession(current);
+  return current;
+}
+
+const sessionWriteQueues = new Map<string, Promise<unknown>>();
+
+function enqueueSessionWrite<T>(sessionId: string, op: () => Promise<T>): Promise<T> {
+  const prev = sessionWriteQueues.get(sessionId) ?? Promise.resolve();
+  const next = prev.then(op, op);
+  const tracked = next
+    .catch(() => undefined)
+    .finally(() => {
+      if (sessionWriteQueues.get(sessionId) === tracked) {
+        sessionWriteQueues.delete(sessionId);
+      }
+    });
+  sessionWriteQueues.set(sessionId, tracked);
+  return next;
+}
+
+/**
  * Appends a message to the consultation conversation and atomically updates the rulings ledger
  */
 export async function addConsultationMessage(
   id: string,
   message: ConsultationChatMessage,
-  updatedLedger?: ConsultationRulingRecord[]
+  updatedLedger?: ConsultationRulingRecord[],
+  options?: { allowGraceForInFlightReply?: boolean }
 ): Promise<void> {
-  const current = await getConsultationSession(id);
-  if (!current) {
-    throw new Error(`Consultation session not found: ${id}`);
-  }
-
-  // Strict Security Sandbox: Expired or deleted sessions cannot accept new messages
-  const nowMs = Date.now();
-  if (
-    current.status === "expired" ||
-    current.status === "deleted" ||
-    (current.expiresAt && nowMs >= new Date(current.expiresAt).getTime()) ||
-    (current.deleteAt && nowMs >= new Date(current.deleteAt).getTime())
-  ) {
-    console.warn(`[consultationDb] Security Guard: Rejected message append for expired/deleted session ${id}`);
-    throw new Error(`Consultation session has expired. New messages are strictly rejected.`);
-  }
-
-  current.messages.push(message);
-  if (updatedLedger && updatedLedger.length > 0) {
-    current.rulingsLedger = updatedLedger;
-  }
-  saveLocalSession(current);
-
-  try {
-    if (firestore) {
-      const docRef = doc(firestore, SESSIONS_COL, id);
-      const payload: Record<string, any> = {
-        messages: current.messages
-      };
-      if (current.rulingsLedger && current.rulingsLedger.length > 0) {
-        payload.rulingsLedger = current.rulingsLedger;
-      }
-      await setDoc(docRef, sanitize(payload), { merge: true });
+  return enqueueSessionWrite(id, async () => {
+    const current = await getConsultationSession(id);
+    if (!current) {
+      throw new Error(`Consultation session not found: ${id}`);
     }
-  } catch (err) {
-    console.warn("[consultationDb] Firestore add message failed:", err);
-  }
+
+    // Reconcile any locally cached messages that haven't replicated to Firestore yet
+    const localCopy = getLocalSession(id);
+    const mergedById = new Map<string, ConsultationChatMessage>();
+    if (localCopy && Array.isArray(localCopy.messages) && localCopy.status !== "deleted") {
+      for (const m of localCopy.messages) {
+        if (m && m.id) mergedById.set(m.id, m);
+      }
+    }
+    if (Array.isArray(current.messages)) {
+      for (const m of current.messages) {
+        if (m && m.id) mergedById.set(m.id, m);
+      }
+    }
+    current.messages = Array.from(mergedById.values()).sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+
+    // Strict Security Sandbox: Expired or deleted sessions cannot accept new messages,
+    // except an in-flight astrologer answer completing within 45s of expiry for an already-accepted question.
+    const nowMs = Date.now();
+    const expiryMs = current.expiresAt ? new Date(current.expiresAt).getTime() : 0;
+    const deleteMs = current.deleteAt ? new Date(current.deleteAt).getTime() : 0;
+    const isDeleted = current.status === "deleted" || (deleteMs > 0 && nowMs >= deleteMs);
+    const isExpired = current.status === "expired" || (expiryMs > 0 && nowMs >= expiryMs);
+    const lastMsg = current.messages[current.messages.length - 1];
+    const canSaveInFlightReply =
+      Boolean(options?.allowGraceForInFlightReply) &&
+      !isDeleted &&
+      message.sender === "astrologer" &&
+      lastMsg?.sender === "user" &&
+      (expiryMs === 0 || nowMs - expiryMs <= 45000);
+
+    if (isDeleted || (isExpired && !canSaveInFlightReply)) {
+      console.warn(`[consultationDb] Security Guard: Rejected message append for expired/deleted session ${id}`);
+      throw new Error(`Consultation session has expired. New messages are strictly rejected.`);
+    }
+
+    if (!current.messages.some((m) => m.id === message.id)) {
+      current.messages.push(message);
+    }
+    if (updatedLedger && updatedLedger.length > 0) {
+      current.rulingsLedger = updatedLedger;
+    }
+    saveLocalSession(current);
+
+    try {
+      if (firestore) {
+        const docRef = doc(firestore, SESSIONS_COL, id);
+        const payload: Record<string, any> = {
+          messages: current.messages
+        };
+        if (current.rulingsLedger && current.rulingsLedger.length > 0) {
+          payload.rulingsLedger = current.rulingsLedger;
+        }
+        await setDoc(docRef, sanitize(payload), { merge: true });
+      }
+    } catch (err) {
+      console.warn("[consultationDb] Firestore add message failed:", err);
+    }
+  });
 }
 
 /**
@@ -655,18 +899,20 @@ export async function saveConsultationRulingsLedger(
   id: string,
   rulingsLedger: ConsultationRulingRecord[]
 ): Promise<void> {
-  const current = await getConsultationSession(id);
-  if (!current) return;
-  current.rulingsLedger = rulingsLedger;
-  saveLocalSession(current);
-  try {
-    if (firestore) {
-      const docRef = doc(firestore, SESSIONS_COL, id);
-      await setDoc(docRef, sanitize({ rulingsLedger }), { merge: true });
+  return enqueueSessionWrite(id, async () => {
+    const current = await getConsultationSession(id);
+    if (!current) return;
+    current.rulingsLedger = rulingsLedger;
+    saveLocalSession(current);
+    try {
+      if (firestore) {
+        const docRef = doc(firestore, SESSIONS_COL, id);
+        await setDoc(docRef, sanitize({ rulingsLedger }), { merge: true });
+      }
+    } catch (err) {
+      console.warn("[consultationDb] Firestore rulings ledger save notice:", err);
     }
-  } catch (err) {
-    console.warn("[consultationDb] Firestore rulings ledger save notice:", err);
-  }
+  });
 }
 
 /**
@@ -763,7 +1009,7 @@ export async function listRecentConsultationSessions(): Promise<ConsultationSess
   // 1. Fetch from Firestore if available
   try {
     if (firestore) {
-      const q = query(collection(firestore, SESSIONS_COL), orderBy("createdAt", "desc"), limit(30));
+      const q = query(collection(firestore, SESSIONS_COL), orderBy("createdAt", "desc"), limit(120));
       const snap = await getDocs(q);
       for (const d of snap.docs) {
         const item = d.data() as ConsultationSession;
@@ -825,7 +1071,7 @@ export async function recordConsultationQuestion(
   try {
     if (firestore) {
       const docRef = doc(firestore, QUESTIONS_COL, record.id);
-      await setDoc(docRef, record, { merge: true });
+      await setDoc(docRef, sanitize(record), { merge: true });
     }
   } catch (err) {
     console.warn("[consultationDb] Firestore question save error:", err);
@@ -895,7 +1141,7 @@ export async function submitConsultationReview(
   try {
     if (firestore) {
       const docRef = doc(firestore, REVIEWS_COL, review.id);
-      await setDoc(docRef, review, { merge: true });
+      await setDoc(docRef, sanitize(review), { merge: true });
     }
   } catch (err) {
     console.warn("[consultationDb] Firestore review save error:", err);

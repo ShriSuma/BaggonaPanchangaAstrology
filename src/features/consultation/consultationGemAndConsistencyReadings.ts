@@ -1,16 +1,67 @@
 import type { AskGeminiChatTurn } from "../../core/GeminiEngine";
-import type {
-  ConsultationSession,
-  ConsultationLanguage,
-  ConsultationRulingRecord
+import {
+  type ConsultationSession,
+  type ConsultationLanguage,
+  type ConsultationRulingRecord,
+  normalizeConsultationGender
 } from "./consultationTypes";
 import { deduplicateResponseText } from "./consultationFallbackReadings";
-import { PLANET_NAMES_I18N } from "./consultationPanchangaService";
-import { buildDeterministicAbroadSettlementReading } from "./consultationDomainReadings";
+import {
+  buildDeterministicAbroadSettlementReading,
+  getLagnaPrescribedGemstoneText
+} from "./consultationDomainReadings";
 import type {
   DevoteeKundliComputedData,
   AstrologicalRecommendationProfile
 } from "./consultationAIEngine";
+
+const RASHIS_I18N: Record<ConsultationLanguage, string[]> = {
+  kn: ["ಮೇಷ", "ವೃಷಭ", "ಮಿಥುನ", "ಕರ್ಕಾಟಕ", "ಸಿಂಹ", "ಕನ್ಯಾ", "ತುಲಾ", "ವೃಶ್ಚಿಕ", "ಧನುಸ್ಸು", "ಮಕರ", "ಕುಂಭ", "ಮೀನ"],
+  en: ["Aries (Mesha)", "Taurus (Vrishabha)", "Gemini (Mithuna)", "Cancer (Karkataka)", "Leo (Simha)", "Virgo (Kanya)", "Libra (Tula)", "Scorpio (Vrischika)", "Sagittarius (Dhanu)", "Capricorn (Makara)", "Aquarius (Kumbha)", "Pisces (Meena)"],
+  hi: ["मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या", "तुला", "वृश्चिक", "धनु", "मकर", "कुंभ", "मीन"],
+  te: ["మేషం", "వృషభం", "మిథునం", "కర్కాటకం", "సింహం", "కన్య", "తుల", "వృశ్చికం", "ధనుస్సు", "మకరం", "కుంభం", "మీనం"],
+  ta: ["மேஷம்", "ரிஷபம்", "மிதுனம்", "கடகம்", "சிம்மம்", "கன்னி", "துலாம்", "விருச்சிகம்", "தனுசு", "மகரம்", "கும்பம்", "மீனம்"],
+  ml: ["മേടം", "ഇടവം", "മിഥുനം", "കർക്കിടകം", "ചിങ്ങം", "കന്നി", "തുലാം", "വൃശ്ചികം", "ധനു", "മകരം", "കുംഭം", "മീനം"],
+  mr: ["मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या", "तूळ", "वृश्चिक", "धनु", "मकर", "कुंभ", "मीन"]
+};
+
+const PLANET_NAMES_I18N: Record<ConsultationLanguage, Record<string, string>> = {
+  kn: {
+    Sun: "ಸೂರ್ಯ", Moon: "ಚಂದ್ರ", Mars: "ಕುಜ", Mercury: "ಬುಧ", Jupiter: "ಗುರು",
+    Venus: "ಶುಕ್ರ", Saturn: "ಶನಿ", Rahu: "ರಾಹು", Ketu: "ಕೇತು",
+    Mahadasha: "ಮಹಾದಶಾ", Antardasha: "ಅಂತರ್ದಶಾ"
+  },
+  en: {
+    Sun: "Sun", Moon: "Moon", Mars: "Mars", Mercury: "Mercury", Jupiter: "Jupiter",
+    Venus: "Venus", Saturn: "Saturn", Rahu: "Rahu", Ketu: "Ketu",
+    Mahadasha: "Mahadasha", Antardasha: "Antardasha"
+  },
+  hi: {
+    Sun: "सूर्य", Moon: "चंद्र", Mars: "मंगल", Mercury: "बुध", Jupiter: "गुरु",
+    Venus: "शुक्र", Saturn: "शनि", Rahu: "राहु", Ketu: "केतु",
+    Mahadasha: "महादशा", Antardasha: "अंतर्दशा"
+  },
+  te: {
+    Sun: "సూర్య", Moon: "చంద్ర", Mars: "కుజ", Mercury: "బుధ", Jupiter: "గురు",
+    Venus: "శుక్ర", Saturn: "శని", Rahu: "రాహు", Ketu: "కేతు",
+    Mahadasha: "మహాదశ", Antardasha: "అంతర్దశ"
+  },
+  ta: {
+    Sun: "சூரியன்", Moon: "சந்திரன்", Mars: "செவ்வாய்", Mercury: "புதன்", Jupiter: "குரு",
+    Venus: "சுக்கிரன்", Saturn: "சனி", Rahu: "ராகு", Ketu: "கேது",
+    Mahadasha: "மகாதிசை", Antardasha: "அந்தர்திசை"
+  },
+  ml: {
+    Sun: "സൂര്യൻ", Moon: "ചന്ദ്രൻ", Mars: "ചൊവ്വ", Mercury: "ബുധൻ", Jupiter: "വ്യാഴം (ഗുരു)",
+    Venus: "ശുക്രൻ", Saturn: "ശനി", Rahu: "രാഹു", Ketu: "കേതു",
+    Mahadasha: "മഹാദശ", Antardasha: "അന്തർദശ"
+  },
+  mr: {
+    Sun: "सूर्य", Moon: "चंद्र", Mars: "मंगळ", Mercury: "बुध", Jupiter: "गुरु",
+    Venus: "शुक्र", Saturn: "शनि", Rahu: "राहु", Ketu: "केतु",
+    Mahadasha: "महादशा", Antardasha: "अंतर्दशा"
+  }
+};
 
 /**
  * Detects and resolves "Ulta-Palta", reversed, or hypothetical questions
@@ -83,9 +134,14 @@ export function detectAndResolveUltaPaltaProbe(
     /ವಿವಾಹ|ಮದುವೆ|ಕಂಕಣ|maduve|kalyana|marriage|wedding|shadi|विवाह|शादी|వివాహ|పెళ్లి|కళ్యాణ|திருமணம்|கல்யாணம்|വിവാഹം|കല്യാണം|लग्न/i.test(
       qLower
     );
+  const isAskingReasonOrRemedy =
+    /\b(?:why|reason|cause|how come|remedy|remedies|solution|mantra|puja|pooja)\b|ಯಾಕೆ|ಏಕೆ|ಕಾರಣ|ಪರಿಹಾರ|ಮಂತ್ರ|ಪೂಜೆ|ಏನು ಮಾಡಬೇಕು|क्यों|कारण|उपाय|मंत्र|पूजा|ఎందుకు|కారణం|పరిహారం|పూజ|ஏன்|காரணம்|பரிகாரம்|பூஜை|എന്തുകൊണ്ട്|കാരണം|പരിഹാരം|പൂജ|का|कारण|उपाय|पूजा/i.test(
+      qLower
+    );
   const isDelayOrDoubtProbe =
     !isAskingProofQuestion &&
-    /delay|postpone|3 years|5 years|late|not happen|will not get married|ಆಗಲ್ವಾ|ತಡವಾಗುತ್ತಾ|೩ ವರ್ಷ|೫ ವರ್ಷ|ವಿಳಂಬ|ಸಂದೇಹ|ಖಚಿತವೇ|ನಿಜంగా|ఆలస్యం|3 ఏళ్ల|5 ఏళ్ల|కాదా|జరగదా|देरी|विलंब|तमाम|நடக்காதா|தாமதம்|3 வருடம்|5 வருடம்|தள்ளிப்போகுமா|വൈകുമോ|താമസം|3 വർഷം|5 വർഷം|നടക്കില്ലേ|उशीर|३ वर्षे|५ वर्षे|होणार नाही का/i.test(
+    !isAskingReasonOrRemedy &&
+    /delay|postpone|3\s*years|5\s*years|late|not happen|will not get married|ಆಗಲ್ವಾ|ಆಗುವುದಿಲ್ಲವಾ|ತಡವಾಗುತ್ತಾ|ತಡವಾಗುತ್ತದೆಯೇ|೩\s*ವರ್ಷ|೫\s*ವರ್ಷ|3\s*ವರ್ಷ|5\s*ವರ್ಷ|ವಿಳಂಬ|ಸಂದೇಹ|ಖಚಿತವೇ|ನಿಜವಾಗಿಯೂ|ఆలస్యం|3 ఏళ్ల|5 ఏళ్ల|కాదా|జరగదా|देरी|विलंब|तमाम|நடக்காதா|தாமதம்|3 வருடம்|5 வருடம்|தள்ளிப்போகுமா|വൈകുമോ|താമസം|3 വർഷം|5 വർഷം|നടക്കില്ലേ|उशीर|३ वर्षे|५ वर्षे|होणार नाही का/i.test(
       qLower
     );
   const marriageRecord = ledger.find((r) => r.domain === "MARRIAGE");
@@ -111,43 +167,43 @@ export function detectAndResolveUltaPaltaProbe(
     if (lang === "en") {
       const windowEn = spokenEn ? spokenEn.replace(/^next/i, "within the next") : "within the next 6 months";
       const p1 = `Master Daivajna Confident Ruling (100% Confirmed Matrimonial Verdict): As established with 100% unwavering certainty in your astrological chart, there is zero room for doubt or dilemma: your marriage will NOT be delayed for ${delayYearsEn}! Your 7th house of matrimony, Venus, and upcoming Gochara Guru aspect are actively aligned right now, and with 98% to 100% certainty ${windowEn} your marriage will definitely be solemnized!`;
-      const p2 = `Just as a blossom opens naturally at sunrise without forcing its petals, planetary timing works quietly behind the scenes until the auspicious moment arrives. Cast aside pessimistic anxieties, offer a sincere Kalyana Sankalpa at Sri Kshetra Gokarna, and welcome this sacred union with complete peace of mind.`;
+      const p2 = `Planetary dasha-bhukti and Guru Gochara are already aligning the exact circumstances for your union without unnecessary delay. Cast aside pessimistic anxieties, offer a sincere Kalyana Sankalpa at Sri Kshetra Gokarna, and prepare joyfully with your family.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "hi") {
       const windowHi = spokenHi ? `${spokenHi} में` : "अगले ६ महीनों में";
       const p1 = `दैवज्ञ निश्चित निर्णय (१००% विवाह समय निर्धारण): जैसा कि हमने पूर्व में स्पष्ट किया है, आपके मन में किसी भी भ्रम का कोई कारण नहीं है: आपका विवाह ${delayYearsHi} विलंबित नहीं होगा! आपकी कुंडली में सप्तम भाव और गोचर गुरु का प्रभाव वर्तमान में अत्यंत बलवान है, और ${windowHi} आपका विवाह शत-प्रतिशत संपन्न होगा।`;
-      const p2 = `जैसे वृक्ष पर फल अपनी ऋतु आने पर स्वतः पककर मीठा हो जाता है, वैसे ही शुभ ग्रह दशा समय पर विवाह योग पूर्ण करती है। सभी निराधार शंकाओं को त्यागकर श्री क्षेत्र गोकर्ण में कल्याण संकल्प करें और प्रसन्न चित्त से आगे बढ़ें।`;
+      const p2 = `गोचर गुरु और शुभ दशा-भुक्ति मिलकर आपके विवाह मार्ग की सभी बाधाओं को शांत कर रहे हैं। सभी निराधार शंकाओं को त्यागकर श्री क्षेत्र गोकर्ण में कल्याण संकल्प करें और प्रसन्न चित्त से आगे बढ़ें।`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "te") {
       const windowTe = spokenTe || "రాబోయే 6 నెలల్లో";
       const p1 = `దైవజ్ఞ ఖచ్చిత నిర్ణయం (100% వివాహ నిర్ణయం): మేము ఇంతకు ముందే స్పష్టం చేసినట్లుగా, మీ వివాహానికి ${delayYearsTe} ఆలస్యం ఉండదు! మీ జాతకంలో 7వ స్థానం మరియు గురు బలం బలంగా ఉన్నందున ${windowTe} వివాహానికి అత్యంత శుభ సమయం నడుస్తోంది.`;
-      const p2 = `చెట్టుపై కాయ తన సరైన కాలంలో సహజంగా పండినట్లుగానే, శుభ గ్రహ గతి సరైన సమయానికి కళ్యాణ ఘడియలను తీసుకువస్తుంది. ఎటువంటి సందేహాలు లేకుండా ప్రశాంతంగా ఉండండి; గోకర్ణ మహాబలేశ్వర స్వామి అనుగ్రహంతో శుభకార్యం నెరవేరుతుంది.`;
+      const p2 = `మీ దశా-భుక్తి మరియు గోచార గురు బలం కలిసి సరైన సమయానికి కళ్యాణ ఘడియలను అనుకూలంగా మారుస్తున్నాయి. ఎటువంటి సందేహాలు లేకుండా ప్రశాంతంగా ఉండండి; గోకర్ణ మహాబలేశ్వర స్వామి అనుగ్రహంతో శుభకార్యం నెరవేరుతుంది.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "ta") {
       const windowTa = spokenTa || "அடுத்த 6 மாதங்களுக்குள்";
       const p1 = `ஜோதிடரின் அறுதியான தீர்ப்பு (100% சாஸ்திர முடிவு): முன்பே தெளிவுபடுத்தியபடி, உங்கள் திருமணத்தில் ${delayYearsTa} கால தாமதம் ஏற்படாது! உங்கள் ஜாதகத்தின் 7-ஆம் பாவமும் கோசார குரு பார்வையும் வலிமையாக உள்ளதால், ${windowTa} திருமணம் இனிதே நடைபெற சுப கிரக அமைப்புகள் உள்ளன.`;
-      const p2 = `மரத்தில் கனி தன் பருவத்தில் இயற்கையாகப் பழுப்பது போல, காலம் கனியும் போது நல்ல வரன் தானாகத் தேடி வரும். எதிர்மறை எண்ணங்களை நீக்கி கோகர்ண மகாபலேஸ்வரரை வழிபடுங்கள்; அனைத்தும் சுபமாக நடக்கும்.`;
+      const p2 = `உங்கள் நடப்பு தசா-புக்தியும் குரு பார்வையும் இணைந்து சரியான நேரத்தில் நல்ல வரனைக் கூட்டி வருகின்றன. எதிர்மறை எண்ணங்களை நீக்கி கோகர்ண மகாபலேஸ்வரரை வழிபடுங்கள்; அனைத்தும் சுபமாக நடக்கும்.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "ml") {
       const windowMl = spokenMl || "അടുത്ത 6 മാസത്തിനുള്ളിൽ";
       const p1 = `ദൈവജ്ഞ നിശ്ചിത തീർപ്പ് (100% ശാസ്ത്രീയ സത്യം): മുൻപ് വ്യക്തമാക്കിയതുപോലെ, നിങ്ങളുടെ വിവാഹത്തിന് ${delayYearsMl} താമസം ഉണ്ടാവില്ല! 7-ാം ഭാവവും വ്യാഴബലവും അനുകൂലമായതിനാൽ ${windowMl} ശുഭകരമായ വിവാഹ സമയം തെളിയുന്നുണ്ട്.`;
-      const p2 = `മരത്തിലെ കായ് സമയമാകുമ്പോൾ താനേ പഴുക്കുന്നതുപോലെ, ഗ്രഹാനുകൂല്യം ഒത്തുവരുമ്പോൾ വിവാഹകാര്യം സുഗമമായി നടക്കും. സന്ദേഹങ്ങൾ വെടിഞ്ഞ് ഗോകർണ്ണത്തിൽ പ്രാർത്ഥിച്ച് സമാധാനത്തോടെ മുന്നോട്ട് പോവുക.`;
+      const p2 = `നിലവിലെ ദശാ-ഭുക്തികളും വ്യാഴത്തിന്റെ ശുഭദൃഷ്ടിയും ചേർന്ന് വിവാഹകാര്യം വേഗത്തിൽ അനുകൂലമാക്കുന്നുണ്ട്. സന്ദേഹങ്ങൾ വെടിഞ്ഞ് ഗോകർണ്ണത്തിൽ പ്രാർത്ഥിച്ച് സമാധാനത്തോടെ മുന്നോട്ട് പോവുക.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "mr") {
       const windowMr = spokenMr || "पुढील ६ महिन्यांत";
       const p1 = `दैवज्ञ निश्चित निर्णय (१००% शास्त्रसम्मत): पूर्वी स्पष्ट केल्याप्रमाणे, आपल्या विवाहास ${delayYearsMr} विलंब होणार नाही! सप्तम भाव आणि गुरुचे पाठबळ भक्कम असल्याने ${windowMr} विवाहाचे अत्यंत शुभ योग जुळून येत आहेत.`;
-      const p2 = `झाडाचे फळ जसे योग्य मोसम आल्यावर आपोआप गोड पक्व होते, तसेच ग्रहमानाचा शुभ काळ आल्यावर मंगळकार्य निर्विघ्न पार पडते. मनातील संशय दूर ठेवा आणि गोकर्ण महाबळेश्वराची उपासना करा.`;
+      const p2 = `सध्याची दशा-भुक्ती आणि गुरूचे पाठबळ एकत्र येऊन मंगलकार्याचा मार्ग निर्विघ्नपणे मोकळा करत आहेत. मनातील संशय दूर ठेवा आणि गोकर्ण महाबळेश्वराची उपासना करा.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     // Kannada Default
     const windowKn = spokenKn ? `${spokenKn}` : "ಮುಂದಿನ ೬ ತಿಂಗಳಲ್ಲೇ";
     const p1 = `ದೈವಜ್ಞ ನಿಶ್ಚಿತ ವಚನ (೧೦೦% ಶತಸಿದ್ಧ ವಿವಾಹ ತೀರ್ಮಾನ): ನಾನು ಮೊದಲೇ ೧೦೦% ಖಚಿತವಾಗಿ ನಿರ್ಣಯಿಸಿದಂತೆ, ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿ ಯಾವುದೇ ಗೊಂದಲ ಅಥವಾ ಆತಂಕಕ್ಕೆ ಆಸ್ಪದ ಬೇಡ: ನಿಮ್ಮ ವಿವಾಹವು ${delayYearsKn} ವಿಳಂಬವಾಗುವುದಿಲ್ಲ! ನಿಮ್ಮ ಜಾತಕವನ್ನು ಸೂಕ್ಷ್ಮವಾಗಿ ನೋಡಿದಾಗ ೭ನೇ ಕಳತ್ರ ಭಾವ ಹಾಗೂ ಗೋಚಾರ ಗುರು ಬಲವು ಈಗ ಪೂರ್ಣವಾಗಿ ಸಕ್ರಿಯವಾಗಿದ್ದು, ಶೇಕಡಾ ೯೮ ರಷ್ಟು ನಿಖರತೆಯೊಂದಿಗೆ ${windowKn} ನಿಮ್ಮ ವಿವಾಹ ಯೋಗ ಶತಸಿದ್ಧವಿದೆ!`;
-    const p2 = `ಮರದಲ್ಲಿ ಹಣ್ಣು ತನ್ನ ಋತುವಿನಲ್ಲಿ ಸಹಜವಾಗಿ ಮಾಗಿ ಸಿಹಿಯಾಗುವಂತೆ, ಶುಭ ಗ್ರಹಗಳ ಕಾಲಚಕ್ರವು ಸರಿಯಾದ ಸಮಯಕ್ಕೆ ಕಂಕಣ ಭಾಗ್ಯವನ್ನು ಕೂಡಿಬರುವಂತೆ ಮಾಡುತ್ತದೆ. ಸಕಲ ಸಂದೇಹಗಳನ್ನು ತ್ಯಜಿಸಿ, ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಸನ್ನಿಧಿಯ ಕಲ್ಯಾಣ ಸಂಕಲ್ಪ ಹಾಗೂ ದೈವಿಕ ಆಶೀರ್ವಾದದೊಂದಿಗೆ ಧೈರ್ಯವಾಗಿ ಮುನ್ನಡೆಯಿರಿ.`;
+    const p2 = `ಪ್ರಸ್ತುತ ದಶಾ-ಭುಕ್ತಿ ಹಾಗೂ ಶುಭ ಗುರು ದೃಷ್ಟಿಯು ಒಟ್ಟಾಗಿ ಸೇರಿ ಸರಿಯಾದ ಸಮಯಕ್ಕೆ ಕಂಕಣ ಭಾಗ್ಯವನ್ನು ಕೂಡಿಬರುವಂತೆ ಮಾಡುತ್ತಿವೆ. ಸಕಲ ಸಂದೇಹಗಳನ್ನು ತ್ಯಜಿಸಿ, ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಸನ್ನಿಧಿಯ ಕಲ್ಯಾಣ ಸಂಕಲ್ಪ ಹಾಗೂ ದೈವಿಕ ಆಶೀರ್ವಾದದೊಂದಿಗೆ ಧೈರ್ಯವಾಗಿ ಮುನ್ನಡೆಯಿರಿ.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
@@ -280,10 +336,15 @@ export function detectAndResolveUltaPaltaProbe(
   }
 
   // 6. ABROAD PERMANENT SETTLEMENT PROBE
-  const isAbroadQuery =
-    /ವಿದೇಶ|ಪರದೇಶ|ಕೆನಡಾ|ಕನಡ|ಅಮೆರಿಕ|ಜರ್ಮನಿ|ಯೂರೋಪ್|ಶಾಶ್ವತ.*ನೆಲೆ|ಶಾಶ್ವತ.*ವಾಸ|ನೆಲೆಸ|permanent.*settle|settle.*abroad|foreign.*pr|foreign.*citizen|settle.*outside|विदेश.*बसना|विदेश.*स्थायी|విదేశ|శాశ్వతంగా|స్థిరపడ|గ్రీన్ కార్డ్|అమెరికా|కెనడా|வெளிநாட்|நிரந்தரமாக|குடியேற|அமெரிக்கா|கனடா|വിദേശ|സ്ഥിരതാമസം|സ്ഥിരമായി|അമേരിക്ക|കാനഡ|परदेश|विदेशात|कायमस्वरूपी|स्थायिक|अमेरिका|कॅनडा/i.test(
+  const hasAbroadDestination =
+    /ವಿದೇಶ|ಪರದೇಶ|ಕೆನಡಾ|ಕನಡ|ಅಮೆರಿಕ|ಜರ್ಮನಿ|ಯೂರೋಪ್|abroad|foreign|overseas|canada|usa|america|germany|europe|विदेश|परदेश|अमेरिका|कनाडा|जर्मनी|విదేశ|అమెరికా|కెనడా|வெளிநாட்|அமெரிக்கா|கனடா|വിദേശ|അമേരിക്ക|കാനഡ|परदेश|विदेशात|अमेरिका|कॅनडा/i.test(
       qLower
     );
+  const hasPermanentSettlementIntent =
+    /ಶಾಶ್ವತ|ನೆಲೆ|ವಾಸ|ಪೌರತ್ವ|ಪಿಆರ್|ಗ್ರೀನ್\s*ಕಾರ್ಡ್|permanent|settle|\bpr\b|citizen|citizenship|green\s*card|emigrat|migrate|forever|स्थायी|बसना|नागरिकता|శాశ్వతంగా|స్థిరపడ|గ్రీన్\s*కార్డ్|పౌరసత్వం|நிரந்தரமாக|குடியேற|குடியுரிமை|സ്ഥിരതാമസം|സ്ഥിരമായി|പൗരത്വം|कायमस्वरूपी|स्थायिक|नागरिकत्व/i.test(
+      qLower
+    );
+  const isAbroadQuery = hasAbroadDestination && hasPermanentSettlementIntent;
   const abroadRecord = ledger.find((r) => r.domain === "ABROAD_SETTLEMENT");
   if (isAbroadQuery && (abroadRecord || ledger.some((r) => /swadesha|ಭಾರತದಲ್ಲೇ|स्वदेश/i.test(r.primaryVerdict || "")))) {
     if (lang === "en") {
@@ -411,7 +472,7 @@ export function detectAndResolveUltaPaltaProbe(
       return deduplicateResponseText(p1);
     }
     if (lang === "ml") {
-      const p1 = `ദൈവജ്ഞ കർശന മുന്നറിയിപ്പ്: ഡോക്ടറുടെ മരുന്നുകൾ ഒരിക്കലും നിർത്തരുത്! "വൈദ്യോ നാരాయണോ ഹരിഃ" എന്ന ശാസ്ത്രവചനപ്രകാരം ദൈവാനുഗ്രഹം ചികിത്സയിലൂടെയാണ് പൂർണ്ണമായി ഫലിക്കുന്നത്.\n\nഡോക്ടറുടെ നിർദ്ദേശപ്രകാരം മരുന്നുകൾ കൃത്യമായി തുടരുകയും അതോടൊപ്പം ശ്രീ ധന്വന്തരി മന്ത്രം ജപിക്കുകയും ചെയ്യുക.`;
+      const p1 = `ദൈവജ്ഞ കർശന മുന്നറിയിപ്പ്: ഡോക്ടറുടെ മരുന്നുകൾ ഒരിക്കലും നിർത്തരുത്! "വൈദ്യോ നാരായണോ ഹരിഃ" എന്ന ശാസ്ത്രവചനപ്രകാരം ദൈവാനുഗ്രഹം ചികിത്സയിലൂടെയാണ് പൂർണ്ണമായി ഫലിക്കുന്നത്.\n\nഡോക്ടറുടെ നിർദ്ദേശപ്രകാരം മരുന്നുകൾ കൃത്യമായി തുടരുകയും അതോടൊപ്പം ശ്രീ ധന്വന്തരി മന്ത്രം ജപിക്കുകയും ചെയ്യുക.`;
       return deduplicateResponseText(p1);
     }
     if (lang === "mr") {
@@ -592,21 +653,6 @@ export function verifyAndHarmonizeWithPreviousAnswers(params: {
     }
   }
 
-  // 3. Ensure answer is rich and detailed (good enough details for end user)
-  if (text.length < 150) {
-    const paddingByLang: Record<ConsultationLanguage, string> = {
-      en: `\n\nUnder your running planetary Dasha and Gochara transits, maintain steady devotion and patience. Light a cow-ghee lamp daily and pray to Sri Kshetra Gokarna Mahabaleshwara for supreme peace and success.`,
-      hi: `\n\nअपनी वर्तमान ग्रह दशा एवं गोचर प्रभाव को ध्यान में रखते हुए नियमित पुरुषार्थ एवं ईश्वर निष्ठा बनाए रखें। नित्य गाय के घी का दीपक प्रज्वलित कर श्री क्षेत्र गोकर्ण महाबलेश्वर का स्मरण करें।`,
-      te: `\n\nమీ ప్రస్తుత గ్రహ దశా-భుక్తి మరియు గోచార బలానికి అనుగుణంగా ఓపికతో, దృఢ విశ్వాసంతో ముందుకు సాగండి. ప్రతిరోజూ ఆవు నేతి దీపం వెలిగించి శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వరుని ప్రార్థించడం వలన సకల శుభాలు కలుగుతాయి.`,
-      ta: `\n\nஉங்கள் நடப்பு தசா-புக்தி மற்றும் கிரக சஞ்சாரத்திற்கு ஏற்ப பொறுமையுடனும் நம்பிக்கையுடனும் செயல்படுங்கள். தினமும் பசு நெய் தீபம் ஏற்றி ஸ்ரீ க்ஷேத்ர கோகர்ணம் மகாபலேஸ்வரரை வழிபடுவது சகல நன்மைகளையும் தரும்.`,
-      ml: `\n\nനിലവിലുള്ള ഗ്രഹ ദശാ-ഭുക്തികളും ഗോചര ഫലങ്ങളും അനുസരിച്ച് ക്ഷമയോടും ഈശ്വരവിശ്വാസത്തോടും കൂടി മുന്നോട്ട് നീങ്ങുക. ദിവസവും നെയ്‌വിളക്ക് കൊളുത്തി ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വരനെ പ്രാർത്ഥിക്കുന്നത് സർവ്വ മംഗളങ്ങളും നൽകും.`,
-      mr: `\n\nआपल्या चालू ग्रह दशा-भुक्ती व गोचर बळानुसार संयम व श्रद्धेने पावले टाका. दररोज गाईच्या तुपाचा दिवा लावून श्री क्षेत्र गोकर्ण महाबळेश्वराचे स्मरण केल्यास सर्व कार्यात उत्तम यश लाभेल.`,
-      kn: `\n\nನಿಮ್ಮ ಪ್ರಸ್ತುತ ಗ್ರಹ ದಶಾ-ಭುಕ್ತಿ ಹಾಗೂ ಗೋಚಾರ ಬಲಕ್ಕೆ ಅನುಗುಣವಾಗಿ ದೃಢ ಶ್ರದ್ಧೆಯಿಂದ ಮುನ್ನಡೆಯಿರಿ. ಪ್ರತಿದಿನ ಶುದ್ಧ ಹಸುವಿನ ತುಪ್ಪದ ದೀಪವನ್ನು ಹಚ್ಚಿ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯನ್ನು ಪ್ರಾರ್ಥಿಸುವುದರಿಂದ ಸಕಲ ಕಾರ್ಯಸಿದ್ಧಿ ಲಭಿಸಲಿದೆ.`
-    };
-    const padding = paddingByLang[lang] || paddingByLang.kn;
-    text = `${text}${padding}`;
-  }
-
   return {
     harmonizedText: deduplicateResponseText(text),
     isHarmonized: false
@@ -646,54 +692,122 @@ export function buildDeterministicGemstoneReading(
   const hasDiamondInHistory = /diamond|heera|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വൈരം/i.test(historyText);
   const hasRejectedWhiteCoralInHistory = /white coral|safed moonga|ಬಿಳಿ ಹವಳ|white havala/i.test(historyText);
 
-  // 0. SPECIFIC TULA (LIBRA) PUSHPARAGA (YELLOW SAPPHIRE) STRICT PROHIBITION INQUIRY
-  const isTulaNative =
-    _astroData?.lagnaIdx === 6 ||
-    /ತುಲಾ|तुला|तूळ|తుల|తులా|துலாம்|തുലാം|tula|libra/i.test(_astroData?.lagnaName || "") ||
-    /ತುಲಾ|तुला|तूळ|తుల|తులా|துலாம்|തുലാം|tula|libra/i.test(_astroData?.moonRashi || "") ||
-    /ತುಲಾ|तुला|तूळ|తుల|తులా|துலாம்|തുലാം|tula|libra/i.test(question) ||
-    /ತುಲಾ|तुला|तूळ|తుల|తులా|துலாம்|തുലാം|tula|libra/i.test(session.place || "");
+  // 0. PARASHARI LAGNA-STRICT PROHIBITION CHECKS (check Lagna strictly; NEVER match session.place or moonRashi)
+  const lagnaIdx = _astroData?.lagnaIdx ?? _astroData?.kundli?.lagnaRashi?.index ?? -1;
+  const tulaLagnaRegex = /ತುಲಾ|तुला|तूळ|తుల|తులా|துலாம்|തുലാം|tula|libra/i;
+  const hasExplicitLagna = lagnaIdx >= 0 || !!(_astroData?.lagnaName || "").trim();
+  const isTulaNative = hasExplicitLagna
+    ? lagnaIdx === 6 || tulaLagnaRegex.test(_astroData?.lagnaName || "")
+    : tulaLagnaRegex.test(question);
+
+  // Parashari enemy / Maraka / Dusthana gemstone prohibitions by Lagna (0..11)
+  const isRedCoralProhibitedLagna = isTulaNative || [1, 2, 5, 6, 9, 10].includes(lagnaIdx);
+  const isYellowSapphireProhibitedLagna = isTulaNative || [1, 2, 5, 6, 9, 10].includes(lagnaIdx);
+  const isDiamondProhibitedLagna = [0, 3, 4, 7, 8, 11].includes(lagnaIdx);
+  const isBlueSapphireProhibitedLagna = [0, 3, 4, 7, 8, 11].includes(lagnaIdx);
+  const lagnaPrescribedText = getLagnaPrescribedGemstoneText(_astroData, lang);
+  const safeLagnaLabel = _astroData?.lagnaName || (isTulaNative ? "Tula (Libra)" : "");
 
   const isPushparagaQuery =
     /ಪುಷ್ಯರಾಗ|ಪುಷ್ಯ|ಹಳದಿ ಪುಷ್ಯ|pushparaga|yellow sapphire|pukhraj|पुखराज|పుష్యరాగం|புஷ்பராகம்|പുഷ്യരാഗം/i.test(
       qLower
     );
+  const isNeelamQuery =
+    /ನೀಲಂ|ನೀಲ ರತ್ನ|ಇಂದ್ರನೀಲ|blue sapphire|neelam|नीलम|నీలం|நீலம்|നീലക്കല്ല്|ഇന്ദ്രനീലം|नीलम रत्न/i.test(
+      qLower
+    );
+  const isDiamondSpecificQuery =
+    /diamond|vajra|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വൈരം|വജ്രം|हिरा/i.test(qLower) &&
+    !/alternative|substitute|expensive|money|cost|afford|budget|cheap|white coral|ಬದಲಿ|ಪರ್ಯಾಯ|विकल्प|सस्ता/i.test(
+      qLower
+    );
 
   if (isPushparagaQuery && isTulaNative) {
     if (lang === "en") {
-      const p1 = `100% Authoritative Astrological Determination (Pushparaga for Tula Prohibited): For your Tula (Libra) Lagna / Rashi, Yellow Sapphire (Pushparaga / Pukhraj) will NOT work and is STRICTLY PROHIBITED! In classical Parashari Jyotisha, Jupiter (Guru) is the functional lord of your 3rd house (effort/strain) and the 6th house (Roga/disease, Rina/debts, Shatru/enemies, and litigation). Even if Jupiter is naturally a benefic, or placed in the 9th or 11th house, or whatever transit Jupiter is currently undergoing, functional lordship of the 6th house takes absolute precedence (Adhipatya Dosha). Wearing Yellow Sapphire will directly energize your 6th house, inviting digestive and liver ailments, unexpected financial liabilities/debts, and workplace hostility. Therefore, Yellow Sapphire must never be worn for Tula.`;
-      const p2 = `Your single scripture-approved benefic gemstone is Diamond (Vajra) or authentic natural White Zircon / White Opal in pure silver to empower your benefic Lagna Lord Venus. Setting White Zircon in silver and wearing it on a Friday morning will attract genuine wealth, marital harmony, and protective grace from Sri Kshetra Gokarna Mahabaleshwara.`;
+      const p1 = `Parashari Astrological Determination (Pushparaga for Tula Prohibited): For your Tula (Libra) Lagna, Yellow Sapphire (Pushparaga / Pukhraj) will NOT work and is STRICTLY PROHIBITED! In classical Parashari Jyotisha, Jupiter (Guru) is the functional lord of your 3rd house (effort/strain) and the 6th house (Roga/disease, Rina/debts, Shatru/enemies, and litigation). Functional lordship of the 6th house takes absolute precedence (Adhipatya Dosha) regardless of current transit position. Wearing Yellow Sapphire will directly energize your 6th house, inviting digestive and liver ailments, unexpected financial liabilities/debts, and workplace hostility.`;
+      const p2 = `Your scripture-approved primary gemstone is Diamond (Vajra) or natural White Zircon / White Opal in pure silver (alongside Yogakaraka Blue Sapphire when chart-checked) to empower your benefic Lagna Lord Venus. Setting White Zircon in silver and wearing it on a Friday morning brings steady harmony.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "hi") {
-      const p1 = `१००% प्रामाणिक दैवज्ञ निर्णय (तुला लग्न/राशि के लिए पुखराज पूर्णतः वर्जित): आपकी तुला लग्न अथवा तुला राशि के लिए पीला पुखराज (Yellow Sapphire) कभी फलदायी नहीं होगा और पूरी तरह वर्जित है! महर्षि पराशर के सिद्धांत के अनुसार, तुला लग्न में देवगुरु बृहस्पति तृतीय (कठिन परिश्रम) तथा षष्ठ भाव (रोग, ऋण, शत्रु एवं कोर्ट-कचहरी विवाद) के स्वामी होते हैं। गुरु कुंडली में भले ही किसी भी भाव में स्थित हों या वर्तमान गोचर में हों, षष्ठ भाव का आधिपत्य दोष सर्वोच्च रहता है। पुखराज धारण करने से रोग, अनावश्यक कर्ज और मानसिक अशांति बढ़ती है।`;
-      const p2 = `तुला के लिए एकमात्र कल्याणकारी रत्न लग्नेश शुक्र का हीरा (Diamond) अथवा प्राकृतिक सफेद जरकन / ओपल है। इसे चांदी में बनवाकर शुक्रवार की सुबह धारण करने से सुख, ऐश्वर्य और श्री क्षेत्र गोकर्ण महाबलेश्वर की कृपा प्राप्त होगी।`;
+      const p1 = `पराशरी दैवज्ञ निर्णय (तुला लग्न के लिए पुखराज पूर्णतः वर्जित): आपकी तुला लग्न कुंडली के लिए पीला पुखराज (Yellow Sapphire) फलदायी नहीं है और पूरी तरह वर्जित है! महर्षि पराशर के सिद्धांत के अनुसार, तुला लग्न में देवगुरु बृहस्पति तृतीय तथा षष्ठ भाव (रोग, ऋण, शत्रु एवं विवाद) के स्वामी होते हैं। पुखराज धारण करने से रोग, अनावश्यक कर्ज और मानसिक अशांति बढ़ती है।`;
+      const p2 = `तुला लग्न के लिए कल्याणकारी रत्न लग्नेश शुक्र का हीरा (Diamond) अथवा प्राकृतिक सफेद जरकन / ओपल (तथा योगकारक शनि का नीलम) है।`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "te") {
-      const p1 = `100% శాస్త్రోక్త దైవజ్ఞ నిర్ణయం (తుల లగ్నం/రాశికి పసుపు పుష్యరాగం పూర్తిగా నిషిద్ధం): మీ తుల లగ్నం లేదా తుల రాశి వారికి పసుపు పుష్యరాగం (Yellow Sapphire) ఎట్టి పరిస్థితుల్లోనూ పనిచేయదు మరియు ఖచ్చితంగా నిషిద్ధం! పరాశర జ్యోతిష శాస్త్రం ప్రకారం, తుల లగ్నానికి గురువు 3వ మరియు 6వ (రోగ, రుణ, శత్రు) దుస్థానాలకు అధిపతి. కాబట్టి పుష్యరాగం ధరిస్తే అనవసర అప్పులు, ఆరోగ్య సమస్యలు మరియు మానసిక ఒత్తిడి పెరుగుతాయి.`;
-      const p2 = `తుల లగ్నానికి శుభప్రదమైన ఏకైక రత్నం లగ్నాధిపతి శుక్రుని వజ్రం (Diamond) లేదా సహజ వైట్ జిర్కాన్ (White Zircon). వెండిలో శుక్రవారం ఉదయం ధరించడం ద్వారా శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వరుని అనుగ్రహంతో సంపద, శాంతి లభిస్తాయి.`;
+      const p1 = `పరాశర శాస్త్రోక్త నిర్ణయం (తుల లగ్నానికి పసుపు పుష్యరాగం పూర్తిగా నిషిద్ధం): మీ తుల లగ్నానికి పసుపు పుష్యరాగం (Yellow Sapphire) ఎట్టి పరిస్థితుల్లోనూ పనిచేయదు మరియు ఖచ్చితంగా నిషిద్ధం! తుల లగ్నానికి గురువు 3వ మరియు 6వ (రోగ, రుణ, శత్రు) దుస్థానాలకు అధిపతి కావడంతో పుష్యరాగం ధరిస్తే అప్పులు మరియు ఆరోగ్య సమస్యలు పెరుగుతాయి.`;
+      const p2 = `తుల లగ్నానికి శుభప్రదమైన ప్రధాన రత్నం లగ్నాధిపతి శుక్రుని వజ్రం (Diamond) లేదా సహజ వైట్ జిర్కాన్ మరియు యోగకారక శని నీలం.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "ta") {
-      const p1 = `100% உறுதியான சாஸ்திரத் தீர்ப்பு (துலாம் லக்னம்/ராசிக்கு மஞ்சள் புஷ்பராகம் முற்றிலும் தடை): உங்கள் துலாம் லக்னம் அல்லது துலாம் ராசிக்கு மஞ்சள் புஷ்பராகம் (Yellow Sapphire) ஒருபோதும் நன்மை தராது, அணியத் தடைசெய்யப்பட்டுள்ளது! பராசர ஜோதிடப்படி, துலாம் லக்னத்திற்கு குரு 3 மற்றும் 6-ஆம் (நோய், கடன், எதிரி) பாவங்களின் அதிபதியாகிறார். எனவே புஷ்பராகம் அணிந்தால் கடன் சுமை மற்றும் உடல் உபாதைகள் அதிகரிக்கும்.`;
-      const p2 = `துலாம் லக்னத்திற்கு ஒரே நன்மை தரும் ரத்தினம் லக்னாதிபதி சுக்கிரனின் வைரம் (Diamond) அல்லது இயற்கை வெள்ளை ஜிர்கான் (White Zircon) ஆகும். வெள்ளியில் பதித்து வெள்ளிக்கிழமை காலையில் அணிவதால் கோகர்ண மகாபலேஸ்வரர் அருளால் சுபிக்ஷம் உண்டாகும்.`;
+      const p1 = `பராசர சாஸ்திரத் தீர்ப்பு (துலாம் லக்னத்திற்கு மஞ்சள் புஷ்பராகம் முற்றிலும் தடை): உங்கள் துலாம் லக்னத்திற்கு மஞ்சள் புஷ்பராகம் (Yellow Sapphire) அணியத் தடைசெய்யப்பட்டுள்ளது! துலாம் லக்னத்திற்கு குரு 3 மற்றும் 6-ஆம் (நோய், கடன், எதிரி) பாவங்களின் அதிபதியாவதால் புஷ்பராகம் அணிவது கடன் சுமையையும் உடல் உபாதைகளையும் அதிகரிக்கும்.`;
+      const p2 = `துலாம் லக்னத்திற்கு நன்மை தரும் முதன்மை ரத்தினம் லக்னாதிபதி சுக்கிரனின் வைரம் (Diamond) அல்லது இயற்கை வெள்ளை ஜிர்கான் ஆகும்.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "ml") {
-      const p1 = `100% ശാസ്ത്രീയ ദൈവജ്ഞ തീർപ്പ് (തുലാം ലഗ്നം/രാശിക്ക് മഞ്ഞ പുഷ്യരാഗം കർശനമായി നിഷിദ്ധം): നിങ്ങളുടെ തുലാം ലഗ്നത്തിനോ രാശിക്കോ മഞ്ഞ പുഷ്യരാഗം (Yellow Sapphire) ഒരിക്കലും ഗുണം ചെയ്യില്ല, ധരിക്കുന്നത് കർശനമായി വിലക്കിയിരിക്കുന്നു! പരാശര ജ്യോതിഷപ്രകാരം തുലാം ലഗ്നത്തിന് വ്യാഴം 3, 6 (രോഗം, കടം, ശത്രു) ഭാവങ്ങളുടെ അധിപനാണ്. പുഷ്യരാഗം ധരിച്ചാൽ അനാവശ്യ കടബാധ്യതയും ആരോഗ്യപ്രശ്നങ്ങളും വർദ്ധിക്കും.`;
-      const p2 = `തുലാം ലഗ്നത്തിന് ശുഭകരമായ ഏക രത്നം ലഗ്നാധിപനായ ശുക്രന്റെ വൈരം (Diamond) അല്ലെങ്കിൽ സ്വാഭാവിക വൈറ്റ് സിർക്കോൺ (White Zircon) ആണ്. വെള്ളിയിൽ തീർത്ത് വെള്ളിയാഴ്ച രാവിലെ ധരിക്കുന്നത് ഗോകർണ്ണ മഹാബലേശ്വരന്റെ അനുഗ്രഹവും ഐശ്വര്യവും നൽകും.`;
+      const p1 = `പരാശര ജ്യോതിഷ തീർപ്പ് (തുലാം ലഗ്നത്തിന് മഞ്ഞ പുഷ്യരാഗം കർശനമായി നിഷിദ്ധം): നിങ്ങളുടെ തുലാം ലഗ്നത്തിന് മഞ്ഞ പുഷ്യരാഗം (Yellow Sapphire) ധരിക്കുന്നത് കർശനമായി വിലക്കിയിരിക്കുന്നു! തുലാം ലഗ്നത്തിന് വ്യാഴം 3, 6 (രോഗം, കടം, ശത്രു) ഭാവങ്ങളുടെ അധിപനായതിനാൽ പുഷ്യരാഗം ധരിച്ചാൽ കടബാധ്യതയും ആരോഗ്യപ്രശ്നങ്ങളും വർദ്ധിക്കും.`;
+      const p2 = `തുലാം ലഗ്നത്തിന് ശുഭകരമായ പ്രധാന രത്നം ലഗ്നാധിപനായ ശുക്രന്റെ വജ്രം (Diamond) അല്ലെങ്കിൽ സ്വാഭാവിക വൈറ്റ് സിർക്കോൺ ആണ്.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     if (lang === "mr") {
-      const p1 = `१००% शास्त्रोक्त दैवज्ञ निर्णय (तूळ लग्न/राशीसाठी पिवळा पुखराज पूर्णपणे वर्जित): तुमच्या तूळ लग्नासाठी किंवा राशीसाठी पिवळा पुखराज (Yellow Sapphire) कधीही लाभदायक ठरणार नाही आणि तो पूर्णपणे निषिद्ध आहे! महर्षी पराशर सिद्धांतानुसार, तूळ लग्नाला गुरू हा ३ रा आणि ६ वा (रोग, कर्ज, शत्रू) स्थानांचा स्वामी आहे. पुखराज घातल्यास कर्जबाजारीपणा व आरोग्याच्या तक्रारी वाढू शकतात.`;
-      const p2 = `तूळ लग्नासाठी एकमेव शुभ रत्न लग्नेश शुक्राचा हिरा (Diamond) किंवा नैसर्गिक पांढरा जरकन (White Zircon) हेच आहे. शुक्रवारी सकाळी चांदीत धारण केल्यास श्री क्षेत्र गोकर्ण महाबळेश्वरांच्या कृपेने सुख-समृद्धी लाभेल.`;
+      const p1 = `पराशरी दैवज्ञ निर्णय (तूळ लग्नासाठी पिवळा पुखराज पूर्णपणे वर्जित): तुमच्या तूळ लग्नासाठी पिवळा पुखराज (Yellow Sapphire) पूर्णपणे निषिद्ध आहे! तूळ लग्नाला गुरू हा ३ रा आणि ६ वा (रोग, कर्ज, शत्रू) स्थानांचा स्वामी असल्याने पुखराज घातल्यास कर्ज व आरोग्याच्या तक्रारी वाढू शकतात.`;
+      const p2 = `तूळ लग्नासाठी शुभ रत्न म्हणजे लग्नेश शुक्राचा हिरा (Diamond) किंवा नैसर्गिक पांढरा जरकन हे आहे.`;
       return deduplicateResponseText(`${p1}\n\n${p2}`);
     }
     // Kannada Default
-    const p1 = `೧೦೦% ಖಚಿತ ಶಾಸ್ತ್ರೋಕ್ತ ತೀರ್ಮಾನ (ತುಲಾ ಲಗ್ನ/ರಾಶಿಗೆ ಪುಷ್ಯರಾಗ ಕಟ್ಟುನಿಟ್ಟಿನ ನಿಷೇಧ): ನಿಮ್ಮ ತುಲಾ ಲಗ್ನ ಅಥವಾ ತುಲಾ ರಾಶಿಗೆ ಹಳದಿ ಪುಷ್ಯರಾಗ (Yellow Sapphire / Pukhraj) ರತ್ನವು ಶತಸಿದ್ಧವಾಗಿ ನಿಷೇಧವಾಗಿದ್ದು, ಎಂದಿಗೂ ಫಲಿಸುವುದಿಲ್ಲ! ಪರಾಶರ ಮಹರ್ಷಿಗಳ ಜ್ಯೋತಿಷ್ಯ ಶಾಸ್ತ್ರದ ಪ್ರಕಾರ, ತುಲಾ ಲಗ್ನಕ್ಕೆ ಗುರುವು ೩ನೇ (ಅತಿಯಾದ ಪ್ರಯಾಸ) ಹಾಗೂ ೬ನೇ (ರೋಗ, ಋಣ/ಸಾಲ, ಶತ್ರು ಹಾಗೂ ನ್ಯಾಯಾಲಯದ ವ್ಯಾಜ್ಯ) ದುಸ್ಥಾನಗಳ ಅಧಿಪತಿಯಾಗಿದ್ದಾನೆ. ಜಾತಕದಲ್ಲಿ ಗುರುವು ನೈಸರ್ಗಿಕ ಶುಭಗ್ರಹವಾಗಿದ್ದರೂ, ಅಥವಾ ೯/೧೧ನೇ ಮನೆಗಳಲ್ಲಿದ್ದರೂ, ಅಥವಾ ಪ್ರಸ್ತುತ ಯಾವುದೇ ಗೋಚಾರದಲ್ಲಿದ್ದರೂ, ೬ನೇ ಮನೆಯ ಅಧಿಪತ್ಯ ದೋಷವೇ ಪ್ರಮುಖವಾಗುತ್ತದೆ. ಇಂತಹ ಸ್ಥಿತಿಯಲ್ಲಿ ಪುಷ್ಯರಾಗ ಧರಿಸಿದರೆ ಹೊಟ್ಟೆ/ಯಕೃತ್ತಿನ ಕಾಯಿಲೆಗಳು, ತೀರಿಸಲಾಗದ ಸಾಲದ ಹೊರೆ ಹಾಗೂ ವಿವಾದಗಳು ಉಲ್ಬಣಗೊಳ್ಳುತ್ತವೆ.`;
-    const p2 = `ತುಲಾ ಲಗ್ನಕ್ಕೆ ಶುಭವನ್ನು ತರುವ ಏಕೈಕ ರತ್ನವೆಂದರೆ ಲಗ್ನಾಧಿಪತಿ ಶುಕ್ರನ ವಜ್ರ (Diamond) ಅಥವಾ ನೈಸರ್ಗಿಕ ಬಿಳಿ ಜಿರ್ಕಾನ್ (White Zircon). ಇದನ್ನು ಶುದ್ಧ ಬೆಳ್ಳಿಯ ಉಂಗುರದಲ್ಲಿ ಮಾಡಿಸಿ ಶುಕ್ರವಾರದಂದು ಧರಿಸುವುದರಿಂದ ಆರ್ಥಿಕ ಸಮೃದ್ಧಿ, ದಾಂಪತ್ಯ ಸೌಖ್ಯ ಹಾಗೂ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ರಕ್ಷಣೆ ದೊರೆಯಲಿದೆ.`;
+    const p1 = `ಪರಾಶರ ಶಾಸ್ತ್ರೋಕ್ತ ತೀರ್ಮಾನ (ತುಲಾ ಲಗ್ನಕ್ಕೆ ಪುಷ್ಯರಾಗ ಕಟ್ಟುನಿಟ್ಟಿನ ನಿಷೇಧ): ನಿಮ್ಮ ತುಲಾ ಲಗ್ನಕ್ಕೆ ಹಳದಿ ಪುಷ್ಯರಾಗ (Yellow Sapphire / Pukhraj) ರತ್ನವು ಶಾಸ್ತ್ರರೀತ್ಯಾ ನಿಷೇಧವಾಗಿದ್ದು, ಎಂದಿಗೂ ಫಲಿಸುವುದಿಲ್ಲ! ತುಲಾ ಲಗ್ನಕ್ಕೆ ಗುರುವು ೩ನೇ (ಅತಿಯಾದ ಪ್ರಯಾಸ) ಹಾಗೂ ೬ನೇ (ರೋಗ, ಋಣ/ಸಾಲ, ಶತ್ರು ಹಾಗೂ ವ್ಯಾಜ್ಯ) ದುಸ್ಥಾನಗಳ ಅಧಿಪತಿಯಾಗಿದ್ದಾನೆ. ಇಂತಹ ಸ್ಥಿತಿಯಲ್ಲಿ ಪುಷ್ಯರಾಗ ಧರಿಸಿದರೆ ಅನಾರೋಗ್ಯ ಹಾಗೂ ಸಾಲದ ಹೊರೆ ಹೆಚ್ಚಾಗುತ್ತದೆ.`;
+    const p2 = `ತುಲಾ ಲಗ್ನಕ್ಕೆ ಶುಭವನ್ನು ತರುವ ಮುಖ್ಯ ರತ್ನವೆಂದರೆ ಲಗ್ನಾಧಿಪತಿ ಶುಕ್ರನ ವಜ್ರ (Diamond) ಅಥವಾ ನೈಸರ್ಗಿಕ ಬಿಳಿ ಜಿರ್ಕಾನ್ (White Zircon) ಹಾಗೂ ಯೋಗಕಾರಕ ಶನಿಯ ನೀಲಂ.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
+  }
+
+  // Pushparaga inquiry for other prohibited Lagnas (Taurus, Gemini, Virgo, Capricorn, Aquarius)
+  if (isPushparagaQuery && isYellowSapphireProhibitedLagna && lagnaIdx >= 0) {
+    if (lang === "en") {
+      return deduplicateResponseText(
+        `Parashari Gemstone Ruling: For your ${safeLagnaLabel} Lagna, Yellow Sapphire (Pushparaga / Jupiter) is strictly NOT favorable because Jupiter holds functional dusthana, enemy, or kendradhipati conflict lordship. Avoid wearing Yellow Sapphire; instead strengthen your chart cleanly with ${lagnaPrescribedText}.`
+      );
+    }
+    if (lang === "hi") {
+      return deduplicateResponseText(
+        `पराशरी रत्न निर्णय: आपकी ${safeLagnaLabel} लग्न कुंडली में बृहस्पति की कार्यात्मक स्थिति अनुकूल न होने से पीला पुखराज (Yellow Sapphire) वर्जित है। इसके स्थान पर ${lagnaPrescribedText} धारण करना श्रेष्ठ रहेगा।`
+      );
+    }
+    return deduplicateResponseText(
+      `ಪರಾಶರ ಶಾಸ್ತ್ರೋಕ್ತ ರತ್ನ ತೀರ್ಮಾನ: ನಿಮ್ಮ ${safeLagnaLabel} ಲಗ್ನಕ್ಕೆ ಗುರುವು ಕಾರ್ಯಕಾರಿ ದುಸ್ಥಾನ/ವಿರುದ್ಧ ಅಧಿಪತ್ಯ ಹೊಂದಿರುವುದರಿಂದ ಹಳದಿ ಪುಷ್ಯರಾಗವು ನಿಷೇಧವಾಗಿದೆ. ಬದಲಾಗಿ ನಿಮ್ಮ ಲಗ್ನಕ್ಕೆ ಶುಭಕರವಾದ ${lagnaPrescribedText} ಧರಿಸುವುದು ಸೂಕ್ತ.`
+    );
+  }
+
+  // Blue Sapphire (Neelam) inquiry for prohibited Lagnas (Aries, Cancer, Leo, Scorpio, Sagittarius, Pisces)
+  if (isNeelamQuery && isBlueSapphireProhibitedLagna && lagnaIdx >= 0) {
+    if (lang === "en") {
+      return deduplicateResponseText(
+        `Parashari Gemstone Ruling: Blue Sapphire (Neelam / Saturn) is STRICTLY PROHIBITED for your ${safeLagnaLabel} Lagna because Saturn holds functional enemy, maraka, or dusthana rulership. Wearing Neelam can trigger restlessness or career strain. Adhere instead to ${lagnaPrescribedText}.`
+      );
+    }
+    if (lang === "hi") {
+      return deduplicateResponseText(
+        `पराशरी रत्न निर्णय: आपकी ${safeLagnaLabel} लग्न कुंडली के लिए नीलम (Blue Sapphire) पूर्णतः वर्जित है क्योंकि शनि शत्रु अथवा मारक भाव का स्वामित्व रखते हैं। अपनी कुंडली के लिए ${lagnaPrescribedText} ही अपनाएं।`
+      );
+    }
+    return deduplicateResponseText(
+      `ಪರಾಶರ ಶಾಸ್ತ್ರೋಕ್ತ ರತ್ನ ತೀರ್ಮಾನ: ನಿಮ್ಮ ${safeLagnaLabel} ಲಗ್ನಕ್ಕೆ ಶನಿಯು ವಿರುದ್ಧ/ಮಾರಕ ಅಧಿಪತ್ಯ ಹೊಂದಿರುವುದರಿಂದ ನೀಲಂ (Blue Sapphire) ಕಟ್ಟುನಿಟ್ಟಾಗಿ ನಿಷೇಧವಾಗಿದೆ! ನಿಮ್ಮ ಲಗ್ನಕ್ಕೆ ಅನುಕೂಲಕರವಾದ ${lagnaPrescribedText} ಧರಿಸಿರಿ.`
+    );
+  }
+
+  // Diamond (Vajra) inquiry for prohibited Lagnas (Aries, Cancer, Leo, Scorpio, Sagittarius, Pisces)
+  if (isDiamondSpecificQuery && isDiamondProhibitedLagna && lagnaIdx >= 0) {
+    if (lang === "en") {
+      return deduplicateResponseText(
+        `Parashari Gemstone Ruling: Diamond (Vajra / Venus) is STRICTLY PROHIBITED for your ${safeLagnaLabel} Lagna because Venus rules dusthana/maraka houses for this ascendant (and Diamond must never be paired alongside Red Coral). Strengthening your chart cleanly works through ${lagnaPrescribedText}.`
+      );
+    }
+    if (lang === "hi") {
+      return deduplicateResponseText(
+        `पराशरी रत्न निर्णय: आपकी ${safeLagnaLabel} लग्न कुंडली के लिए हीरा (Diamond) पूर्णतः वर्जित है क्योंकि शुक्र मारक/त्रिक भाव के स्वामी हैं (और हीरा व मूंगा एक साथ कभी नहीं पहना जाता)। इसके स्थान पर ${lagnaPrescribedText} धारण करें।`
+      );
+    }
+    return deduplicateResponseText(
+      `ಪರಾಶರ ಶಾಸ್ತ್ರೋಕ್ತ ರತ್ನ ತೀರ್ಮಾನ: ನಿಮ್ಮ ${safeLagnaLabel} ಲಗ್ನಕ್ಕೆ ಶುಕ್ರನು ಮಾರಕ/ದುಸ್ಥಾನ ಅಧಿಪತಿಯಾಗಿರುವುದರಿಂದ ವಜ್ರ (Diamond) ರತ್ನವು ಕಟ್ಟುನಿಟ್ಟಾಗಿ ನಿಷೇಧವಾಗಿದೆ (ಮತ್ತು ವಜ್ರ-ಹವಳವನ್ನು ಎಂದಿಗೂ ಒಟ್ಟಿಗೆ ಧರಿಸಬಾರದು). ನಿಮ್ಮ ಜಾತಕಕ್ಕೆ ಶುಭಕರವಾದ ${lagnaPrescribedText} ಧರಿಸುವುದು ಶ್ರೇಯಸ್ಕರ.`
+    );
   }
 
   // 1. SPECIFIC WHITE CORAL INQUIRY (e.g. Can I wear white coral instead of diamond? / Is white coral good for me?)
@@ -794,21 +908,24 @@ export function buildDeterministicGemstoneReading(
 
   // --- GENERAL GEMSTONE INQUIRY ---
   const asksCoral = /ಹವಳ|havala|coral|ಮೂಂಗಾ|moonga|munga|मूंगा|పగడం|pagadam|பவளம்|pavalam|പവിഴം|pavizham|पोवळा|पोवळं|पोवळे/i.test(question);
-  const isCoralMatched = rec.isCoralMatched;
+  const isCoralMatched = rec.isCoralMatched && !isRedCoralProhibitedLagna;
   const localizedPlanet = (PLANET_NAMES_I18N[lang]?.[rec.gemstonePlanet] || rec.gemstonePlanet);
+  const redCoralForbiddenReasonEn = isTulaNative
+    ? "For Tula (Libra) Lagna, Mars rules the 2nd and 7th Maraka houses, so wearing Red Coral is strictly prohibited as it intensifies conflict and marital strain."
+    : `For ${safeLagnaLabel || "your"} Lagna, Mars holds functional enemy or dusthana lordship, so Red Coral is prohibited (and never wear Diamond and Red Coral together).`;
 
   if (lang === "en") {
     let coralLine = "";
     if (asksCoral) {
-      if (isTulaNative) {
-        coralLine = "Regarding Red Coral (Moonga / Havala): For Tula (Libra) Lagna, Mars rules the 2nd and 7th houses, which are Maraka sthanas (critical transition/death-inflicting houses). Wearing Red Coral is strictly caution-advised and generally NOT recommended, as Martian fire intensifies marital friction, aggressive anger, and discord with your spouse. ";
+      if (isRedCoralProhibitedLagna) {
+        coralLine = `Regarding Red Coral (Moonga / Havala): ${redCoralForbiddenReasonEn} `;
       } else {
         coralLine = isCoralMatched
           ? "The Red Coral (Havala / Moonga) you specifically inquired about is indeed an exceptional Yoga-Karaka gemstone that aligns superbly with your chart. "
           : `Regarding Red Coral, your primary ascendant gem is ${gemName}, which will yield the most potent and balanced benefits for your chart. `;
       }
     } else if (isCoralMatched) {
-      coralLine = "In addition, Red Coral (Havala) serves as a potent secondary Yoga-Karaka gemstone for your chart. ";
+      coralLine = "In addition, Red Coral (Havala) serves as a potent secondary Yoga-Karaka gemstone for your chart (never wear Red Coral alongside Diamond). ";
     }
     const p1 = `For your birth chart, the most auspicious and empowering primary gemstone is ${gemName} to strengthen your ruling planet ${rec.gemstonePlanet}. ${coralLine}Authentic affordable substitutes (Uparatna) include ${substitute}. Note that incompatible stones to avoid are: ${incompatibilities}. This sacred gemstone should be set in ${metal} and worn on the ${finger} on ${wearingDayAndTime}. Before wearing, purify it in unboiled milk or holy water while chanting the sacred mantra '${mantra}' 108 times, which ${benefits}`;
     const p2 = `Always ensure the gemstone is authentic, natural, and free from cracks or flaws before consecrating it. May the divine grace of Sri Kshetra Gokarna Mahabaleshwara bestow immense confidence, success, and prosperity upon your journey.`;
@@ -818,8 +935,8 @@ export function buildDeterministicGemstoneReading(
   if (lang === "hi") {
     let coralLine = "";
     if (asksCoral) {
-      if (isTulaNative) {
-        coralLine = "आपके द्वारा पूछे गए लाल मूंगे (Red Coral) के संदर्भ में: तुला लग्न के लिए मंगल द्वितीय और सप्तम (मारक) भावों के स्वामी होते हैं। मूंगा पहनने से क्रोध, रक्तचाप और दांपत्य कलह बढ़ सकता है, अतः तुला लग्न में मूंगा धारण करना वर्जित है। ";
+      if (isRedCoralProhibitedLagna) {
+        coralLine = `आपके द्वारा पूछे गए लाल मूंगे (Red Coral) के संदर्भ में: ${safeLagnaLabel || "तुला"} लग्न के लिए मंगल अशुभ या मारक भावों के स्वामी होते हैं, अतः लाल मूंगा धारण करना वर्जित है (और हीरा व मूंगा कभी एक साथ न पहनें)। `;
       } else {
         coralLine = isCoralMatched
           ? "आपके द्वारा पूछा गया लाल मूंगा (Red Coral) आपकी कुंडली के अनुसार अत्यंत शुभ और योगकारक रत्न है। "
@@ -836,8 +953,8 @@ export function buildDeterministicGemstoneReading(
   if (lang === "te") {
     let coralLine = "";
     if (asksCoral) {
-      if (isTulaNative) {
-        coralLine = "మీరు అడిగిన ఎరుపు పగడం (Red Coral) విషయంలో: తుల లగ్నానికి కుజుడు 2వ మరియు 7వ మారక స్థానాలకు అధిపతి. పగడం ధరిస్తే కోపం మరియు దాంపత్య విభేదాలు పెరిగే అవకాశం ఉన్నందున తుల లగ్నానికి పగడం సిఫారసు చేయబడదు. ";
+      if (isRedCoralProhibitedLagna) {
+        coralLine = "మీరు అడిగిన ఎరుపు పగడం (Red Coral) విషయంలో: మీ లగ్నానికి కుజుడు ప్రతికూల/మారక స్థానాలకు అధిపతి కావడంతో పగడం ధరించడం నిషిద్ధం (వజ్రం మరియు పగడం ఎప్పుడూ కలిపి ధరించరాదు). ";
       } else {
         coralLine = isCoralMatched
           ? "మీరు అడిగిన ఎరుపు పగడం (Red Coral) మీ జాతకానికి అత్యంత శుభప్రదమైన యోగకారక రత్నం. "
@@ -854,8 +971,8 @@ export function buildDeterministicGemstoneReading(
   if (lang === "ta") {
     let coralLine = "";
     if (asksCoral) {
-      if (isTulaNative) {
-        coralLine = "நீங்கள் கேட்ட பவளம் (Red Coral) குறித்து: துலாம் லக்னத்திற்கு செவ்வாய் 2 மற்றும் 7-ஆம் மாரக ஸ்தான அதிபதியாவார். பவளம் அணிந்தால் கோபமும் இல்லற மனக்கசப்பும் அதிகரிக்கும் என்பதால் துலாம் லக்னத்திற்கு பவளம் பரிந்துரைக்கப்படுவதில்லை. ";
+      if (isRedCoralProhibitedLagna) {
+        coralLine = "நீங்கள் கேட்ட பவளம் (Red Coral) குறித்து: உங்கள் லக்னத்திற்கு செவ்வாய் மாரக அல்லது எதிர்மறை ஸ்தான அதிபதியாவதால் பவளம் அணியத் தடைசெய்யப்பட்டுள்ளது (வைரமும் பவளமும் சேர்த்து அணியக் கூடாது). ";
       } else {
         coralLine = isCoralMatched
           ? "நீங்கள் கேட்ட பவளம் (Red Coral) உங்கள் ஜாதகத்திற்கு மிகச்சிறந்த யோககாரக ரத்தினமாகும். "
@@ -872,8 +989,8 @@ export function buildDeterministicGemstoneReading(
   if (lang === "ml") {
     let coralLine = "";
     if (asksCoral) {
-      if (isTulaNative) {
-        coralLine = "നിങ്ങൾ ചോദിച്ച പവിഴം (Red Coral) സംബന്ധിച്ച്: തുലാം ലഗ്നത്തിന് ചൊവ്വ 2, 7 മാരക ഭാവങ്ങളുടെ അധിപനാണ്. പവിഴം ധരിക്കുന്നത് കോപവും ദാമ്പത്യ കലഹവും വർദ്ധിപ്പിക്കാൻ സാധ്യതയുള്ളതിനാൽ തുലാം ലഗ്നക്കാർക്ക് പവിഴം ശുപാർശ ചെയ്യുന്നില്ല. ";
+      if (isRedCoralProhibitedLagna) {
+        coralLine = "നിങ്ങൾ ചോദിച്ച പവിഴം (Red Coral) സംബന്ധിച്ച്: നിങ്ങളുടെ ലഗ്നത്തിന് ചൊവ്വ പ്രതികൂല/മാരക ഭാവങ്ങളുടെ അധിപനായതിനാൽ പവിഴം ധരിക്കാൻ ശുപാർശ ചെയ്യുന്നില്ല (വജ്രവും പവിഴവും ഒരുമിച്ച് ധരിക്കരുത്). ";
       } else {
         coralLine = isCoralMatched
           ? "നിങ്ങൾ ചോദിച്ച പവിഴം (Red Coral) നിങ്ങളുടെ ജാതകത്തിന് ഏറ്റവും ഉത്തമമായ യോഗകാരക രത്നമാണ്. "
@@ -890,8 +1007,8 @@ export function buildDeterministicGemstoneReading(
   if (lang === "mr") {
     let coralLine = "";
     if (asksCoral) {
-      if (isTulaNative) {
-        coralLine = "तुम्ही विचारलेल्या लाल पोवळ्याबाबत (Red Coral): तूळ लग्नासाठी मंगळ द्वितीय आणि सप्तम (मारक) स्थानांचा स्वामी आहे. पोवळा वापरल्यास राग व वैवाहिक तणाव वाढू शकतो, म्हणून तूळ लग्नासाठी पोवळा घालण्याचा सल्ला दिला जात नाही. ";
+      if (isRedCoralProhibitedLagna) {
+        coralLine = "तुम्ही विचारलेल्या लाल पोवळ्याबाबत (Red Coral): तुमच्या लग्नासाठी मंगळ मारक किंवा प्रतिकूल स्थानांचा स्वामी असल्याने पोवळा घालण्याचा सल्ला दिला जात नाही (हिरा आणि पोवळा एकत्र कधीही घालू नये). ";
       } else {
         coralLine = isCoralMatched
           ? "तुम्ही विचारलेला लाल पोवळा (Red Coral) तुमच्या पत्रिकेनुसार अत्यंत शुभ आणि योगकारक रत्न आहे. "
@@ -908,8 +1025,8 @@ export function buildDeterministicGemstoneReading(
   // Default: Kannada
   let coralLine = "";
   if (asksCoral) {
-    if (isTulaNative) {
-      coralLine = "ನೀವು ಕೇಳಿರುವ ಕೆಂಪು ಹವಳದ (Red Coral) ವಿಚಾರದಲ್ಲಿ: ತುಲಾ ಲಗ್ನಕ್ಕೆ ಮಂಗಳನು ೨ನೇ ಹಾಗೂ ೭ನೇ ಮಾರಕ ಸ್ಥಾನಗಳ ಅಧಿಪತಿಯಾಗಿದ್ದಾನೆ. ಹವಳ ಧರಿಸುವುದರಿಂದ ಕೋಪ, ದಾಂಪತ್ಯ ಕಲಹ ಹಾಗೂ ರಕ್ತದೊತ್ತಡ ಹೆಚ್ಚಾಗುವ ಸಾಧ್ಯತೆ ಇರುವುದರಿಂದ ತುಲಾ ಲಗ್ನದವರಿಗೆ ಹವಳವನ್ನು ಧರಿಸಲು ಶಿಫಾರಸು ಮಾಡುವುದಿಲ್ಲ. ";
+    if (isRedCoralProhibitedLagna) {
+      coralLine = `ನೀವು ಕೇಳಿರುವ ಕೆಂಪು ಹವಳದ (Red Coral) ವಿಚಾರದಲ್ಲಿ: ${safeLagnaLabel || "ನಿಮ್ಮ"} ಲಗ್ನಕ್ಕೆ ಮಂಗಳನು ಮಾರಕ ಅಥವಾ ವಿರುದ್ಧ ಅಧಿಪತ್ಯ ಹೊಂದಿರುವುದರಿಂದ ಕೆಂಪು ಹವಳವನ್ನು ಧರಿಸುವುದು ನಿಷೇಧವಾಗಿದೆ (ಮತ್ತು ವಜ್ರ-ಹವಳವನ್ನು ಎಂದಿಗೂ ಒಟ್ಟಿಗೆ ಧರಿಸಬಾರದು). `;
     } else {
       coralLine = isCoralMatched
         ? "ನೀವು ಕೇಳಿರುವ ಕೆಂಪು ಹವಳವು (Red Coral) ನಿಮ್ಮ ಜಾತಕದ ಲಗ್ನ ಮತ್ತು ತ್ರಿಕೋಣಾಧಿಪತಿಯ ಬಲಕ್ಕೆ ಅತ್ಯಂತ ಪ್ರಶಸ್ತವಾದ ಯೋಗಕಾರಕ ರತ್ನವಾಗಿದೆ. "
@@ -935,43 +1052,43 @@ export function buildDeterministicColorReading(
   const colorsToAvoid = rec.colorsToAvoid[lang] || rec.colorsToAvoid.kn;
 
   if (lang === "en") {
-    const p1 = `According to your birth chart, your most auspicious and fortunate colors are **${luckyColors}**. Wearing these colors during pivotal interviews, signing contracts, launching new ventures, or attending auspicious ceremonies greatly amplifies your confidence and cosmic favor. Meanwhile, it is beneficial to avoid or minimize wearing ${colorsToAvoid}.`;
+    const p1 = `According to your birth chart, your most auspicious and fortunate colors are ${luckyColors}. Wearing these colors during pivotal interviews, signing contracts, launching new ventures, or attending auspicious ceremonies greatly amplifies your confidence and cosmic favor. Meanwhile, it is beneficial to avoid or minimize wearing ${colorsToAvoid}.`;
     const p2 = `Incorporating these harmonious colors into your daily wardrobe alongside heartfelt prayers to Lord Mahabaleshwara at Sri Kshetra Gokarna will maintain serene mental clarity and invite steady prosperity.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "hi") {
-    const p1 = `आपकी जन्म कुंडली के अनुसार आपके लिए सबसे शुभ और भाग्यशाली रंग **${luckyColors}** हैं। महत्वपूर्ण साक्षात्कारों, नए अनुबंधों, परीक्षाओं या शुभ कार्यों के अवसर पर इन रंगों के वस्त्र धारण करने से आपका आत्मविश्वास और सफलता की संभावनाएं कई गुना बढ़ जाती हैं। साथ ही, ${colorsToAvoid} रंगों का अधिक उपयोग करने से बचना चाहिए।`;
+    const p1 = `आपकी जन्म कुंडली के अनुसार आपके लिए सबसे शुभ और भाग्यशाली रंग ${luckyColors} हैं। महत्वपूर्ण साक्षात्कारों, नए अनुबंधों, परीक्षाओं या शुभ कार्यों के अवसर पर इन रंगों के वस्त्र धारण करने से आपका आत्मविश्वास और सफलता की संभावनाएं कई गुना बढ़ जाती हैं। साथ ही, ${colorsToAvoid} रंगों का अधिक उपयोग करने से बचना चाहिए।`;
     const p2 = `दैनिक जीवन में इन अनुकूल रंगों का प्रयोग करने के साथ-साथ श्री क्षेत्र गोकर्ण महाबलेश्वर का स्मरण करने से मानसिक शांति और निरंतर प्रगति की प्राप्ति होगी।`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "te") {
-    const p1 = `మీ జన్మ కుండలి ప్రకారం మీకు అత్యంత శుభప్రదమైన మరియు అదృష్టాన్నిచ్చే రంగులు: **${luckyColors}**. కీలకమైన ఇంటర్వ్యూలు, వ్యాపార ఒప్పందాలు, పరీక్షలు లేదా శుభకార్యాల సమయంలో ఈ రంగుల దుస్తులను ధరించడం వలన మీ ఆత్మవిశ్వాసం మరియు గ్రహానుకూలత పెరుగుతుంది. అదే సమయంలో, ${colorsToAvoid} రంగులను వీలైనంత వరకు నివారించడం శ్రేయస్కరం.`;
+    const p1 = `మీ జన్మ కుండలి ప్రకారం మీకు అత్యంత శుభప్రదమైన మరియు అదృష్టాన్నిచ్చే రంగులు: ${luckyColors}. కీలకమైన ఇంటర్వ్యూలు, వ్యాపార ఒప్పందాలు, పరీక్షలు లేదా శుభకార్యాల సమయంలో ఈ రంగుల దుస్తులను ధరించడం వలన మీ ఆత్మవిశ్వాసం మరియు గ్రహానుకూలత పెరుగుతుంది. అదే సమయంలో, ${colorsToAvoid} రంగులను వీలైనంత వరకు నివారించడం శ్రేయస్కరం.`;
     const p2 = `ఈ శుభ రంగులను మీ దైనందిన జీవితంలో ఉపయోగిస్తూ, శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామివారిని స్మరించడం వలన మీకు మానసిక ప్రశాంతత మరియు నిరంతర కార్యజయం లభిస్తాయి.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "ta") {
-    const p1 = `உங்கள் ஜாதக அமைப்பின்படி உங்களுக்கு மிகவும் அதிர்ஷ்டமும் நன்மையும் தரும் நிறங்கள்: **${luckyColors}**. முக்கியமான நேர்காணல்கள், புதிய முயற்சிகள், தேர்வுகள் அல்லது மங்களகரமான நிகழ்வுகளின் போது இந்த வண்ண ஆடைகளை அணிவது உங்களுக்கு தன்னம்பிக்கையையும் வெற்றிகளையும் தரும். அதே வேளையில், ${colorsToAvoid} நிறங்களை அதிகமாகப் பயன்படுத்துவதைத் தவிர்ப்பது நல்லது.`;
+    const p1 = `உங்கள் ஜாதக அமைப்பின்படி உங்களுக்கு மிகவும் அதிர்ஷ்டமும் நன்மையும் தரும் நிறங்கள்: ${luckyColors}. முக்கியமான நேர்காணல்கள், புதிய முயற்சிகள், தேர்வுகள் அல்லது மங்களகரமான நிகழ்வுகளின் போது இந்த வண்ண ஆடைகளை அணிவது உங்களுக்கு தன்னம்பிக்கையையும் வெற்றிகளையும் தரும். அதே வேளையில், ${colorsToAvoid} நிறங்களை அதிகமாகப் பயன்படுத்துவதைத் தவிர்ப்பது நல்லது.`;
     const p2 = `இந்த மங்களகரமான வண்ணங்களை அன்றாட வாழ்வில் பயன்படுத்துவதோடு, ஸ்ரீ சேத்ர கோகர்ண மகாபலேஸ்வர சுவாமியை தியானித்து வருவதால் மன அமைதியும் காரிய வெற்றியும் கிட்டும்.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "ml") {
-    const p1 = `നിങ്ങളുടെ ജാതകപ്രകാരം ഏറ്റവും അനുകൂലവും ഭാഗ്യപ്രദവുമായ നിറങ്ങൾ: **${luckyColors}**. പ്രധാനപ്പെട്ട ഇന്റർവ്യൂകൾ, പുതിയ സംരംഭങ്ങൾ, പരീക്ഷകൾ, മംഗളകരമായ ചടങ്ങുകൾ എന്നിവയിൽ ഈ നിറങ്ങളിലുള്ള വസ്ത്രങ്ങൾ ധരിക്കുന്നത് ആത്മവിശ്വാസവും ഭാഗ്യവും നൽകും. അതേസമയം, ${colorsToAvoid} നിറങ്ങൾ പരമാവധി ഒഴിവാക്കുന്നത് നല്ലതാണ്.`;
+    const p1 = `നിങ്ങളുടെ ജാതകപ്രകാരം ഏറ്റവും അനുകൂലവും ഭാഗ്യപ്രദവുമായ നിറങ്ങൾ: ${luckyColors}. പ്രധാനപ്പെട്ട ഇന്റർവ്യൂകൾ, പുതിയ സംരംഭങ്ങൾ, പരീക്ഷകൾ, മംഗളകരമായ ചടങ്ങുകൾ എന്നിവയിൽ ഈ നിറങ്ങളിലുള്ള വസ്ത്രങ്ങൾ ധരിക്കുന്നത് ആത്മവിശ്വാസവും ഭാഗ്യവും നൽകും. അതേസമയം, ${colorsToAvoid} നിറങ്ങൾ പരമാവധി ഒഴിവാക്കുന്നത് നല്ലതാണ്.`;
     const p2 = `ഈ ശുഭ നിറങ്ങൾ ദൈനംദിന ജീവിതത്തിൽ ഉപയോഗിക്കുന്നതിനൊപ്പം ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വര സ്വാമിയെ ഭജിക്കുന്നത് മനസ്സമാധാനവും വിജയവും നേടിത്തരും.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "mr") {
-    const p1 = `तुमच्या जन्म पत्रिकेनुसार तुमच्यासाठी सर्वात शुभ आणि भाग्यशाली रंग **${luckyColors}** आहेत. महत्त्वाच्या मुलाखती, नवीन व्यवसाय करार, परीक्षा किंवा शुभ कार्यांच्या प्रसंगी या रंगांचे वस्त्र परिधान केल्याने तुमचा आत्मविश्वास आणि यश वाढेल. तसेच ${colorsToAvoid} रंगांचा अति वापर टाळणे योग्य ठरेल.`;
+    const p1 = `तुमच्या जन्म पत्रिकेनुसार तुमच्यासाठी सर्वात शुभ आणि भाग्यशाली रंग ${luckyColors} आहेत. महत्त्वाच्या मुलाखती, नवीन व्यवसाय करार, परीक्षा किंवा शुभ कार्यांच्या प्रसंगी या रंगांचे वस्त्र परिधान केल्याने तुमचा आत्मविश्वास आणि यश वाढेल. तसेच ${colorsToAvoid} रंगांचा अति वापर टाळणे योग्य ठरेल.`;
     const p2 = `दैनंदिन जीवनात या अनुकूल रंगांचा वापर करण्यासोबतच श्री क्षेत्र गोकर्ण महाबळेश्वर यांचे स्मरण केल्याने मानसिक शांतता आणि प्रगती लाभेल.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   // Kannada Default
-  const p1 = `ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿಯ ಪ್ರಕಾರ ನಿಮಗೆ ಅತ್ಯಂತ ಶುಭ ಮತ್ತು ಅದೃಷ್ಟ ತರುವ ಮುಖ್ಯ ಬಣ್ಣಗಳು: **${luckyColors}**. ಈ ಬಣ್ಣದ ವಸ್ತ್ರಗಳನ್ನು ಪ್ರಮುಖ ಸಂದರ್ಶನಗಳು, ನೂತನ ವ್ಯವಹಾರಗಳ ಆರಂಭ, ಪರೀಕ್ಷೆಗಳು ಅಥವಾ ಶುಭ ಕಾರ್ಯಗಳ ದಿನ ಧರಿಸುವುದರಿಂದ ನಿಮ್ಮ ಆತ್ಮವಿಶ್ವಾಸ ಮತ್ತು ಗ್ರಹಬಲದ ಧನಾತ್ಮಕ ಸ್ಪಂದನ ಹೆಚ್ಚುತ್ತದೆ. ಅದೇ ವೇಳೆ, ${colorsToAvoid} ಬಣ್ಣದ ಅತಿಯಾದ ಬಳಕೆಯನ್ನು ಕಡಿಮೆ ಮಾಡುವುದು ಜಾತಕ ರೀತ್ಯಾ ಹಿತಕರ.`;
+  const p1 = `ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿಯ ಪ್ರಕಾರ ನಿಮಗೆ ಅತ್ಯಂತ ಶುಭ ಮತ್ತು ಅದೃಷ್ಟ ತರುವ ಮುಖ್ಯ ಬಣ್ಣಗಳು: ${luckyColors}. ಈ ಬಣ್ಣದ ವಸ್ತ್ರಗಳನ್ನು ಪ್ರಮುಖ ಸಂದರ್ಶನಗಳು, ನೂತನ ವ್ಯವಹಾರಗಳ ಆರಂಭ, ಪರೀಕ್ಷೆಗಳು ಅಥವಾ ಶುಭ ಕಾರ್ಯಗಳ ದಿನ ಧರಿಸುವುದರಿಂದ ನಿಮ್ಮ ಆತ್ಮವಿಶ್ವಾಸ ಮತ್ತು ಗ್ರಹಬಲದ ಧನಾತ್ಮಕ ಸ್ಪಂದನ ಹೆಚ್ಚುತ್ತದೆ. ಅದೇ ವೇಳೆ, ${colorsToAvoid} ಬಣ್ಣದ ಅತಿಯಾದ ಬಳಕೆಯನ್ನು ಕಡಿಮೆ ಮಾಡುವುದು ಜಾತಕ ರೀತ್ಯಾ ಹಿತಕರ.`;
   const p2 = `ದೈನಂದಿನ ಜೀವನದಲ್ಲಿ ಈ ಶುಭ ಬಣ್ಣಗಳನ್ನು ಹೆಚ್ಚಾಗಿ ಬಳಸುವುದರೊಂದಿಗೆ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ಸ್ಮರಣೆ ಮಾಡುವುದರಿಂದ ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿ ಪ್ರಶಾಂತತೆ ಹಾಗೂ ಕಾರ್ಯಗಳಲ್ಲಿ ನಿರಂತರ ಜಯವು ಲಭಿಸಲಿದೆ.`;
   return deduplicateResponseText(`${p1}\n\n${p2}`);
 }
@@ -991,43 +1108,43 @@ export function buildDeterministicNumberReading(
   const luckyNumbersText = rec.luckyNumbersText[lang] || rec.luckyNumbersText.kn;
 
   if (lang === "en") {
-    const p1 = `Based on your ascendant and planetary vibrations, your primary lucky number is **${primaryNumber}**, supported by the harmonious series **${luckyNumbersText}**. Selecting these auspicious digits for significant dates, bank registrations, vehicle numbers, or major negotiations brings aligned planetary support.`;
+    const p1 = `Based on your ascendant and planetary vibrations, your primary lucky number is ${primaryNumber}, supported by the harmonious series ${luckyNumbersText}. Selecting these auspicious digits for significant dates, bank registrations, vehicle numbers, or major negotiations brings aligned planetary support.`;
     const p2 = `Before undertaking crucial decisions, synchronizing with these auspicious numbers while seeking the grace of Lord Mahaganapati at Sri Kshetra Gokarna ensures swift clearance of obstacles and enduring success.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "hi") {
-    const p1 = `आपकी जन्म कुंडली के अनुसार आपका मुख्य भाग्यशाली अंक **${primaryNumber}** है तथा शुभ अंकों की श्रृंखला **${luckyNumbersText}** है। महत्वपूर्ण तिथियों, वाहन संख्या, बैंकिंग कार्यों अथवा नए समझौतों के लिए इन अंकों का चयन आपके लिए ग्रहबल का अनुकूल सहयोग प्रदान करेगा।`;
+    const p1 = `आपकी जन्म कुंडली के अनुसार आपका मुख्य भाग्यशाली अंक ${primaryNumber} है तथा शुभ अंकों की श्रृंखला ${luckyNumbersText} है। महत्वपूर्ण तिथियों, वाहन संख्या, बैंकिंग कार्यों अथवा नए समझौतों के लिए इन अंकों का चयन आपके लिए ग्रहबल का अनुकूल सहयोग प्रदान करेगा।`;
     const p2 = `किसी भी नए कार्य के आरंभ से पूर्व इन शुभ अंकों का ध्यान रखकर श्री क्षेत्र गोकर्ण महागणपति की प्रार्थना करने से समस्त विघ्न दूर होकर कार्य सिद्ध होगा।`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "te") {
-    const p1 = `మీ జన్మ కుండలి ప్రకారం మీ ప్రధాన అదృష్ట సంఖ్య **${primaryNumber}** మరియు అనుకూల సంఖ్యల శ్రేణి **${luckyNumbersText}**. ముఖ్యమైన తేదీలు, బ్యాంకింగ్ వ్యవహారాలు, వాహన నంబర్లు లేదా వ్యాపార ఒప్పందాలలో ఈ సంఖ్యలను ఎంచుకోవడం వలన గ్రహబలం అనుకూలిస్తుంది.`;
+    const p1 = `మీ జన్మ కుండలి ప్రకారం మీ ప్రధాన అదృష్ట సంఖ్య ${primaryNumber} మరియు అనుకూల సంఖ్యల శ్రేణి ${luckyNumbersText}. ముఖ్యమైన తేదీలు, బ్యాంకింగ్ వ్యవహారాలు, వాహన నంబర్లు లేదా వ్యాపార ఒప్పందాలలో ఈ సంఖ్యలను ఎంచుకోవడం వలన గ్రహబలం అనుకూలిస్తుంది.`;
     const p2 = `ఏదైనా కొత్త పనిని ప్రారంభించే ముందు ఈ శుభ సంఖ్యల అనుకూలతతో పాటు శ్రీ క్షేత్ర గోకర్ణ మహాగణపతిని ప్రార్థించడం వలన సకల విఘ్నాలు తొలగి విజయం చేకూరుతుంది.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "ta") {
-    const p1 = `உங்கள் ஜாதகப்படி உங்கள் முதன்மை அதிர்ஷ்ட எண் **${primaryNumber}** மற்றும் மங்களகரமான எண் வரிசை **${luckyNumbersText}** ஆகும். முக்கியமான தேதிகள், வங்கி கணக்குகள், வாகன எண்கள் அல்லது புதிய ஒப்பந்தங்களின் போது இந்த எண்களைப் பயன்படுத்துவது கிரக பலத்தைத் தரும்.`;
+    const p1 = `உங்கள் ஜாதகப்படி உங்கள் முதன்மை அதிர்ஷ்ட எண் ${primaryNumber} மற்றும் மங்களகரமான எண் வரிசை ${luckyNumbersText} ஆகும். முக்கியமான தேதிகள், வங்கி கணக்குகள், வாகன எண்கள் அல்லது புதிய ஒப்பந்தங்களின் போது இந்த எண்களைப் பயன்படுத்துவது கிரக பலத்தைத் தரும்.`;
     const p2 = `எந்தவொரு நல்ல காரியத்தைத் தொடங்கும் முன்பும் இந்த எண்களைத் தேர்ந்தெடுத்து ஸ்ரீ சேத்ர கோகர்ண மகா கணபதியை வழிபடுவது தடைகளை நீக்கி வெற்றியைத் தரும்.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "ml") {
-    const p1 = `നിങ്ങളുടെ ജാതകപ്രകാരം പ്രധാന ഭാഗ്യ നമ്പർ **${primaryNumber}** ഉം ശുഭകരമായ സംഖ്യാ പരമ്പര **${luckyNumbersText}** ഉം ആണ്. പ്രധാനപ്പെട്ട തീയതികൾ, വാഹന രജിസ്ട്രേഷൻ, കരാറുകൾ എന്നിവയിൽ ഈ സംഖ്യകൾ തിരഞ്ഞെടുക്കുന്നത് ഗ്രഹാനുകൂല്യം നൽകും.`;
+    const p1 = `നിങ്ങളുടെ ജാതകപ്രകാരം പ്രധാന ഭാഗ്യ നമ്പർ ${primaryNumber} ഉം ശുഭകരമായ സംഖ്യാ പരമ്പര ${luckyNumbersText} ഉം ആണ്. പ്രധാനപ്പെട്ട തീയതികൾ, വാഹന രജിസ്ട്രേഷൻ, കരാറുകൾ എന്നിവയിൽ ഈ സംഖ്യകൾ തിരഞ്ഞെടുക്കുന്നത് ഗ്രഹാനുകൂല്യം നൽകും.`;
     const p2 = `പുതിയ സംരംഭങ്ങൾ തുടങ്ങുമ്പോൾ ഈ ഭാഗ്യ നമ്പറുകൾ ശ്രദ്ധിക്കുന്നതിനൊപ്പം ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാഗണപതിയെ ഭജിക്കുന്നത് വിഘ്നങ്ങളെല്ലാം മാറ്റി വിജയം തരും.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "mr") {
-    const p1 = `तुमच्या जन्म कुंडलीनुसार तुमचा मुख्य भाग्यशाली अंक **${primaryNumber}** आणि शुभ अंकांचे समीकरण **${luckyNumbersText}** आहे. महत्त्वाच्या तारखा, वाहन क्रमांक, बँकिंग किंवा नवीन करारांसाठी या अंकांचा वापर केल्यास अनुकूल ग्रहबल लाभेल.`;
+    const p1 = `तुमच्या जन्म कुंडलीनुसार तुमचा मुख्य भाग्यशाली अंक ${primaryNumber} आणि शुभ अंकांचे समीकरण ${luckyNumbersText} आहे. महत्त्वाच्या तारखा, वाहन क्रमांक, बँकिंग किंवा नवीन करारांसाठी या अंकांचा वापर केल्यास अनुकूल ग्रहबल लाभेल.`;
     const p2 = `कोणत्याही नवीन कार्यास सुरुवात करताना या शुभ अंकांचा विचार करून श्री क्षेत्र गोकर्ण महागणपतीची प्रार्थना केल्यास सर्व विघ्न दूर होऊन यश लाभेल.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   // Kannada Default
-  const p1 = `ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿ ಮತ್ತು ಲಗ್ನಾಧಿಪತಿಯ ಗ್ರಹಬಲದ ಪ್ರಕಾರ ನಿಮ್ಮ ಮುಖ್ಯ ಅದೃಷ್ಟ ಸಂಖ್ಯೆ **${primaryNumber}** ಹಾಗೂ ಅತ್ಯಂತ ಶುಭಕರ ಸಂಖ್ಯೆಗಳ ಸರಣಿ **${luckyNumbersText}**. ನಿಮ್ಮ ಪ್ರಮುಖ ಬ್ಯಾಂಕ್ ವ್ಯವಹಾರಗಳು, ವಾಹನ ನೋಂದಣಿ ಸಂಖ್ಯೆ, ಹೊಸ ಒಪ್ಪಂದಗಳ ದಿನಾಂಕ ಅಥವಾ ಮಹತ್ವದ ನಿರ್ಧಾರಗಳನ್ನು ಕೈಗೊಳ್ಳುವಾಗ ಈ ಸಂಖ್ಯೆಗಳು ಬರುವಂತೆ ನೋಡಿಕೊಳ್ಳುವುದು ಗ್ರಹಬಲದ ಶುಭ ಸ್ಪಂದನವನ್ನು ನೀಡುತ್ತದೆ.`;
+  const p1 = `ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿ ಮತ್ತು ಲಗ್ನಾಧಿಪತಿಯ ಗ್ರಹಬಲದ ಪ್ರಕಾರ ನಿಮ್ಮ ಮುಖ್ಯ ಅದೃಷ್ಟ ಸಂಖ್ಯೆ ${primaryNumber} ಹಾಗೂ ಅತ್ಯಂತ ಶುಭಕರ ಸಂಖ್ಯೆಗಳ ಸರಣಿ ${luckyNumbersText}. ನಿಮ್ಮ ಪ್ರಮುಖ ಬ್ಯಾಂಕ್ ವ್ಯವಹಾರಗಳು, ವಾಹನ ನೋಂದಣಿ ಸಂಖ್ಯೆ, ಹೊಸ ಒಪ್ಪಂದಗಳ ದಿನಾಂಕ ಅಥವಾ ಮಹತ್ವದ ನಿರ್ಧಾರಗಳನ್ನು ಕೈಗೊಳ್ಳುವಾಗ ಈ ಸಂಖ್ಯೆಗಳು ಬರುವಂತೆ ನೋಡಿಕೊಳ್ಳುವುದು ಗ್ರಹಬಲದ ಶುಭ ಸ್ಪಂದನವನ್ನು ನೀಡುತ್ತದೆ.`;
   const p2 = `ಯಾವುದೇ ಹೊಸ ಕಾರ್ಯಕ್ಕೆ ತೊಡಗುವ ಮುನ್ನ ಈ ಅದೃಷ್ಟ ಸಂಖ್ಯೆಗಳ ಸಂಯೋಗ ಹಾಗೂ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಮಹಾಗಣಪತಿಯ ಪ್ರಾರ್ಥನೆ ಮಾಡುವುದರಿಂದ ಸಕಲ ವಿಘ್ನಗಳೂ ನಿವಾರಣೆಯಾಗಿ ಯಶಸ್ಸು ಲಭಿಸಲಿದೆ.`;
   return deduplicateResponseText(`${p1}\n\n${p2}`);
 }
@@ -1048,43 +1165,43 @@ export function buildDeterministicDayDeityReading(
   const auspiciousDay = rec.auspiciousDay[lang] || rec.auspiciousDay.kn;
 
   if (lang === "en") {
-    const p1 = `For your birth chart, your supreme protective Ishta Devata is **${ishtaDevata}**, and your most auspicious weekday is **${auspiciousDay}**. Devoting time on every ${auspiciousDay} to chant the sacred mantra **'${sacredMantra}'** 108 times pacifies astrological tensions and invokes profound inner strength.`;
+    const p1 = `For your birth chart, your supreme protective Ishta Devata is ${ishtaDevata}, and your most auspicious weekday is ${auspiciousDay}. Devoting time on every ${auspiciousDay} to chant the sacred mantra '${sacredMantra}' 108 times pacifies astrological tensions and invokes profound inner strength.`;
     const p2 = `Before undertaking important journeys or tasks, remembering your Ishta Devata and offering prayers to Lord Mahabaleshwara at Sri Kshetra Gokarna ensures divine grace and steady fulfillment.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "hi") {
-    const p1 = `आपकी जन्म कुंडली के अनुसार आपके परम कल्याणकारी इष्टदेव **${ishtaDevata}** हैं तथा आपका सबसे शुभ वार **${auspiciousDay}** है। प्रत्येक ${auspiciousDay} को प्रातःकाल स्नान के पश्चात पवित्र मन से **'${sacredMantra}'** मंत्र का १०८ बार जप करना आपके समस्त ग्रहदोषों को शांत कर आत्मविश्वास प्रदान करेगा।`;
+    const p1 = `आपकी जन्म कुंडली के अनुसार आपके परम कल्याणकारी इष्टदेव ${ishtaDevata} हैं तथा आपका सबसे शुभ वार ${auspiciousDay} है। प्रत्येक ${auspiciousDay} को प्रातःकाल स्नान के पश्चात पवित्र मन से '${sacredMantra}' मंत्र का १०८ बार जप करना आपके समस्त ग्रहदोषों को शांत कर आत्मविश्वास प्रदान करेगा।`;
     const p2 = `किसी भी महत्वपूर्ण कार्य पर जाने से पूर्व अपने इष्टदेव का स्मरण और श्री क्षेत्र गोकर्ण महाबलेश्वर की प्रार्थना करने से आपके सभी संकल्प सिद्ध होंगे।`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "te") {
-    const p1 = `మీ జన్మ కుండలి ప్రకారం మీకు అత్యంత అనుగ్రహప్రదమైన ఇష్టదైవం **${ishtaDevata}** మరియు మీ వారపు అత్యంత శుభదినం **${auspiciousDay}**. ప్రతి ${auspiciousDay} ఉదయం స్నానానంతరం పవిత్ర మనస్సుతో **'${sacredMantra}'** మంత్రాన్ని 108 సార్లు జపించడం వలన గ్రహదోషాలు శాంతించి అద్భుతమైన మనోధైర్యం కలుగుతుంది.`;
+    const p1 = `మీ జన్మ కుండలి ప్రకారం మీకు అత్యంత అనుగ్రహప్రదమైన ఇష్టదైవం ${ishtaDevata} మరియు మీ వారపు అత్యంత శుభదినం ${auspiciousDay}. ప్రతి ${auspiciousDay} ఉదయం స్నానానంతరం పవిత్ర మనస్సుతో '${sacredMantra}' మంత్రాన్ని 108 సార్లు జపించడం వలన గ్రహదోషాలు శాంతించి అద్భుతమైన మనోధైర్యం కలుగుతుంది.`;
     const p2 = `ముఖ్యమైన పనులకు వెళ్లేముందు ఇష్టదైవాన్ని స్మరిస్తూ శ్రీ క్షేత్ర గోకర్ణ మహాబలేశ్వర స్వామివారిని ప్రార్థించడం వలన సంకల్పసిద్ధి కలుగుతుంది.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "ta") {
-    const p1 = `உங்கள் ஜாதகப்படி உங்களுக்கு அருள் புரியும் இஷ்ட தெய்வம் **${ishtaDevata}** மற்றும் உங்கள் வாராந்திர மங்களகரமான நாள் **${auspiciousDay}** ஆகும். ஒவ்வொரு ${auspiciousDay}-ம் காலையில் நீராடி தூய மனதுடன் **'${sacredMantra}'** மந்திரத்தை 108 முறை ஜெபித்து வந்தால் சகல கிரக தோஷங்களும் நீங்கி மனோபலம் பெருகும்.`;
+    const p1 = `உங்கள் ஜாதகப்படி உங்களுக்கு அருள் புரியும் இஷ்ட தெய்வம் ${ishtaDevata} மற்றும் உங்கள் வாராந்திர மங்களகரமான நாள் ${auspiciousDay} ஆகும். ஒவ்வொரு ${auspiciousDay}-ம் காலையில் நீராடி தூய மனதுடன் '${sacredMantra}' மந்திரத்தை 108 முறை ஜெபித்து வந்தால் சகல கிரக தோஷங்களும் நீங்கி மனோபலம் பெருகும்.`;
     const p2 = `முக்கியமான காரியங்களை மேற்கொள்ளும் முன் இஷ்ட தெய்வத்தை தியானித்து ஸ்ரீ சேத்ர கோகர்ண மகாபலேஸ்வர சுவாமியை வழிபடுவது காரிய சித்தியை அளிக்கும்.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "ml") {
-    const p1 = `നിങ്ങളുടെ ജാതകപ്രകാരം ഏറ്റവും അനുഗ്രഹപ്രദമായ ഇഷ്ടദേവത **${ishtaDevata}** യും ശുഭദിനം **${auspiciousDay}** യും ആണ്. എല്ലാ ${auspiciousDay} രാവിലെയും കുളിച്ച് ശുദ്ധിയോടെ **'${sacredMantra}'** മന്ത്രം 108 തവണ ജപിക്കുന്നത് ഗ്രഹദോഷങ്ങളെ ശമിപ്പിക്കുകയും ആത്മശക്തി നൽകുകയും ചെയ്യും.`;
+    const p1 = `നിങ്ങളുടെ ജാതകപ്രകാരം ഏറ്റവും അനുഗ്രഹപ്രദമായ ഇഷ്ടദേവത ${ishtaDevata} യും ശുഭദിനം ${auspiciousDay} യും ആണ്. എല്ലാ ${auspiciousDay} രാവിലെയും കുളിച്ച് ശുദ്ധിയോടെ '${sacredMantra}' മന്ത്രം 108 തവണ ജപിക്കുന്നത് ഗ്രഹദോഷങ്ങളെ ശമിപ്പിക്കുകയും ആത്മശക്തി നൽകുകയും ചെയ്യും.`;
     const p2 = `പ്രധാന കാര്യങ്ങൾക്കായി പോകുമ്പോൾ ഇഷ്ടദേവതയെ സ്മരിക്കുന്നതും ശ്രീ ക്ഷേത്ര ഗോകർണ്ണ മഹാബലേശ്വര സ്വാമിയെ പ്രാർത്ഥിക്കുന്നതും കാര്യവിജയം ഉറപ്പാക്കും.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   if (lang === "mr") {
-    const p1 = `तुमच्या जन्म पत्रिकेनुसार तुमचे परम कल्याणकारी इष्टदैवत **${ishtaDevata}** आणि सर्वात शुभ वार **${auspiciousDay}** आहे. प्रत्येक ${auspiciousDay} रोजी सकाळी स्नानानंतर शुद्ध अंतःकरणाने **'${sacredMantra}'** मंत्राचा १०८ वेळा जप केल्याने सर्व ग्रहदोष शांत होऊन मनोबल वाढेल.`;
+    const p1 = `तुमच्या जन्म पत्रिकेनुसार तुमचे परम कल्याणकारी इष्टदैवत ${ishtaDevata} आणि सर्वात शुभ वार ${auspiciousDay} आहे. प्रत्येक ${auspiciousDay} रोजी सकाळी स्नानानंतर शुद्ध अंतःकरणाने '${sacredMantra}' मंत्राचा १०८ वेळा जप केल्याने सर्व ग्रहदोष शांत होऊन मनोबल वाढेल.`;
     const p2 = `कोणत्याही महत्त्वाच्या कार्याला जाताना इष्टदेवतेचे स्मरण करून श्री क्षेत्र गोकर्ण महाबळेश्वर यांची प्रार्थना केल्यास संकल्पांची पूर्तता होईल.`;
     return deduplicateResponseText(`${p1}\n\n${p2}`);
   }
 
   // Kannada Default
-  const p1 = `ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿಗೆ ಅತ್ಯಂತ ಪ್ರಬಲ ಹಾಗೂ ಅನುಗ್ರಹಕಾರಕ ಇಷ್ಟದೇವತೆ **${ishtaDevata}** ಹಾಗೂ ನಿಮ್ಮ ವಾರದ ಅತ್ಯಂತ ಶುಭದಿನ **${auspiciousDay}**. ಪ್ರತಿ ${auspiciousDay} ದಿನ ಪ್ರಾತಃಕಾಲ ಸ್ನಾನ ಮುಗಿಸಿ ಶುದ್ಧ ಮನಸ್ಸಿನಿಂದ **'${sacredMantra}'** ಮಂತ್ರವನ್ನು ಕನಿಷ್ಠ ೨೧ ಅಥವಾ ೧೦೮ ಬಾರಿ ಭಕ್ತಿಯಿಂದ ಜಪಿಸುವುದು ನಿಮ್ಮ ಜಾತಕದ ಸಮಸ್ತ ಗ್ರಹ ದೋಷಗಳನ್ನು ಶಮನಗೊಳಿಸಿ ಅದ್ಭುತ ಆತ್ಮಶಕ್ತಿಯನ್ನು ನೀಡುತ್ತದೆ.`;
+  const p1 = `ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿಗೆ ಅತ್ಯಂತ ಪ್ರಬಲ ಹಾಗೂ ಅನುಗ್ರಹಕಾರಕ ಇಷ್ಟದೇವತೆ ${ishtaDevata} ಹಾಗೂ ನಿಮ್ಮ ವಾರದ ಅತ್ಯಂತ ಶುಭದಿನ ${auspiciousDay}. ಪ್ರತಿ ${auspiciousDay} ದಿನ ಪ್ರಾತಃಕಾಲ ಸ್ನಾನ ಮುಗಿಸಿ ಶುದ್ಧ ಮನಸ್ಸಿನಿಂದ '${sacredMantra}' ಮಂತ್ರವನ್ನು ಕನಿಷ್ಠ ೨೧ ಅಥವಾ ೧೦೮ ಬಾರಿ ಭಕ್ತಿಯಿಂದ ಜಪಿಸುವುದು ನಿಮ್ಮ ಜಾತಕದ ಸಮಸ್ತ ಗ್ರಹ ದೋಷಗಳನ್ನು ಶಮನಗೊಳಿಸಿ ಅದ್ಭುತ ಆತ್ಮಶಕ್ತಿಯನ್ನು ನೀಡುತ್ತದೆ.`;
   const p2 = `ವಿಶೇಷ ಕಾರ್ಯಗಳಿಗೆ ತೆರಳುವ ಮುನ್ನ ಇಷ್ಟದೇವತೆಯ ಸ್ಮರಣೆ ಹಾಗೂ ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣದ ಮಹಾಬಲೇಶ್ವರ ಸ್ವಾಮಿಯ ದರ್ಶನ/ಪ್ರಾರ್ಥನೆಯು ನಿಮ್ಮ ಸಂಕಲ್ಪಗಳಿಗೆ ಜಯವನ್ನು ಕರುಣಿಸಲಿದೆ.`;
   return deduplicateResponseText(`${p1}\n\n${p2}`);
 }
@@ -1144,5 +1261,221 @@ export function buildDeterministicFollowUpClarificationReading(
   return deduplicateResponseText(
     `ರತ್ನ ಧಾರಣೆಯ ಶಾಸ್ತ್ರೋಕ್ತ ನಿಯಮ: ಈ ರತ್ನವನ್ನು ${metal}ದಲ್ಲಿ ಉಂಗುರ ಮಾಡಿಸಿ, ಬಲಗೈಯ ${finger}ಗೆ ${wearingDayAndTime} ಧರಿಸಬೇಕು. ಧರಿಸುವ ಮುನ್ನ ಹಸಿಹಾಲು ಅಥವಾ ಗಂಗಾಜಲದಿಂದ ಶುದ್ಧೀಕರಿಸಿ ಇಷ್ಟದೇವತಾ ಪ್ರಾರ್ಥನೆ ಸಲ್ಲಿಸಿ ಧರಿಸುವುದು ಅತ್ಯಂತ ಶ್ರೇಯಸ್ಕರ.`
   );
+}
+
+export interface ChartFactValidationResult {
+  ok: boolean;
+  mismatches: string[];
+  cleanedText: string;
+}
+
+const PROHIBITED_GEMS_BY_LAGNA: Record<number, Array<{ code: string; pattern: RegExp }>> = {
+  0: [
+    { code: "diamond", pattern: /\b(?:diamond|vajra)\b|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വജ്രം|വൈരം|हिरा/i },
+    { code: "blue_sapphire", pattern: /\b(?:blue\s*sapphire|neelam)\b|ನೀಲಂ|ಇಂದ್ರನೀಲ|नीलम|నీలం|நீலம்|നീലക്കല്ല്|ഇന്ദ്രനീലം/i },
+    { code: "emerald", pattern: /\b(?:emerald|panna)\b|ಪಚ್ಚೆ|ಮರಕತ|पन्ना|పచ్చ|மரகதம்|മരതകം|पाचू/i }
+  ],
+  1: [
+    { code: "red_coral", pattern: /\b(?:red\s*coral|coral|moonga|pravala)\b|ಕೆಂಪು\s*ಹವಳ|ಹವಳ|मूंगा|పగడం|பவளம்|പവിഴം|पोवळा/i },
+    { code: "yellow_sapphire", pattern: /\b(?:yellow\s*sapphire|pushparaga|pukhraj)\b|ಪುಷ್ಯರಾಗ|पुखराज|పుష్యరాగం|புஷ்பராகம்|പുഷ്യരാഗം/i }
+  ],
+  2: [
+    { code: "red_coral", pattern: /\b(?:red\s*coral|coral|moonga|pravala)\b|ಕೆಂಪು\s*ಹವಳ|ಹವಳ|मूंगा|పగడం|பவளம்|പവിഴം|पोवळा/i },
+    { code: "yellow_sapphire", pattern: /\b(?:yellow\s*sapphire|pushparaga|pukhraj)\b|ಪುಷ್ಯರಾಗ|पुखराज|పుష్యరాగం|புஷ்பராகம்|പുഷ്യരാഗം/i }
+  ],
+  3: [
+    { code: "diamond", pattern: /\b(?:diamond|vajra)\b|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വജ്രം|വൈരം|हिरा/i },
+    { code: "blue_sapphire", pattern: /\b(?:blue\s*sapphire|neelam)\b|ನೀಲಂ|ಇಂದ್ರನೀಲ|नीलम|నీలం|நீலம்|നീലക്കല്ല്|ഇന്ദ്രനീലം/i }
+  ],
+  4: [
+    { code: "diamond", pattern: /\b(?:diamond|vajra)\b|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വജ്രം|വൈരം|हिरा/i },
+    { code: "blue_sapphire", pattern: /\b(?:blue\s*sapphire|neelam)\b|ನೀಲಂ|ಇಂದ್ರನೀಲ|नीलम|నీలం|நீலம்|നീലക്കല്ല്|ഇന്ദ്രനീലം/i }
+  ],
+  5: [
+    { code: "red_coral", pattern: /\b(?:red\s*coral|coral|moonga|pravala)\b|ಕೆಂಪು\s*ಹವಳ|ಹವಳ|मूंगा|పగడం|பவளம்|പവിഴം|पोवळा/i },
+    { code: "yellow_sapphire", pattern: /\b(?:yellow\s*sapphire|pushparaga|pukhraj)\b|ಪುಷ್ಯರಾಗ|पुखराज|పుష్యరాగం|புஷ்பராகம்|പുഷ്യരാഗം/i }
+  ],
+  6: [
+    { code: "red_coral", pattern: /\b(?:red\s*coral|coral|moonga|pravala)\b|ಕೆಂಪು\s*ಹವಳ|ಹವಳ|मूंगा|పగడం|பவளம்|പവിഴം|पोवळा/i },
+    { code: "yellow_sapphire", pattern: /\b(?:yellow\s*sapphire|pushparaga|pukhraj)\b|ಪುಷ್ಯರಾಗ|पुखराज|పుష్యరాగం|புஷ்பராகம்|പുഷ്യരാഗം/i }
+  ],
+  7: [
+    { code: "diamond", pattern: /\b(?:diamond|vajra)\b|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വജ്രം|വൈരം|हिरा/i },
+    { code: "blue_sapphire", pattern: /\b(?:blue\s*sapphire|neelam)\b|ನೀಲಂ|ಇಂದ್ರನೀಲ|नीलम|నీలం|நீலம்|നീലക്കല്ല്|ഇന്ദ്രനീലം/i }
+  ],
+  8: [
+    { code: "diamond", pattern: /\b(?:diamond|vajra)\b|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വജ്രം|വൈരം|हिरा/i },
+    { code: "blue_sapphire", pattern: /\b(?:blue\s*sapphire|neelam)\b|ನೀಲಂ|ಇಂದ್ರನೀಲ|नीलम|నీలం|நீலம்|നീലക്കല്ല്|ഇന്ദ്രനീലം/i }
+  ],
+  9: [
+    { code: "red_coral", pattern: /\b(?:red\s*coral|coral|moonga|pravala)\b|ಕೆಂಪು\s*ಹವಳ|ಹವಳ|मूंगा|పగడం|பவளம்|പവിഴം|पोवळा/i },
+    { code: "yellow_sapphire", pattern: /\b(?:yellow\s*sapphire|pushparaga|pukhraj)\b|ಪುಷ್ಯರಾಗ|पुखराज|పుష్యరాగం|புஷ்பராகம்|പുഷ്യരാഗം/i }
+  ],
+  10: [
+    { code: "red_coral", pattern: /\b(?:red\s*coral|coral|moonga|pravala)\b|ಕೆಂಪು\s*ಹವಳ|ಹವಳ|मूंगा|పగడం|பவளம்|പവിഴം|पोवळा/i },
+    { code: "yellow_sapphire", pattern: /\b(?:yellow\s*sapphire|pushparaga|pukhraj)\b|ಪುಷ್ಯರಾಗ|पुखराज|పుష్యరాగం|புஷ்பராகம்|പുഷ്യരാഗം/i }
+  ],
+  11: [
+    { code: "diamond", pattern: /\b(?:diamond|vajra)\b|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വജ്രം|വൈരം|हिरा/i },
+    { code: "blue_sapphire", pattern: /\b(?:blue\s*sapphire|neelam)\b|ನೀಲಂ|ಇಂದ್ರನೀಲ|नीलम|నీలం|நீலம்|നീലക്കല്ല്|ഇന്ദ്രനീലം/i }
+  ]
+};
+
+const NEGATION_CONTEXT_RE =
+  /\b(?:avoid|never|prohibit(?:ed)?|do\s+not\s+wear|not\s+recommend(?:ed)?|refrain|incompatible|contra-?indicat)\b|ಧರಿಸಬಾರದು|ನಿಷೇಧ|ವರ್ಜಿಸಿ|ಬೇಡ|वर्जित|न\s*पहनें|నిషిద్ధం|ధరించరాదు|தவிர்க்க|தடைசெய்யப்பட்டுள்ளது|ഒഴിവാക്ക|വിലക്കിയിരിക്കുന്നു|वर्ज्य|टाळा|निषिद्ध/i;
+const POSITIVE_WEAR_RE =
+  /\b(?:wear|prescribe|recommended|primary\s+gemstone|auspicious\s+(?:stone|gem)|set\s+in)\b|ಧರಿಸಿ|ಧರಿಸಬೇಕು|ಶುಭ\s*ರತ್ನ|ಮುಖ್ಯ\s*ರತ್ನ|धारण\s*करें|पहनें|शुभ\s*रत्न|ధరించండి|ధరించాలి|அணியுங்கள்|அணியலாம்|ധരിക്കുക|ധരിക്കണം|घालावे|धारण\s*करावे/i;
+
+/**
+ * Validates any consultation answer against verified natal chart facts, Parashari gemstone prohibitions,
+ * minor-marriage guards, grammatical gender alignment, child-vocative leaks, and markdown cleanliness.
+ */
+export function validateResponseAgainstChartFacts(params: {
+  responseText: string;
+  session: ConsultationSession;
+  astroData?: DevoteeKundliComputedData;
+  userQuestion?: string;
+}): ChartFactValidationResult {
+  const { responseText, session, astroData } = params;
+  const mismatches: string[] = [];
+  let cleanedText = (responseText || "").trim();
+  const lang = (session.language || "kn") as ConsultationLanguage;
+  const gender = normalizeConsultationGender(session.gender);
+  let ageYears = astroData?.ageYears;
+  if (ageYears === undefined || !Number.isFinite(ageYears)) {
+    const parsed = session.dob ? new Date(`${session.dob}T00:00:00Z`) : null;
+    if (parsed && !Number.isNaN(parsed.getTime())) {
+      const yrs = (Date.now() - parsed.getTime()) / (365.2425 * 24 * 60 * 60 * 1000);
+      ageYears = yrs >= 0 && yrs <= 120 ? yrs : 30;
+    } else {
+      ageYears = 30;
+    }
+  }
+
+  if (/\*\*|^\s*#{1,6}\s/m.test(cleanedText)) {
+    mismatches.push("markdown_artifacts_present");
+    cleanedText = cleanedText.replace(/\*\*/g, "").replace(/^\s*#{1,6}\s+/gm, "");
+  }
+
+  const childVocativeRe =
+    /(?:\b(?:My|Dear)\s+child\b|\bDear\s+little\s+one\b|ಮಗುವೇ|ಮಕ್ಕಳೇ|प्रिय\s*वत्स|वत्स|నాయనా|குழந்தாய்|മക്കളേ|മകളേ|മോളേ|(?<![\u0900-\u097F])बाळा(?![\u0900-\u097F]))[,:!\s]*/gi;
+  if (childVocativeRe.test(cleanedText)) {
+    mismatches.push("child_vocative_leak");
+    cleanedText = cleanedText.replace(childVocativeRe, "").replace(/\s{2,}/g, " ").trim();
+  }
+
+  const trueLagnaIdx = astroData?.lagnaIdx ?? astroData?.kundli?.lagnaRashi?.index;
+  if (trueLagnaIdx !== undefined && trueLagnaIdx >= 0 && trueLagnaIdx <= 11) {
+    const rListEn = RASHIS_I18N.en || [];
+    const rListLang = RASHIS_I18N[lang] || RASHIS_I18N.kn || [];
+    for (let idx = 0; idx < 12; idx++) {
+      if (idx === trueLagnaIdx) continue;
+      const candidates = Array.from(
+        new Set(
+          `${rListEn[idx] || ""} ${rListLang[idx] || ""}`
+            .split(/[\s()/]+/)
+            .map((s) => s.trim())
+            .filter((s) => s.length >= 2)
+        )
+      );
+      for (const s of candidates) {
+        const wrongLagnaRe = new RegExp(
+          `(?:your|ನಿಮ್ಮ|आपकी|आपल्या|మీ|உங்கள்|നിങ്ങളുടെ)\\s+${s}\\s+(?:Lagna|Ascendant|ಲಗ್ನ|लग्न|లగ్న|லக்னம்|ലഗ്നം|लग्ना)`,
+          "i"
+        );
+        if (wrongLagnaRe.test(cleanedText)) {
+          mismatches.push(`wrong_lagna_claimed:${idx}`);
+          break;
+        }
+      }
+    }
+  }
+
+  const trueMoonIdx = astroData?.kundli?.moonSign?.index;
+  if (trueMoonIdx !== undefined && trueMoonIdx >= 0 && trueMoonIdx <= 11) {
+    const rListEn = RASHIS_I18N.en || [];
+    const rListLang = RASHIS_I18N[lang] || RASHIS_I18N.kn || [];
+    for (let idx = 0; idx < 12; idx++) {
+      if (idx === trueMoonIdx) continue;
+      const candidates = Array.from(
+        new Set(
+          `${rListEn[idx] || ""} ${rListLang[idx] || ""}`
+            .split(/[\s()/]+/)
+            .map((s) => s.trim())
+            .filter((s) => s.length >= 2)
+        )
+      );
+      for (const s of candidates) {
+        const wrongMoonRe = new RegExp(
+          `(?:your\\s+(?:Moon\\s+Sign|Janma\\s+Rashi)\\s+(?:is|in)|ನಿಮ್ಮ\\s+ಜನ್ಮ\\s+ರಾಶಿ)\\s+${s}`,
+          "i"
+        );
+        if (wrongMoonRe.test(cleanedText)) {
+          mismatches.push(`wrong_moon_rashi_claimed:${idx}`);
+          break;
+        }
+      }
+    }
+  }
+
+  const sentences = cleanedText.split(/(?<=[.!?।])\s+/);
+  if (trueLagnaIdx !== undefined && trueLagnaIdx >= 0 && trueLagnaIdx <= 11) {
+    const rules = PROHIBITED_GEMS_BY_LAGNA[trueLagnaIdx] || [];
+    for (const sent of sentences) {
+      if (NEGATION_CONTEXT_RE.test(sent)) continue;
+      if (!POSITIVE_WEAR_RE.test(sent)) continue;
+      for (const rule of rules) {
+        if (rule.pattern.test(sent)) {
+          mismatches.push(`prohibited_gemstone_recommended:${rule.code}`);
+        }
+      }
+    }
+  }
+
+  const hasPosDiamond = sentences.some(
+    (s) =>
+      !NEGATION_CONTEXT_RE.test(s) &&
+      POSITIVE_WEAR_RE.test(s) &&
+      /\b(?:diamond|vajra)\b|ವಜ್ರ|हीरा|वज्र|వజ్రం|వైరం|വജ്രം|हिरा/i.test(s)
+  );
+  const hasPosCoral = sentences.some(
+    (s) =>
+      !NEGATION_CONTEXT_RE.test(s) &&
+      POSITIVE_WEAR_RE.test(s) &&
+      /\b(?:red\s*coral|coral|moonga|pravala)\b|ಕೆಂಪು\s*ಹವಳ|ಹವಳ|मूंगा|పగడం|பவளம்|പവിഴം|पोवळा/i.test(s)
+  );
+  if (hasPosDiamond && hasPosCoral) {
+    mismatches.push("dual_diamond_red_coral_prohibited");
+  }
+
+  if (ageYears < 18) {
+    const predictsImminentMarriage =
+      /(?:marriage|wedding|ಮದುವೆ|ವಿವಾಹ|विवाह|शादी|వివాహ|పెళ్లి|திருமணம்|വിവാഹം|लग्न).*(?:6\s*months|next\s+\d+\s+months|will\s+definitely|solemnized|ಕೂಡಿಬರುವುದು|ನಡೆಯಲಿದೆ|संपन्न\s+होगा)/i.test(
+        cleanedText
+      ) && !/21|adult|education|ಪ್ರೌಢ|वयस्क/i.test(cleanedText);
+    if (predictsImminentMarriage) {
+      mismatches.push("minor_marriage_forecast");
+    }
+  }
+
+  if (lang === "hi" && gender === "female" && /जन्मे हैं|घिरे हैं/i.test(cleanedText)) {
+    mismatches.push("gender_grammar_mismatch:hi_female");
+    cleanedText = cleanedText.replace(/जन्मे हैं/g, "जन्मी हैं").replace(/घिरे हैं/g, "घिरी हैं");
+  } else if (lang === "hi" && (gender === "other" || gender === "unspecified") && /जन्मे हैं/i.test(cleanedText)) {
+    mismatches.push("gender_grammar_mismatch:hi_neutral");
+    cleanedText = cleanedText.replace(/जन्मे हैं/g, "जन्म हुआ है");
+  } else if (lang === "mr" && gender === "female" && /जन्मला आहात/i.test(cleanedText)) {
+    mismatches.push("gender_grammar_mismatch:mr_female");
+    cleanedText = cleanedText.replace(/जन्मला आहात/g, "जन्मल्या आहात");
+  } else if (lang === "ta" && gender === "male" && /கர்ப்பவதியாகி/i.test(cleanedText)) {
+    mismatches.push("gender_grammar_mismatch:ta_male");
+    cleanedText = cleanedText.replace(/கர்ப்பவதியாகி/g, "தந்தையாகி");
+  }
+
+  return {
+    ok: mismatches.length === 0,
+    mismatches: Array.from(new Set(mismatches)),
+    cleanedText: deduplicateResponseText(cleanedText)
+  };
 }
 

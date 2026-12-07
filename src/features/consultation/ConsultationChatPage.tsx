@@ -1,17 +1,13 @@
 /**
  * Baggona Panchanga - 20-Minute Timed Consultation Chat Page
  * Designed for mobile-first luxury experience:
- * - Pure cream background (#FAF6EE), golden borders (#D4AF37), zero black theme
- * - Header banner "॥ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ॥"
- * - Decodes tamper-proof encrypted token; rejects immediately if altered
- * - Step 1 Modal: Devotee Contact Details (Mobile Number OR Email required, strict regex validation, saved to DB, shown once only)
- * - Step 2 Modal: 20-Minute Timer Confirmation (all 7 languages supported)
- * - Top Animated Royal Clock-down Graphic (circular gauge + clock hands + pulsing MM:SS)
- * - Timer directly driven by Firestore database timestamp for multi-browser / multi-server consistency
- * - Final 60s / 10s Bonus +1 Minute extension grace banner
- * - Expired Screen: Direct Phone Call to Shreeram Pandit (9972339362) - strictly NO WhatsApp
- * - Uninterrupted 3-4 minute continuous voice input
- * - 2-3 paragraphs (5-6 lines each) of 100% accurate Vedic readings in 7 languages
+ * - Pure cream background (#FAF6EE), golden borders (#D4AF37), zero dark theme
+ * - Self-serve conversion funnel when opened without a session token (/consultation?book=1)
+ * - 1-step inline Patrika onboarding (mandatory 10-digit phone + optional gender + 4-Pada preview + sample voice hook)
+ * - Slim 4-Pada Ghati header strip + full SacredKalaChakraClock modal on tap
+ * - Real-time Sarvam / neural TTS state machine ("idle" -> "loading" -> "playing" -> "paused") with Pause/Resume/-10s/+10s & Auto-Play toggle
+ * - Editable AI-refined voice question confirmation before send
+ * - Unified Sanctuary Completion Card (+10 Min ₹99 Razorpay top-up, 6h PDF, Sampoorna & Panchanga QR upsells, Family checkout, non-blocking review & referral reward)
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
@@ -19,11 +15,13 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { firestore } from "../../services/firebase";
 import {
   getConsultationSession,
+  createConsultationSession,
   startConsultationTimer,
   updateDevoteeContact,
   claimBonusMinute,
   addConsultationMessage,
   expireConsultationSession,
+  encodeSecureConsultationToken,
   decodeSecureConsultationToken,
   isValidPhoneNumber,
   isValidEmailAddress,
@@ -36,7 +34,10 @@ import type {
   ConsultationSession,
   ConsultationChatMessage,
   ConsultationQuestionRecord,
-  ConsultationReview
+  ConsultationReview,
+  ConsultationGender,
+  ConsultationLanguage,
+  ConsultationPackageTier
 } from "./consultationTypes";
 import {
   CONSULTATION_LANGUAGES,
@@ -46,41 +47,442 @@ import {
   getLocalizedQuickFaqChips,
   getContextualFollowupChips,
   getInitialPriestGreeting,
-  buildLocalizedFamilyBookingWhatsAppText
+  buildLocalizedFamilyBookingWhatsAppText,
+  buildConsultationWhatsAppInvite,
+  normalizeConsultationGender,
+  resolveAgePsychologyProfile
 } from "./consultationTypes";
 import {
   generateConsultationAnswer,
   computeDevoteeKundli,
   detectFamilyMemberSeparateBirthDataRequest
 } from "./consultationAIEngine";
-import { presentConsultationReply } from "./consultationPresenterEngine";
+import {
+  presentConsultationReply,
+  senseAndCategorizeQuestion
+} from "./consultationPresenterEngine";
 import {
   computeDevoteePanchangaProfile,
   type DevoteePanchangaProfile
 } from "./consultationPanchangaService";
 import { DevoteePanchangaPatrikaCard } from "./DevoteePanchangaPatrikaCard";
-import { SacredKalaChakraClock, MiniSandGlassTimer } from "./SacredKalaChakraClock";
+import {
+  SacredKalaChakraClock,
+  MiniSandGlassTimer,
+  SlimKalaChakraPadaStrip
+} from "./SacredKalaChakraClock";
 import {
   ContinuousSpeechEngine,
-  LANGUAGE_SPEECH_LOCALES,
   sanitizeDuplicateSpeechWords,
   refineSpokenConsultationQuestion
 } from "./consultationSpeechService";
 import {
   synthesizeAndPlayClonedVoice,
-  stopClonedAudio
+  stopClonedAudio,
+  streamSentencePipeline,
+  prewarmIndicAudio,
+  pauseClonedAudio,
+  resumeClonedAudio,
+  seekClonedAudio,
+  getVoiceIdForLanguage
 } from "../audio/aiVoiceCloneEngine";
 import { ConsultationSessionPdfTemplate } from "../../components/consultation/ConsultationSessionPdfTemplate";
 import { captureConsultationSessionPdf } from "./consultationPdfService";
+import { resolvePlaceOrPincode } from "../../services/locationApi";
+import { inferBirthTimezoneOffsetHours } from "../../core/birthTime";
 import { useAppStore } from "../../stores/appStore";
+import { useKundliViewerStore } from "../../stores/kundliViewerStore";
 
 interface Props {
   sessionId?: string;
 }
 
+type VoicePlaybackState = "idle" | "loading" | "playing" | "paused";
+type SelfServePackageId = "consult_trial_49" | "consult_250" | "consult_vip_499";
+
 const LOCAL_CHAT_BACKUP_PREFIX = "bgn_consultation_chat_history_";
+const AUTOPLAY_PREF_KEY = "bgn_consult_autoplay_replies";
+const SUPPORTED_LANG_CODES = new Set<ConsultationLanguage>(["kn", "en", "hi", "te", "ta", "ml", "mr"]);
+
+interface ChatExtraLocale {
+  synthesizingVoice: string;
+  seekBack10: string;
+  seekFwd10: string;
+  sendRefinedBtn: string;
+  panchangaQrCta: string;
+  sampoornaDesc: string;
+  panchangaQrDesc: string;
+  instantCheckoutBtn: string;
+  whatsappRequestTab: string;
+  instantFamilyTab: string;
+  familySingleTierLabel: string;
+  familyPackTierLabel: string;
+  familyLinkReadyTitle: string;
+  openSessionLinkBtn: string;
+  copySessionLinkBtn: string;
+  shareWhatsAppLinkBtn: string;
+  referralRewardBadgeTitle: string;
+  referralRewardBadgeDesc: string;
+  rateInlineTitle: string;
+  rateInlineThanks: string;
+  paymentProcessing: string;
+  razorpayUnavailableHint: string;
+  previewStarterPatrikaBtn: string;
+  formNameLabel: string;
+  formDobLabel: string;
+  formTobLabel: string;
+  formPlaceLabel: string;
+  formPhoneLabel: string;
+  formLangLabel: string;
+  pkgTrialTitle: string;
+  pkgTrialDesc: string;
+  pkgStandardTitle: string;
+  pkgStandardDesc: string;
+  pkgVipTitle: string;
+  pkgVipDesc: string;
+  recommendedBadge: string;
+  paymentSuccessResumed: string;
+  formRequiredError: string;
+  phoneInvalidInline: string;
+  haveLinkHint: string;
+  upiDirectTitle: string;
+}
+
+const CHAT_EXTRA_I18N: Record<ConsultationLanguage, ChatExtraLocale> = {
+  kn: {
+    synthesizingVoice: "ಧ್ವನಿ ಸಿದ್ಧವಾಗುತ್ತಿದೆ...",
+    seekBack10: "-10ಸೆ",
+    seekFwd10: "+10ಸೆ",
+    sendRefinedBtn: "➤ ಕಳುಹಿಸಿ",
+    panchangaQrCta: "📅 ೩೦-ದಿನಗಳ ವೈಯಕ್ತಿಕ ಪಂಚಾಂಗ QR ಬುಕ್ ಮಾಡಿ",
+    sampoornaDesc: "೨೫ ಅಧ್ಯಾಯಗಳ ಸಂಪೂರ್ಣ ಜೀವನ ವರದಿ (₹249)",
+    panchangaQrDesc: "ದೈನಂದಿನ ತಾರಾಬಲ, ಚಂದ್ರಬಲ & ಶುಭ ಮುಹೂರ್ತ ಕ್ಯಾಲೆಂಡರ್",
+    instantCheckoutBtn: "⚡ ತಕ್ಷಣ ಆನ್‌ಲೈನ್ ಪಾವತಿ & ಲಿಂಕ್ ಪಡೆಯಿರಿ",
+    whatsappRequestTab: "💬 ವಾಟ್ಸಾಪ್ / ಕರೆ ಮೂಲಕ",
+    instantFamilyTab: "⚡ ತಕ್ಷಣ ಕುಟುಂಬ ಲಿಂಕ್ ರಚಿಸಿ",
+    familySingleTierLabel: "ಒಬ್ಬ ಸದಸ್ಯರಿಗೆ ೨೦ ನಿಮಿಷ (₹250)",
+    familyPackTierLabel: "ಕುಟುಂಬ ೨-ಪ್ಯಾಕ್ ಉಳಿತಾಯ (₹399)",
+    familyLinkReadyTitle: "ಕುಟುಂಬ ಸದಸ್ಯರ ಸಮಾಲೋಚನೆ ಲಿಂಕ್ ಸಿದ್ಧವಾಗಿದೆ!",
+    openSessionLinkBtn: "🚀 ಲಿಂಕ್ ತೆರೆಯಿರಿ",
+    copySessionLinkBtn: "📋 ಲಿಂಕ್ ನಕಲಿಸಿ",
+    shareWhatsAppLinkBtn: "📲 ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ಹಂಚಿಕೊಳ್ಳಿ",
+    referralRewardBadgeTitle: "🎁 ಕುಟುಂಬ ಆಶೀರ್ವಾದ ರೆಫರಲ್ ಬಹುಮಾನ ಸಕ್ರಿಯ!",
+    referralRewardBadgeDesc: "ನಿಮ್ಮ ೪-೫★ ಆಶೀರ್ವಾದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು! ಕುಟುಂಬ ಸದಸ್ಯರಿಗೆ ₹399 (೨ ಲಿಂಕ್) ಆದ್ಯತೆಯ ಕೊಡುಗೆ ಲಭ್ಯವಿದೆ.",
+    rateInlineTitle: "🌟 ಶ್ರೀರಾಮ್ ಪಂಡಿತರ ಮಾರ್ಗದರ್ಶನಕ್ಕೆ ನಿಮ್ಮ ರೇಟಿಂಗ್ ನೀಡಿ",
+    rateInlineThanks: "ಧನ್ಯವಾದಗಳು! ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಸಲ್ಲಿಸಲಾಗಿದೆ.",
+    paymentProcessing: "ಪಾವತಿ ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ...",
+    razorpayUnavailableHint: "ಪ್ರಸ್ತುತ ಆನ್‌ಲೈನ್ Razorpay ಗೇಟ್‌ವೇ ಆಫ್‌ಲೈನ್/ಪರೀಕ್ಷಾ ಮೋಡ್‌ನಲ್ಲಿದೆ. ನೇರ UPI (9108135387@ybl) ಅಥವಾ ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ (9972339362) ಅವರಿಗೆ ವಾಟ್ಸಾಪ್ ಮಾಡಿ — ಅಥವಾ ಕೆಳಗಿನ ಉಚಿತ ಜನ್ಮ ಪತ್ರಿಕೆ ಪರಿಚಯವನ್ನು ನೋಡಿ.",
+    previewStarterPatrikaBtn: "✨ ಜನ್ಮ ಪತ್ರಿಕೆ & ಪರಿಚಯ ಪೂರ್ವವೀಕ್ಷಣೆ ತೆರೆಯಿರಿ",
+    formNameLabel: "ಭಕ್ತರ ಹೆಸರು",
+    formDobLabel: "ಜನ್ಮ ದಿನಾಂಕ",
+    formTobLabel: "ಜನ್ಮ ಸಮಯ",
+    formPlaceLabel: "ಜನ್ಮ ಸ್ಥಳ",
+    formPhoneLabel: "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ (೧೦ ಅಂಕಿ)",
+    formLangLabel: "ಸಮಾಲೋಚನೆ ಭಾಷೆ",
+    pkgTrialTitle: "₹49 ಆರಂಭಿಕ ಪತ್ರಿಕೆ ಪ್ಯಾಕ್",
+    pkgTrialDesc: "ಜನ್ಮ ಪತ್ರಿಕೆ + ೬-ಅಂಗ ಪಂಚಾಂಗ + ಮೊದಲ ಜಾತಕ ವಿಶ್ಲೇಷಣೆ",
+    pkgStandardTitle: "₹250 ಪೂರ್ಣ ೨೦-ನಿಮಿಷ ಲೈವ್ ಸಮಾಲೋಚನೆ",
+    pkgStandardDesc: "ಧ್ವನಿ & ಚಾಟ್ ಪ್ರಶ್ನೋತ್ತರ + ೪-ಪಾದ ಕಾಲಚಕ್ರ + ೬ ಗಂಟೆ PDF",
+    pkgVipTitle: "₹499 VIP ಸಮಾಲೋಚನೆ + ೨೫-ಅಧ್ಯಾಯ ಸಂಪೂರ್ಣ PDF",
+    pkgVipDesc: "೨೦-ನಿಮಿಷ ನೇರ ಸಮಾಲೋಚನೆ + ಸಂಪೂರ್ಣ ೨೫ ಅಧ್ಯಾಯಗಳ ವರದಿ",
+    recommendedBadge: "ಅತ್ಯಂತ ಜನಪ್ರಿಯ",
+    paymentSuccessResumed: "✓ +೧೦ ನಿಮಿಷಗಳ ಸಮಾಲೋಚನೆ ತಕ್ಷಣ ಪುನರಾರಂಭಗೊಂಡಿದೆ!",
+    formRequiredError: "ದಯವಿಟ್ಟು ಹೆಸರು, ಜನ್ಮ ದಿನಾಂಕ, ಸಮಯ ಮತ್ತು ಸ್ಥಳವನ್ನು ನಮೂದಿಸಿ.",
+    phoneInvalidInline: "ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ೧೦ ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.",
+    haveLinkHint: "ಈಗಾಗಲೇ ಲಿಂಕ್ ಇದೆಯೇ? ನಿಮ್ಮ ಅಧಿಕೃತ ಸಮಾಲೋಚನೆ URL ಅನ್ನು ನೇರವಾಗಿ ತೆರೆಯಿರಿ.",
+    upiDirectTitle: "ನೇರ UPI ಪಾವತಿ: 9108135387@ybl • ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ (9972339362)"
+  },
+  en: {
+    synthesizingVoice: "Synthesizing voice...",
+    seekBack10: "-10s",
+    seekFwd10: "+10s",
+    sendRefinedBtn: "➤ Send Now",
+    panchangaQrCta: "📅 Book 1-Month Personal Panchanga QR",
+    sampoornaDesc: "Complete 25-Chapter Life Blueprint PDF (₹249)",
+    panchangaQrDesc: "Daily Tarabala, Chandrabala & auspicious calendar sync",
+    instantCheckoutBtn: "⚡ Pay & Launch Link Instantly",
+    whatsappRequestTab: "💬 WhatsApp / Call Priest",
+    instantFamilyTab: "⚡ Instant Family Checkout",
+    familySingleTierLabel: "Single Member 20-Min Live (₹250)",
+    familyPackTierLabel: "Family 2-Pack Value (₹399)",
+    familyLinkReadyTitle: "Family Member Consultation Link Ready!",
+    openSessionLinkBtn: "🚀 Open Session Link",
+    copySessionLinkBtn: "📋 Copy Link",
+    shareWhatsAppLinkBtn: "📲 Share via WhatsApp",
+    referralRewardBadgeTitle: "🎁 Family Blessing Referral Unlocked!",
+    referralRewardBadgeDesc: "Thank you for your 4–5★ blessing! Unlock priority ₹399 Family 2-Pack sessions for your loved ones.",
+    rateInlineTitle: "🌟 Share Quick Blessing & Rating for Shreeram Pandit",
+    rateInlineThanks: "Thank you! Your review has been recorded.",
+    paymentProcessing: "Opening secure checkout...",
+    razorpayUnavailableHint: "Online Razorpay checkout is in test/offline mode on this server. You may complete via UPI (9108135387@ybl) or WhatsApp Shreeram Pandit (9972339362), or open the free Birth Patrika preview below.",
+    previewStarterPatrikaBtn: "✨ Open Starter Birth Patrika Preview",
+    formNameLabel: "Full Name",
+    formDobLabel: "Date of Birth",
+    formTobLabel: "Time of Birth",
+    formPlaceLabel: "Place of Birth",
+    formPhoneLabel: "WhatsApp Mobile (10 Digits)",
+    formLangLabel: "Consultation Language",
+    pkgTrialTitle: "₹49 Starter Preview",
+    pkgTrialDesc: "Birth Patrika + 6-Anga Panchanga + First Chart Hook",
+    pkgStandardTitle: "₹250 Standard 20-Min Live",
+    pkgStandardDesc: "Full 20-Min Voice/Chat Q&A + 4-Pada Clock + 6-Hr PDF",
+    pkgVipTitle: "₹499 VIP Live + 25-Ch Sampoorna PDF",
+    pkgVipDesc: "Full 20-Min Live Session + 25-Chapter Master Report PDF",
+    recommendedBadge: "MOST POPULAR",
+    paymentSuccessResumed: "✓ +10 minutes added! Your live consultation has resumed.",
+    formRequiredError: "Please enter Name, Date of Birth, Time of Birth, and Birth Place.",
+    phoneInvalidInline: "Please enter a valid 10-digit mobile number.",
+    haveLinkHint: "Already have a priest consultation link? Open that dedicated URL directly.",
+    upiDirectTitle: "Direct UPI: 9108135387@ybl • Shreeram Pandit (9972339362)"
+  },
+  hi: {
+    synthesizingVoice: "आवाज़ तैयार हो रही है...",
+    seekBack10: "-10से",
+    seekFwd10: "+10से",
+    sendRefinedBtn: "➤ अभी भेजें",
+    panchangaQrCta: "📅 ३०-दिन का व्यक्तिगत पंचांग QR बुक करें",
+    sampoornaDesc: "२५-अध्याय संपूर्ण जीवन कुंडली रिपोर्ट (₹249)",
+    panchangaQrDesc: "दैनिक ताराबल, चंद्रबल और शुभ मुहूर्त कैलेंडर",
+    instantCheckoutBtn: "⚡ तुरंत भुगतान करें और लिंक प्राप्त करें",
+    whatsappRequestTab: "💬 व्हाट्सएप / कॉल द्वारा",
+    instantFamilyTab: "⚡ त्वरित परिवार बुकिंग",
+    familySingleTierLabel: "१ सदस्य २०-मिनट परामर्श (₹250)",
+    familyPackTierLabel: "परिवार २-पैक बचत (₹399)",
+    familyLinkReadyTitle: "परिवार के सदस्य का परामर्श लिंक तैयार है!",
+    openSessionLinkBtn: "🚀 लिंक खोलें",
+    copySessionLinkBtn: "📋 लिंक कॉपी करें",
+    shareWhatsAppLinkBtn: "📲 व्हाट्सएप पर भेजें",
+    referralRewardBadgeTitle: "🎁 पारिवारिक आशीर्वाद रेफ़रल सक्रिय!",
+    referralRewardBadgeDesc: "आपके ४–५★ आशीर्वाद के लिए धन्यवाद! प्रियजनों हेतु ₹399 परिवार २-पैक प्राथमिकता पर उपलब्ध है।",
+    rateInlineTitle: "🌟 श्रीराम पंडित जी के परामर्श को रेटिंग दें",
+    rateInlineThanks: "धन्यवाद! आपकी समीक्षा सहेज ली गई है।",
+    paymentProcessing: "सुरक्षित भुगतान खुल रहा है...",
+    razorpayUnavailableHint: "इस सर्वर पर ऑनलाइन Razorpay परीक्षण/ऑफ़लाइन मोड में है। आप सीधे UPI (9108135387@ybl) या श्रीराम पंडित (9972339362) से संपर्क कर सकते हैं, या नीचे निःशुल्क जन्म पत्रिका पूर्वावलोकन खोलें।",
+    previewStarterPatrikaBtn: "✨ प्रारंभिक जन्म पत्रिका पूर्वावलोकन खोलें",
+    formNameLabel: "भक्त का नाम",
+    formDobLabel: "जन्म तिथि",
+    formTobLabel: "जन्म समय",
+    formPlaceLabel: "जन्म स्थान",
+    formPhoneLabel: "मोबाइल नंबर (१० अंक)",
+    formLangLabel: "परामर्श भाषा",
+    pkgTrialTitle: "₹49 प्रारंभिक पत्रिका पैक",
+    pkgTrialDesc: "जन्म पत्रिका + ६-अंग पंचांग + प्रथम कुंडली संकेत",
+    pkgStandardTitle: "₹250 पूर्ण २०-मिनट लाइव परामर्श",
+    pkgStandardDesc: "ध्वनि व चैट प्रश्नोत्तर + ४-पाद कालचक्र + ६ घंटे PDF",
+    pkgVipTitle: "₹499 VIP परामर्श + २५-अध्याय संपूर्ण PDF",
+    pkgVipDesc: "२०-मिनट लाइव सत्र + २५-अध्याय संपूर्ण जन्मपत्रिका PDF",
+    recommendedBadge: "सर्वाधिक लोकप्रिय",
+    paymentSuccessResumed: "✓ +१० मिनट जोड़े गए! आपका लाइव सत्र पुनः प्रारंभ हो गया है।",
+    formRequiredError: "कृपया नाम, जन्म तिथि, जन्म समय और जन्म स्थान भरें।",
+    phoneInvalidInline: "कृपया मान्य १० अंकों का मोबाइल नंबर दर्ज करें।",
+    haveLinkHint: "यदि आपके पास पहले से लिंक है, तो कृपया वही समर्पित लिंक खोलें।",
+    upiDirectTitle: "सीधा UPI: 9108135387@ybl • श्रीराम पंडित (9972339362)"
+  },
+  te: {
+    synthesizingVoice: "ధ్వని సిద్ధమవుతోంది...",
+    seekBack10: "-10సె",
+    seekFwd10: "+10సె",
+    sendRefinedBtn: "➤ ఇప్పుడే పంపండి",
+    panchangaQrCta: "📅 30-రోజుల వ్యక్తిగత పంచాంగ QR బుక్ చేయండి",
+    sampoornaDesc: "25-అధ్యాయాల సంపూర్ణ జీవిత నివేదిక (₹249)",
+    panchangaQrDesc: "రోజువారీ తారాబలం, చంద్రబలం & శుభ ముహూర్త క్యాలెండర్",
+    instantCheckoutBtn: "⚡ వెంటనే చెల్లించి లింక్ పొందండి",
+    whatsappRequestTab: "💬 వాట్సాప్ / కాల్ ద్వారా",
+    instantFamilyTab: "⚡ తక్షణ కుటుంబ బుకింగ్",
+    familySingleTierLabel: "ఒక్కరికి 20-నిమిషాల సంప్రదింపు (₹250)",
+    familyPackTierLabel: "కుటుంబ 2-ప్యాక్ ఆఫర్ (₹399)",
+    familyLinkReadyTitle: "కుటుంబ సభ్యుల సంప్రదింపు లింక్ సిద్ధంగా ఉంది!",
+    openSessionLinkBtn: "🚀 లింక్ తెరవండి",
+    copySessionLinkBtn: "📋 లింక్ కాపీ చేయండి",
+    shareWhatsAppLinkBtn: "📲 వాట్సాప్‌లో షేర్ చేయండి",
+    referralRewardBadgeTitle: "🎁 కుటుంబ ఆశీర్వాద రిఫరల్ అన్‌లాక్ అయింది!",
+    referralRewardBadgeDesc: "మీ 4–5★ ఆశీర్వాదానికి ధన్యవాదాలు! కుటుంబ సభ్యులకు ₹399 (2 లింక్‌లు) ప్రాధాన్యత అందుబాటులో ఉంది.",
+    rateInlineTitle: "🌟 శ్రీరామ్ పండిత్ మార్గదర్శకత్వానికి రేటింగ్ ఇవ్వండి",
+    rateInlineThanks: "ధన్యవాదాలు! మీ అభిప్రాయం నమోదైంది.",
+    paymentProcessing: "చెల్లింపు ప్రారంభమవుతోంది...",
+    razorpayUnavailableHint: "ఈ సర్వర్‌లో ఆన్‌లైన్ Razorpay పరీక్ష/ఆఫ్‌లైన్ మోడ్‌లో ఉంది. నేరుగా UPI (9108135387@ybl) లేదా శ్రీరామ్ పండిత్ (9972339362)ను సంప్రదించవచ్చు లేదా క్రింది ఉచిత జన్మ పత్రిక ప్రివ్యూ చూడవచ్చు.",
+    previewStarterPatrikaBtn: "✨ ప్రారంభ జన్మ పత్రిక ప్రివ్యూ తెరవండి",
+    formNameLabel: "భక్తుని పేరు",
+    formDobLabel: "పుట్టిన తేదీ",
+    formTobLabel: "పుట్టిన సమయం",
+    formPlaceLabel: "పుట్టిన స్థలం",
+    formPhoneLabel: "మొబైల్ నంబర్ (10 అంకెలు)",
+    formLangLabel: "సంప్రదింపు భాష",
+    pkgTrialTitle: "₹49 ప్రారంభ పత్రిక ప్యాక్",
+    pkgTrialDesc: "జన్మ పత్రిక + 6-అంగ పంచాంగం + మొదటి జాతక సూచన",
+    pkgStandardTitle: "₹250 పూర్తి 20-నిమిషాల లైవ్ సంప్రదింపు",
+    pkgStandardDesc: "ధ్వని & చాట్ ప్రశ్నోత్తరాలు + 4-పాద గడియారం + 6గం PDF",
+    pkgVipTitle: "₹499 VIP లైవ్ + 25-అధ్యాయ సంపూర్ణ PDF",
+    pkgVipDesc: "20-నిమిషాల లైవ్ సెషన్ + 25-అధ్యాయాల సంపూర్ణ నివేదిక PDF",
+    recommendedBadge: "అత్యంత ఆదరణ",
+    paymentSuccessResumed: "✓ +10 నిమిషాలు జోడించబడ్డాయి! మీ లైవ్ సంప్రదింపు కొనసాగింది.",
+    formRequiredError: "దయచేసి పేరు, పుట్టిన తేదీ, సమయం మరియు స్థలం నమోదు చేయండి.",
+    phoneInvalidInline: "దయచేసి సరైన 10 అంకెల మొబైల్ నంబర్ నమోదు చేయండి.",
+    haveLinkHint: "ఇప్పటికే లింక్ ఉంటే ఆ ప్రత్యేక లింక్‌ను నేరుగా తెరవండి.",
+    upiDirectTitle: "నేరుగా UPI: 9108135387@ybl • శ్రీరామ్ పండిత్ (9972339362)"
+  },
+  ta: {
+    synthesizingVoice: "குரல் தயாராகிறது...",
+    seekBack10: "-10வி",
+    seekFwd10: "+10வி",
+    sendRefinedBtn: "➤ உடனே அனுப்புக",
+    panchangaQrCta: "📅 30-நாள் தனிப்பட்ட பஞ்சாங்க QR பதிவு செய்க",
+    sampoornaDesc: "25-அத்தியாய முழு ஜாதக அறிக்கை (₹249)",
+    panchangaQrDesc: "தினசரி தாராபலம், சந்திரபலம் & சுப முகூர்த்த நாட்காட்டி",
+    instantCheckoutBtn: "⚡ உடனே பணம் செலுத்தி இணைப்பு பெறுக",
+    whatsappRequestTab: "💬 வாட்ஸ்அப் / அழைப்பு மூலம்",
+    instantFamilyTab: "⚡ உடனடி குடும்ப முன்பதிவு",
+    familySingleTierLabel: "ஒருவருக்கு 20-நிமிட ஆலோசனை (₹250)",
+    familyPackTierLabel: "குடும்ப 2-பேக் சலுகை (₹399)",
+    familyLinkReadyTitle: "குடும்ப உறுப்பினர் ஆலோசனை இணைப்பு தயார்!",
+    openSessionLinkBtn: "🚀 இணைப்பைத் திற",
+    copySessionLinkBtn: "📋 இணைப்பை நகலெடு",
+    shareWhatsAppLinkBtn: "📲 வாட்ஸ்அப்பில் பகிர்",
+    referralRewardBadgeTitle: "🎁 குடும்ப ஆசி பரிந்துரை சலுகை திறக்கப்பட்டது!",
+    referralRewardBadgeDesc: "உங்கள் 4–5★ மதிப்பீட்டிற்கு நன்றி! குடும்பத்தினருக்கு ₹399 (2 இணைப்புகள்) முன்னுரிமை சலுகை உள்ளது.",
+    rateInlineTitle: "🌟 ஸ்ரீராம் பண்டிதர் ஆலோசனைக்கு மதிப்பீடு வழங்கவும்",
+    rateInlineThanks: "நன்றி! உங்கள் கருத்து பதிவு செய்யப்பட்டது.",
+    paymentProcessing: "பாதுகாப்பான கட்டணம் திறக்கிறது...",
+    razorpayUnavailableHint: "இந்த சர்வரில் Razorpay சோதனை/ஆஃப்லைன் நிலையில் உள்ளது. நேரடி UPI (9108135387@ybl) அல்லது ஸ்ரீராம் பண்டிதரை (9972339362) தொடர்பு கொள்ளவும் அல்லது கீழே இலவச ஜாதக முன்னோட்டத்தைத் திறக்கவும்.",
+    previewStarterPatrikaBtn: "✨ தொடக்க பிறந்த பத்திரிகை முன்னோட்டத்தைத் திற",
+    formNameLabel: "பக்தர் பெயர்",
+    formDobLabel: "பிறந்த தேதி",
+    formTobLabel: "பிறந்த நேரம்",
+    formPlaceLabel: "பிறந்த இடம்",
+    formPhoneLabel: "மொபைல் எண் (10 இலக்கம்)",
+    formLangLabel: "ஆலோசனை மொழி",
+    pkgTrialTitle: "₹49 தொடக்கப் பத்திரிகை",
+    pkgTrialDesc: "பிறந்த பத்திரிகை + 6-அங்க பஞ்சாங்கம் + முதல் ஜாதகக் குறிப்பு",
+    pkgStandardTitle: "₹250 முழு 20-நிமிட நேரலை ஆலோசனை",
+    pkgStandardDesc: "குரல் & உரை கேள்வி-பதில் + 4-பாத கடிகாரம் + 6மணி PDF",
+    pkgVipTitle: "₹499 VIP நேரலை + 25-அத்தியாய சம்பூர்ண PDF",
+    pkgVipDesc: "20-நிமிட நேரலை + 25-அத்தியாய முழு அறிக்கை PDF",
+    recommendedBadge: "மிகவும் பிரபலமானது",
+    paymentSuccessResumed: "✓ +10 நிமிடங்கள் சேர்க்கப்பட்டன! நேரலை அமர்வு தொடர்கிறது.",
+    formRequiredError: "தயவுசெய்து பெயர், பிறந்த தேதி, நேரம் மற்றும் இடத்தை உள்ளிடவும்.",
+    phoneInvalidInline: "சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்.",
+    haveLinkHint: "ஏற்கனவே இணைப்பு இருந்தால் அந்த பிரத்யேக இணைப்பை நேரடியாகத் திறக்கவும்.",
+    upiDirectTitle: "நேரடி UPI: 9108135387@ybl • ஸ்ரீராம் பண்டிதர் (9972339362)"
+  },
+  ml: {
+    synthesizingVoice: "ശബ്ദം തയ്യാറാകുന്നു...",
+    seekBack10: "-10സെ",
+    seekFwd10: "+10സെ",
+    sendRefinedBtn: "➤ ഇപ്പോൾ അയക്കുക",
+    panchangaQrCta: "📅 30-ദിവസത്തെ വ്യക്തിഗത പഞ്ചാംഗ QR ബുക്ക് ചെയ്യുക",
+    sampoornaDesc: "25-അധ്യായ സമ്പൂർണ്ണ ജീവിത റിപ്പോർട്ട് (₹249)",
+    panchangaQrDesc: "ദൈനംദിന താരാബലം, ചന്ദ്രബലം & ശുഭ മുഹൂർത്ത കലണ്ടർ",
+    instantCheckoutBtn: "⚡ ഉടൻ പണമടച്ച് ലിങ്ക് നേടുക",
+    whatsappRequestTab: "💬 വാട്സാപ്പ് / കോൾ വഴി",
+    instantFamilyTab: "⚡ തൽക്ഷണ കുടുംബ ബുക്കിംഗ്",
+    familySingleTierLabel: "ഒരാൾക്ക് 20-മിനിറ്റ് കൺസൾട്ടേഷൻ (₹250)",
+    familyPackTierLabel: "കുടുംബ 2-പാക്ക് ഓഫർ (₹399)",
+    familyLinkReadyTitle: "കുടുംബാംഗത്തിന്റെ കൺസൾട്ടേഷൻ ലിങ്ക് തയ്യാറാണ്!",
+    openSessionLinkBtn: "🚀 ലിങ്ക് തുറക്കുക",
+    copySessionLinkBtn: "📋 ലിങ്ക് പകർത്തുക",
+    shareWhatsAppLinkBtn: "📲 വാട്സാപ്പിൽ പങ്കിടുക",
+    referralRewardBadgeTitle: "🎁 കുടുംബ അനുഗ്രഹ റഫറൽ സമ്മാനം തുറന്നു!",
+    referralRewardBadgeDesc: "നിങ്ങളുടെ 4–5★ അനുഗ്രഹത്തിന് നന്ദി! പ്രിയപ്പെട്ടവർക്കായി ₹399 (2 ലിങ്കുകൾ) മുൻഗണനാ പാക്കേജ് ലഭ്യമാണ്.",
+    rateInlineTitle: "🌟 ശ്രീറാം പണ്ഡിറ്റിന്റെ മാർഗ്ഗനിർദ്ദേശത്തിന് റേറ്റിംഗ് നൽകുക",
+    rateInlineThanks: "നന്ദി! നിങ്ങളുടെ അഭിപ്രായം രേഖപ്പെടുത്തി.",
+    paymentProcessing: "പേയ്മെന്റ് ഗേറ്റ്‌വേ തുറക്കുന്നു...",
+    razorpayUnavailableHint: "ഈ സെർവറിൽ ഓൺലൈൻ Razorpay പരീക്ഷണ/ഓഫ്‌ലൈൻ മോഡിലാണ്. നേരിട്ട് UPI (9108135387@ybl) വഴിയോ ശ്രീറാം പണ്ഡിറ്റിനെ (9972339362) വിളിച്ചോ തുടരാം, അല്ലെങ്കിൽ താഴെ സൗജന്യ ജന്മപത്രിക പ്രിവ്യൂ തുറക്കാം.",
+    previewStarterPatrikaBtn: "✨ ജന്മപത്രിക പ്രിവ്യൂ തുറക്കുക",
+    formNameLabel: "പേര്",
+    formDobLabel: "ജനന തീയതി",
+    formTobLabel: "ജനന സമയം",
+    formPlaceLabel: "ജനന സ്ഥലം",
+    formPhoneLabel: "മൊബൈൽ നമ്പർ (10 അക്കം)",
+    formLangLabel: "കൺസൾട്ടേഷൻ ഭാഷ",
+    pkgTrialTitle: "₹49 സ്റ്റാർട്ടർ പ്രിവ്യൂ",
+    pkgTrialDesc: "ജന്മപത്രിക + 6-അംഗ പഞ്ചാംഗം + പ്രാഥമിക ജാതക സൂചന",
+    pkgStandardTitle: "₹250 പൂർണ്ണ 20-മിനിറ്റ് ലൈവ് കൺസൾട്ടേഷൻ",
+    pkgStandardDesc: "ശബ്ദവും ചാറ്റും ചോദ്യോത്തരം + 4-പാദ ഘടികാരം + 6മണി PDF",
+    pkgVipTitle: "₹499 VIP ലൈവ് + 25-അധ്യായ സമ്പൂർണ്ണ PDF",
+    pkgVipDesc: "20-മിനിറ്റ് ലൈവ് സെഷൻ + 25-അധ്യായ സമ്പൂർണ്ണ റിപ്പോർട്ട് PDF",
+    recommendedBadge: "ഏറ്റവും ജനപ്രിയം",
+    paymentSuccessResumed: "✓ +10 മിനിറ്റ് ചേർത്തു! ലൈവ് സെഷൻ പുനരാരംഭിച്ചു.",
+    formRequiredError: "ദയവായി പേര്, ജനന തീയതി, സമയം, സ്ഥലം എന്നിവ നൽകുക.",
+    phoneInvalidInline: "സാധുവായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക.",
+    haveLinkHint: "നിങ്ങളുടെ പക്കൽ ലിങ്ക് ഉണ്ടെങ്കിൽ അത് നേരിട്ട് തുറക്കുക.",
+    upiDirectTitle: "നേരിട്ട് UPI: 9108135387@ybl • ശ്രീറാം പണ്ഡിറ്റ് (9972339362)"
+  },
+  mr: {
+    synthesizingVoice: "आवाज तयार होत आहे...",
+    seekBack10: "-10से",
+    seekFwd10: "+10से",
+    sendRefinedBtn: "➤ आत्ता पाठवा",
+    panchangaQrCta: "📅 ३०-दिवसांचे वैयक्तिक पंचांग QR बुक करा",
+    sampoornaDesc: "२५-अध्याय संपूर्ण जीवन कुंडली अहवाल (₹249)",
+    panchangaQrDesc: "दैनिक ताराबल, चंद्रबल व शुभ मुहूर्त दिनदर्शिका",
+    instantCheckoutBtn: "⚡ त्वरित ऑनलाइन पेमेंट करा व लिंक मिळवा",
+    whatsappRequestTab: "💬 व्हॉट्सअॅप / कॉलद्वारे",
+    instantFamilyTab: "⚡ त्वरित कुटुंब बुकिंग",
+    familySingleTierLabel: "एका सदस्यासाठी २०-मिनिटे सत्र (₹250)",
+    familyPackTierLabel: "कुटुंब २-पॅक सवलत (₹399)",
+    familyLinkReadyTitle: "कुटुंबातील सदस्याची सल्लामसलत लिंक तयार आहे!",
+    openSessionLinkBtn: "🚀 लिंक उघडा",
+    copySessionLinkBtn: "📋 लिंक कॉपी करा",
+    shareWhatsAppLinkBtn: "📲 व्हॉट्सअॅपवर शेअर करा",
+    referralRewardBadgeTitle: "🎁 कौटुंबिक आशीर्वाद रेफरल बक्षीस सक्रिय!",
+    referralRewardBadgeDesc: "आपल्या ४–५★ आशीर्वादाबद्दल धन्यवाद! कुटुंबासाठी ₹399 (२ लिंक) प्राधान्य ऑफर उपलब्ध आहे.",
+    rateInlineTitle: "🌟 श्रीराम पंडित यांच्या मार्गदर्शनाला रेटिंग द्या",
+    rateInlineThanks: "धन्यवाद! तुमचा अभिप्राय जतन केला आहे.",
+    paymentProcessing: "सुरक्षित पेमेंट सुरू होत आहे...",
+    razorpayUnavailableHint: "या सर्व्हरवर ऑनलाइन Razorpay चाचणी/ऑफलाइन मोडमध्ये आहे. आपण थेट UPI (9108135387@ybl) किंवा श्रीराम पंडित (9972339362) यांच्याशी संपर्क साधू शकता, किंवा खाली मोफत जन्मपत्रिका पूर्वावलोकन उघडा.",
+    previewStarterPatrikaBtn: "✨ प्रारंभिक जन्मपत्रिका पूर्वावलोकन उघडा",
+    formNameLabel: "भक्ताचे नाव",
+    formDobLabel: "जन्म तारीख",
+    formTobLabel: "जन्म वेळ",
+    formPlaceLabel: "जन्म ठिकाण",
+    formPhoneLabel: "मोबाईल नंबर (१० अंक)",
+    formLangLabel: "सल्लामसलत भाषा",
+    pkgTrialTitle: "₹49 प्रारंभिक पत्रिका पॅक",
+    pkgTrialDesc: "जन्मपत्रिका + ६-अंग पंचांग + पहिले कुंडली संकेत",
+    pkgStandardTitle: "₹250 पूर्ण २०-मिनिटे थेट सल्लामसलत",
+    pkgStandardDesc: "आवाज व चॅट प्रश्नोत्तरे + ४-पाद घड्याळ + ६ तास PDF",
+    pkgVipTitle: "₹499 VIP थेट + २५-अध्याय संपूर्ण PDF",
+    pkgVipDesc: "२०-मिनिटे थेट सत्र + २५-अध्याय संपूर्ण अहवाल PDF",
+    recommendedBadge: "सर्वाधिक लोकप्रिय",
+    paymentSuccessResumed: "✓ +१० मिनिटे वाढवली! आपले थेट सत्र पुन्हा सुरू झाले आहे.",
+    formRequiredError: "कृपया नाव, जन्म तारीख, वेळ आणि ठिकाण प्रविष्ट करा.",
+    phoneInvalidInline: "कृपया वैध १० अंकी मोबाईल नंबर प्रविष्ट करा.",
+    haveLinkHint: "जर तुमच्याकडे आधीच लिंक असेल तर ती थेट उघडा.",
+    upiDirectTitle: "थेट UPI: 9108135387@ybl • श्रीराम पंडित (9972339362)"
+  }
+};
+
+function mapTierToPackageTier(tier: SelfServePackageId | "consult_family2_399"): ConsultationPackageTier {
+  if (tier === "consult_trial_49") return "trial";
+  if (tier === "consult_vip_499") return "vip";
+  if (tier === "consult_family2_399") return "family";
+  return "standard";
+}
+
+function mapTierAmountInr(tier: SelfServePackageId | "consult_family2_399" | "consult_ext10_99"): number {
+  if (tier === "consult_trial_49") return 49;
+  if (tier === "consult_ext10_99") return 99;
+  if (tier === "consult_family2_399") return 399;
+  if (tier === "consult_vip_499") return 499;
+  return 250;
+}
+
+function normalizeIncomingLang(raw?: string | null): ConsultationLanguage {
+  const c = (raw || "").trim().slice(0, 2).toLowerCase() as ConsultationLanguage;
+  return SUPPORTED_LANG_CODES.has(c) ? c : "kn";
+}
+
+function normalizeIncomingTier(raw?: string | null): SelfServePackageId {
+  const v = (raw || "").trim().toLowerCase();
+  if (v === "trial" || v === "consult_trial_49" || v === "49") return "consult_trial_49";
+  if (v === "vip" || v === "consult_vip_499" || v === "499") return "consult_vip_499";
+  return "consult_250";
+}
 
 export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
+  const kundliStoreSession = useKundliViewerStore((state) => state.session);
+  const kundliDraftInput = useKundliViewerStore((state) => state.draftInput);
+
   const [noTokenProvided, setNoTokenProvided] = useState(false);
 
   const [session, setSession] = useState<ConsultationSession | null>(null);
@@ -96,13 +498,29 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [isTampered, setIsTampered] = useState<boolean>(false);
 
+  // Self-Serve Booking Funnel State (replaces dead-end noTokenProvided screen)
+  const [bookName, setBookName] = useState<string>("");
+  const [bookDob, setBookDob] = useState<string>("1995-05-15");
+  const [bookTob, setBookTob] = useState<string>("10:30");
+  const [bookPlace, setBookPlace] = useState<string>("Gokarna");
+  const [bookLat, setBookLat] = useState<number>(14.5479);
+  const [bookLng, setBookLng] = useState<number>(74.3188);
+  const [bookPhone, setBookPhone] = useState<string>("");
+  const [bookGender, setBookGender] = useState<ConsultationGender>("unspecified");
+  const [bookLang, setBookLang] = useState<ConsultationLanguage>("kn");
+  const [bookTier, setBookTier] = useState<SelfServePackageId>("consult_250");
+  const [bookingBusy, setBookingBusy] = useState<boolean>(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [bookingFallbackHint, setBookingFallbackHint] = useState<boolean>(false);
+
   // Timer State
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(1200); // 20 mins default
-  const [readGraceSeconds, setReadGraceSeconds] = useState<number>(0); // 6-hour read & PDF download window after expiry
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(1200);
+  const [readGraceSeconds, setReadGraceSeconds] = useState<number>(0);
   const [showContactModal, setShowContactModal] = useState<boolean>(false);
   const [startingTimer, setStartingTimer] = useState<boolean>(false);
   const [panchangaProfile, setPanchangaProfile] = useState<DevoteePanchangaProfile | null>(null);
   const [actionBannerError, setActionBannerError] = useState<string | null>(null);
+  const [actionSuccessToast, setActionSuccessToast] = useState<string | null>(null);
 
   const showErrorBanner = useCallback((msg: string) => {
     setActionBannerError(msg);
@@ -111,18 +529,30 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }, 6000);
   }, []);
 
-  // Contact Form State (Step 1)
+  const showSuccessBanner = useCallback((msg: string) => {
+    setActionSuccessToast(msg);
+    setTimeout(() => {
+      setActionSuccessToast((prev) => (prev === msg ? null : prev));
+    }, 5500);
+  }, []);
+
+  // Contact & Gender State (Step 1)
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [selectedGender, setSelectedGender] = useState<ConsultationGender>("unspecified");
+  const [inlinePhoneError, setInlinePhoneError] = useState<string | null>(null);
   const [contactError, setContactError] = useState<string | null>(null);
   const [savingContact, setSavingContact] = useState(false);
 
-  // Bonus Minute State
+  // Bonus Minute & Paid Extension State
   const [showBonusBanner, setShowBonusBanner] = useState<boolean>(false);
   const [claimingBonus, setClaimingBonus] = useState<boolean>(false);
+  const [isTopUpBusy, setIsTopUpBusy] = useState<boolean>(false);
+  const [topUpFallbackVisible, setTopUpFallbackVisible] = useState<boolean>(false);
 
   // Chat State
   const [inputText, setInputText] = useState("");
+  const [isVoiceRefinedPreview, setIsVoiceRefinedPreview] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [messages, setMessages] = useState<ConsultationChatMessage[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -136,7 +566,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
       const scrollHeight = textareaRef.current.scrollHeight;
-      // Dynamically expand between 38px and 128px
       textareaRef.current.style.height = `${Math.min(Math.max(scrollHeight, 38), 128)}px`;
     }
   }, []);
@@ -147,7 +576,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         if (navigator.clipboard && window.isSecureContext) {
           await navigator.clipboard.writeText(text);
         } else {
-          // Robust fallback for mobile devices & insecure contexts
           const textArea = document.createElement("textarea");
           textArea.value = text;
           textArea.style.position = "fixed";
@@ -181,18 +609,51 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
   const [isVoiceRecordMode, setIsVoiceRecordMode] = useState(false);
   const [showTimerDetailsModal, setShowTimerDetailsModal] = useState(false);
 
-  // Text-To-Speech State
+  // Text-To-Speech State Machine: "idle" | "loading" | "playing" | "paused"
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [voicePlaybackState, setVoicePlaybackState] = useState<VoicePlaybackState>("idle");
+  const [welcomeSampleState, setWelcomeSampleState] = useState<VoicePlaybackState>("idle");
+  const [autoPlayReplies, setAutoPlayReplies] = useState<boolean>(() => {
+    try {
+      return typeof localStorage !== "undefined" && localStorage.getItem(AUTOPLAY_PREF_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const activeVoiceCancelRef = useRef<(() => void) | null>(null);
+  const playRunTokenRef = useRef<number>(0);
 
-  // 5-Star Rating & Feedback State
+  // 5-Star Rating & Referral Reward State (Non-blocking!)
   const [showRatingModal, setShowRatingModal] = useState<boolean>(false);
-  const [showFamilyBookingModal, setShowFamilyBookingModal] = useState<boolean>(false);
   const [selectedStars, setSelectedStars] = useState<number>(5);
   const [hoverStars, setHoverStars] = useState<number>(0);
   const [ratingComment, setRatingComment] = useState<string>("");
   const [isSubmittingRating, setIsSubmittingRating] = useState<boolean>(false);
   const [ratingToast, setRatingToast] = useState<boolean>(false);
+  const [hasSubmittedReview, setHasSubmittedReview] = useState<boolean>(false);
+  const [unlockedReferralReward, setUnlockedReferralReward] = useState<boolean>(false);
+
+  // Family Checkout & Booking Modal State
+  const [showFamilyBookingModal, setShowFamilyBookingModal] = useState<boolean>(false);
+  const [familyModalTab, setFamilyModalTab] = useState<"checkout" | "whatsapp">("checkout");
+  const [familyMemberName, setFamilyMemberName] = useState<string>("");
+  const [familyMemberDob, setFamilyMemberDob] = useState<string>("1992-05-15");
+  const [familyMemberTob, setFamilyMemberTob] = useState<string>("09:30");
+  const [familyMemberPlace, setFamilyMemberPlace] = useState<string>("Gokarna");
+  const [familyMemberGender, setFamilyMemberGender] = useState<ConsultationGender>("unspecified");
+  const [familyMemberLang, setFamilyMemberLang] = useState<ConsultationLanguage>("kn");
+  const [familySecondName, setFamilySecondName] = useState<string>("");
+  const [familySecondDob, setFamilySecondDob] = useState<string>("");
+  const [familySecondTob, setFamilySecondTob] = useState<string>("");
+  const [familySecondPlace, setFamilySecondPlace] = useState<string>("");
+  const [familySecondGeneratedUrl, setFamilySecondGeneratedUrl] = useState<string | null>(null);
+  const [bookTimeUnknown, setBookTimeUnknown] = useState<boolean>(false);
+  const [familyPkgTier, setFamilyPkgTier] = useState<"consult_family2_399" | "consult_250">("consult_family2_399");
+  const [familyCheckoutBusy, setFamilyCheckoutBusy] = useState<boolean>(false);
+  const [familyCheckoutError, setFamilyCheckoutError] = useState<string | null>(null);
+  const [familyFallbackVisible, setFamilyFallbackVisible] = useState<boolean>(false);
+  const [generatedFamilyLink, setGeneratedFamilyLink] = useState<string | null>(null);
+  const [familyLinkCopied, setFamilyLinkCopied] = useState<boolean>(false);
 
   // Branded Baggona Panchanga PDF Download State
   const consultationPdfRef = useRef<HTMLDivElement | null>(null);
@@ -201,7 +662,26 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
 
   const geminiApiKey = useAppStore((state) => state.geminiApiKey);
 
-  // Compute Devotee Age & Intelligent Age-Adaptive FAQ Chips
+  const stopAllVoicePlayback = useCallback(() => {
+    playRunTokenRef.current += 1;
+    stopClonedAudio();
+    if (activeVoiceCancelRef.current) {
+      try {
+        activeVoiceCancelRef.current();
+      } catch { }
+      activeVoiceCancelRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch { }
+    }
+    setSpeakingMessageId(null);
+    setVoicePlaybackState("idle");
+    setWelcomeSampleState("idle");
+  }, []);
+
+  // Compute Devotee Age & Age × Gender Psychology Profile
   const devoteeAgeYears = useMemo(() => {
     if (!session?.dob) return 30;
     try {
@@ -209,21 +689,26 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       const birthDate = new Date(y, (m || 1) - 1, d || 1);
       const now = new Date();
       const diffMs = now.getTime() - birthDate.getTime();
-      return Math.max(1, Math.floor(diffMs / (365.25 * 24 * 60 * 60 * 1000)));
+      return Math.max(0, Math.floor(diffMs / (365.25 * 24 * 60 * 60 * 1000)));
     } catch {
       return 30;
     }
   }, [session?.dob]);
 
-  const isMinorChildDevotee = devoteeAgeYears < 18;
+  const effectiveGender: ConsultationGender = useMemo(() => {
+    if (selectedGender !== "unspecified") return selectedGender;
+    return normalizeConsultationGender(session?.gender);
+  }, [selectedGender, session?.gender]);
 
-  const currentLang = session?.language || "kn";
+  const agePsychProfile = useMemo(() => {
+    return resolveAgePsychologyProfile(devoteeAgeYears, effectiveGender);
+  }, [devoteeAgeYears, effectiveGender]);
+
+  const currentLang: ConsultationLanguage = session?.language || "kn";
   const rawFaqChips = useMemo(() => {
-    return getLocalizedQuickFaqChips(currentLang, devoteeAgeYears);
-  }, [currentLang, devoteeAgeYears]);
+    return getLocalizedQuickFaqChips(currentLang, devoteeAgeYears, effectiveGender);
+  }, [currentLang, devoteeAgeYears, effectiveGender]);
 
-  // Dynamically filter out chips that have already been asked by the user in this session,
-  // preventing repeated questions and dock clutter
   const askedQuestionsSet = useMemo(() => {
     return new Set(
       messages
@@ -232,18 +717,31 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     );
   }, [messages]);
 
+  const lastUserMsg = useMemo(() => {
+    const userMsgs = messages.filter((m) => m.sender === "user");
+    return userMsgs.length > 0 ? userMsgs[userMsgs.length - 1] : null;
+  }, [messages]);
+
   const lastAstrologerMsg = useMemo(() => {
     const astroMsgs = messages.filter((m) => m.sender === "astrologer");
     return astroMsgs.length > 0 ? astroMsgs[astroMsgs.length - 1] : null;
   }, [messages]);
 
   const quickFaqChips = useMemo(() => {
-    // If devotee has already asked a question and priest has responded, offer smart contextual follow-up chips
     const userMsgCount = messages.filter((m) => m.sender === "user").length;
     if (userMsgCount > 0 && lastAstrologerMsg?.text) {
+      const sensedCat =
+        lastUserMsg && session
+          ? senseAndCategorizeQuestion(lastUserMsg.text, {
+            ...session,
+            gender: effectiveGender
+          }).category
+          : undefined;
       const contextualChips = getContextualFollowupChips(
-        lastAstrologerMsg.intent || lastAstrologerMsg.text,
-        currentLang
+        sensedCat || lastAstrologerMsg.intent || lastAstrologerMsg.text,
+        currentLang,
+        devoteeAgeYears,
+        effectiveGender
       );
       if (contextualChips.length > 0) {
         const filtered = contextualChips.filter((chip) => {
@@ -266,10 +764,18 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       }
       return true;
     });
-  }, [rawFaqChips, askedQuestionsSet, messages, lastAstrologerMsg, currentLang, devoteeAgeYears]);
+  }, [
+    rawFaqChips,
+    askedQuestionsSet,
+    messages,
+    lastUserMsg,
+    lastAstrologerMsg,
+    session,
+    currentLang,
+    devoteeAgeYears,
+    effectiveGender
+  ]);
 
-  // Track first occurrence of each unique dosha so that duplicate dosha cards
-  // are never stacked repeatedly across consecutive user questions
   const isDoshaCardFirstOccurrence = useMemo(() => {
     const seen = new Set<string>();
     const map: Record<string, boolean> = {};
@@ -293,13 +799,129 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
     return map;
   }, [messages]);
+
+  // Populate self-serve prefill from URL params + useKundliViewerStore
+  useEffect(() => {
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    const hashQuery = typeof window !== "undefined" && window.location.hash.includes("?") ? window.location.hash.split("?")[1] : "";
+    const hashParams = new URLSearchParams(hashQuery);
+    const getParam = (k: string) => params.get(k) || hashParams.get(k);
+
+    const storeInput = kundliStoreSession?.input || kundliDraftInput?.input;
+    const storeDob = kundliStoreSession?.birthDateYmd || kundliDraftInput?.birthDateYmd || storeInput?.birthDate;
+    const storeTob = kundliStoreSession?.birthTimeHm || kundliDraftInput?.birthTimeHm || storeInput?.birthTime;
+    const storePlace = kundliStoreSession?.homePlaceName || kundliStoreSession?.placeLabel || kundliDraftInput?.homePlaceName || kundliDraftInput?.placeLabel;
+
+    const pName = getParam("name") || storeInput?.name || "";
+    const pDob = getParam("dob") || storeDob || "1995-05-15";
+    const pTob = getParam("tob") || storeTob || "10:30";
+    const pPlace = getParam("place") || storePlace || "Gokarna";
+    const rawLat = getParam("lat");
+    const rawLng = getParam("lng");
+    const pLat = rawLat && Number.isFinite(Number(rawLat)) ? Number(rawLat) : (storeInput?.latitude ?? 14.5479);
+    const pLng = rawLng && Number.isFinite(Number(rawLng)) ? Number(rawLng) : (storeInput?.longitude ?? 74.3188);
+    const pGender = normalizeConsultationGender(getParam("gender") || storeInput?.gender);
+    const pLang = normalizeIncomingLang(getParam("lang"));
+    const pTier = normalizeIncomingTier(getParam("tier"));
+    const pPhone = getParam("phone") || "";
+
+    if (pName) setBookName(pName);
+    if (pDob) setBookDob(pDob);
+    if (pTob) setBookTob(pTob);
+    if (pPlace) setBookPlace(pPlace);
+    setBookLat(pLat);
+    setBookLng(pLng);
+    setBookGender(pGender);
+    setBookLang(pLang);
+    setBookTier(pTier);
+    if (pPhone) setBookPhone(pPhone);
+  }, [kundliStoreSession, kundliDraftInput]);
+
+  // Helper to hydrate a newly created/loaded session into state
+  const hydrateLoadedSession = useCallback(
+    async (data: ConsultationSession, activeId: string) => {
+      setNoTokenProvided(false);
+      setResolvedId(activeId);
+      setSession(data);
+      sessionRef.current = data;
+      setSessionError(null);
+      setFamilyMemberLang(data.language || "kn");
+
+      if (data.gender) {
+        setSelectedGender(normalizeConsultationGender(data.gender));
+      }
+      if (data.userPhone) setContactPhone(data.userPhone);
+      if (data.userEmail) setContactEmail(data.userEmail);
+      setHasSubmittedReview(hasUserReviewedOrDismissedSession(data.id));
+
+      let initialMsgs = data.messages || [];
+      if (typeof window !== "undefined") {
+        try {
+          const rawLocal = localStorage.getItem(`${LOCAL_CHAT_BACKUP_PREFIX}${activeId}`);
+          if (rawLocal) {
+            const parsedLocal = JSON.parse(rawLocal);
+            if (Array.isArray(parsedLocal) && parsedLocal.length > initialMsgs.length) {
+              initialMsgs = parsedLocal;
+            }
+          }
+        } catch (err) {
+          console.warn("[ConsultationChatPage] Local chat backup read notice:", err);
+        }
+      }
+      setMessages(initialMsgs);
+
+      try {
+        const profile = await computeDevoteePanchangaProfile(data);
+        setPanchangaProfile(profile);
+        void computeDevoteeKundli(data).catch(() => { });
+        // Pre-warm greeting sample audio in background for zero-latency sample hook
+        const ageNum = data.dob
+          ? Math.max(0, Math.floor((Date.now() - new Date(data.dob).getTime()) / (365.25 * 24 * 60 * 60 * 1000)))
+          : 30;
+        const sampleGreeting = getInitialPriestGreeting(data.language, data.name, {
+          lagna: profile.lagna,
+          moonRashi: profile.moonRashi,
+          nakshatra: profile.nakshatra,
+          currentDasha: profile.runningDasha,
+          ageYears: ageNum,
+          gender: data.gender
+        });
+        void prewarmIndicAudio(sampleGreeting, data.language).catch(() => { });
+      } catch (pErr) {
+        console.warn("[ConsultationChatPage] Panchanga profile notice:", pErr);
+      }
+
+      if (data.status === "pending") {
+        setShowContactModal(false);
+        setRemainingSeconds((data.durationMinutes || 20) * 60);
+      } else if (data.status === "active" && data.expiresAt) {
+        setShowContactModal(false);
+        const left = Math.max(0, Math.floor((new Date(data.expiresAt).getTime() - Date.now()) / 1000));
+        setRemainingSeconds(left);
+        if (left <= 0) {
+          setSession((prev) => (prev ? { ...prev, status: "expired" } : null));
+          setRemainingSeconds(0);
+          void expireConsultationSession(data.id);
+        }
+      } else if (data.status === "expired") {
+        setShowContactModal(false);
+        setRemainingSeconds(0);
+        const deleteMs = data.deleteAt
+          ? new Date(data.deleteAt).getTime()
+          : (data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now()) + 360 * 60 * 1000;
+        setReadGraceSeconds(Math.max(0, Math.floor((deleteMs - Date.now()) / 1000)));
+      }
+    },
+    []
+  );
+
+  // Load consultation token from props or URL
   useEffect(() => {
     let isMounted = true;
 
     async function load() {
       setLoadingSession(true);
 
-      // Extract all candidate tokens from all possible parameters
       const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
       const hashQuery = typeof window !== "undefined" && window.location.hash.includes("?") ? window.location.hash.split("?")[1] : "";
       const hashParams = new URLSearchParams(hashQuery);
@@ -312,10 +934,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         hashParams.get("session"),
         params.get("token"),
         hashParams.get("token"),
-        typeof window !== "undefined" ? window.location.hash.replace(/^#\/?(consultation\/|chat-session\/)?/, "").split("?")[0] : ""
+        typeof window !== "undefined"
+          ? window.location.hash.replace(/^#\/?(consultation\/|chat-session\/)?/, "").split("?")[0]
+          : ""
       ].filter((t): t is string => Boolean(t && typeof t === "string" && t.trim().length > 0));
 
-      // Devotee Daily Darshana token detection: If someone opens /consultation with a Daily Darshana token, redirect immediately to /daily
       const hasDailyDarshanaToken = candidateTokens.some(
         (t) => t.startsWith("bgn_v1_") || t.startsWith("bgn_dob_") || t.startsWith("bgn_tk_")
       );
@@ -329,28 +952,29 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       if (candidateTokens.length === 0) {
         if (!isMounted) return;
         setNoTokenProvided(true);
-        setSessionError("ಯಾವುದೇ ಸಮಾಲೋಚನೆ ಲಿಂಕ್ ಅಥವಾ ಟೋಕನ್ ಒದಗಿಸಲಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಸೂಪರ್ ಅಡ್ಮಿನ್ ನೀಡಿದ ಅಧಿಕೃತ ಲಿಂಕ್ ಬಳಸಿ. (No consultation token provided. Please use the link generated by Super Admin).");
+        setSessionError(null);
         setLoadingSession(false);
         return;
       }
 
       let activeSessionId: string | null = null;
+      let tokenGender: ConsultationGender | undefined;
 
-      // Pass 1: Try decoding encrypted secure tokens or raw tokens using decodeSecureConsultationToken
       for (const token of candidateTokens) {
         const decoded = decodeSecureConsultationToken(token);
         if (decoded.isValid && decoded.sessionId) {
           activeSessionId = decoded.sessionId;
+          tokenGender = decoded.gender;
           break;
         }
       }
 
-      // Pass 2: If activeSessionId is still not found, check if any token matches raw bgn_ format
-      // (Especially if opened with session=bgn_... or raw session ID)
       if (!activeSessionId) {
         for (const token of candidateTokens) {
           let clean = token.trim().toLowerCase().replace(/^(id|session|token)=/, "");
-          try { clean = decodeURIComponent(clean); } catch { }
+          try {
+            clean = decodeURIComponent(clean);
+          } catch { }
           if (/^bgn_[a-z0-9]{8,16}$/.test(clean)) {
             activeSessionId = clean;
             break;
@@ -358,7 +982,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         }
       }
 
-      // If all candidates failed:
       if (!activeSessionId) {
         if (!isMounted) return;
         setIsTampered(true);
@@ -370,7 +993,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       try {
         let data: ConsultationSession | null = null;
         let attempts = 0;
-        // Automatic resilient retry (up to 3 attempts with 600ms backoff) to account for Firestore network propagation
         while (attempts < 3 && !data && isMounted) {
           try {
             data = await getConsultationSession(activeSessionId);
@@ -392,70 +1014,16 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
           try {
             if (typeof localStorage !== "undefined") localStorage.removeItem(`${LOCAL_CHAT_BACKUP_PREFIX}${activeSessionId}`);
             if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(`${LOCAL_CHAT_BACKUP_PREFIX}${activeSessionId}`);
-          } catch {
-            // Ignore storage clear errors
-          }
+          } catch { }
           const delUi = CONSULTATION_CHAT_UI_I18N[data.language] || CONSULTATION_CHAT_UI_I18N.kn;
           setSessionError(delUi.sessionDeletedMsg);
           setMessages([]);
           setSession(null);
         } else {
-          setResolvedId(activeSessionId);
-          setSession(data);
-          sessionRef.current = data;
-          setSessionError(null);
-
-          let initialMsgs = data.messages || [];
-          if (typeof window !== "undefined") {
-            try {
-              const rawLocal = localStorage.getItem(`${LOCAL_CHAT_BACKUP_PREFIX}${activeSessionId}`);
-              if (rawLocal) {
-                const parsedLocal = JSON.parse(rawLocal);
-                if (Array.isArray(parsedLocal) && parsedLocal.length > initialMsgs.length) {
-                  initialMsgs = parsedLocal;
-                }
-              }
-            } catch (err) {
-              console.warn("[ConsultationChatPage] Local chat backup read notice:", err);
-            }
+          if (!data.gender && tokenGender && tokenGender !== "unspecified") {
+            data = { ...data, gender: tokenGender };
           }
-          setMessages(initialMsgs);
-
-          if (data.userPhone) setContactPhone(data.userPhone);
-          if (data.userEmail) setContactEmail(data.userEmail);
-
-          // Compute authentic Vedic Birth & Panchanga Patrika coordinates
-          try {
-            const profile = await computeDevoteePanchangaProfile(data);
-            if (isMounted) setPanchangaProfile(profile);
-            // Pre-warm full 12-house Kundli cache in background so first question answers faster
-            void computeDevoteeKundli(data).catch(() => { });
-          } catch (pErr) {
-            console.warn("[ConsultationChatPage] Panchanga profile notice:", pErr);
-          }
-
-          if (data.status === "pending") {
-            // Clean initial landing: Do NOT show modal on initial load.
-            // Devotee views their sacred Panchanga Patrika Card and clicks "Start Consultation".
-            setShowContactModal(false);
-            setRemainingSeconds((data.durationMinutes || 20) * 60);
-          } else if (data.status === "active" && data.expiresAt) {
-            setShowContactModal(false);
-            const left = Math.max(0, Math.floor((new Date(data.expiresAt).getTime() - Date.now()) / 1000));
-            setRemainingSeconds(left);
-            if (left <= 0) {
-              setSession((prev) => (prev ? { ...prev, status: "expired" } : null));
-              setRemainingSeconds(0);
-              void expireConsultationSession(data.id);
-            }
-          } else if (data.status === "expired") {
-            setShowContactModal(false);
-            setRemainingSeconds(0);
-            const deleteMs = data.deleteAt
-              ? new Date(data.deleteAt).getTime()
-              : (data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now()) + 360 * 60 * 1000;
-            setReadGraceSeconds(Math.max(0, Math.floor((deleteMs - Date.now()) / 1000)));
-          }
+          await hydrateLoadedSession(data, activeSessionId);
         }
       } catch (err: any) {
         if (!isMounted) return;
@@ -472,13 +1040,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       if (speechEngineRef.current) {
         speechEngineRef.current.stop();
       }
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopAllVoicePlayback();
     };
-  }, [sessionId]);
+  }, [sessionId, hydrateLoadedSession, stopAllVoicePlayback]);
 
-  // Synchronize fresh database session across all devices/browsers
+  // Synchronize fresh database session across devices/browsers
   const applyFreshSessionState = useCallback((fresh: ConsultationSession) => {
     const now = Date.now();
     const deleteAtMs = fresh.deleteAt ? new Date(fresh.deleteAt).getTime() : null;
@@ -486,9 +1052,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       try {
         if (typeof localStorage !== "undefined") localStorage.removeItem(`${LOCAL_CHAT_BACKUP_PREFIX}${fresh.id}`);
         if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(`${LOCAL_CHAT_BACKUP_PREFIX}${fresh.id}`);
-      } catch {
-        // Ignore storage errors
-      }
+      } catch { }
       const delUi = CONSULTATION_CHAT_UI_I18N[fresh.language] || CONSULTATION_CHAT_UI_I18N.kn;
       setSession(null);
       sessionRef.current = null;
@@ -509,10 +1073,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     });
     if (fresh.userPhone) setContactPhone(fresh.userPhone);
     if (fresh.userEmail) setContactEmail(fresh.userEmail);
+    if (fresh.gender && fresh.gender !== "unspecified") {
+      setSelectedGender(normalizeConsultationGender(fresh.gender));
+    }
 
     if (fresh.status === "pending") {
-      // CRITICAL FIX: Do NOT forcibly close showContactModal here!
-      // The devotee may have clicked "Start Consultation" and is actively typing their phone number.
       setRemainingSeconds((fresh.durationMinutes || 20) * 60);
       setReadGraceSeconds(0);
     } else if (fresh.status === "active" && fresh.expiresAt) {
@@ -534,14 +1099,13 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
   }, []);
 
-  // 2. Active Real-Time Firestore Sync & Accurate Multi-Device Countdown Loop
+  // Real-time Firestore listener & accurate countdown tick
   useEffect(() => {
     if (!resolvedId) return;
 
     let isSubscribed = true;
     let unsubscribeSnapshot: (() => void) | null = null;
 
-    // Attach real-time Firestore listener for 0-second multi-device sync
     if (firestore) {
       try {
         const docRef = doc(firestore, "consultation_sessions", resolvedId);
@@ -557,9 +1121,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               try {
                 if (typeof localStorage !== "undefined") localStorage.removeItem(`${LOCAL_CHAT_BACKUP_PREFIX}${resolvedId}`);
                 if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(`${LOCAL_CHAT_BACKUP_PREFIX}${resolvedId}`);
-              } catch {
-                // Ignore storage errors
-              }
+              } catch { }
               setSession(null);
               sessionRef.current = null;
               setMessages([]);
@@ -577,7 +1139,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       }
     }
 
-    // 1-second local tick checking 20-min Q&A timer AND 6-hour read/PDF window expiry
     const tickInterval = setInterval(() => {
       const current = sessionRef.current;
       if (!current || current.status === "pending" || current.status === "deleted") return;
@@ -591,9 +1152,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         try {
           if (typeof localStorage !== "undefined") localStorage.removeItem(`${LOCAL_CHAT_BACKUP_PREFIX}${current.id}`);
           if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(`${LOCAL_CHAT_BACKUP_PREFIX}${current.id}`);
-        } catch {
-          // Ignore storage errors
-        }
+        } catch { }
         const delUi = CONSULTATION_CHAT_UI_I18N[current.language] || CONSULTATION_CHAT_UI_I18N.kn;
         setSession(null);
         sessionRef.current = null;
@@ -609,10 +1168,8 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       if (current.status === "active" && current.expiresAt) {
         const exp = new Date(current.expiresAt).getTime();
         const diffSecs = Math.max(0, Math.floor((exp - now) / 1000));
-
         setRemainingSeconds(diffSecs);
 
-        // Show bonus banner if remaining <= 60s and bonus not yet claimed
         if (diffSecs > 0 && diffSecs <= 60 && !current.bonusMinuteClaimed) {
           setShowBonusBanner(true);
         } else {
@@ -632,7 +1189,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       }
     }, 1000);
 
-    // Lightweight fallback sync (15s when Firestore real-time onSnapshot is active, 4s otherwise)
     const syncIntervalMs = firestore ? 15000 : 4000;
     const syncInterval = setInterval(async () => {
       try {
@@ -640,9 +1196,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         if (fresh && isSubscribed) {
           applyFreshSessionState(fresh);
         }
-      } catch {
-        // Ignore background sync errors
-      }
+      } catch { }
     }, syncIntervalMs);
 
     return () => {
@@ -655,23 +1209,41 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     };
   }, [resolvedId, applyFreshSessionState]);
 
-  // 3. Initialize Welcome Message
+  // Helper to build personalized chart-aware greeting
+  const buildPersonalizedGreeting = useCallback(
+    (s: ConsultationSession, profile: DevoteePanchangaProfile | null): string => {
+      const snap = s.kundliSnapshot;
+      const genderToUse =
+        selectedGender !== "unspecified" ? selectedGender : normalizeConsultationGender(s.gender);
+      return getInitialPriestGreeting(s.language, s.name, {
+        lagna: profile?.lagna || snap?.lagnaRashi,
+        moonRashi: profile?.moonRashi || snap?.moonRashi,
+        nakshatra: profile?.nakshatra || snap?.nakshatra,
+        currentDasha: profile?.runningDasha || snap?.currentDasha,
+        ageYears: devoteeAgeYears,
+        gender: genderToUse
+      });
+    },
+    [selectedGender, devoteeAgeYears]
+  );
+
+  // Initialize Welcome Message when active session has empty message thread
   useEffect(() => {
     let isCancelled = false;
 
     async function initWelcome() {
-      // ONLY initialize welcome when session is active and messages is empty
       if (session && session.status === "active" && messages.length === 0) {
         if (isCancelled) return;
 
-        const welcomeText = getInitialPriestGreeting(session.language, session.name);
+        const welcomeText = buildPersonalizedGreeting(session, panchangaProfile);
         const welcomeMsg: ConsultationChatMessage = {
-          id: "msg_welcome",
+          id: `welcome_${Date.now()}`,
           sender: "astrologer",
           text: welcomeText,
           timestamp: new Date().toISOString()
         };
         setMessages([welcomeMsg]);
+        void prewarmIndicAudio(welcomeText, session.language).catch(() => { });
         void addConsultationMessage(session.id, welcomeMsg);
       }
     }
@@ -681,7 +1253,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     return () => {
       isCancelled = true;
     };
-  }, [session, messages.length]);
+  }, [session, messages.length, panchangaProfile, buildPersonalizedGreeting]);
 
   const scrollToMessagesBottom = useCallback(() => {
     if (typeof messagesEndRef.current?.scrollIntoView === "function") {
@@ -689,12 +1261,10 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
   }, []);
 
-  // Scroll to bottom
   useEffect(() => {
     scrollToMessagesBottom();
   }, [messages, isGenerating, scrollToMessagesBottom]);
 
-  // Synchronize chat messages to local storage backup for offline resilience & reload persistence
   useEffect(() => {
     if (!resolvedId || messages.length === 0) return;
     try {
@@ -706,7 +1276,19 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
   }, [messages, resolvedId]);
 
-  // Handle Step 1: Submit Devotee Contact (Mobile number is mandatory; Email is optional)
+  // Gender pill handler (updates both local UI & DB cleanly without bypassing phone gate)
+  const handleGenderSelect = useCallback(
+    (nextGender: ConsultationGender) => {
+      setSelectedGender(nextGender);
+      setSession((prev) => (prev ? { ...prev, gender: nextGender } : prev));
+      if (session?.id) {
+        void updateDevoteeContact(session.id, { gender: nextGender }).catch(() => { });
+      }
+    },
+    [session?.id]
+  );
+
+  // Handle Step 1 Modal Fallback Contact Submit
   const handleSaveContact = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session) return;
@@ -715,19 +1297,16 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     const phoneTrim = contactPhone.trim();
     const emailTrim = contactEmail.trim();
 
-    // Mobile number is strictly mandatory
     if (!phoneTrim) {
       setContactError(currentI18n.phoneMandatoryError || currentI18n.phoneError);
       return;
     }
 
-    // Validate 10-digit mobile number
     if (!isValidPhoneNumber(phoneTrim)) {
       setContactError(currentI18n.phoneError);
       return;
     }
 
-    // Email is optional, but if entered it must be valid
     if (emailTrim && !isValidEmailAddress(emailTrim)) {
       setContactError(currentI18n.emailError);
       return;
@@ -737,19 +1316,35 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     try {
       const updated = await updateDevoteeContact(session.id, {
         phone: phoneTrim,
-        email: emailTrim || undefined
+        email: emailTrim || undefined,
+        gender: selectedGender !== "unspecified" ? selectedGender : session.gender
       });
       setContactPhone(phoneTrim);
       if (emailTrim) setContactEmail(emailTrim);
       setShowContactModal(false);
 
-      // Start the 20-minute consultation timer immediately in Firestore
       const started = await startConsultationTimer(updated.id);
-      setSession(started);
-      sessionRef.current = started;
-      setMessages(started.messages || []);
-      const left = started.expiresAt
-        ? Math.max(0, Math.floor((new Date(started.expiresAt).getTime() - Date.now()) / 1000))
+      const enrichedStarted =
+        panchangaProfile &&
+          started.messages?.length === 1 &&
+          started.messages[0].id.startsWith("welcome_") &&
+          !started.kundliSnapshot
+          ? {
+            ...started,
+            messages: [
+              {
+                ...started.messages[0],
+                text: buildPersonalizedGreeting(started, panchangaProfile)
+              }
+            ]
+          }
+          : started;
+
+      setSession(enrichedStarted);
+      sessionRef.current = enrichedStarted;
+      setMessages(enrichedStarted.messages || []);
+      const left = enrichedStarted.expiresAt
+        ? Math.max(0, Math.floor((new Date(enrichedStarted.expiresAt).getTime() - Date.now()) / 1000))
         : 1200;
       setRemainingSeconds(left);
     } catch (err: any) {
@@ -759,38 +1354,76 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
   };
 
-  // Handle Sacred Landing Patrika Start Action
+  // Handle Sacred Landing Patrika Start Action with Inline Validation on #patrika-phone-input
   const handleStartConsultationFromCard = async () => {
     if (!session || startingTimer) return;
+    stopAllVoicePlayback();
+
     const phoneTrim = (contactPhone || session.userPhone || "").trim();
     const emailTrim = (contactEmail || session.userEmail || "").trim();
-
     const hasValidPhone = Boolean(phoneTrim && isValidPhoneNumber(phoneTrim));
 
-    // Mobile number is strictly mandatory. If missing or invalid, prompt devotee via pop-up modal
     if (!hasValidPhone) {
+      const errMsg = !phoneTrim
+        ? currentI18n.phoneMandatoryError || currentI18n.phoneError
+        : currentI18n.phoneError;
+      setInlinePhoneError(errMsg);
+
+      const inlineEl = typeof document !== "undefined" ? document.getElementById("patrika-phone-input") : null;
+      if (inlineEl) {
+        inlineEl.focus();
+        if (typeof inlineEl.scrollIntoView === "function") {
+          inlineEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        return;
+      }
+
+      // Fallback modal only if Patrika card phone input is not yet mounted
       setContactError(null);
       setShowContactModal(true);
       return;
     }
 
+    setInlinePhoneError(null);
     const hasValidEmail = Boolean(emailTrim && isValidEmailAddress(emailTrim));
 
     setStartingTimer(true);
     try {
       let currentSession = session;
-      if (!session.hasProvidedContact || session.userPhone !== phoneTrim || (hasValidEmail && session.userEmail !== emailTrim)) {
+      if (
+        !session.hasProvidedContact ||
+        session.userPhone !== phoneTrim ||
+        (hasValidEmail && session.userEmail !== emailTrim) ||
+        (selectedGender !== "unspecified" && session.gender !== selectedGender)
+      ) {
         currentSession = await updateDevoteeContact(session.id, {
           phone: phoneTrim,
-          email: hasValidEmail ? emailTrim : undefined
+          email: hasValidEmail ? emailTrim : undefined,
+          gender: selectedGender !== "unspecified" ? selectedGender : session.gender
         });
       }
       const updated = await startConsultationTimer(currentSession.id);
-      setSession(updated);
-      sessionRef.current = updated;
-      setMessages(updated.messages || []);
-      const left = updated.expiresAt
-        ? Math.max(0, Math.floor((new Date(updated.expiresAt).getTime() - Date.now()) / 1000))
+      const enrichedUpdated =
+        panchangaProfile &&
+          updated.messages?.length === 1 &&
+          updated.messages[0].id.startsWith("welcome_") &&
+          !updated.kundliSnapshot
+          ? {
+            ...updated,
+            messages: [
+              {
+                ...updated.messages[0],
+                text: buildPersonalizedGreeting(updated, panchangaProfile)
+              }
+            ]
+          }
+          : updated;
+
+      setSession(enrichedUpdated);
+      sessionRef.current = enrichedUpdated;
+      setMessages(enrichedUpdated.messages || []);
+      const left = enrichedUpdated.expiresAt
+        ? Math.max(0, Math.floor((new Date(enrichedUpdated.expiresAt).getTime() - Date.now()) / 1000))
         : 1200;
       setRemainingSeconds(left);
       setShowContactModal(false);
@@ -799,6 +1432,56 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     } finally {
       setStartingTimer(false);
     }
+  };
+
+  // Sample audio hook on landing Patrika card ("loading" -> "playing")
+  const handlePlayWelcomeSample = () => {
+    if (!session) return;
+    if (welcomeSampleState === "loading" || welcomeSampleState === "playing") {
+      stopAllVoicePlayback();
+      return;
+    }
+    stopAllVoicePlayback();
+    const runToken = ++playRunTokenRef.current;
+    const sampleText = buildPersonalizedGreeting(session, panchangaProfile);
+    const lang = session.language || "kn";
+    const voiceId = getVoiceIdForLanguage(lang, "voice_sriram_pandit");
+
+    setWelcomeSampleState("loading");
+
+    const onStart = () => {
+      if (playRunTokenRef.current !== runToken) return;
+      setWelcomeSampleState("playing");
+    };
+    const onEnd = () => {
+      if (playRunTokenRef.current !== runToken) return;
+      setWelcomeSampleState("idle");
+      activeVoiceCancelRef.current = null;
+    };
+    const onStreamErr = () => {
+      if (playRunTokenRef.current !== runToken) return;
+      void synthesizeAndPlayClonedVoice(sampleText, lang, "voice_sriram_pandit", onEnd, onStart)
+        .then((cancelFn) => {
+          if (playRunTokenRef.current !== runToken) {
+            cancelFn();
+            return;
+          }
+          activeVoiceCancelRef.current = cancelFn;
+        })
+        .catch(() => {
+          onEnd();
+        });
+    };
+
+    const cancelStream = streamSentencePipeline(
+      sampleText,
+      lang,
+      voiceId,
+      onEnd,
+      onStart,
+      onStreamErr
+    );
+    activeVoiceCancelRef.current = cancelStream;
   };
 
   // Handle Claiming Bonus +1 Minute
@@ -820,36 +1503,9 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
   };
 
-  // Fast 2-3s AI Question Review Trigger (Debounced with lock to prevent race duplicates)
-  const triggerAiQuestionReview = async (questionText: string) => {
-    if (!questionText || questionText.trim().length < 4 || !session || isReviewingRef.current) return;
-    isReviewingRef.current = true;
-    setIsReviewingQuestion(true);
-    try {
-      const refined = await refineSpokenConsultationQuestion({
-        spokenQuestion: questionText,
-        language: session.language
-      });
-      if (refined && refined.trim()) {
-        const cleanRefined = sanitizeDuplicateSpeechWords(refined).trim();
-        setInputText(cleanRefined);
-        if (textareaRef.current) {
-          setTimeout(adjustTextareaHeight, 50);
-        }
-      }
-    } catch (e) {
-      console.warn("[ConsultationChatPage] Question refinement notice:", e);
-    } finally {
-      isReviewingRef.current = false;
-      setIsReviewingQuestion(false);
-    }
-  };
-
   // Handle Dedicated Voice Recording Studio Mode
   const handleStartVoiceRecording = () => {
     if (!session || session.status === "expired" || isReviewingQuestion) return;
-    setIsVoiceRecordMode(true);
-    setInputText("");
 
     if (!speechEngineRef.current) {
       speechEngineRef.current = new ContinuousSpeechEngine(session.language);
@@ -857,18 +1513,27 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       speechEngineRef.current.setLanguage(session.language);
     }
 
-    // Stop any active audio narration / TTS immediately so speaker audio does not bleed into the mic
-    stopClonedAudio();
-    if (activeVoiceCancelRef.current) {
-      activeVoiceCancelRef.current();
-      activeVoiceCancelRef.current = null;
-    }
-    setSpeakingMessageId(null);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+    if (
+      typeof speechEngineRef.current.isAvailable === "function" &&
+      !speechEngineRef.current.isAvailable()
+    ) {
+      setIsVoiceRecordMode(false);
+      showErrorBanner(
+        session.language === "kn"
+          ? "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ನೇರ ಮೈಕ್ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೀಬೋರ್ಡ್ ಮೈಕ್ ಬಳಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ."
+          : "Live browser dictation is unavailable here. Use your phone keyboard mic or type below."
+      );
+      textareaRef.current?.focus();
+      return;
     }
 
-    const started = speechEngineRef.current.start("", {
+    setIsVoiceRecordMode(true);
+    setIsVoiceRefinedPreview(false);
+
+    stopAllVoicePlayback();
+
+    const seedText = inputText.trim() ? `${inputText.trim()} ` : "";
+    const started = speechEngineRef.current.start(seedText, {
       onTranscriptUpdate: (fullText) => {
         setInputText(fullText);
       },
@@ -896,9 +1561,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
     setIsListening(false);
     setIsVoiceRecordMode(false);
+    setIsVoiceRefinedPreview(false);
     setInputText("");
   };
 
+  // Editable Voice Refiner Confirmation: refine spoken text, populate textarea with confirmation state instead of blind auto-send
   const handleSendRecordedVoiceQuestion = async () => {
     if (isSubmittingRef.current || isGenerating) return;
     let rawText = "";
@@ -909,10 +1576,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     setIsVoiceRecordMode(false);
 
     const questionToProcess = sanitizeDuplicateSpeechWords(rawText || inputText).trim();
-    setInputText("");
-    if (!questionToProcess) return;
+    if (!questionToProcess) {
+      setInputText("");
+      return;
+    }
 
-    // Trigger fast 1.5s AI Question Refinement
     setIsReviewingQuestion(true);
     let finalQuestion = questionToProcess;
     try {
@@ -930,30 +1598,109 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
 
     if (finalQuestion) {
-      void handleSendMessage(finalQuestion);
+      setInputText(finalQuestion);
+      setIsVoiceRefinedPreview(true);
+      setTimeout(() => {
+        adjustTextareaHeight();
+        textareaRef.current?.focus();
+      }, 40);
     }
   };
 
-  // Handle Speech Recognition (Continuous 3-4 minutes)
-  const toggleSpeechRecognition = () => {
-    if (!session || session.status === "expired" || isReviewingQuestion) return;
-
-    if (isListening) {
-      let rawText = "";
-      if (speechEngineRef.current) {
-        rawText = speechEngineRef.current.stop();
+  // Third-Party AI Real-Time Neural Voice Engine ("idle" -> "loading" -> "playing" -> "paused")
+  const handlePlayTTS = useCallback(
+    (msgId: string, text: string) => {
+      if (
+        speakingMessageId === msgId &&
+        (voicePlaybackState === "loading" ||
+          voicePlaybackState === "playing" ||
+          voicePlaybackState === "paused")
+      ) {
+        stopAllVoicePlayback();
+        return;
       }
-      setIsListening(false);
-      const clean = sanitizeDuplicateSpeechWords(rawText || inputText).trim();
-      if (clean) {
-        setInputText(clean);
-        void triggerAiQuestionReview(clean);
-      }
-      return;
-    }
 
-    handleStartVoiceRecording();
-  };
+      stopAllVoicePlayback();
+      const runToken = ++playRunTokenRef.current;
+      setSpeakingMessageId(msgId);
+      setVoicePlaybackState("loading");
+
+      const lang = (sessionRef.current?.language || "kn") as ConsultationLanguage;
+      const voiceId = getVoiceIdForLanguage(lang, "voice_sriram_pandit");
+
+      const onStart = () => {
+        if (playRunTokenRef.current !== runToken) return;
+        setSpeakingMessageId(msgId);
+        setVoicePlaybackState("playing");
+      };
+
+      const onEnd = () => {
+        if (playRunTokenRef.current !== runToken) return;
+        setSpeakingMessageId(null);
+        setVoicePlaybackState("idle");
+        activeVoiceCancelRef.current = null;
+      };
+
+      const onStreamError = () => {
+        if (playRunTokenRef.current !== runToken) return;
+        void synthesizeAndPlayClonedVoice(
+          text,
+          lang,
+          "voice_sriram_pandit",
+          onEnd,
+          onStart
+        )
+          .then((cancelFn) => {
+            if (playRunTokenRef.current !== runToken) {
+              cancelFn();
+              return;
+            }
+            activeVoiceCancelRef.current = cancelFn;
+          })
+          .catch(() => {
+            onEnd();
+          });
+      };
+
+      const cancelStream = streamSentencePipeline(
+        text,
+        lang,
+        voiceId,
+        onEnd,
+        onStart,
+        onStreamError
+      );
+      activeVoiceCancelRef.current = cancelStream;
+    },
+    [speakingMessageId, voicePlaybackState, stopAllVoicePlayback]
+  );
+
+  const handlePauseTTS = useCallback(() => {
+    pauseClonedAudio();
+    setVoicePlaybackState("paused");
+  }, []);
+
+  const handleResumeTTS = useCallback(() => {
+    void resumeClonedAudio();
+    setVoicePlaybackState("playing");
+  }, []);
+
+  const handleSeekTTS = useCallback((deltaSeconds: number) => {
+    seekClonedAudio(deltaSeconds);
+    setVoicePlaybackState("playing");
+  }, []);
+
+  const toggleAutoPlayReplies = useCallback(() => {
+    setAutoPlayReplies((prev) => {
+      const next = !prev;
+      try {
+        if (typeof localStorage !== "undefined") {
+          localStorage.setItem(AUTOPLAY_PREF_KEY, next ? "1" : "0");
+        }
+      } catch { }
+      return next;
+    });
+  }, []);
 
   // Handle Send Message
   const handleSendMessage = async (textToSend?: string) => {
@@ -962,25 +1709,15 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     const question = sanitizeDuplicateSpeechWords(rawQuestion).trim();
     if (!question || !session || session.status !== "active" || remainingSeconds <= 0) return;
 
-    // Check expiry
     if (remainingSeconds <= 0) {
       setSession((prev) => (prev ? { ...prev, status: "expired" } : null));
       return;
     }
 
     isSubmittingRef.current = true;
-
-    // Automatically stop any playing audio immediately so the new question proceeds with zero manual friction
-    stopClonedAudio();
-    if (activeVoiceCancelRef.current) {
-      activeVoiceCancelRef.current();
-      activeVoiceCancelRef.current = null;
-    }
-    setSpeakingMessageId(null);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopAllVoicePlayback();
     setIsVoiceRecordMode(false);
+    setIsVoiceRefinedPreview(false);
 
     if (isListening && speechEngineRef.current) {
       speechEngineRef.current.stop();
@@ -1001,23 +1738,40 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
 
     const newHistory = [...messages, userMsg];
     setMessages(newHistory);
-    void addConsultationMessage(session.id, userMsg);
+    try {
+      await addConsultationMessage(session.id, userMsg);
+    } catch (persistErr: any) {
+      console.warn("[ConsultationChat] Could not persist user question:", persistErr?.message || persistErr);
+      if (String(persistErr?.message || "").includes("expired")) {
+        setSession((prev) => (prev ? { ...prev, status: "expired" } : prev));
+        setIsGenerating(false);
+        return;
+      }
+    }
 
     setIsGenerating(true);
 
     try {
-      // Calculate whether this is a subsequent follow-up question
       const previousUserMsgs = messages.filter((m) => m.sender === "user");
       const isSubsequentQuestion = previousUserMsgs.length > 0;
       const questionIndex = previousUserMsgs.length;
 
-      // Preserve rich PRIOR conversation history across the 20-minute session
-      // so previous rulings, gemstone advice, and prohibitions are never forgotten or contradicted.
-      const chatTurns = messages.map((m) => {
+      const firstUserIdx = messages.findIndex((m) => m.sender === "user");
+      const qaMessages =
+        firstUserIdx >= 0
+          ? messages
+            .slice(firstUserIdx)
+            .filter(
+              (m) =>
+                m.id !== "msg_welcome" &&
+                !m.id.startsWith("welcome_") &&
+                !m.id.startsWith("astro_err_")
+            )
+          : [];
+      const chatTurns = qaMessages.map((m) => {
         if (m.sender === "user") {
           return { role: "user" as const, text: m.text.trim() };
         }
-        // Retain generous content up to 1500 characters so specific gemstone/remedy reasons remain intact
         const snippet = m.text.length > 1500 ? `${m.text.slice(0, 1500)}...` : m.text;
         return {
           role: "model" as const,
@@ -1033,8 +1787,13 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         ""
       ).trim();
 
+      const effectiveSession: ConsultationSession = {
+        ...session,
+        gender: effectiveGender
+      };
+
       const reading = await presentConsultationReply({
-        session,
+        session: effectiveSession,
         userQuestion: question,
         conversationHistory: chatTurns.slice(-20),
         apiKey: effectiveKey,
@@ -1054,17 +1813,34 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         intent: reading.sensedContext?.categoryLabel
       };
 
+      const updatedLedger = effectiveSession.rulingsLedger;
+      setSession((prev) =>
+        prev
+          ? {
+            ...prev,
+            rulingsLedger: updatedLedger || prev.rulingsLedger
+          }
+          : prev
+      );
       setMessages((prev) => [...prev, astrologerMsg]);
-      void addConsultationMessage(session.id, astrologerMsg, session.rulingsLedger);
+      void addConsultationMessage(session.id, astrologerMsg, updatedLedger, {
+        allowGraceForInFlightReply: true
+      });
 
-      // If devotee submitted another family member's birth details, automatically surface the booking modal for Chief Priest referral
+      // Speculatively prewarm sentence 1 neural TTS, and auto-play if devotee opted in
+      void prewarmIndicAudio(astrologerMsg.text, session.language).catch(() => { });
+      if (autoPlayReplies) {
+        setTimeout(() => {
+          handlePlayTTS(astrologerMsg.id, astrologerMsg.text);
+        }, 120);
+      }
+
       if (detectFamilyMemberSeparateBirthDataRequest(question)) {
         setTimeout(() => {
           setShowFamilyBookingModal(true);
         }, 800);
       }
 
-      // Record question in dedicated Firestore collection "consultation_questions"
       const questionRecord: ConsultationQuestionRecord = {
         id: `cq_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         sessionId: session.id,
@@ -1116,67 +1892,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
   // Audio cleanup on unmount
   useEffect(() => {
     return () => {
-      stopClonedAudio();
-      if (activeVoiceCancelRef.current) {
-        activeVoiceCancelRef.current();
-        activeVoiceCancelRef.current = null;
-      }
+      stopAllVoicePlayback();
     };
-  }, []);
+  }, [stopAllVoicePlayback]);
 
-  // Third-Party AI Real-Time Neural Voice Engine (voice_sriram_pandit with Male Web DSP Fallback)
-  const handlePlayTTS = (msgId: string, text: string) => {
-    if (speakingMessageId === msgId) {
-      stopClonedAudio();
-      if (activeVoiceCancelRef.current) {
-        activeVoiceCancelRef.current();
-        activeVoiceCancelRef.current = null;
-      }
-      setSpeakingMessageId(null);
-      return;
-    }
-
-    stopClonedAudio();
-    if (activeVoiceCancelRef.current) {
-      activeVoiceCancelRef.current();
-      activeVoiceCancelRef.current = null;
-    }
-
-    setSpeakingMessageId(msgId);
-    const lang = (session?.language || "kn") as any;
-
-    void synthesizeAndPlayClonedVoice(
-      text,
-      lang,
-      "voice_sriram_pandit",
-      () => {
-        setSpeakingMessageId(null);
-        activeVoiceCancelRef.current = null;
-      },
-      () => {
-        setSpeakingMessageId(msgId);
-      }
-    ).then((cancelFn) => {
-      activeVoiceCancelRef.current = cancelFn;
-    }).catch((err) => {
-      console.warn("[ConsultationChatPage] Neural TTS stream notice:", err);
-      setSpeakingMessageId(null);
-    });
-  };
-
-  // Auto-prompt rating modal once when session expires
-  useEffect(() => {
-    if (!session) return;
-    if (session.status === "expired" || remainingSeconds <= 0) {
-      if (!hasUserReviewedOrDismissedSession(session.id)) {
-        const timer = setTimeout(() => {
-          setShowRatingModal(true);
-        }, 1200);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [session?.status, remainingSeconds, session?.id]);
-
+  // Submit 5-Star Rating Review (Non-blocking inline or modal; unlocks shareable Family Referral Reward on 4-5★)
   const handleSubmitRatingReview = async () => {
     if (!session || isSubmittingRating) return;
     setIsSubmittingRating(true);
@@ -1193,6 +1913,10 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
         timestamp: new Date().toISOString()
       };
       await submitConsultationReview(review);
+      setHasSubmittedReview(true);
+      if (selectedStars >= 4) {
+        setUnlockedReferralReward(true);
+      }
       setShowRatingModal(false);
       setRatingToast(true);
       setTimeout(() => setRatingToast(false), 5000);
@@ -1210,7 +1934,380 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     setShowRatingModal(false);
   };
 
-  // Export Personalized Baggona Panchanga PDF (Premium PDF V1 / Sampoorna 25 Style)
+  // +10 Min Paid Instant Extension (₹99 Razorpay -> extendConsultationPaidMinutes)
+  const handleTopUp10Minutes = async () => {
+    if (!session || isTopUpBusy) return;
+    setIsTopUpBusy(true);
+    setTopUpFallbackVisible(false);
+    try {
+      const { launchRazorpayCheckoutForOrder, generateHotelOrderId } = await import(
+        "../hotelSecret/antarangaService"
+      );
+      const orderId = generateHotelOrderId("EXT10");
+      const rzp = await launchRazorpayCheckoutForOrder({
+        orderId,
+        amountInr: 99,
+        packageType: "consult_ext10_99" as any,
+        devoteeName: session.name,
+        tableNumber: "CONSULT_EXT10",
+        description: "Baggona Panchanga +10 Min Live Consultation Top-Up"
+      });
+
+      if (!rzp.verified) {
+        if (!rzp.configured) {
+          setTopUpFallbackVisible(true);
+        } else if (!rzp.cancelled && rzp.error) {
+          showErrorBanner(rzp.error);
+        }
+        return;
+      }
+
+      const dbMod = await import("./consultationDbService");
+      const extended = await dbMod.extendConsultationPaidMinutes(session.id, 10, {
+        amountInr: 99,
+        razorpayOrderId: rzp.transactionId || orderId,
+        packageTier: "extension",
+        paymentStatus: "paid"
+      });
+      setSession(extended);
+      sessionRef.current = extended;
+      const left = extended.expiresAt
+        ? Math.max(0, Math.floor((new Date(extended.expiresAt).getTime() - Date.now()) / 1000))
+        : 600;
+      setRemainingSeconds(left);
+      showSuccessBanner(currentExtra.paymentSuccessResumed);
+    } catch (err: any) {
+      showErrorBanner(err?.message || "Extension checkout failed.");
+      setTopUpFallbackVisible(true);
+    } finally {
+      setIsTopUpBusy(false);
+    }
+  };
+
+  // Self-Serve Funnel Checkout (/consultation without token)
+  const handleSelfServeBookAndPay = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (bookingBusy) return;
+    setBookingError(null);
+    setBookingFallbackHint(false);
+
+    const trimmedName = bookName.trim();
+    const trimmedPlace = bookPlace.trim();
+    const trimmedPhone = bookPhone.trim();
+
+    if (!trimmedName || !bookDob || (!bookTimeUnknown && !bookTob) || !trimmedPlace) {
+      setBookingError(bookExtra.formRequiredError);
+      return;
+    }
+    if (trimmedPhone && !isValidPhoneNumber(trimmedPhone)) {
+      setBookingError(bookExtra.phoneInvalidInline);
+      return;
+    }
+
+    setBookingBusy(true);
+    try {
+      const { launchRazorpayCheckoutForOrder, generateHotelOrderId } = await import(
+        "../hotelSecret/antarangaService"
+      );
+      const amountInr = mapTierAmountInr(bookTier);
+      const orderId = generateHotelOrderId("WEB");
+      const rzp = await launchRazorpayCheckoutForOrder({
+        orderId,
+        amountInr,
+        packageType: bookTier as any,
+        devoteeName: trimmedName,
+        tableNumber: "CONSULT_SELF_SERVE",
+        description: `Baggona Panchanga Consultation (${bookTier})`
+      });
+
+      if (!rzp.verified) {
+        if (!rzp.configured) {
+          setBookingFallbackHint(true);
+        } else if (!rzp.cancelled && rzp.error) {
+          setBookingError(rzp.error);
+        }
+        return;
+      }
+
+      let resolvedBookLat = bookLat;
+      let resolvedBookLng = bookLng;
+      let resolvedBookPlace = trimmedPlace;
+      try {
+        const geo = await resolvePlaceOrPincode(trimmedPlace);
+        if (geo && geo.lat && geo.lng) {
+          resolvedBookLat = geo.lat;
+          resolvedBookLng = geo.lng;
+          resolvedBookPlace = geo.placeName || trimmedPlace;
+          setBookLat(geo.lat);
+          setBookLng(geo.lng);
+        }
+      } catch {
+        // Retain preset coordinates on geocoding failure
+      }
+      const effectiveBookTob = bookTimeUnknown ? "12:00" : bookTob;
+      const resolvedBookTz = inferBirthTimezoneOffsetHours(
+        bookDob,
+        effectiveBookTob || "12:00",
+        resolvedBookLat,
+        resolvedBookLng
+      );
+
+      const mappedTier = mapTierToPackageTier(bookTier);
+      let created = await createConsultationSession({
+        name: trimmedName,
+        dob: bookDob,
+        tob: effectiveBookTob,
+        place: resolvedBookPlace,
+        lat: resolvedBookLat,
+        lng: resolvedBookLng,
+        timezone: resolvedBookTz,
+        language: bookLang,
+        gender: bookGender,
+        paymentStatus: bookTier === "consult_trial_49" ? "trial" : "paid",
+        amountInr,
+        packageTier: mappedTier,
+        razorpayOrderId: rzp.transactionId || orderId
+      });
+
+      if (trimmedPhone && isValidPhoneNumber(trimmedPhone)) {
+        created = await updateDevoteeContact(created.id, {
+          phone: trimmedPhone,
+          gender: bookGender
+        });
+      }
+
+      if (typeof window !== "undefined") {
+        const secureToken = encodeSecureConsultationToken(created.id, {
+          gender: bookGender,
+          packageTier: mappedTier
+        });
+        window.history.replaceState(
+          {},
+          "",
+          `/consultation?id=${encodeURIComponent(secureToken)}&session=${created.id}`
+        );
+      }
+
+      await hydrateLoadedSession(created, created.id);
+    } catch (err: any) {
+      setBookingError(err?.message || "Could not launch consultation checkout.");
+    } finally {
+      setBookingBusy(false);
+    }
+  };
+
+  // Starter Patrika Preview launch when Razorpay is unconfigured in dev/offline mode
+  const handleOpenStarterPreviewSession = async () => {
+    if (bookingBusy) return;
+    setBookingError(null);
+    const trimmedName = bookName.trim() || "Devotee";
+    const trimmedPlace = bookPlace.trim() || "Gokarna";
+    const trimmedPhone = bookPhone.trim();
+
+    if (trimmedPhone && !isValidPhoneNumber(trimmedPhone)) {
+      setBookingError(bookExtra.phoneInvalidInline);
+      return;
+    }
+
+    setBookingBusy(true);
+    try {
+      let resolvedLat = bookLat;
+      let resolvedLng = bookLng;
+      let resolvedPlace = trimmedPlace;
+      try {
+        const geo = await resolvePlaceOrPincode(trimmedPlace);
+        if (geo && geo.lat && geo.lng) {
+          resolvedLat = geo.lat;
+          resolvedLng = geo.lng;
+          resolvedPlace = geo.placeName || trimmedPlace;
+          setBookLat(geo.lat);
+          setBookLng(geo.lng);
+        }
+      } catch {
+        // Keep current lat/lng on lookup failure
+      }
+      const effectiveBookTob = bookTimeUnknown ? "12:00" : (bookTob || "10:30");
+      const resolvedTz = inferBirthTimezoneOffsetHours(
+        bookDob || "1995-05-15",
+        effectiveBookTob,
+        resolvedLat,
+        resolvedLng
+      );
+
+      let created = await createConsultationSession({
+        name: trimmedName,
+        dob: bookDob || "1995-05-15",
+        tob: effectiveBookTob,
+        place: resolvedPlace,
+        lat: resolvedLat,
+        lng: resolvedLng,
+        timezone: resolvedTz,
+        language: bookLang,
+        gender: bookGender,
+        paymentStatus: "trial",
+        amountInr: 0,
+        packageTier: "trial"
+      });
+      if (trimmedPhone && isValidPhoneNumber(trimmedPhone)) {
+        created = await updateDevoteeContact(created.id, {
+          phone: trimmedPhone,
+          gender: bookGender
+        });
+      }
+      if (typeof window !== "undefined") {
+        const secureToken = encodeSecureConsultationToken(created.id, {
+          gender: bookGender,
+          packageTier: "trial"
+        });
+        window.history.replaceState(
+          {},
+          "",
+          `/consultation?id=${encodeURIComponent(secureToken)}&session=${created.id}`
+        );
+      }
+      await hydrateLoadedSession(created, created.id);
+    } catch (err: any) {
+      setBookingError(err?.message || "Failed to initialize preview session.");
+    } finally {
+      setBookingBusy(false);
+    }
+  };
+
+  // Self-Serve Family Checkout inside Family Booking Modal
+  const handleFamilyInstantCheckout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session || familyCheckoutBusy) return;
+    setFamilyCheckoutError(null);
+    setFamilyFallbackVisible(false);
+
+    const fName = familyMemberName.trim();
+    const fPlace = familyMemberPlace.trim() || "Gokarna";
+    if (!fName || !familyMemberDob || !familyMemberTob) {
+      setFamilyCheckoutError(currentExtra.formRequiredError);
+      return;
+    }
+
+    setFamilyCheckoutBusy(true);
+    try {
+      const { launchRazorpayCheckoutForOrder, generateHotelOrderId } = await import(
+        "../hotelSecret/antarangaService"
+      );
+      const amountInr = mapTierAmountInr(familyPkgTier);
+      const orderId = generateHotelOrderId("FAM");
+      const rzp = await launchRazorpayCheckoutForOrder({
+        orderId,
+        amountInr,
+        packageType: familyPkgTier as any,
+        devoteeName: fName,
+        tableNumber: "CONSULT_FAMILY",
+        description: `Baggona Family Member Consultation (${familyPkgTier})`
+      });
+
+      if (!rzp.verified) {
+        if (!rzp.configured) {
+          setFamilyFallbackVisible(true);
+        } else if (!rzp.cancelled && rzp.error) {
+          setFamilyCheckoutError(rzp.error);
+        }
+        return;
+      }
+
+      let familyLat = 14.5479;
+      let familyLng = 74.3188;
+      let resolvedFamilyPlace = fPlace;
+      try {
+        const fGeo = await resolvePlaceOrPincode(fPlace);
+        if (fGeo && fGeo.lat && fGeo.lng) {
+          familyLat = fGeo.lat;
+          familyLng = fGeo.lng;
+          resolvedFamilyPlace = fGeo.placeName || fPlace;
+        }
+      } catch {
+        // Fallback to Gokarna coordinates
+      }
+      const familyTz = inferBirthTimezoneOffsetHours(familyMemberDob, familyMemberTob || "12:00", familyLat, familyLng);
+
+      const mappedTier = mapTierToPackageTier(familyPkgTier);
+      const familySession = await createConsultationSession({
+        name: fName,
+        dob: familyMemberDob,
+        tob: familyMemberTob,
+        place: resolvedFamilyPlace,
+        lat: familyLat,
+        lng: familyLng,
+        timezone: familyTz,
+        language: familyMemberLang,
+        gender: familyMemberGender,
+        paymentStatus: "paid",
+        amountInr,
+        packageTier: mappedTier,
+        razorpayOrderId: rzp.transactionId || orderId
+      });
+
+      const secureToken = encodeSecureConsultationToken(familySession.id, {
+        gender: familyMemberGender,
+        packageTier: mappedTier
+      });
+      const origin =
+        typeof window !== "undefined" && window.location?.origin
+          ? window.location.origin
+          : "https://baggonapanchanga.com";
+      const link = `${origin}/consultation?id=${encodeURIComponent(secureToken)}&session=${familySession.id}`;
+      setGeneratedFamilyLink(link);
+
+      if (familyPkgTier === "consult_family2_399") {
+        const secondName = familySecondName.trim() || `${fName} — Family Member 2`;
+        const secondDob = familySecondDob.trim() || familyMemberDob;
+        const secondTob = familySecondTob.trim() || familyMemberTob;
+        const secondPlaceInput = familySecondPlace.trim() || resolvedFamilyPlace;
+        let secondLat = familyLat;
+        let secondLng = familyLng;
+        let resolvedSecondPlace = secondPlaceInput;
+        if (familySecondPlace.trim() && familySecondPlace.trim() !== fPlace) {
+          try {
+            const sGeo = await resolvePlaceOrPincode(familySecondPlace.trim());
+            if (sGeo && sGeo.lat && sGeo.lng) {
+              secondLat = sGeo.lat;
+              secondLng = sGeo.lng;
+              resolvedSecondPlace = sGeo.placeName || familySecondPlace.trim();
+            }
+          } catch {
+            // Keep Member 1 geo coordinates as fallback
+          }
+        }
+        const secondTz = inferBirthTimezoneOffsetHours(secondDob, secondTob || "12:00", secondLat, secondLng);
+        const secondSession = await createConsultationSession({
+          name: secondName,
+          dob: secondDob,
+          tob: secondTob,
+          place: resolvedSecondPlace,
+          lat: secondLat,
+          lng: secondLng,
+          timezone: secondTz,
+          language: familyMemberLang,
+          gender: "unspecified",
+          paymentStatus: "paid",
+          amountInr: 0,
+          packageTier: mappedTier,
+          razorpayOrderId: rzp.transactionId || orderId
+        });
+        const secondToken = encodeSecureConsultationToken(secondSession.id, {
+          packageTier: mappedTier
+        });
+        const secondLink = `${origin}/consultation?id=${encodeURIComponent(secondToken)}&session=${secondSession.id}`;
+        setFamilySecondGeneratedUrl(secondLink);
+      } else {
+        setFamilySecondGeneratedUrl(null);
+      }
+    } catch (err: any) {
+      setFamilyCheckoutError(err?.message || "Family checkout failed.");
+      setFamilyFallbackVisible(true);
+    } finally {
+      setFamilyCheckoutBusy(false);
+    }
+  };
+
+  // Export Personalized Baggona Panchanga PDF
   const handleDownloadConsultationPdf = async () => {
     if (!session || isDownloadingPdf) return;
     setIsDownloadingPdf(true);
@@ -1244,34 +2341,64 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     }
   };
 
-  // Format MM:SS
   const formatTimer = (totalSeconds: number): string => {
     const mins = Math.floor(totalSeconds / 60);
     const secs = totalSeconds % 60;
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   };
 
-  // Current Language Meta & Chat UI i18n
   const currentLangMeta =
     CONSULTATION_LANGUAGES.find((l) => l.code === currentLang) || CONSULTATION_LANGUAGES[0];
   const currentI18n = CONSULTATION_MODAL_I18N[currentLang] || CONSULTATION_MODAL_I18N.kn;
   const currentChatUi = CONSULTATION_CHAT_UI_I18N[currentLang] || CONSULTATION_CHAT_UI_I18N.kn;
+  const currentExtra = CHAT_EXTRA_I18N[currentLang] || CHAT_EXTRA_I18N.kn;
+
+  // Booking funnel localization (independent of loaded session language!)
+  const bookChatUi = CONSULTATION_CHAT_UI_I18N[bookLang] || CONSULTATION_CHAT_UI_I18N.kn;
+  const bookModalI18n = CONSULTATION_MODAL_I18N[bookLang] || CONSULTATION_MODAL_I18N.kn;
+  const bookExtra = CHAT_EXTRA_I18N[bookLang] || CHAT_EXTRA_I18N.kn;
 
   const totalDurationSeconds = (session?.durationMinutes || 20) * 60;
   const timerPercentage = Math.min(100, Math.max(0, (remainingSeconds / totalDurationSeconds) * 100));
   const isExpired = session?.status === "expired" || remainingSeconds <= 0;
   const graceHours = Math.floor(readGraceSeconds / 3600);
   const graceMins = Math.floor((readGraceSeconds % 3600) / 60);
-  const graceRemainingLabel = readGraceSeconds > 0
-    ? (graceHours > 0 ? `${graceHours}h ${graceMins}m` : `${graceMins}m`)
-    : "";
+  const graceRemainingLabel =
+    readGraceSeconds > 0
+      ? graceHours > 0
+        ? `${graceHours}h ${graceMins}m`
+        : `${graceMins}m`
+      : "";
 
-  // Clock SVG circumference (radius 40, circum = 2 * pi * 40 ≈ 251.32)
-  const clockCircumference = 2 * Math.PI * 40;
-  const clockDashOffset = clockCircumference - (timerPercentage / 100) * clockCircumference;
+  const buildDeepLinkQs = (extra?: Record<string, string>) => {
+    const base = new URLSearchParams({
+      name: session?.name || "Devotee",
+      dob: session?.dob || "1995-05-15",
+      tob: session?.tob || "10:30",
+      place: session?.place || "Gokarna",
+      lat: String(session?.lat ?? 14.5479),
+      lng: String(session?.lng ?? 74.3188),
+      gender: effectiveGender,
+      lang: currentLang
+    });
+    if (extra) {
+      for (const [k, v] of Object.entries(extra)) {
+        base.set(k, v);
+      }
+    }
+    return base.toString();
+  };
+
+  // Age-accurate badge label in FAQ dock (child badge ONLY when < 13; youth guidance 13-17 without baby icon)
+  const dockAgeBadgeText =
+    devoteeAgeYears < 13
+      ? agePsychProfile.localizedBadgeLabel[currentLang] || currentChatUi.minorChildBadge
+      : devoteeAgeYears < 18
+        ? agePsychProfile.localizedBadgeLabel[currentLang]
+        : `👤 ${devoteeAgeYears} ${currentChatUi.yearsAgeBadge}`;
 
   // -------------------------------------------------------------
-  // Tampered or Invalid Link Screen
+  // 1. Tampered or Invalid Link Screen
   // -------------------------------------------------------------
   if (isTampered) {
     return (
@@ -1287,10 +2414,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             <p className="text-sm text-stone-700 leading-relaxed">
               {currentI18n.tamperedLinkMsg}
             </p>
-
             <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-900">
               <p className="font-bold">{currentChatUi.brandOrgName}</p>
-              <p className="mt-1">{currentChatUi.chiefPriestRoleLabel} {DEFAULT_PRIEST_CONTACT.name}</p>
+              <p className="mt-1">
+                {currentChatUi.chiefPriestRoleLabel} {DEFAULT_PRIEST_CONTACT.name}
+              </p>
             </div>
             <a
               href={DEFAULT_PRIEST_CONTACT.callUri}
@@ -1304,7 +2432,9 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     );
   }
 
-  // Loading Screen
+  // -------------------------------------------------------------
+  // 2. Loading Screen
+  // -------------------------------------------------------------
   if (loadingSession) {
     return (
       <div className="min-h-screen bg-[#FAF6EE] text-amber-950 flex flex-col justify-between font-sans">
@@ -1319,8 +2449,308 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     );
   }
 
-  // Session Error or No Token Screen
-  if (sessionError || !session || noTokenProvided) {
+  // -------------------------------------------------------------
+  // 3. Self-Serve Conversion Funnel (Replaces dead-end noTokenProvided screen)
+  // -------------------------------------------------------------
+  if (noTokenProvided && !session) {
+    const packages: Array<{
+      id: SelfServePackageId;
+      price: string;
+      title: string;
+      desc: string;
+      recommended?: boolean;
+    }> = [
+        {
+          id: "consult_trial_49",
+          price: "₹49",
+          title: bookExtra.pkgTrialTitle,
+          desc: bookExtra.pkgTrialDesc
+        },
+        {
+          id: "consult_250",
+          price: "₹250",
+          title: bookExtra.pkgStandardTitle,
+          desc: bookExtra.pkgStandardDesc,
+          recommended: true
+        },
+        {
+          id: "consult_vip_499",
+          price: "₹499",
+          title: bookExtra.pkgVipTitle,
+          desc: bookExtra.pkgVipDesc
+        }
+      ];
+
+    const ctaText =
+      bookTier === "consult_trial_49"
+        ? bookChatUi.selfServeTrialCta || bookExtra.pkgTrialTitle
+        : bookTier === "consult_vip_499"
+          ? `${bookExtra.pkgVipTitle} ➔`
+          : bookChatUi.selfServePayCta || bookExtra.pkgStandardTitle;
+
+    return (
+      <div
+        className="min-h-screen bg-[#FAF6EE] text-amber-950 flex flex-col font-sans selection:bg-amber-200 py-5 px-3 sm:px-4"
+        data-testid="self-serve-booking-funnel"
+      >
+        <div className="max-w-xl w-full mx-auto bg-gradient-to-b from-[#FFFDF9] via-white to-[#FFF8E7] border-2 border-amber-400 rounded-3xl p-4 sm:p-7 shadow-2xl relative overflow-hidden space-y-5">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-amber-600 via-amber-400 to-amber-700" />
+
+          {/* Header */}
+          <div className="text-center space-y-1.5 pt-1">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-2xl">🕉️</span>
+              <h1 className="font-serif font-black text-lg sm:text-2xl text-amber-950">
+                ॥ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ॥
+              </h1>
+              <span className="text-2xl">🕉️</span>
+            </div>
+            <h2 className="font-serif font-bold text-sm sm:text-base text-amber-900">
+              {bookChatUi.selfServeTitle}
+            </h2>
+            <p className="text-xs text-amber-800 font-medium">
+              {bookChatUi.brandOrgName} • {DEFAULT_PRIEST_CONTACT.name} (9972339362)
+            </p>
+          </div>
+
+          {/* 7-Language Pills */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-bold text-amber-950 block">{bookExtra.formLangLabel}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {CONSULTATION_LANGUAGES.map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => setBookLang(l.code)}
+                  className={`px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${bookLang === l.code
+                    ? "bg-amber-700 text-white border-amber-800 shadow-xs"
+                    : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                    }`}
+                >
+                  {l.nativeName}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Birth Chart Form */}
+          <form onSubmit={(e) => void handleSelfServeBookAndPay(e)} className="space-y-3.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="self-serve-name" className="font-bold text-amber-950 block mb-1">
+                  {bookExtra.formNameLabel} *
+                </label>
+                <input
+                  id="self-serve-name"
+                  type="text"
+                  value={bookName}
+                  onChange={(e) => setBookName(e.target.value)}
+                  placeholder="e.g. Ananya Rao"
+                  className="w-full bg-white border-2 border-amber-300 focus:border-amber-600 rounded-xl px-3 py-2 text-sm text-stone-900 focus:outline-hidden"
+                />
+              </div>
+              <div>
+                <label htmlFor="self-serve-phone" className="font-bold text-amber-950 block mb-1">
+                  📱 {bookExtra.formPhoneLabel}
+                </label>
+                <input
+                  id="self-serve-phone"
+                  type="tel"
+                  inputMode="tel"
+                  value={bookPhone}
+                  onChange={(e) => setBookPhone(e.target.value)}
+                  placeholder="9876543210"
+                  className="w-full bg-white border-2 border-amber-300 focus:border-amber-600 rounded-xl px-3 py-2 text-sm text-stone-900 focus:outline-hidden"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div>
+                <label htmlFor="self-serve-dob" className="font-bold text-amber-950 block mb-1">
+                  {bookExtra.formDobLabel} *
+                </label>
+                <input
+                  id="self-serve-dob"
+                  type="date"
+                  value={bookDob}
+                  onChange={(e) => setBookDob(e.target.value)}
+                  className="w-full bg-white border-2 border-amber-300 focus:border-amber-600 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-stone-900 focus:outline-hidden"
+                />
+              </div>
+              <div>
+                <label htmlFor="self-serve-tob" className="font-bold text-amber-950 block mb-1">
+                  {bookExtra.formTobLabel} {!bookTimeUnknown ? "*" : ""}
+                </label>
+                <input
+                  id="self-serve-tob"
+                  type="time"
+                  value={bookTimeUnknown ? "12:00" : bookTob}
+                  disabled={bookTimeUnknown}
+                  onChange={(e) => setBookTob(e.target.value)}
+                  className="w-full bg-white border-2 border-amber-300 focus:border-amber-600 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-stone-900 focus:outline-hidden disabled:bg-amber-50 disabled:text-stone-500"
+                />
+                <label className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-amber-900 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={bookTimeUnknown}
+                    onChange={(e) => setBookTimeUnknown(e.target.checked)}
+                    className="accent-amber-700"
+                  />
+                  <span>
+                    {bookLang === "kn"
+                      ? "ಜನನ ಸಮಯ ತಿಳಿದಿಲ್ಲ (~12:00 ಚಂದ್ರ/ಭಾವ ಆಧಾರಿತ)"
+                      : "Unknown time (uses 12:00 Chandra estimate)"}
+                  </span>
+                </label>
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label htmlFor="self-serve-place" className="font-bold text-amber-950 block mb-1">
+                  {bookExtra.formPlaceLabel} *
+                </label>
+                <input
+                  id="self-serve-place"
+                  type="text"
+                  value={bookPlace}
+                  onChange={(e) => setBookPlace(e.target.value)}
+                  placeholder="Gokarna / Bengaluru"
+                  className="w-full bg-white border-2 border-amber-300 focus:border-amber-600 rounded-xl px-3 py-2 text-sm text-stone-900 focus:outline-hidden"
+                />
+              </div>
+            </div>
+
+            {/* Optional Gender Pills */}
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="font-bold text-amber-950">{bookChatUi.genderLabel || "Gender"}</span>
+                <span className="text-[11px] text-amber-800">{bookChatUi.genderOptionalHint}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {(
+                  [
+                    { v: "male", l: `👨 ${bookChatUi.genderMale || "Male"}` },
+                    { v: "female", l: `👩 ${bookChatUi.genderFemale || "Female"}` },
+                    { v: "other", l: `✨ ${bookChatUi.genderOther || "Other"}` },
+                    { v: "unspecified", l: bookChatUi.genderUnspecified || "Skip" }
+                  ] as Array<{ v: ConsultationGender; l: string }>
+                ).map((g) => (
+                  <button
+                    key={g.v}
+                    type="button"
+                    onClick={() => setBookGender(g.v)}
+                    className={`px-2 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${bookGender === g.v
+                      ? "bg-amber-800 text-white border-amber-900"
+                      : "bg-amber-50/70 text-amber-950 border-amber-300 hover:bg-amber-100"
+                      }`}
+                  >
+                    {g.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Canonical Razorpay Package Cards */}
+            <div className="space-y-2 pt-1">
+              {packages.map((pkg) => {
+                const active = bookTier === pkg.id;
+                return (
+                  <button
+                    key={pkg.id}
+                    type="button"
+                    data-testid={`pkg-card-${pkg.id}`}
+                    onClick={() => setBookTier(pkg.id)}
+                    className={`w-full text-left p-3 rounded-2xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${active
+                      ? "bg-gradient-to-r from-amber-100 via-amber-50 to-orange-50 border-amber-600 shadow-sm"
+                      : "bg-white border-amber-200 hover:border-amber-400"
+                      }`}
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-serif font-black text-sm text-amber-950">
+                          {pkg.title}
+                        </span>
+                        {pkg.recommended && (
+                          <span className="bg-amber-700 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            {bookExtra.recommendedBadge}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-stone-700">{pkg.desc}</p>
+                    </div>
+                    <span className="font-mono font-black text-base text-amber-900 shrink-0">
+                      {pkg.price}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {bookingError && (
+              <div
+                role="alert"
+                className="bg-red-50 border border-red-300 text-red-800 text-xs font-bold p-2.5 rounded-xl"
+              >
+                ⚠️ {bookingError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              data-testid="self-serve-submit-btn"
+              disabled={bookingBusy}
+              className="w-full min-h-[48px] bg-gradient-to-r from-amber-700 via-amber-600 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-serif font-black text-sm sm:text-base py-3 px-5 rounded-2xl shadow-lg border border-amber-300 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <span>{bookingBusy ? bookExtra.paymentProcessing : ctaText}</span>
+            </button>
+          </form>
+
+          {/* Clean Fallback when Razorpay keys are unavailable in dev/test */}
+          {bookingFallbackHint && (
+            <div
+              data-testid="razorpay-fallback-guidance"
+              className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3.5 space-y-2.5 text-xs text-amber-950"
+            >
+              <p className="font-medium leading-relaxed">{bookExtra.razorpayUnavailableHint}</p>
+              <div className="font-bold text-amber-900 bg-white border border-amber-200 rounded-xl p-2 text-center">
+                {bookExtra.upiDirectTitle}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  disabled={bookingBusy}
+                  onClick={() => void handleOpenStarterPreviewSession()}
+                  className="flex-1 bg-amber-700 hover:bg-amber-800 text-white font-bold py-2.5 px-3 rounded-xl shadow-xs transition cursor-pointer"
+                >
+                  {bookExtra.previewStarterPatrikaBtn}
+                </button>
+                <a
+                  href={DEFAULT_PRIEST_CONTACT.callUri}
+                  className="bg-white hover:bg-amber-100 text-amber-950 border border-amber-400 font-bold py-2.5 px-3 rounded-xl text-center transition"
+                >
+                  📞 {bookModalI18n.callPriestBtn}
+                </a>
+              </div>
+            </div>
+          )}
+
+          <div className="pt-2 border-t border-amber-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-600">
+            <span>{bookExtra.haveLinkHint}</span>
+            <a
+              href={DEFAULT_PRIEST_CONTACT.callUri}
+              className="font-bold text-amber-900 hover:underline shrink-0"
+            >
+              📞 9972339362
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------
+  // 4. Session Not Found / Permanently Deleted Error Screen
+  // -------------------------------------------------------------
+  if (sessionError || !session) {
     return (
       <div className="min-h-screen bg-[#FAF6EE] text-amber-950 flex flex-col justify-between font-sans selection:bg-amber-200">
         <div className="flex-1 flex flex-col items-center justify-center p-4">
@@ -1329,35 +2759,23 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               🕉️
             </div>
             <h2 className="text-xl font-bold font-serif text-amber-950">
-              {noTokenProvided
-                ? currentChatUi.noTokenTitle
-                : isTampered
-                  ? currentI18n.tamperedLinkTitle
-                  : sessionError
-                    ? currentChatUi.sessionStatusHeading
-                    : currentI18n.sessionEndedTitle}
+              {sessionError ? currentChatUi.sessionStatusHeading : currentI18n.sessionEndedTitle}
             </h2>
             <p className="text-sm text-stone-700 leading-relaxed">
-              {noTokenProvided
-                ? currentChatUi.noTokenMsg
-                : sessionError || currentI18n.sessionEndedMsg}
+              {sessionError || currentI18n.sessionEndedMsg}
             </p>
-
-            <div className="flex flex-col gap-2 pt-1">
-              {!noTokenProvided && (
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs text-xs transition"
-                >
-                  {currentChatUi.retryLoadingBtn}
-                </button>
-              )}
-            </div>
-
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs text-xs transition"
+            >
+              {currentChatUi.retryLoadingBtn}
+            </button>
             <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs text-amber-900 mt-2">
               <p className="font-bold">{currentChatUi.brandOrgName}</p>
-              <p className="mt-1">{currentChatUi.chiefPriestRoleLabel} {DEFAULT_PRIEST_CONTACT.name}</p>
+              <p className="mt-1">
+                {currentChatUi.chiefPriestRoleLabel} {DEFAULT_PRIEST_CONTACT.name}
+              </p>
             </div>
             <a
               href={DEFAULT_PRIEST_CONTACT.callUri}
@@ -1371,14 +2789,198 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
     );
   }
 
+  // Unified High-Trust Sanctuary Completion Card (used once when expired)
+  const renderSanctuaryCompletionCard = () => (
+    <div
+      data-testid="sanctuary-completion-card"
+      className="w-full bg-gradient-to-br from-amber-50 via-amber-100/70 to-orange-50 border-2 border-[#D4AF37] rounded-2xl p-4 sm:p-5 text-center space-y-3.5 shadow-md my-3"
+    >
+      <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 text-white text-2xl shadow-sm border border-amber-300">
+        🪔
+      </div>
+      <div className="space-y-1">
+        <h3 className="font-serif font-black text-base sm:text-lg text-amber-950">
+          {currentI18n.sessionEndedTitle || "॥ ಸಮಾಲೋಚನೆ ಸಂಪನ್ನಗೊಂಡಿದೆ ॥"}
+        </h3>
+        <p className="text-xs sm:text-sm text-amber-900 leading-relaxed max-w-md mx-auto font-sans">
+          {currentI18n.sessionEndedMsg}
+        </p>
+        {graceRemainingLabel && (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950 text-amber-100 border border-amber-400 text-xs font-bold font-sans shadow-2xs">
+            <span>⏳</span>
+            <span>
+              {currentChatUi.readPdfWindowBanner} {graceRemainingLabel}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Primary Top-Up (+10 Min Instant ₹99) & PDF Download */}
+      <div className="bg-white/95 border-2 border-amber-400 rounded-2xl p-3 space-y-2 shadow-xs">
+        <button
+          type="button"
+          data-testid="topup-10min-btn"
+          disabled={isTopUpBusy}
+          onClick={() => void handleTopUp10Minutes()}
+          className="w-full bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-700 hover:from-emerald-800 hover:to-teal-800 text-white font-serif font-black text-xs sm:text-sm py-3 px-4 rounded-xl shadow-md transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+        >
+          <span>{isTopUpBusy ? currentExtra.paymentProcessing : currentChatUi.topUp10MinCta}</span>
+        </button>
+        {currentChatUi.topUp10MinDesc && (
+          <p className="text-[11px] text-stone-700 font-sans">{currentChatUi.topUp10MinDesc}</p>
+        )}
+
+        {topUpFallbackVisible && (
+          <div className="bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-[11px] text-amber-950 text-left space-y-1">
+            <p className="font-bold">{currentExtra.upiDirectTitle}</p>
+            <p>{currentExtra.razorpayUnavailableHint}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={isDownloadingPdf}
+          onClick={() => void handleDownloadConsultationPdf()}
+          className="w-full bg-white hover:bg-amber-50 text-amber-950 font-sans font-bold text-xs py-3 px-4 rounded-xl border-2 border-amber-400 shadow-2xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95 cursor-pointer"
+        >
+          <span>📥</span>
+          <span>{isDownloadingPdf ? currentChatUi.downloadingPdfBtn : currentChatUi.downloadPdfBtn}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowFamilyBookingModal(true)}
+          className="w-full bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white font-sans font-bold text-xs py-3 px-4 rounded-xl border border-amber-500 shadow-md transition flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer"
+        >
+          <span>🎁</span>
+          <span>{currentChatUi.bookFamilyPackCta || currentChatUi.bookForFamilyBtn}</span>
+        </button>
+      </div>
+
+      {/* Sampoorna 25-Chapter Report & 1-Month Personal Panchanga QR Deep-Links */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+        <a
+          href={`/antaranga?${buildDeepLinkQs({ mode: "pdf", ...(session?.packageTier === "vip" ? { vip: "1", csid: session.id } : {}) })}`}
+          data-testid="upgrade-sampoorna-link"
+          className="bg-white/95 hover:bg-amber-50 border border-amber-300 rounded-xl p-2.5 transition flex flex-col justify-between gap-1 shadow-2xs"
+        >
+          <span className="font-bold text-xs text-amber-950 flex items-center justify-between gap-1.5 flex-wrap">
+            <span>{currentChatUi.upgradeSampoornaCta}</span>
+            {session?.packageTier === "vip" && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                ✓ {session?.language === "kn" ? "VIP ಪ್ಯಾಕ್‌ನಲ್ಲಿ ಸೇರಿದೆ" : "Included in VIP ₹499"}
+              </span>
+            )}
+          </span>
+          <span className="text-[11px] text-stone-600">{currentExtra.sampoornaDesc}</span>
+        </a>
+
+        <a
+          href={`/antaranga?${buildDeepLinkQs({ mode: "calendar" })}`}
+          data-testid="book-panchanga-qr-link"
+          className="bg-white/95 hover:bg-amber-50 border border-amber-300 rounded-xl p-2.5 transition flex flex-col justify-between gap-1 shadow-2xs"
+        >
+          <span className="font-bold text-xs text-amber-950">
+            {currentExtra.panchangaQrCta}
+          </span>
+          <span className="text-[11px] text-stone-600">{currentExtra.panchangaQrDesc}</span>
+        </a>
+      </div>
+
+      {/* Non-Blocking Inline 5-Star Rating & Referral Reward Strip */}
+      {!hasSubmittedReview ? (
+        <div
+          data-testid="inline-expiry-rating-card"
+          className="bg-white/95 border border-amber-300 rounded-2xl p-3 space-y-2"
+        >
+          <p className="text-xs font-bold text-amber-950">{currentExtra.rateInlineTitle}</p>
+          <div className="flex items-center justify-center gap-2 text-2xl select-none">
+            {[1, 2, 3, 4, 5].map((star) => {
+              const filled = (hoverStars || selectedStars) >= star;
+              return (
+                <button
+                  key={star}
+                  type="button"
+                  aria-label={`${star} star`}
+                  onMouseEnter={() => setHoverStars(star)}
+                  onMouseLeave={() => setHoverStars(0)}
+                  onClick={() => setSelectedStars(star)}
+                  className="transition-transform active:scale-125 hover:scale-110 cursor-pointer"
+                >
+                  <span className={filled ? "text-amber-500" : "text-stone-300"}>★</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={ratingComment}
+              onChange={(e) => setRatingComment(e.target.value)}
+              placeholder={currentI18n.ratingCommentPlaceholder}
+              className="flex-1 bg-amber-50/50 border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs text-stone-900 focus:outline-hidden"
+            />
+            <button
+              type="button"
+              disabled={isSubmittingRating}
+              onClick={() => void handleSubmitRatingReview()}
+              className="bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer disabled:opacity-50"
+            >
+              {isSubmittingRating ? currentChatUi.submittingReview : currentI18n.submitRatingBtn}
+            </button>
+          </div>
+        </div>
+      ) : unlockedReferralReward ? (
+        <div
+          data-testid="family-referral-reward-badge"
+          className="bg-gradient-to-r from-emerald-50 to-amber-50 border-2 border-emerald-400 rounded-2xl p-3 space-y-1.5"
+        >
+          <div className="font-bold text-xs text-emerald-900">
+            {currentExtra.referralRewardBadgeTitle}
+          </div>
+          <p className="text-[11px] text-emerald-800">{currentExtra.referralRewardBadgeDesc}</p>
+          <button
+            type="button"
+            onClick={() => setShowFamilyBookingModal(true)}
+            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition cursor-pointer"
+          >
+            🎁 {currentChatUi.bookFamilyPackCta || currentChatUi.bookForFamilyBtn}
+          </button>
+        </div>
+      ) : (
+        <div className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl py-1.5 px-3">
+          🌟 {currentExtra.rateInlineThanks}
+        </div>
+      )}
+
+      {/* Direct Priest Trust & Call Footer */}
+      <div className="w-full bg-white/90 border border-amber-300 rounded-xl p-2.5 text-xs text-amber-950 font-serif flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="text-center sm:text-left">
+          <div className="font-bold text-amber-900">{currentChatUi.brandOrgName}</div>
+          <div className="text-stone-600">
+            {currentChatUi.chiefPriestRoleLabel} {DEFAULT_PRIEST_CONTACT.name} ({currentChatUi.gokarnaTown})
+          </div>
+        </div>
+        <a
+          href={DEFAULT_PRIEST_CONTACT.callUri}
+          className="w-full sm:w-auto bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 hover:from-amber-800 text-white font-serif font-bold text-xs py-2 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 shrink-0"
+        >
+          <span>📞</span>
+          <span>{currentI18n.callPriestBtn}</span>
+        </a>
+      </div>
+    </div>
+  );
+
   return (
     <div className="h-[100dvh] max-h-[100dvh] bg-[#FAF6EE] text-stone-900 flex flex-col items-center justify-between font-sans selection:bg-amber-200 selection:text-amber-950 overflow-hidden">
       {/* -------------------------------------------------------------
-          Header Bar: Unified Mobile-First Header with Compact Sandglass Timer
+          Header Bar: Unified Mobile-First Header + Slim 4-Pada Strip
           ------------------------------------------------------------- */}
       <header className="w-full bg-[#FAF6EE]/95 border-b-2 border-amber-300/80 sticky top-0 z-30 shadow-xs backdrop-blur-md">
         <div className="max-w-2xl mx-auto px-3 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 sm:gap-2">
-          {/* LEFT: Branding & Emblem */}
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-gradient-to-br from-amber-500 via-amber-600 to-amber-700 text-white flex items-center justify-center font-serif text-sm sm:text-base font-bold shadow-xs border border-amber-300 shrink-0">
               🕉️
@@ -1398,9 +3000,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             </div>
           </div>
 
-          {/* RIGHT: Compact Sandglass Clock & Essential Controls */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {/* 20-Minute Timer Badge (Pending: 20:00, Active: clean countdown, Last 1 min: flashing red) */}
             {session.status === "pending" ? (
               <div
                 className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 rounded-xl border border-amber-400/80 bg-[#2A1808] text-amber-100 text-xs font-mono font-bold select-none shadow-2xs"
@@ -1443,18 +3043,18 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 <span className={`text-xs sm:text-sm tracking-tight font-black ${remainingSeconds <= 60 ? "text-red-100" : "text-amber-50"}`}>
                   {formatTimer(remainingSeconds)}
                 </span>
-                <span className="text-[11px] text-amber-400 opacity-85">
-                  ▾
-                </span>
+                <span className="text-[11px] text-amber-400 opacity-85">▾</span>
               </button>
-            ) : (session.status === "expired" || isExpired) ? (
+            ) : session.status === "expired" || isExpired ? (
               <div
                 className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-mono font-bold bg-amber-950 text-amber-100 border-amber-400 select-none shadow-xs"
                 title={currentChatUi.readPdfWindowBanner}
               >
                 <span className="text-xs">📥</span>
                 <span className="text-[11px] sm:text-xs tracking-tight text-amber-100 font-black whitespace-nowrap">
-                  {graceRemainingLabel ? `${currentChatUi.readPdfWindowBadge} • ${graceRemainingLabel}` : currentChatUi.timerPdfOnlyFallback || "00:00 (PDF Only)"}
+                  {graceRemainingLabel
+                    ? `${currentChatUi.readPdfWindowBadge} • ${graceRemainingLabel}`
+                    : currentChatUi.timerPdfOnlyFallback || "00:00 (PDF Only)"}
                 </span>
               </div>
             ) : null}
@@ -1513,6 +3113,16 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
           </div>
         )}
 
+        {/* Slim 4-Pada Progress Strip directly under active chat header (opens full Kala Chakra modal on tap) */}
+        {session.status === "active" && !isExpired && (
+          <SlimKalaChakraPadaStrip
+            remainingSeconds={remainingSeconds}
+            totalDurationSeconds={totalDurationSeconds}
+            language={session.language}
+            onOpenDetails={() => setShowTimerDetailsModal(true)}
+          />
+        )}
+
         {/* Non-Blocking Inline Action Error Toast */}
         {actionBannerError && (
           <div className="bg-red-700 text-white px-4 py-2 border-b border-red-400 flex items-center justify-between text-xs font-sans font-bold shadow-md animate-fadeIn">
@@ -1526,6 +3136,22 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 onClick={() => setActionBannerError(null)}
                 className="text-red-100 hover:text-white text-sm font-bold px-1.5"
                 aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Action Success Toast (e.g. +10 min extended) */}
+        {actionSuccessToast && (
+          <div className="bg-emerald-700 text-white px-4 py-2 border-b border-emerald-400 flex items-center justify-between text-xs font-sans font-bold shadow-md animate-fadeIn">
+            <div className="max-w-2xl mx-auto w-full flex items-center justify-between gap-2">
+              <span>{actionSuccessToast}</span>
+              <button
+                type="button"
+                onClick={() => setActionSuccessToast(null)}
+                className="text-emerald-100 hover:text-white text-sm font-bold px-1.5"
               >
                 ✕
               </button>
@@ -1573,8 +3199,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
 
       {/* -------------------------------------------------------------
           Devotee Profile & Sacred Panchanga Patrika Card Switch
-          - When session is "pending": Render the sacred landing Panchanga Card (First Screen)
-          - When session is "active" or "expired": Render collapsible banner + conversation thread
           ------------------------------------------------------------- */}
       {session.status === "pending" ? (
         <>
@@ -1583,9 +3207,19 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               <DevoteePanchangaPatrikaCard
                 profile={panchangaProfile}
                 variant="landing"
+                language={currentLang}
                 onStartConsultation={() => void handleStartConsultationFromCard()}
                 phoneInput={contactPhone}
-                onPhoneInputChange={setContactPhone}
+                onPhoneInputChange={(val) => {
+                  setContactPhone(val);
+                  if (inlinePhoneError) setInlinePhoneError(null);
+                }}
+                phoneError={inlinePhoneError}
+                genderInput={selectedGender}
+                onGenderChange={handleGenderSelect}
+                ageYears={devoteeAgeYears}
+                onPlayWelcomeSample={handlePlayWelcomeSample}
+                welcomeSampleState={welcomeSampleState}
                 isStarting={startingTimer}
               />
             ) : (
@@ -1596,8 +3230,13 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             )}
           </div>
 
-          {/* Sticky Mobile Floating Action Bar: Always 100% visible on mobile without scrolling */}
-          <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF6EE]/95 border-t-2 border-amber-400 p-3 shadow-2xl backdrop-blur-md pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {/* Sticky Mobile Floating Action Bar */}
+          <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF6EE]/95 border-t-2 border-amber-400 p-3 shadow-2xl backdrop-blur-md pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-1.5">
+            {inlinePhoneError && (
+              <p className="text-[11px] font-bold text-red-700 text-center">
+                ⚠️ {inlinePhoneError}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => void handleStartConsultationFromCard()}
@@ -1605,61 +3244,26 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               className="w-full bg-gradient-to-r from-amber-700 via-amber-600 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-serif font-black text-sm sm:text-base py-3.5 px-4 rounded-2xl shadow-xl border border-amber-300 flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
             >
               <span className="text-lg">🪔</span>
-              <span>{startingTimer ? (currentChatUi.startingSession || "ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ...") : (panchangaProfile?.labels?.startConsultationBtn || currentI18n.startTimerBtn || "ಸಮಾಲೋಚನೆ ಪ್ರಾರಂಭಿಸಿ (Start 20-Min)")}</span>
+              <span>
+                {startingTimer
+                  ? currentChatUi.startingSession || "ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ..."
+                  : panchangaProfile?.labels?.startConsultationBtn ||
+                  currentI18n.startTimerBtn ||
+                  "ಸಮಾಲೋಚನೆ ಪ್ರಾರಂಭಿಸಿ (Start 20-Min)"}
+              </span>
               <span>➔</span>
             </button>
           </div>
         </>
       ) : (session.status === "expired" || isExpired) && messages.length === 0 ? (
-        <div className="w-full max-w-lg mx-auto flex-1 px-4 py-8 flex flex-col items-center justify-center text-center space-y-5 animate-fadeIn">
-          <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-100 via-amber-200 to-amber-300 border-2 border-amber-400 text-amber-950 flex items-center justify-center text-4xl shadow-lg">
-            ⏳
-          </div>
-          <div className="space-y-2">
-            <h2 className="font-serif font-black text-xl sm:text-2xl text-amber-950 tracking-tight">
-              {currentI18n.sessionEndedTitle}
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-700 leading-relaxed font-sans max-w-md mx-auto">
-              {currentI18n.sessionEndedMsg}
-            </p>
-          </div>
-          <div className="w-full bg-white/90 border-2 border-amber-300 rounded-2xl p-4 shadow-xs text-xs text-amber-950 space-y-1.5 font-serif">
-            <div className="font-bold text-sm text-amber-900">{currentChatUi.brandOrgName}</div>
-            <div className="text-stone-600">{currentChatUi.chiefPriestRoleLabel} {DEFAULT_PRIEST_CONTACT.name}</div>
-            <div className="text-stone-500">{currentChatUi.gokarnaLocationLabel}</div>
-          </div>
-          <div className="w-full space-y-3 pt-2">
-            <a
-              href={DEFAULT_PRIEST_CONTACT.callUri}
-              className="w-full bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-serif font-black text-sm sm:text-base py-3.5 px-6 rounded-2xl shadow-lg border border-amber-400 transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>📞</span>
-              <span>{currentI18n.callPriestBtn}</span>
-            </a>
-            <button
-              type="button"
-              disabled={isDownloadingPdf}
-              onClick={() => void handleDownloadConsultationPdf()}
-              className="w-full bg-white hover:bg-amber-50 text-amber-950 font-sans font-bold text-xs sm:text-sm py-3 px-5 rounded-2xl border-2 border-amber-400 shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-            >
-              <span>📥</span>
-              <span>{isDownloadingPdf ? currentChatUi.downloadingPdfBtn : currentChatUi.downloadPdfBtn}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowFamilyBookingModal(true)}
-              className="w-full bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-sans font-bold text-xs py-3 px-5 rounded-2xl border border-amber-400 shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>🎁</span>
-              <span>{currentChatUi.bookForFamilyBtn}</span>
-            </button>
-          </div>
+        <div className="w-full max-w-2xl mx-auto flex-1 px-4 py-6 overflow-y-auto flex flex-col justify-center">
+          {renderSanctuaryCompletionCard()}
         </div>
       ) : (
         <>
           {/* -------------------------------------------------------------
-          Main Chat Conversation Thread
-          ------------------------------------------------------------- */}
+              Main Chat Conversation Thread
+              ------------------------------------------------------------- */}
           <main
             ref={chatMainRef}
             onScroll={() => {
@@ -1670,44 +3274,50 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
             }}
             className="w-full max-w-2xl flex-1 px-3 py-3 overflow-y-auto space-y-3.5 overscroll-contain relative"
           >
-            {/* Top Collapsible Sacred Panchanga Patrika Banner (Scrolls naturally with chat messages) */}
             {panchangaProfile && (
               <div className="w-full pb-1">
                 <DevoteePanchangaPatrikaCard
                   profile={panchangaProfile}
                   variant="banner"
+                  language={currentLang}
+                  genderInput={effectiveGender}
+                  onGenderChange={handleGenderSelect}
                 />
               </div>
             )}
 
             {messages.map((msg) => {
               const isUser = msg.sender === "user";
-              const msgIndex = messages.findIndex((m) => m.id === msg.id);
-              const hasPriorUserMsg = messages.slice(0, msgIndex).some((m) => m.sender === "user");
-              const isWelcomeGreeting = !isUser && !hasPriorUserMsg;
+              const isThisSpeaking = speakingMessageId === msg.id;
+              const thisVoiceState: VoicePlaybackState = isThisSpeaking ? voicePlaybackState : "idle";
               const paragraphs = msg.text.split("\n\n").filter((p) => p.trim().length > 0);
+              const isWelcomeGreetingMsg =
+                msg.id === "msg_welcome" || msg.id.startsWith("welcome_");
 
               return (
                 <div
                   key={msg.id}
                   className={`flex flex-col ${isUser ? "items-end" : "items-start"} w-full`}
                 >
-                  {/* Sender Tag */}
                   <div className="flex items-center gap-1 text-[11px] font-bold text-amber-900 mb-1 px-1">
-                    <span>{isUser ? currentChatUi.devoteeSenderTag : currentChatUi.astrologerSenderTag}</span>
+                    <span>
+                      {isUser ? currentChatUi.devoteeSenderTag : currentChatUi.astrologerSenderTag}
+                    </span>
                     <span className="text-stone-500 font-normal">
-                      • {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      •{" "}
+                      {new Date(msg.timestamp).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit"
+                      })}
                     </span>
                   </div>
 
-                  {/* Message Bubble: User is crisp right-aligned bubble, Astrologer is FULL WIDTH (w-full) Card */}
                   <div
                     className={`transition-all break-words [overflow-wrap:anywhere] overflow-hidden ${isUser
                       ? "max-w-[85%] rounded-2xl p-3 sm:p-3.5 text-sm sm:text-[15px] leading-relaxed bg-gradient-to-br from-amber-600 via-amber-700 to-amber-800 text-white rounded-br-xs font-medium shadow-xs"
                       : "w-full max-w-full rounded-2xl p-3.5 sm:p-4 text-sm sm:text-[15px] bg-white border-2 border-amber-400 text-amber-950 font-serif shadow-md space-y-3"
                       }`}
                   >
-                    {/* Content: If User render devotee bubble; if Astrologer render sacred discourse card */}
                     {isUser ? (
                       <>
                         {paragraphs.map((para, idx) => (
@@ -1722,50 +3332,133 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                             className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-800/40 hover:bg-amber-800/70 text-amber-100 font-sans font-medium text-[11px] transition active:scale-95 border border-amber-400/25"
                             title={currentChatUi.copyBtn}
                           >
-                            <span>{copiedMessageId === msg.id ? currentChatUi.copiedToast : currentChatUi.copyBtn}</span>
+                            <span>
+                              {copiedMessageId === msg.id ? currentChatUi.copiedToast : currentChatUi.copyBtn}
+                            </span>
                           </button>
                         </div>
                       </>
                     ) : (
                       <>
-                        {/* Prominent Upfront Single Audio Player Bar for Astrologer Answer */}
-                        <div className="w-full p-2.5 rounded-xl bg-gradient-to-r from-amber-50 via-amber-100/90 to-orange-50 border border-amber-300 flex items-center justify-between gap-2 shadow-2xs">
-                          <div className="flex items-center gap-2 overflow-hidden">
-                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 transition-transform ${speakingMessageId === msg.id
-                              ? "bg-red-600 text-white animate-pulse"
-                              : "bg-amber-700 text-white shadow-2xs"
-                              }`}>
-                              {speakingMessageId === msg.id ? "🔊" : "🎙️"}
+                        {/* Prominent Single Audio Player Bar with explicit idle -> loading -> playing -> paused state */}
+                        <div className="w-full p-2.5 rounded-xl bg-gradient-to-r from-amber-50 via-amber-100/90 to-orange-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+                          <div className="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                            <div
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 transition-transform ${thisVoiceState === "loading"
+                                ? "bg-amber-600 text-white"
+                                : thisVoiceState === "playing"
+                                  ? "bg-red-600 text-white animate-pulse"
+                                  : thisVoiceState === "paused"
+                                    ? "bg-amber-800 text-amber-100"
+                                    : "bg-amber-700 text-white shadow-2xs"
+                                }`}
+                            >
+                              {thisVoiceState === "loading" ? (
+                                <span
+                                  className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin"
+                                  aria-hidden="true"
+                                />
+                              ) : thisVoiceState === "playing" ? (
+                                "🔊"
+                              ) : thisVoiceState === "paused" ? (
+                                "⏸️"
+                              ) : (
+                                "🎙️"
+                              )}
                             </div>
                             <div className="truncate">
                               <p className="font-bold text-xs text-amber-950 truncate font-sans">
-                                {speakingMessageId === msg.id
-                                  ? currentChatUi.audioPriestPlaying
-                                  : currentChatUi.audioPriestIdle}
+                                {thisVoiceState === "loading"
+                                  ? `⏳ ${currentExtra.synthesizingVoice}`
+                                  : thisVoiceState === "playing"
+                                    ? currentChatUi.audioPriestPlaying
+                                    : thisVoiceState === "paused"
+                                      ? currentChatUi.pauseAudio || "Paused"
+                                      : currentChatUi.audioPriestIdle}
                               </p>
                               <p className="text-[11px] text-amber-800/90 truncate font-sans">
-                                {speakingMessageId === msg.id
-                                  ? currentChatUi.audioPriestPlayingSub
-                                  : currentChatUi.audioPriestIdleSub}
+                                {thisVoiceState === "loading"
+                                  ? currentChatUi.audioPriestIdleSub
+                                  : thisVoiceState === "playing" || thisVoiceState === "paused"
+                                    ? currentChatUi.audioPriestPlayingSub
+                                    : currentChatUi.audioPriestIdleSub}
                               </p>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handlePlayTTS(msg.id, msg.text)}
-                            className={`px-3 py-1.5 rounded-xl font-sans font-bold text-xs transition active:scale-95 flex items-center gap-1.5 shrink-0 shadow-2xs min-h-[34px] ${speakingMessageId === msg.id
-                              ? "bg-red-600 hover:bg-red-700 text-white border border-red-400"
-                              : "bg-gradient-to-r from-amber-700 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white border border-amber-600"
-                              }`}
-                          >
-                            <span>{speakingMessageId === msg.id ? currentChatUi.audioStopBtn : currentChatUi.audioPlayBtn}</span>
-                          </button>
+
+                          {/* State-Driven Voice Action Controls */}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {thisVoiceState === "idle" && (
+                              <button
+                                type="button"
+                                onClick={() => handlePlayTTS(msg.id, msg.text)}
+                                className="px-3 py-1.5 rounded-xl font-sans font-bold text-xs transition active:scale-95 flex items-center gap-1.5 shrink-0 shadow-2xs min-h-[34px] bg-gradient-to-r from-amber-700 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white border border-amber-600 cursor-pointer"
+                              >
+                                <span>{currentChatUi.audioPlayBtn}</span>
+                              </button>
+                            )}
+
+                            {thisVoiceState === "loading" && (
+                              <button
+                                type="button"
+                                data-testid={`tts-loading-cancel-${msg.id}`}
+                                onClick={() => stopAllVoicePlayback()}
+                                className="px-3 py-1.5 rounded-xl font-sans font-bold text-xs transition active:scale-95 flex items-center gap-1.5 shrink-0 shadow-2xs min-h-[34px] bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 cursor-pointer"
+                              >
+                                <span
+                                  className="w-3 h-3 rounded-full border-2 border-amber-800 border-t-transparent animate-spin"
+                                  aria-hidden="true"
+                                />
+                                <span>{currentChatUi.cancelBtn}</span>
+                              </button>
+                            )}
+
+                            {(thisVoiceState === "playing" || thisVoiceState === "paused") && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSeekTTS(-10)}
+                                  className="px-2 py-1.5 rounded-lg font-sans font-bold text-[11px] bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 transition cursor-pointer"
+                                  title={currentExtra.seekBack10}
+                                >
+                                  {currentExtra.seekBack10}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={
+                                    thisVoiceState === "paused" ? handleResumeTTS : handlePauseTTS
+                                  }
+                                  className="px-2.5 py-1.5 rounded-lg font-sans font-bold text-xs bg-amber-700 hover:bg-amber-800 text-white border border-amber-600 transition cursor-pointer"
+                                >
+                                  {thisVoiceState === "paused"
+                                    ? currentChatUi.resumeAudio || "▶️"
+                                    : currentChatUi.pauseAudio || "⏸️"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSeekTTS(10)}
+                                  className="px-2 py-1.5 rounded-lg font-sans font-bold text-[11px] bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 transition cursor-pointer"
+                                  title={currentExtra.seekFwd10}
+                                >
+                                  {currentExtra.seekFwd10}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePlayTTS(msg.id, msg.text)}
+                                  className="px-2.5 py-1.5 rounded-lg font-sans font-bold text-xs bg-red-600 hover:bg-red-700 text-white border border-red-400 transition cursor-pointer"
+                                >
+                                  {currentChatUi.stopAudio}
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
 
-                        {/* Flowing Sacred Guidance Paragraphs (Senior-friendly readability with crisp verdict highlight) */}
+                        {/* Flowing Sacred Guidance Paragraphs (never label welcome_* or msg_welcome with Key Verdict) */}
                         <div className="pt-1 space-y-3">
                           {paragraphs.map((para, pIdx) => {
-                            const isLeadAnswer = pIdx === 0 && msg.id !== "msg_welcome" && paragraphs.length > 1;
+                            const isLeadAnswer =
+                              pIdx === 0 && !isWelcomeGreetingMsg && paragraphs.length > 1;
                             if (isLeadAnswer) {
                               return (
                                 <div
@@ -1783,7 +3476,10 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                               );
                             }
                             return (
-                              <p key={pIdx} className="whitespace-pre-line text-sm sm:text-[15px] text-stone-900 leading-[1.7] font-serif px-0.5">
+                              <p
+                                key={pIdx}
+                                className="whitespace-pre-line text-sm sm:text-[15px] text-stone-900 leading-[1.7] font-serif px-0.5"
+                              >
                                 {para}
                               </p>
                             );
@@ -1792,7 +3488,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                       </>
                     )}
 
-                    {/* Dedicated Luxury Gold Dosha & Karma Insight Card (Deduplicated so never repeated) */}
+                    {/* Dedicated Luxury Gold Dosha & Karma Insight Card + Book Gokarna Parihara / Seva CTA */}
                     {!isUser && msg.activeDoshaCard && isDoshaCardFirstOccurrence[msg.id] && (
                       <div className="mt-3 mb-2 p-3.5 bg-gradient-to-br from-amber-50 via-orange-50/80 to-amber-100/90 border-2 border-amber-400/90 rounded-2xl shadow-md text-amber-950 font-serif space-y-2.5">
                         <div className="flex items-center justify-between border-b border-amber-300 pb-2">
@@ -1809,62 +3505,101 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
 
                         <div className="space-y-1.5 text-xs">
                           <div className="flex items-start gap-2">
-                            <span className="text-amber-800 font-bold whitespace-nowrap">{currentChatUi.doshaAfflictionLabel}</span>
+                            <span className="text-amber-800 font-bold whitespace-nowrap">
+                              {currentChatUi.doshaAfflictionLabel}
+                            </span>
                             <span className="text-red-900 font-bold">{msg.activeDoshaCard.doshaName}</span>
                           </div>
                           <div className="flex items-start gap-2">
-                            <span className="text-amber-800 font-bold whitespace-nowrap">{currentChatUi.planetaryCauseLabel}</span>
-                            <span className="text-amber-900 leading-relaxed">{msg.activeDoshaCard.technicalWhy}</span>
+                            <span className="text-amber-800 font-bold whitespace-nowrap">
+                              {currentChatUi.planetaryCauseLabel}
+                            </span>
+                            <span className="text-amber-900 leading-relaxed">
+                              {msg.activeDoshaCard.technicalWhy}
+                            </span>
                           </div>
                           <div className="flex items-start gap-2">
-                            <span className="text-amber-800 font-bold whitespace-nowrap">{currentChatUi.currentImpactLabel}</span>
-                            <span className="text-amber-950 leading-relaxed">{msg.activeDoshaCard.currentLifeProblems}</span>
+                            <span className="text-amber-800 font-bold whitespace-nowrap">
+                              {currentChatUi.currentImpactLabel}
+                            </span>
+                            <span className="text-amber-950 leading-relaxed">
+                              {msg.activeDoshaCard.currentLifeProblems}
+                            </span>
                           </div>
                           <div className="flex items-start gap-2 bg-amber-100/80 p-2.5 rounded-xl border border-amber-300">
-                            <span className="text-amber-900 font-bold whitespace-nowrap">{currentChatUi.remedySankalpaLabel}</span>
-                            <span className="text-amber-950 font-medium leading-relaxed">{msg.activeDoshaCard.recommendedPooja}</span>
+                            <span className="text-amber-900 font-bold whitespace-nowrap">
+                              {currentChatUi.remedySankalpaLabel}
+                            </span>
+                            <span className="text-amber-950 font-medium leading-relaxed">
+                              {msg.activeDoshaCard.recommendedPooja}
+                            </span>
                           </div>
                         </div>
 
                         <div className="pt-2 border-t border-amber-300 flex items-center justify-between gap-2 flex-wrap">
                           <div className="text-xs text-amber-900 font-sans">
                             <span>{currentChatUi.priestLabel}</span>
-                            <span className="font-bold">{msg.activeDoshaCard.priestName || DEFAULT_PRIEST_CONTACT.name}</span>
-                            <span className="block text-[11px] text-amber-800/85">{currentChatUi.gokarnaLocationLabel}</span>
+                            <span className="font-bold">
+                              {msg.activeDoshaCard.priestName || DEFAULT_PRIEST_CONTACT.name}
+                            </span>
+                            <span className="block text-[11px] text-amber-800/85">
+                              {currentChatUi.gokarnaLocationLabel}
+                            </span>
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <a
+                              href={`/seva?${buildDeepLinkQs({ dosha: msg.activeDoshaCard.doshaName })}`}
+                              data-testid="dosha-book-seva-cta"
+                              className="bg-amber-700 hover:bg-amber-800 text-white font-sans text-xs font-bold px-3 py-1.5 rounded-xl shadow-xs transition flex items-center gap-1"
+                            >
+                              <span>{currentChatUi.bookGokarnaSevaCta}</span>
+                            </a>
                             <a
                               href={`tel:${msg.activeDoshaCard.priestPhone || DEFAULT_PRIEST_CONTACT.phone}`}
                               className="bg-red-700 hover:bg-red-800 text-white font-sans text-xs font-bold px-3 py-1.5 rounded-xl shadow-xs transition flex items-center gap-1"
                             >
                               <span>{currentChatUi.directCallBtn}</span>
-                              <span className="text-[11px] opacity-90">({msg.activeDoshaCard.priestPhone || DEFAULT_PRIEST_CONTACT.phone})</span>
+                              <span className="text-[11px] opacity-90">
+                                ({msg.activeDoshaCard.priestPhone || DEFAULT_PRIEST_CONTACT.phone})
+                              </span>
                             </a>
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {/* Astrologer Dosha Chapter Badge (Fallback if no full card and first occurrence) */}
+                    {/* Fallback Dosha Badge */}
                     {!isUser && !msg.activeDoshaCard && msg.hasDosha && isDoshaCardFirstOccurrence[msg.id] && (
-                      <div className="mt-2 mb-1 p-2.5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-400 rounded-xl flex items-center justify-between text-xs text-amber-950 font-serif shadow-2xs">
+                      <div className="mt-2 mb-1 p-2.5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-400 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950 font-serif shadow-2xs">
                         <div className="flex items-center gap-2">
                           <span className="text-base">⚡</span>
                           <div>
-                            <span className="font-bold text-amber-900 block">{currentChatUi.doshaBadgeFallback}</span>
-                            <span className="text-xs text-amber-800">{msg.doshaName || currentChatUi.specialDoshaFallback}</span>
+                            <span className="font-bold text-amber-900 block">
+                              {currentChatUi.doshaBadgeFallback}
+                            </span>
+                            <span className="text-xs text-amber-800">
+                              {msg.doshaName || currentChatUi.specialDoshaFallback}
+                            </span>
                           </div>
                         </div>
-                        <a
-                          href={DEFAULT_PRIEST_CONTACT.callUri}
-                          className="bg-amber-700 hover:bg-amber-800 text-white font-sans text-xs font-bold px-2.5 py-1 rounded-md shadow-2xs transition whitespace-nowrap"
-                        >
-                          {currentChatUi.callRemedyBtn}
-                        </a>
+                        <div className="flex items-center gap-1.5">
+                          <a
+                            href={`/seva?${buildDeepLinkQs({ dosha: msg.doshaName || "Dosha" })}`}
+                            className="bg-amber-700 hover:bg-amber-800 text-white font-sans text-xs font-bold px-2.5 py-1 rounded-md shadow-2xs transition whitespace-nowrap"
+                          >
+                            {currentChatUi.bookGokarnaSevaCta}
+                          </a>
+                          <a
+                            href={DEFAULT_PRIEST_CONTACT.callUri}
+                            className="bg-red-700 hover:bg-red-800 text-white font-sans text-xs font-bold px-2.5 py-1 rounded-md shadow-2xs transition whitespace-nowrap"
+                          >
+                            {currentChatUi.callRemedyBtn}
+                          </a>
+                        </div>
                       </div>
                     )}
 
-                    {/* Astrologer Card Clean Footer: Attribution & Copy Answer Button */}
+                    {/* Astrologer Card Footer */}
                     {!isUser && (
                       <div className="pt-2 border-t border-amber-200/80 flex items-center justify-between text-xs gap-2 flex-wrap">
                         <span className="text-amber-800/85 font-sans italic truncate max-w-[240px]">
@@ -1880,7 +3615,9 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                               }`}
                             title={currentChatUi.copyBtn}
                           >
-                            <span>{copiedMessageId === msg.id ? currentChatUi.copiedToast : currentChatUi.copyBtn}</span>
+                            <span>
+                              {copiedMessageId === msg.id ? currentChatUi.copiedToast : currentChatUi.copyBtn}
+                            </span>
                           </button>
                         </div>
                       </div>
@@ -1890,7 +3627,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               );
             })}
 
-            {/* Typing / Generating Indicator */}
             {/* Typing / Generating Indicator */}
             {isGenerating && (
               <div className="flex flex-col items-start w-full animate-pulse">
@@ -1908,62 +3644,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               </div>
             )}
 
-            {/* Post-Expiry Sacred Completion Card inside the conversation flow */}
-            {(isExpired || session.status === "expired") && (
-              <div className="w-full bg-gradient-to-br from-amber-50 via-amber-100/70 to-orange-50 border-2 border-[#D4AF37] rounded-2xl p-4 text-center space-y-3 shadow-md my-4">
-                <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 text-white text-2xl shadow-sm border border-amber-300">
-                  🪔
-                </div>
-                <div className="space-y-1">
-                  <h3 className="font-serif font-black text-base sm:text-lg text-amber-950">
-                    {currentI18n.sessionEndedTitle || "॥ ಸಮಾಲೋಚನೆ ಸಂಪನ್ನಗೊಂಡಿದೆ ॥"}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-amber-900 leading-relaxed max-w-md mx-auto font-sans">
-                    {currentI18n.sessionEndedMsg}
-                  </p>
-                  {graceRemainingLabel && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950 text-amber-100 border border-amber-400 text-xs font-bold font-sans shadow-2xs">
-                      <span>⏳</span>
-                      <span>{currentChatUi.readPdfWindowBanner} {graceRemainingLabel}</span>
-                    </div>
-                  )}
-                </div>
-                <div className="w-full bg-white/90 border border-amber-300 rounded-xl p-3 text-xs text-amber-950 font-serif">
-                  <div className="font-bold text-amber-900">{currentChatUi.brandOrgName}</div>
-                  <div className="text-stone-600">{currentChatUi.chiefPriestRoleLabel} {DEFAULT_PRIEST_CONTACT.name} ({currentChatUi.gokarnaTown})</div>
-                </div>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
-                  <a
-                    href={DEFAULT_PRIEST_CONTACT.callUri}
-                    className="w-full sm:w-auto bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 hover:from-amber-800 text-white font-serif font-bold text-xs py-3 px-5 rounded-xl shadow-md transition flex items-center justify-center gap-1.5"
-                  >
-                    <span>📞</span>
-                    <span>{currentI18n.callPriestBtn || "ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ ಅವರಿಗೆ ಕರೆ ಮಾಡಿ: 9972339362"}</span>
-                  </a>
-                  <button
-                    type="button"
-                    disabled={isDownloadingPdf}
-                    onClick={() => void handleDownloadConsultationPdf()}
-                    className="w-full sm:w-auto bg-white hover:bg-amber-50 text-amber-950 font-sans font-bold text-xs py-3 px-4 rounded-xl border-2 border-amber-400 shadow-2xs transition flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95"
-                  >
-                    <span>📥</span>
-                    <span>{isDownloadingPdf ? currentChatUi.downloadingPdfBtn : currentChatUi.savePrintBtn}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowFamilyBookingModal(true)}
-                    className="w-full sm:w-auto bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white font-sans font-bold text-xs py-2.5 sm:py-3 px-4 rounded-xl border border-amber-500 shadow-md transition flex items-center justify-center gap-1.5 active:scale-95"
-                  >
-                    <span>🎁</span>
-                    <span>{currentChatUi.bookForFamilyBtn}</span>
-                  </button>
-                </div>
-              </div>
-            )}
+            {/* Single Unified Post-Expiry Sanctuary Completion Card */}
+            {(isExpired || session.status === "expired") && renderSanctuaryCompletionCard()}
 
             <div ref={messagesEndRef} />
 
-            {/* Floating Scroll-to-Latest Pill when scrolled up reading older answers */}
             {showScrollToLatest && messages.length > 1 && (
               <div className="sticky bottom-2 flex justify-center pointer-events-none z-10">
                 <button
@@ -1981,11 +3666,10 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
           </main>
 
           {/* -------------------------------------------------------------
-          Footer Input Bar
-          ------------------------------------------------------------- */}
+              Footer Input Bar (or Slim Expired Action Bar — never duplicated)
+              ------------------------------------------------------------- */}
           <footer className="w-full bg-[#FAF6EE] border-t-2 border-amber-300/80 sticky bottom-0 z-20 p-2 sm:p-3 shadow-lg">
             <div className="max-w-2xl mx-auto space-y-2">
-              {/* Age-Adaptive Quick Questions & Contextual Follow-up Dock (Always stable, expandable Topics drawer, edit-before-send option) */}
               {!isExpired && !isVoiceRecordMode && quickFaqChips.length > 0 && (
                 <div className="pt-0.5 pb-1">
                   <div className="flex items-center justify-between text-xs text-amber-900 font-serif mb-1 px-1 gap-2">
@@ -1993,9 +3677,22 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                       <span>✨</span>
                       <span className="truncate">{currentChatUi.faqDockHeader}</span>
                     </span>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={toggleAutoPlayReplies}
+                        aria-pressed={autoPlayReplies}
+                        data-testid="autoplay-replies-toggle"
+                        className={`text-[11px] font-sans font-bold px-2 py-0.5 rounded-full border transition cursor-pointer ${autoPlayReplies
+                          ? "bg-amber-700 text-white border-amber-800 shadow-2xs"
+                          : "bg-white text-amber-900 border-amber-300 hover:bg-amber-100"
+                          }`}
+                      >
+                        {autoPlayReplies ? "🔊 " : "🔈 "}
+                        {currentChatUi.autoPlayReplies}
+                      </button>
                       <span className="hidden sm:inline text-[11px] text-amber-800/80 font-sans">
-                        {isMinorChildDevotee ? currentChatUi.minorChildBadge : `👤 ${devoteeAgeYears} ${currentChatUi.yearsAgeBadge}`}
+                        {dockAgeBadgeText}
                       </span>
                       <button
                         type="button"
@@ -2003,8 +3700,8 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                         className="text-[11px] font-sans font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded-full transition active:scale-95 cursor-pointer"
                       >
                         {isTopicsExpanded
-                          ? (currentChatUi.topicsCollapseBtn || "▾ Compact")
-                          : (currentChatUi.topicsToggleBtn || "✨ Topics")}
+                          ? currentChatUi.topicsCollapseBtn || "▾ Compact"
+                          : currentChatUi.topicsToggleBtn || "✨ Topics"}
                       </button>
                     </div>
                   </div>
@@ -2036,6 +3733,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                           disabled={isGenerating}
                           onClick={() => {
                             setInputText(chip.question);
+                            setIsVoiceRefinedPreview(false);
                             setIsTopicsExpanded(false);
                             setTimeout(() => {
                               textareaRef.current?.focus();
@@ -2054,7 +3752,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 </div>
               )}
 
-              {/* Active Speaking Banner */}
               {isListening && !isVoiceRecordMode && (
                 <div className="bg-red-50 border border-red-300 text-red-800 text-xs px-3 py-1.5 rounded-xl flex items-center justify-between animate-pulse">
                   <span className="flex items-center gap-2 font-medium">
@@ -2065,12 +3762,14 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 </div>
               )}
 
-              {/* Active Question Reviewing Banner (2-3 seconds) */}
               {isReviewingQuestion && (
                 <div className="bg-gradient-to-r from-amber-50 to-amber-100 border border-amber-300 text-amber-950 text-xs px-3 py-1.5 rounded-xl flex items-center justify-between shadow-xs animate-pulse">
                   <span className="flex items-center gap-2 font-medium">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-600 animate-ping" />
-                    <span>{currentLangMeta.aiReviewingIndicator || "✨ ಶ್ರೀರಾಮ್ ಪಂಡಿತರು ಜಾತಕ ಪರಿಶೀಲಿಸುತ್ತಿದ್ದಾರೆ..."}</span>
+                    <span>
+                      {currentLangMeta.aiReviewingIndicator ||
+                        "✨ ಶ್ರೀರಾಮ್ ಪಂಡಿತರು ಜಾತಕ ಪರಿಶೀಲಿಸುತ್ತಿದ್ದಾರೆ..."}
+                    </span>
                   </span>
                   <span className="font-mono text-[11px] font-bold text-amber-900 bg-amber-200/70 px-2 py-0.5 rounded-md">
                     ⏱️ ~2s
@@ -2078,54 +3777,57 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 </div>
               )}
 
-              {/* Sacred Royal Gold Completion Ribbon */}
-              {isExpired ? (
-                <div className="bg-gradient-to-b from-[#FFFDF0] to-[#FDF6E2] border-2 border-[#D4AF37] rounded-2xl p-3 sm:p-4 text-center space-y-2.5 shadow-md">
-                  <p className="text-xs font-bold text-amber-950 flex items-center justify-center gap-1.5">
-                    <span>🪔</span>
-                    <span>{currentI18n.sessionEndedTitle}</span>
-                    <span>🕉️</span>
-                  </p>
-                  <p className="text-[11px] text-amber-900 leading-relaxed font-sans max-w-lg mx-auto">
-                    {currentI18n.sessionEndedMsg}
-                  </p>
-                  {graceRemainingLabel && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-900 text-amber-50 border border-amber-400 text-[10px] font-bold font-sans">
-                      <span>⏳</span>
-                      <span>{currentChatUi.readPdfWindowBanner} {graceRemainingLabel}</span>
-                    </div>
-                  )}
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
-                    <a
-                      href={DEFAULT_PRIEST_CONTACT.callUri}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 hover:to-amber-950 text-white font-bold text-xs py-2.5 px-5 rounded-xl shadow-md transition"
-                    >
-                      <span>📞</span>
-                      <span>{currentI18n.callPriestBtn || "ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ ಅವರಿಗೆ ಕರೆ ಮಾಡಿ: 9972339362"}</span>
-                    </a>
+              {/* Editable AI Refined Voice Confirmation Strip */}
+              {!isExpired &&
+                !isVoiceRecordMode &&
+                !isReviewingQuestion &&
+                isVoiceRefinedPreview &&
+                inputText.trim().length > 0 && (
+                  <div
+                    data-testid="voice-refined-confirm-banner"
+                    className="bg-amber-100/90 border border-amber-400 text-amber-950 text-xs px-3 py-1.5 rounded-xl flex items-center justify-between gap-2"
+                  >
+                    <span className="font-bold flex items-center gap-1.5 truncate">
+                      <span>✨</span>
+                      <span className="truncate">{currentChatUi.confirmVoiceQuestion}</span>
+                    </span>
                     <button
                       type="button"
-                      disabled={isDownloadingPdf}
-                      onClick={() => void handleDownloadConsultationPdf()}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-white hover:bg-amber-50 text-amber-950 font-bold text-xs py-2.5 px-4 rounded-xl border-2 border-amber-400 shadow-2xs transition disabled:opacity-50 active:scale-95"
+                      onClick={() => void handleSendMessage()}
+                      className="bg-amber-700 hover:bg-amber-800 text-white font-bold px-2.5 py-1 rounded-lg text-[11px] shrink-0 cursor-pointer"
                     >
-                      <span>📥</span>
-                      <span>{isDownloadingPdf ? currentChatUi.downloadingPdfBtn : currentChatUi.savePrintBtn}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowFamilyBookingModal(true)}
-                      className="w-full sm:w-auto bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 hover:from-amber-700 hover:to-amber-900 text-white font-sans font-bold text-xs py-2.5 sm:py-3 px-4 rounded-xl border border-amber-500 shadow-md transition flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      <span>🎁</span>
-                      <span>{currentChatUi.bookForFamilyBtn}</span>
+                      {currentExtra.sendRefinedBtn}
                     </button>
                   </div>
+                )}
+
+              {isExpired ? (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <button
+                    type="button"
+                    disabled={isTopUpBusy}
+                    onClick={() => void handleTopUp10Minutes()}
+                    className="flex-1 bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-800 text-white font-bold py-2 px-3 rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50 truncate"
+                  >
+                    {currentChatUi.topUp10MinCta}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDownloadingPdf}
+                    onClick={() => void handleDownloadConsultationPdf()}
+                    className="bg-white hover:bg-amber-50 text-amber-950 font-bold py-2 px-3 rounded-xl border border-amber-400 shadow-2xs transition cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    📥 {currentChatUi.downloadPdfShortBtn}
+                  </button>
+                  <a
+                    href={DEFAULT_PRIEST_CONTACT.callUri}
+                    className="bg-amber-800 hover:bg-amber-900 text-white font-bold py-2 px-3 rounded-xl shadow-xs transition shrink-0"
+                  >
+                    📞 9972339362
+                  </a>
                 </div>
               ) : isVoiceRecordMode ? (
-                /* Dedicated Voice Recording Studio: Hands-Free devotions for mobile */
                 <div className="bg-gradient-to-b from-amber-50 to-amber-100/90 border-2 border-amber-400 rounded-2xl p-3 shadow-md space-y-2.5 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                  {/* Header with live timer & recording badge */}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="relative flex h-3 w-3">
@@ -2142,23 +3844,17 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                     </div>
                   </div>
 
-                  {/* Real-time recognized voice text bubble */}
                   <div className="bg-white border border-amber-300 rounded-xl p-2.5 min-h-[52px] max-h-28 overflow-y-auto text-xs text-stone-900 shadow-inner">
                     {inputText.trim() ? (
-                      <p className="font-serif leading-relaxed text-amber-950">
-                        "{inputText}"
-                      </p>
+                      <p className="font-serif leading-relaxed text-amber-950">"{inputText}"</p>
                     ) : (
                       <p className="text-stone-400 italic font-sans flex items-center gap-1.5">
                         <span>🎙️</span>
-                        <span>
-                          {currentChatUi.voiceRecordingPlaceholder}
-                        </span>
+                        <span>{currentChatUi.voiceRecordingPlaceholder}</span>
                       </p>
                     )}
                   </div>
 
-                  {/* Action Buttons: Cancel or Send Recorded Question */}
                   <div className="flex items-center gap-2 pt-0.5">
                     <button
                       type="button"
@@ -2192,7 +3888,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                 </div>
               ) : (
                 <div className="flex items-end gap-2">
-                  {/* Text Input Container with Auto-Expanding Textarea & Clear (✕) Button */}
                   <div className="flex-1 bg-white border-2 border-amber-400 rounded-2xl p-2 shadow-inner focus-within:border-amber-600 transition flex items-end gap-1.5 sm:gap-2">
                     <textarea
                       ref={textareaRef}
@@ -2218,13 +3913,13 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                       className="flex-1 bg-transparent text-sm text-stone-900 focus:outline-hidden resize-none overflow-y-auto max-h-32 min-h-[38px] py-1.5 font-sans leading-relaxed disabled:opacity-60"
                     />
 
-                    {/* Clear Input Button (visible when text entered) */}
                     {inputText.trim().length > 0 && (
                       <button
                         type="button"
                         disabled={isReviewingQuestion}
                         onClick={() => {
                           setInputText("");
+                          setIsVoiceRefinedPreview(false);
                           if (textareaRef.current) {
                             textareaRef.current.style.height = "auto";
                           }
@@ -2237,7 +3932,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                       </button>
                     )}
 
-                    {/* Mic Button: Toggles dedicated Voice Recording Studio */}
                     <button
                       type="button"
                       onClick={handleStartVoiceRecording}
@@ -2252,13 +3946,17 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                     </button>
                   </div>
 
-                  {/* Send Button */}
                   <button
                     type="button"
-                    onClick={() => handleSendMessage()}
+                    onClick={() => void handleSendMessage()}
                     disabled={isGenerating || isReviewingQuestion || !inputText.trim()}
                     className="bg-gradient-to-r from-amber-600 via-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-bold p-3 rounded-2xl shadow-md disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition min-w-[44px] flex items-center justify-center"
-                    title={isReviewingQuestion ? (currentLangMeta.aiReviewingIndicator || "ಶ್ರೀರಾಮ್ ಪಂಡಿತರು ಜಾತಕ ಪರಿಶೀಲಿಸುತ್ತಿದ್ದಾರೆ...") : currentChatUi.sendTooltip}
+                    title={
+                      isReviewingQuestion
+                        ? currentLangMeta.aiReviewingIndicator ||
+                        "ಶ್ರೀರಾಮ್ ಪಂಡಿತರು ಜಾತಕ ಪರಿಶೀಲಿಸುತ್ತಿದ್ದಾರೆ..."
+                        : currentChatUi.sendTooltip
+                    }
                   >
                     {isReviewingQuestion ? (
                       <div className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
@@ -2274,13 +3972,11 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       )}
 
       {/* -------------------------------------------------------------
-          STEP 1: Devotee Contact Collection Modal
-          (Shown ONCE before starting timer; Mobile number is MANDATORY, Email is OPTIONAL)
+          Fallback Contact Collection Modal (Only if Patrika input wasn't mounted)
           ------------------------------------------------------------- */}
       {showContactModal && session.status === "pending" && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="max-w-md w-full bg-[#FAF6EE] border-3 border-amber-400 rounded-3xl p-5 sm:p-6 shadow-2xl relative space-y-4 animate-in fade-in zoom-in-95 duration-200 my-auto">
-            {/* Close / Dismiss 'X' Button */}
             <button
               type="button"
               onClick={() => {
@@ -2343,7 +4039,7 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
                   placeholder={currentI18n.emailPlaceholder || "devotee@example.com (ಐಚ್ಛಿಕ)"}
-                  className="w-full bg-white border border-amber-300 focus:border-amber-600 rounded-xl px-3.5 py-2 text-stone-900 font-sans text-sm focus:outline-hidden"
+                  className="w-full bg-white border-2 border-amber-300 focus:border-amber-600 rounded-xl px-3.5 py-2 text-stone-900 font-sans text-sm focus:outline-hidden"
                 />
               </div>
 
@@ -2376,7 +4072,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
 
       {/* -------------------------------------------------------------
           Sacred Kala Chakra 4-Pada Timeline Details Modal
-          (Opens when tapping the top Sandglass countdown badge on mobile)
           ------------------------------------------------------------- */}
       {showTimerDetailsModal && session && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
@@ -2435,12 +4130,8 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
       )}
 
       {/* -------------------------------------------------------------
-          5-Star Rating & Feedback Modal (Shown once upon session expiry or user trigger)
-          ------------------------------------------------------------- */}
-
-      {/* -------------------------------------------------------------
           Dedicated Family Member Consultation Booking Modal
-          (Strict 1-person 1-link boundary; directs family referrals to Chief Priest)
+          (Offers BOTH Instant Self-Serve Family Checkout + WhatsApp/Call Priest)
           ------------------------------------------------------------- */}
       {showFamilyBookingModal && session && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
@@ -2469,63 +4160,367 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               </button>
             </div>
 
-            <div className="p-3.5 bg-amber-100/70 border border-amber-300 rounded-2xl text-xs text-amber-950 font-serif leading-relaxed">
+            <div className="p-3 bg-amber-100/70 border border-amber-300 rounded-2xl text-xs text-amber-950 font-serif leading-relaxed">
               <p>{currentChatUi.bookForFamilyModalDesc}</p>
             </div>
 
-            <div className="bg-white border border-amber-300 rounded-2xl p-3.5 space-y-2 text-xs">
-              <p className="font-bold text-amber-950 font-sans">
-                {currentChatUi.familyReqFieldsHeader}
-              </p>
-              <div className="space-y-1 font-mono text-[11px] text-stone-700 bg-stone-50 p-2.5 rounded-xl border border-stone-200">
-                <p>• {currentChatUi.devoteeNameLabel} _________</p>
-                <p>• {currentChatUi.familyFieldDob} DD/MM/YYYY</p>
-                <p>• {currentChatUi.familyFieldTob} HH:MM AM/PM</p>
-                <p>• {currentChatUi.familyFieldPob} City, State</p>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <a
-                href={`https://wa.me/919972339362?text=${encodeURIComponent(
-                  buildLocalizedFamilyBookingWhatsAppText(
-                    currentLang,
-                    currentLangMeta.nativeName,
-                    session.name
-                  )
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-3 px-4 rounded-xl shadow-md transition active:scale-95"
-              >
-                <span>💬</span>
-                <span>{currentChatUi.bookForFamilyWhatsAppBtn}</span>
-              </a>
-
-              <a
-                href="tel:9972339362"
-                className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 text-white font-bold text-xs py-2.5 px-4 rounded-xl shadow-sm transition active:scale-95"
-              >
-                <span>📞</span>
-                <span>{currentChatUi.bookForFamilyCallBtn}</span>
-              </a>
-
+            {/* Mode Switcher: Instant Self-Serve Checkout vs WhatsApp/Call */}
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setShowFamilyBookingModal(false)}
-                className="w-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold py-2 px-4 rounded-xl text-xs transition"
+                onClick={() => setFamilyModalTab("checkout")}
+                className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${familyModalTab === "checkout"
+                  ? "bg-amber-800 text-white border-amber-900 shadow-xs"
+                  : "bg-white text-amber-900 border-amber-300 hover:bg-amber-50"
+                  }`}
               >
-                {currentChatUi.kalaChakraCloseBtn}
+                {currentExtra.instantFamilyTab}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFamilyModalTab("whatsapp")}
+                className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${familyModalTab === "whatsapp"
+                  ? "bg-amber-800 text-white border-amber-900 shadow-xs"
+                  : "bg-white text-amber-900 border-amber-300 hover:bg-amber-50"
+                  }`}
+              >
+                {currentExtra.whatsappRequestTab}
               </button>
             </div>
+
+            {familyModalTab === "checkout" ? (
+              generatedFamilyLink ? (
+                <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 space-y-3 text-xs">
+                  <div className="font-bold text-sm text-emerald-900">
+                    ✅ {currentExtra.familyLinkReadyTitle}
+                  </div>
+                  <div className="bg-white border border-emerald-200 rounded-xl p-2.5 font-mono text-[11px] break-all text-stone-800">
+                    {generatedFamilyLink}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <a
+                      href={generatedFamilyLink}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 px-3 rounded-xl text-center transition"
+                    >
+                      {currentExtra.openSessionLinkBtn}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(generatedFamilyLink).catch(() => { });
+                        setFamilyLinkCopied(true);
+                        setTimeout(() => setFamilyLinkCopied(false), 2500);
+                      }}
+                      className="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-400 font-bold py-2 px-3 rounded-xl transition cursor-pointer"
+                    >
+                      {familyLinkCopied ? currentChatUi.copiedToast : currentExtra.copySessionLinkBtn}
+                    </button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        buildConsultationWhatsAppInvite({
+                          lang: familyMemberLang,
+                          devoteeName: familyMemberName || session.name,
+                          link: generatedFamilyLink,
+                          gender: familyMemberGender
+                        })
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-center transition"
+                    >
+                      {currentExtra.shareWhatsAppLinkBtn}
+                    </a>
+                  </div>
+                  {familySecondGeneratedUrl && (
+                    <div className="mt-3 pt-3 border-t border-emerald-300 space-y-2" data-testid="family-second-link-card">
+                      <div className="font-bold text-emerald-950">
+                        🔗 {familySecondName.trim() || `${familyMemberName || session.name} — Member #2`}
+                      </div>
+                      <div className="font-mono text-[10px] bg-white p-2 rounded-lg border border-emerald-200 break-all select-all">
+                        {familySecondGeneratedUrl}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <a
+                          href={familySecondGeneratedUrl}
+                          className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 px-3 rounded-xl text-center transition"
+                        >
+                          {currentExtra.openSessionLinkBtn}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(familySecondGeneratedUrl).catch(() => { });
+                            setFamilyLinkCopied(true);
+                            setTimeout(() => setFamilyLinkCopied(false), 2500);
+                          }}
+                          className="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-400 font-bold py-2 px-3 rounded-xl transition cursor-pointer"
+                        >
+                          {familyLinkCopied ? currentChatUi.copiedToast : currentExtra.copySessionLinkBtn}
+                        </button>
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(
+                            buildConsultationWhatsAppInvite({
+                              lang: familyMemberLang,
+                              devoteeName: familySecondName.trim() || `${familyMemberName || session.name} (Member 2)`,
+                              link: familySecondGeneratedUrl,
+                              gender: "unspecified"
+                            })
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-center transition"
+                        >
+                          {currentExtra.shareWhatsAppLinkBtn}
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={(e) => void handleFamilyInstantCheckout(e)} className="space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFamilyPkgTier("consult_family2_399")}
+                      className={`p-2.5 rounded-xl border-2 text-left transition cursor-pointer ${familyPkgTier === "consult_family2_399"
+                        ? "bg-amber-100 border-amber-600 font-bold"
+                        : "bg-white border-amber-200"
+                        }`}
+                    >
+                      <div className="text-amber-950">{currentExtra.familyPackTierLabel}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFamilyPkgTier("consult_250")}
+                      className={`p-2.5 rounded-xl border-2 text-left transition cursor-pointer ${familyPkgTier === "consult_250"
+                        ? "bg-amber-100 border-amber-600 font-bold"
+                        : "bg-white border-amber-200"
+                        }`}
+                    >
+                      <div className="text-amber-950">{currentExtra.familySingleTierLabel}</div>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="font-bold text-amber-950 block mb-1">
+                        {currentExtra.formNameLabel} *
+                      </label>
+                      <input
+                        type="text"
+                        value={familyMemberName}
+                        onChange={(e) => setFamilyMemberName(e.target.value)}
+                        placeholder="e.g. Lakshmi Bhat"
+                        className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-stone-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-amber-950 block mb-1">
+                        {currentExtra.formPlaceLabel} *
+                      </label>
+                      <input
+                        type="text"
+                        value={familyMemberPlace}
+                        onChange={(e) => setFamilyMemberPlace(e.target.value)}
+                        className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-stone-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-amber-950 block mb-1">
+                        {currentExtra.formDobLabel} *
+                      </label>
+                      <input
+                        type="date"
+                        value={familyMemberDob}
+                        onChange={(e) => setFamilyMemberDob(e.target.value)}
+                        className="w-full bg-white border border-amber-300 rounded-xl px-2.5 py-2 text-stone-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-amber-950 block mb-1">
+                        {currentExtra.formTobLabel} *
+                      </label>
+                      <input
+                        type="time"
+                        value={familyMemberTob}
+                        onChange={(e) => setFamilyMemberTob(e.target.value)}
+                        className="w-full bg-white border border-amber-300 rounded-xl px-2.5 py-2 text-stone-900"
+                      />
+                    </div>
+                  </div>
+
+                  {familyPkgTier === "consult_family2_399" && (
+                    <div className="bg-amber-50/90 border border-amber-300 rounded-xl p-2.5 space-y-2">
+                      <div className="font-bold text-amber-950 text-[11px]">
+                        👥 Member #2 Details (2nd Private 20-Min Link Included)
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={familySecondName}
+                          onChange={(e) => setFamilySecondName(e.target.value)}
+                          placeholder="Member #2 Name (optional)"
+                          className="w-full bg-white border border-amber-300 rounded-xl px-2.5 py-1.5 text-stone-900"
+                        />
+                        <input
+                          type="text"
+                          value={familySecondPlace}
+                          onChange={(e) => setFamilySecondPlace(e.target.value)}
+                          placeholder={`Birth Place (default: ${familyMemberPlace})`}
+                          className="w-full bg-white border border-amber-300 rounded-xl px-2.5 py-1.5 text-stone-900"
+                        />
+                        <input
+                          type="date"
+                          value={familySecondDob}
+                          onChange={(e) => setFamilySecondDob(e.target.value)}
+                          className="w-full bg-white border border-amber-300 rounded-xl px-2.5 py-1.5 text-stone-900"
+                        />
+                        <input
+                          type="time"
+                          value={familySecondTob}
+                          onChange={(e) => setFamilySecondTob(e.target.value)}
+                          className="w-full bg-white border border-amber-300 rounded-xl px-2.5 py-1.5 text-stone-900"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {(
+                      [
+                        { v: "male", l: `👨 ${currentChatUi.genderMale}` },
+                        { v: "female", l: `👩 ${currentChatUi.genderFemale}` },
+                        { v: "other", l: `✨ ${currentChatUi.genderOther}` },
+                        { v: "unspecified", l: currentChatUi.genderUnspecified || "Skip" }
+                      ] as Array<{ v: ConsultationGender; l: string }>
+                    ).map((g) => (
+                      <button
+                        key={g.v}
+                        type="button"
+                        onClick={() => setFamilyMemberGender(g.v)}
+                        className={`px-2 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer ${familyMemberGender === g.v
+                          ? "bg-amber-800 text-white border-amber-900"
+                          : "bg-white text-amber-950 border-amber-300"
+                          }`}
+                      >
+                        {g.l}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-amber-950 block mb-1">
+                      {currentExtra.formLangLabel}
+                    </label>
+                    <select
+                      value={familyMemberLang}
+                      onChange={(e) => setFamilyMemberLang(e.target.value as ConsultationLanguage)}
+                      className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-stone-900"
+                    >
+                      {CONSULTATION_LANGUAGES.map((l) => (
+                        <option key={l.code} value={l.code}>
+                          {l.nativeName} ({l.englishName})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {familyCheckoutError && (
+                    <div className="bg-red-50 border border-red-300 text-red-800 p-2 rounded-xl font-bold">
+                      ⚠️ {familyCheckoutError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={familyCheckoutBusy}
+                    className="w-full bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 text-white font-bold py-3 px-4 rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
+                  >
+                    {familyCheckoutBusy
+                      ? currentExtra.paymentProcessing
+                      : `${currentExtra.instantCheckoutBtn} (₹${mapTierAmountInr(familyPkgTier)})`}
+                  </button>
+
+                  {familyFallbackVisible && (
+                    <div className="bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-[11px] text-amber-950 space-y-1.5">
+                      <p className="font-bold">{currentExtra.upiDirectTitle}</p>
+                      <p>{currentExtra.razorpayUnavailableHint}</p>
+                      <a
+                        href={`https://wa.me/919972339362?text=${encodeURIComponent(
+                          `${buildLocalizedFamilyBookingWhatsAppText(
+                            familyMemberLang,
+                            CONSULTATION_LANGUAGES.find((l) => l.code === familyMemberLang)?.nativeName ||
+                            currentLangMeta.nativeName,
+                            session.name
+                          )}\n\nMember: ${familyMemberName || "-"}\nDOB: ${familyMemberDob}\nTOB: ${familyMemberTob}\nPOB: ${familyMemberPlace}\nGender: ${familyMemberGender}`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-lg"
+                      >
+                        💬 {currentChatUi.bookForFamilyWhatsAppBtn}
+                      </a>
+                    </div>
+                  )}
+                </form>
+              )
+            ) : (
+              <>
+                <div className="bg-white border border-amber-300 rounded-2xl p-3.5 space-y-2 text-xs">
+                  <p className="font-bold text-amber-950 font-sans">
+                    {currentChatUi.familyReqFieldsHeader}
+                  </p>
+                  <div className="space-y-1 font-mono text-[11px] text-stone-700 bg-stone-50 p-2.5 rounded-xl border border-stone-200">
+                    <p>• {currentChatUi.devoteeNameLabel} {familyMemberName || "_________"}</p>
+                    <p>• {currentChatUi.familyFieldDob} {familyMemberDob || "DD/MM/YYYY"}</p>
+                    <p>• {currentChatUi.familyFieldTob} {familyMemberTob || "HH:MM AM/PM"}</p>
+                    <p>• {currentChatUi.familyFieldPob} {familyMemberPlace || "City, State"}</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <a
+                    href={`https://wa.me/919972339362?text=${encodeURIComponent(
+                      buildLocalizedFamilyBookingWhatsAppText(
+                        currentLang,
+                        currentLangMeta.nativeName,
+                        session.name
+                      )
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-3 px-4 rounded-xl shadow-md transition active:scale-95"
+                  >
+                    <span>💬</span>
+                    <span>{currentChatUi.bookForFamilyWhatsAppBtn}</span>
+                  </a>
+
+                  <a
+                    href="tel:9972339362"
+                    className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-800 text-white font-bold text-xs py-2.5 px-4 rounded-xl shadow-sm transition active:scale-95"
+                  >
+                    <span>📞</span>
+                    <span>{currentChatUi.bookForFamilyCallBtn}</span>
+                  </a>
+                </div>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowFamilyBookingModal(false)}
+              className="w-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold py-2 px-4 rounded-xl text-xs transition"
+            >
+              {currentChatUi.kalaChakraCloseBtn}
+            </button>
           </div>
         </div>
       )}
 
+      {/* Explicit User-Triggered 5-Star Rating Modal */}
       {showRatingModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
           <div className="max-w-md w-full bg-[#FAF6EE] border-2 border-amber-400 rounded-3xl p-6 shadow-2xl relative space-y-4 text-center">
-            {/* Close / Dismiss 'X' button */}
             <button
               onClick={handleDismissRatingReview}
               className="absolute top-4 right-4 text-stone-400 hover:text-stone-700 text-lg font-bold w-8 h-8 rounded-full bg-white/80 border border-amber-200 flex items-center justify-center transition"
@@ -2534,7 +4529,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               ✕
             </button>
 
-            {/* Emblem & Title */}
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 text-white flex items-center justify-center text-3xl shadow-md border border-amber-300">
               🌟
             </div>
@@ -2548,7 +4542,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               </p>
             </div>
 
-            {/* Interactive 5 Golden Stars */}
             <div className="bg-white border border-amber-300/80 rounded-2xl p-4 shadow-2xs space-y-2">
               <span className="text-xs font-bold text-amber-950 block">
                 {currentI18n.ratingStarsLabel}
@@ -2583,7 +4576,6 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               </span>
             </div>
 
-            {/* Optional Comment Feedback */}
             <div className="text-left space-y-1">
               <label className="text-xs font-bold text-amber-950">
                 {currentI18n.ratingCommentLabel}
@@ -2597,11 +4589,10 @@ export const ConsultationChatPage: React.FC<Props> = ({ sessionId }) => {
               />
             </div>
 
-            {/* Action Buttons */}
             <div className="space-y-2 pt-1">
               <button
                 type="button"
-                onClick={handleSubmitRatingReview}
+                onClick={() => void handleSubmitRatingReview()}
                 disabled={isSubmittingRating}
                 className="w-full bg-gradient-to-r from-amber-600 via-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-bold py-3 px-4 rounded-xl shadow-md text-sm transition active:scale-98 flex items-center justify-center gap-2"
               >

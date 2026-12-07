@@ -4740,6 +4740,77 @@ STRICT RULES:
           </div>
           )}
 
+          {/* ── 20-MIN LIVE AI CONSULTATION CONVERSION CARD ── */}
+          {(() => {
+            const rawLang = (i18n.language || (isKn ? "kn" : "en")).slice(0, 2);
+            const resolvedLang = (["kn", "en", "hi", "te", "ta"].includes(rawLang) ? rawLang : isKn ? "kn" : "en") as
+              | "kn"
+              | "en"
+              | "hi"
+              | "te"
+              | "ta";
+            const baseParams = new URLSearchParams({
+              mode: "consult",
+              name: session?.input?.name || "Devotee",
+              dob: session?.birthDateYmd || session?.input?.birthDate || "",
+              tob: session?.birthTimeHm || session?.input?.birthTime || "",
+              place: session?.homePlaceName || session?.placeLabel || "Gokarna",
+              lat: String(session?.input?.latitude ?? 14.5385),
+              lng: String(session?.input?.longitude ?? 74.3188),
+              gender: session?.input?.gender || "Male",
+              lang: resolvedLang
+            }).toString();
+            const bookParams = new URLSearchParams({
+              book: "1",
+              name: session?.input?.name || "Devotee",
+              dob: session?.birthDateYmd || session?.input?.birthDate || "",
+              tob: session?.birthTimeHm || session?.input?.birthTime || "",
+              place: session?.homePlaceName || session?.placeLabel || "Gokarna",
+              lat: String(session?.input?.latitude ?? 14.5385),
+              lng: String(session?.input?.longitude ?? 74.3188),
+              gender: session?.input?.gender || "Male",
+              lang: resolvedLang
+            }).toString();
+            return (
+              <div className="mt-6 mb-4 p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-slate-900 via-amber-950 to-slate-900 border-2 border-amber-400/75 shadow-xl text-amber-50 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="space-y-1 text-center md:text-left">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-[10px] font-black text-amber-300">
+                    <span>🎙️</span>
+                    <span>
+                      {isKn
+                        ? "೨೦-ನಿಮಿಷ ನೇರ ಜ್ಯೋತಿಷ್ಯ ಸಮಾಲೋಚನೆ · ೬ ಗಂಟೆ ವರದಿ"
+                        : "20-MIN LIVE AI CONSULTATION · VOICE Q&A + 6 HR PDF"}
+                    </span>
+                  </div>
+                  <h4 className="text-sm sm:text-base font-black text-amber-100">
+                    {isKn
+                      ? "ನಿಮ್ಮ ಕುಂಡಲಿಯ ಆಧಾರದಲ್ಲಿ ೨೦ ನಿಮಿಷ ನೇರ ಧ್ವನಿ ಸಮಾಲೋಚನೆ ಪಡೆಯಿರಿ (₹೨೫೦ / ₹೪೯೯)"
+                      : "Upgrade to a 20-Min Live Voice & Q&A Consultation (₹250 · VIP Bundle ₹499)"}
+                  </h4>
+                  <p className="text-xs text-amber-100/80">
+                    {isKn
+                      ? "ನಿಮ್ಮ ಜನ್ಮ ವಿವರಗಳು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಭರ್ತಿಯಾಗುತ್ತವೆ · ಶ್ರೀರಾಮ್ ಪಂಡಿತ್ ಮಾರ್ಗದರ್ಶನ (9972339362)"
+                      : "Your Kundli birth details are pre-filled automatically · Guided by Shreeram Pandit (9972339362)"}
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 shrink-0 w-full md:w-auto">
+                  <a
+                    href={`/antaranga?${baseParams}`}
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs text-center shadow-md"
+                  >
+                    {isKn ? "🎙️ ನೇರ ಸಮಾಲೋಚನೆ (₹೨೫೦) ➔" : "🎙️ Book Live 20-Min (₹250) ➔"}
+                  </a>
+                  <a
+                    href={`/consultation?${bookParams}`}
+                    className="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-400/50 text-amber-200 font-bold text-xs text-center"
+                  >
+                    {isKn ? "⚡ ತ್ವರಿತ ಬುಕಿಂಗ್" : "⚡ Direct Booking"}
+                  </a>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* ── TAB BOTTOM NAVIGATION BAR ── */}
           <div className="rounded-3xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-white to-amber-50 p-5 shadow-lg flex flex-col md:flex-row items-center justify-between gap-4 mt-6">
             <div>

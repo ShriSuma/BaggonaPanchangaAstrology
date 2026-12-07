@@ -289,6 +289,24 @@ export const SERVICE_COIN_COSTS: Record<string, ServiceCost> = {
     inrEquivalent: 50,
     description: "Ask Any Custom Question to Chief Astrologer (500 Coins / ₹50 per question)",
     category: "kundli"
+  },
+  CONSULTATION_20MIN: {
+    key: "CONSULTATION_20MIN",
+    name: "20-Min Live AI Consultation Link",
+    kannadaName: "೨೦-ನಿಮಿಷ ಲೈವ್ AI ಜ್ಯೋತಿಷ್ಯ ಸಮಾಲೋಚನೆ ಲಿಂಕ್",
+    coins: 1500,
+    inrEquivalent: 150,
+    description: "Generate 20-Min Live Voice + Q&A Consultation Session (1500 Coins / ₹150 wholesale · ₹250 retail)",
+    category: "kundli"
+  },
+  CONSULTATION_EXTENSION_10MIN: {
+    key: "CONSULTATION_EXTENSION_10MIN",
+    name: "10-Min Live Consultation Extension",
+    kannadaName: "೧೦-ನಿಮಿಷ ಲೈವ್ ಸಮಾಲೋಚನೆ ವಿಸ್ತರಣೆ",
+    coins: 600,
+    inrEquivalent: 60,
+    description: "Extend active live consultation by +10 minutes (600 Coins / ₹60 wholesale · ₹99 retail)",
+    category: "kundli"
   }
 };
 

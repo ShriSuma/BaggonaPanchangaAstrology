@@ -306,16 +306,16 @@ describe("Consultation Anti-Contradiction & Vedic Gemstone Parity Suite", () => 
     expect(resTiming.domain).toBe("TIMING_WINDOW");
   });
 
-  it("7. buildDeterministicMarriageReading delivers 100% confident prediction with zero dilemma", () => {
+  it("7. buildDeterministicMarriageReading delivers clear chart-grounded prediction without unsolicited remedies", () => {
     // English (When remedy is NOT asked: zero unsolicited remedy advertisement)
     const enReading = buildDeterministicMarriageReading(
       { ...dummySession, language: "en" as const },
       "When will I get married?",
       undefined
     );
-    expect(enReading).toContain("100% Confident Astrological Prediction");
-    expect(enReading).toContain("your wedding will definitely be solemnized");
-    expect(enReading).toContain("zero room for doubt or dilemma");
+    expect(enReading).toContain("7th house");
+    expect(enReading).toContain("Guru Gochara");
+    expect(enReading).not.toContain("100% Confident Astrological Prediction");
     // Strictly zero unsolicited remedy / Kalyana Sankalpa when not asked
     expect(enReading).not.toContain("Kalyana Sankalpa");
     // Strictly zero unsolicited gemstone advice in marriage questions
@@ -335,9 +335,9 @@ describe("Consultation Anti-Contradiction & Vedic Gemstone Parity Suite", () => 
       "ಮುಂದಿನ ೬ ತಿಂಗಳಲ್ಲಿ ಮದುವೆ ಆಗುತ್ತಾ?",
       undefined
     );
-    expect(knReading).toContain("೧೦೦% ಖಚಿತ ಜಾತಕ ನಿರ್ಣಯ");
-    expect(knReading).toContain("ನಿಮ್ಮ ವಿವಾಹ ಯೋಗವು ೯೮% ರಿಂದ ೧೦೦% ರಷ್ಟು ಖಚಿತತೆಯೊಂದಿಗೆ ಶತಸಿದ್ಧವಾಗಲಿದೆ");
-    expect(knReading).toContain("ಯಾವುದೇ ಗೊಂದಲ ಅಥವಾ ಅನುಮಾನಕ್ಕೆ ಆಸ್ಪದವಿಲ್ಲ");
+    expect(knReading).toContain("೭ನೇ ಕಳತ್ರ ಭಾವ");
+    expect(knReading).toContain("ಭುಕ್ತಿ-ಗೋಚಾರ");
+    expect(knReading).not.toContain("೧೦೦% ಖಚಿತ ಜಾತಕ ನಿರ್ಣಯ");
     // Strictly zero unsolicited remedy when not asked
     expect(knReading).not.toContain("ಕಲ್ಯಾಣ ಸಂಕಲ್ಪ");
     // Strictly zero unsolicited gemstone advice in marriage questions

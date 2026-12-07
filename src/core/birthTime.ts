@@ -209,9 +209,20 @@ export const ageDecimalYearsAt = (
   birthTime: string,
   lat: number,
   lng: number,
-  atUtc: Date
+  atUtc: Date,
+  timezoneOffsetMinutes?: number,
+  timezoneIana?: string,
+  pincode = ""
 ): number => {
-  const birth = wallClockBirthToUtc(birthDate, birthTime, lat, lng);
+  const birth = wallClockBirthToUtc(
+    birthDate,
+    birthTime,
+    lat,
+    lng,
+    pincode,
+    timezoneIana,
+    timezoneOffsetMinutes
+  );
   const ms = Math.max(0, atUtc.getTime() - birth.getTime());
   return ms / (365.2425 * 24 * 60 * 60 * 1000);
 };

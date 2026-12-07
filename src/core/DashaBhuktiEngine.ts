@@ -137,14 +137,90 @@ export const generateDashaTimeline = (kundli: KundliOutput, maxAgeYears = 120): 
   return timeline;
 };
 
+const MS_PER_TROPICAL_YEAR = 365.2425 * 24 * 60 * 60 * 1000;
+
+const ageYearsToIsoString = (birthUtc: Date | undefined, ageYears: number): string | undefined => {
+  if (!birthUtc || !Number.isFinite(birthUtc.getTime())) return undefined;
+  return new Date(birthUtc.getTime() + ageYears * MS_PER_TROPICAL_YEAR).toISOString();
+};
+
+export type PratyantardashaResult = {
+  maha: DashaEntry;
+  bhukti: PlanetName;
+  bhuktiStartAge: number;
+  bhuktiEndAge: number;
+  pratyantardasha: PlanetName;
+  pratyantardashaStartAge: number;
+  pratyantardashaEndAge: number;
+  mahadashaStartDate?: string;
+  mahadashaEndDate?: string;
+  bhuktiStartDate?: string;
+  bhuktiEndDate?: string;
+  pratyantardashaStartDate?: string;
+  pratyantardashaEndDate?: string;
+};
+
+/**
+ * Classical Vimshottari trailing Bhukti slice for a birth-balance Mahadasha.
+ * When `balanceYears < fullMahaYears`, skips the already-elapsed `fullMahaYears - balanceYears`
+ * portion at the beginning of the Mahadasha and yields only the remaining active Bhuktis.
+ */
+export const generateTrailingBhuktisInMahadasha = (
+  mahaPlanet: PlanetName,
+  balanceYears: number
+): Array<{ planet: PlanetName; years: number }> => {
+  const fullMahaYears = dashaYears[mahaPlanet];
+  const clampedBalance = Math.max(0, Math.min(fullMahaYears, balanceYears));
+  if (clampedBalance <= 1e-12) return [];
+  const elapsed = fullMahaYears - clampedBalance;
+  const startIdx = dashaOrder.indexOf(mahaPlanet);
+  const out: Array<{ planet: PlanetName; years: number }> = [];
+  let cursor = 0;
+  for (let k = 0; k < 9; k += 1) {
+    const b = dashaOrder[(startIdx + k) % dashaOrder.length]!;
+    const fullBhuktiYears = (fullMahaYears * dashaYears[b]) / 120;
+    const next = cursor + fullBhuktiYears;
+    if (next > elapsed + 1e-10) {
+      const activeStart = Math.max(cursor, elapsed);
+      const activeYears = next - activeStart;
+      if (activeYears > 1e-10) {
+        out.push({ planet: b, years: activeYears });
+      }
+    }
+    cursor = next;
+  }
+  return out;
+};
+
+/** Nine pratyantardashas inside one full Bhukti (D_P = D_B * Y_P / 120, summing to D_B). */
+export const generatePratyantarsInBhukti = (
+  mahaPlanet: PlanetName,
+  bhuktiPlanet: PlanetName
+): Array<{ planet: PlanetName; years: number }> => {
+  const fullBhuktiYears = (dashaYears[mahaPlanet] * dashaYears[bhuktiPlanet]) / 120;
+  const startIdx = dashaOrder.indexOf(bhuktiPlanet);
+  const out: Array<{ planet: PlanetName; years: number }> = [];
+  for (let k = 0; k < 9; k += 1) {
+    const p = dashaOrder[(startIdx + k) % dashaOrder.length]!;
+    const y = (fullBhuktiYears * dashaYears[p]) / 120;
+    out.push({ planet: p, years: y });
+  }
+  return out;
+};
+
 /**
  * Nine antardashas inside one mahadasha (durations sum to `mahaActualYears`).
- * When the mahadasha is shortened (e.g. birth balance), pass `mahaActualYears` so bhukti spans scale correctly.
+ * Default mode preserves 9-part proportional partitioning (`"scaled"`); pass `"trailing"`
+ * to extract classical birth-balance remaining bhuktis (`elapsed = D - B`).
  */
 export const generateBhuktisInMahadasha = (
   mahaPlanet: PlanetName,
-  mahaActualYears?: number
+  mahaActualYears?: number,
+  sliceMode: "scaled" | "trailing" = "scaled"
 ): Array<{ planet: PlanetName; years: number }> => {
+  if (sliceMode === "trailing" && mahaActualYears !== undefined) {
+    return generateTrailingBhuktisInMahadasha(mahaPlanet, mahaActualYears);
+  }
   const fullMahaYears = dashaYears[mahaPlanet];
   const duration = mahaActualYears ?? fullMahaYears;
   const scale = duration / fullMahaYears;
@@ -163,42 +239,103 @@ export const findMahadashaAtAge = (kundli: KundliOutput, ageYears: number): Dash
   return timeline.find((e) => ageYears + 1e-6 >= e.startAge && ageYears < e.endAge - 1e-6);
 };
 
-export const findBhuktiAtAge = (
+/**
+ * Classical Vimshottari Mahadasha + Antardasha + Pratyantardasha at `ageYears`.
+ * For birth-balance Mahadashas (`startAge === 0` and `balance < fullDashaYears`),
+ * counts from the true pre-birth elapsed Mahadasha position so neither Bhukti nor PD is compressed.
+ */
+export const findPratyantardashaAtAge = (
   kundli: KundliOutput,
-  ageYears: number
-): { maha: DashaEntry; bhukti: PlanetName; bhuktiStartAge: number; bhuktiEndAge: number } | undefined => {
+  ageYears: number,
+  birthUtc?: Date
+): PratyantardashaResult | undefined => {
   const maha = findMahadashaAtAge(kundli, ageYears);
   if (!maha) return undefined;
-  const offset = Math.max(0, ageYears - maha.startAge);
-  const spans = generateBhuktisInMahadasha(maha.planet, maha.durationYears);
-  let t = 0;
-  for (const s of spans) {
-    const next = t + s.years;
-    if (offset < next - 1e-9) {
-      return {
-        maha,
-        bhukti: s.planet,
-        bhuktiStartAge: maha.startAge + t,
-        bhuktiEndAge: Math.min(maha.endAge, maha.startAge + next)
-      };
+
+  const fullMahaYears = dashaYears[maha.planet];
+  const isBirthBalanceMaha = maha.startAge < 1e-9 && maha.durationYears < fullMahaYears - 1e-9;
+  const elapsedBeforeBirth = isBirthBalanceMaha ? fullMahaYears - maha.durationYears : 0;
+  const posInFullMaha = Math.max(0, elapsedBeforeBirth + (ageYears - maha.startAge));
+
+  const fullBhuktis = generateBhuktisInMahadasha(maha.planet);
+  let bCursor = 0;
+  let activeBhukti = fullBhuktis[fullBhuktis.length - 1]!;
+  let activeBhuktiFullStart = Math.max(0, fullMahaYears - activeBhukti.years);
+  let activeBhuktiFullEnd = fullMahaYears;
+
+  for (const s of fullBhuktis) {
+    const next = bCursor + s.years;
+    if (posInFullMaha < next - 1e-9) {
+      activeBhukti = s;
+      activeBhuktiFullStart = bCursor;
+      activeBhuktiFullEnd = next;
+      break;
     }
-    t = next;
+    bCursor = next;
   }
-  const last = spans[spans.length - 1]!;
+
+  const posInFullBhukti = Math.max(0, posInFullMaha - activeBhuktiFullStart);
+  const fullPds = generatePratyantarsInBhukti(maha.planet, activeBhukti.planet);
+  let pCursor = 0;
+  let activePd = fullPds[fullPds.length - 1]!;
+  let activePdFullStart = Math.max(0, activeBhukti.years - activePd.years);
+  let activePdFullEnd = activeBhukti.years;
+
+  for (const pd of fullPds) {
+    const next = pCursor + pd.years;
+    if (posInFullBhukti < next - 1e-9) {
+      activePd = pd;
+      activePdFullStart = pCursor;
+      activePdFullEnd = next;
+      break;
+    }
+    pCursor = next;
+  }
+
+  const bhuktiStartAge = Math.max(maha.startAge, maha.startAge + activeBhuktiFullStart - elapsedBeforeBirth);
+  const bhuktiEndAge = Math.min(maha.endAge, maha.startAge + activeBhuktiFullEnd - elapsedBeforeBirth);
+  const pratyantardashaStartAge = Math.max(
+    bhuktiStartAge,
+    maha.startAge + activeBhuktiFullStart + activePdFullStart - elapsedBeforeBirth
+  );
+  const pratyantardashaEndAge = Math.min(
+    bhuktiEndAge,
+    maha.startAge + activeBhuktiFullStart + activePdFullEnd - elapsedBeforeBirth
+  );
+
   return {
     maha,
-    bhukti: last.planet,
-    bhuktiStartAge: Math.max(maha.startAge, maha.endAge - last.years),
-    bhuktiEndAge: maha.endAge
+    bhukti: activeBhukti.planet,
+    bhuktiStartAge,
+    bhuktiEndAge,
+    pratyantardasha: activePd.planet,
+    pratyantardashaStartAge,
+    pratyantardashaEndAge,
+    mahadashaStartDate: ageYearsToIsoString(birthUtc, maha.startAge),
+    mahadashaEndDate: ageYearsToIsoString(birthUtc, maha.endAge),
+    bhuktiStartDate: ageYearsToIsoString(birthUtc, bhuktiStartAge),
+    bhuktiEndDate: ageYearsToIsoString(birthUtc, bhuktiEndAge),
+    pratyantardashaStartDate: ageYearsToIsoString(birthUtc, pratyantardashaStartAge),
+    pratyantardashaEndDate: ageYearsToIsoString(birthUtc, pratyantardashaEndAge)
   };
 };
 
-/** Flatten first `maxYears` of life into bhukti-level spans. */
+export const findBhuktiAtAge = (
+  kundli: KundliOutput,
+  ageYears: number,
+  birthUtc?: Date
+): PratyantardashaResult | undefined => findPratyantardashaAtAge(kundli, ageYears, birthUtc);
+
+/** Flatten first `maxYears` of life into bhukti-level spans using classical birth-balance trailing slicing. */
 export const generateBhuktiTimeline = (kundli: KundliOutput, maxYears = 100): BhuktiSpan[] => {
   const mahas = generateDashaTimeline(kundli, maxYears);
   const flat: BhuktiSpan[] = [];
   for (const m of mahas) {
-    const subs = generateBhuktisInMahadasha(m.planet, m.durationYears);
+    const fullMahaYears = dashaYears[m.planet];
+    const isBirthBalanceMaha = m.startAge < 1e-9 && m.durationYears < fullMahaYears - 1e-9;
+    const subs = isBirthBalanceMaha
+      ? generateTrailingBhuktisInMahadasha(m.planet, m.durationYears)
+      : generateBhuktisInMahadasha(m.planet);
     let cursor = m.startAge;
     for (const s of subs) {
       const end = Math.min(m.endAge, cursor + s.years);

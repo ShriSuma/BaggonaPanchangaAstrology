@@ -32,6 +32,8 @@ export type AskGeminiOptions = {
   retries?: number;
   /** Custom retry initial delay in ms (defaults to 2000) */
   retryDelay?: number;
+  /** Optional per-attempt timeout in ms to avoid hanging interactive consultations */
+  timeoutMs?: number;
   /** Multi-turn conversation history for seamless continuity across text and voice modes */
   conversationHistory?: AskGeminiChatTurn[];
 };
@@ -100,6 +102,22 @@ Use the native script of the requested language (e.g., Kannada script for Kannad
     let retries = options.retries !== undefined ? options.retries : 3;
     let delay = options.retryDelay !== undefined ? options.retryDelay : 2000;
 
+    const runGenerate = <T,>(promise: Promise<T>): Promise<T> => {
+      if (!options.timeoutMs || options.timeoutMs <= 0) return promise;
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+      return Promise.race([
+        promise.finally(() => {
+          if (timeoutHandle) clearTimeout(timeoutHandle);
+        }),
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(
+            () => reject(new Error(`Gemini timeout after ${options.timeoutMs}ms`)),
+            options.timeoutMs
+          );
+        })
+      ]);
+    };
+
     while (retries > 0) {
       try {
         let result;
@@ -125,14 +143,22 @@ Use the native script of the requested language (e.g., Kannada script for Kannad
               lastRole = r;
             }
           }
-          if (contents.length > 0 && contents[contents.length - 1].role === "user") {
-            contents[contents.length - 1].parts[0].text += `\n\n${prompt}`;
-          } else {
-            contents.push({ role: "user", parts: [{ text: prompt }] });
+          // Gemini generateContent strictly requires contents[0] to have role "user".
+          // Drop any leading "model" turns (e.g. initial welcome greeting) so multi-turn calls never fail with HTTP 400.
+          while (contents.length > 0 && contents[0].role !== "user") {
+            contents.shift();
           }
-          result = await model.generateContent({ contents });
+          if (contents.length === 0) {
+            result = await runGenerate(model.generateContent(prompt));
+          } else {
+            if (contents[contents.length - 1].role === "user") {
+              contents.push({ role: "model", parts: [{ text: "Understood. Continuing consultation." }] });
+            }
+            contents.push({ role: "user", parts: [{ text: prompt }] });
+            result = await runGenerate(model.generateContent({ contents }));
+          }
         } else {
-          result = await model.generateContent(prompt);
+          result = await runGenerate(model.generateContent(prompt));
         }
 
         const response = await result.response;

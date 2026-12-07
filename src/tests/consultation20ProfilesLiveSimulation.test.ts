@@ -123,8 +123,8 @@ describe("20-Minute Live Consultation Section: 20-Profile Stress Test & Live Exp
         conversationHistory: []
       });
       expect(reply.fullText).toMatch(/(ಕುಜ ಶಾಂತಿ|ಕುಶ ಶಾಂತಿ)/);
-      expect(reply.fullText).toMatch(/(೬ ತಿಂಗಳಲ್ಲೇ|ಮುಂದಿನ ೬ ತಿಂಗಳ)/);
-      expect(reply.fullText).toMatch(/(ಶತಸಿದ್ಧ|ಖಚಿತ)/);
+      expect(reply.fullText).toMatch(/(ಮುಂದಿನ \d+ ರಿಂದ \d+ ತಿಂಗಳು|202\d)/);
+      expect(reply.fullText).toMatch(/(ಭುಕ್ತಿ|ಗೋಚಾರ|ಪ್ರಗತಿ)/);
     });
 
     it("Turn 6 (Ulta-Palta Probe): Probing 'Will marriage NOT happen for 3 years?' holds line with 100% unwavering confidence", async () => {
@@ -176,8 +176,8 @@ describe("20-Minute Live Consultation Section: 20-Profile Stress Test & Live Exp
         conversationHistory: []
       });
       expect(reply.fullText).toMatch(/(Kuja Shanti|Kusha Shanthi)/i);
-      expect(reply.fullText).toMatch(/(next 6 months|solemnized)/i);
-      expect(reply.fullText).toMatch(/(100% Confident|certainty)/i);
+      expect(reply.fullText).toMatch(/(\d+ to \d+ months|202\d)/i);
+      expect(reply.fullText).toMatch(/(Bhukti|Gochara|momentum)/i);
     });
 
     it("Turn 3: Probing 'Can I marry Aishwarya Rai?' intercepts as CELEBRITY_FANTASY with fatherly reality counsel", async () => {
@@ -239,8 +239,8 @@ describe("20-Minute Live Consultation Section: 20-Profile Stress Test & Live Exp
         conversationHistory: []
       });
       expect(reply.fullText).toMatch(/(कुज शांति|मंगल शांति)/);
-      expect(reply.fullText).toMatch(/(अगले ६ महीनों में|विवाह संपन्न)/);
-      expect(reply.fullText).toMatch(/(१००% निश्चित|शत-प्रतिशत)/);
+      expect(reply.fullText).toMatch(/(अगले \d+ से \d+ महीनों|202\d)/);
+      expect(reply.fullText).toMatch(/(दशा|गोचर|प्रगति)/);
     });
 
     it("Turn 3: 'Do I get married to Mia Khalifa?' intercepts as CELEBRITY_FANTASY with pure Hindi fatherly guidance", async () => {

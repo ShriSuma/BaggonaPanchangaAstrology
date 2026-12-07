@@ -1630,35 +1630,35 @@ describe("Baggona Panchanga 100-Profile Multi-Language Audit Suite", () => {
     const testCases = [
       {
         profile: BENCHMARK_100_PROFILES[40], // Profile 41: kn marriage timing
-        expectedDirectTokens: ["೧೦೦% ಖಚಿತ ಜಾತಕ ನಿರ್ಣಯ", "೬ ತಿಂಗಳಲ್ಲೇ", "ವಿವಾಹ ಯೋಗ"]
+        expectedDirectTokens: ["೭ನೇ ಕಳತ್ರ ಭಾವ", "ವಿವಾಹ ಯೋಗ", "ಸಪ್ತಮಾಧಿಪತಿ"]
       },
       {
         profile: BENCHMARK_100_PROFILES[41], // Profile 42: en marriage timing
-        expectedDirectTokens: ["100% Confident Astrological Prediction", "next 6 months", "marriage"]
+        expectedDirectTokens: ["7th house", "partnership life", "marriage"]
       },
       {
         profile: BENCHMARK_100_PROFILES[42], // Profile 43: hi marriage timing
-        expectedDirectTokens: ["१००% निश्चित दैवज्ञ निर्णय", "६ महीनों में", "विवाह"]
+        expectedDirectTokens: ["सप्तम भाव", "विवाह एवं दांपत्य", "सप्तमेश"]
       },
       {
         profile: BENCHMARK_100_PROFILES[43], // Profile 44: te marriage timing
-        expectedDirectTokens: ["100% ఖచ్చితమైన దైవజ్ఞ నిర్ణయం", "6 నెలల్లో", "వివాహం"]
+        expectedDirectTokens: ["7వ కళత్ర భావం", "వివాహ", "లగ్న జాతకంలో"]
       },
       {
         profile: BENCHMARK_100_PROFILES[44], // Profile 45: ta marriage timing
-        expectedDirectTokens: ["100% உறுதியான ஜோதிடத் தீர்ப்பு", "6 மாதங்களுக்குள்", "திருமணம்"]
+        expectedDirectTokens: ["7-ஆம் களத்திர", "திருமண யோகத்தின்", "ஜாதகத்தில்"]
       },
       {
         profile: BENCHMARK_100_PROFILES[45], // Profile 46: ml marriage timing
-        expectedDirectTokens: ["100% ഉറപ്പായ ജ്യോതിഷ പ്രവചനം", "6 മാസത്തിനകം", "വിവാഹം"]
+        expectedDirectTokens: ["7-ാം കളത്ര ഭാവം", "വിവാഹ", "ജാതകത്തിലെ"]
       },
       {
         profile: BENCHMARK_100_PROFILES[46], // Profile 47: mr marriage timing
-        expectedDirectTokens: ["१००% अचूक आणि निश्चित दैवज्ञ निर्णय", "६ महिन्यांत", "विवाह"]
+        expectedDirectTokens: ["७ वे कलत्र स्थान", "विवाह", "लग्न पत्रिकेतील"]
       },
       {
         profile: BENCHMARK_100_PROFILES[50], // Profile 51: kn career frustration
-        expectedDirectTokens: ["ಗ್ರಹಿಸಬಲ್ಲೆ", "ಕಿರಿಕಿರಿ", "ದಶಾ"]
+        expectedDirectTokens: ["ಜವಾಬ್ದಾರಿಗಳನ್ನು", "ಕಿರಿಕಿರಿ", "ದಶಾ", "ತಾಳ್ಮೆ"]
       },
       {
         profile: BENCHMARK_100_PROFILES[60], // Profile 61: kn debt relief
@@ -1688,7 +1688,10 @@ describe("Baggona Panchanga 100-Profile Multi-Language Audit Suite", () => {
           break;
         }
       }
-      expect(matchedAtLeastOne).toBe(true);
+      expect(
+        matchedAtLeastOne,
+        `Profile ${def.id} (${def.lang}) expected one of [${tc.expectedDirectTokens.join(", ")}] in p1: ${p1}`
+      ).toBe(true);
 
       // Assert sentence 1 is direct and non-empty
       const sentence1 = p1.split(/[.!?।॥]\s+/)[0] || p1;
