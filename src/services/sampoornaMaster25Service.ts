@@ -40,7 +40,7 @@ import {
 } from "./sampoornaMaster25AiEngine";
 import { isTestEnvironment } from "../utils/testEnvGuard";
 import { useAppStore } from "../stores/appStore";
-import { ageDecimalYearsAt } from "../core/birthTime";
+import { ageDecimalYearsAt, wallClockBirthToUtc } from "../core/birthTime";
 import { findBhuktiAtAge } from "../core/DashaBhuktiEngine";
 import { calculateTraditionalBaggona } from "../core/TraditionalBaggonaEngine";
 import { calculateComprehensiveDoshas, type DetectedDosha } from "../core/ComprehensiveDoshaEngine";
@@ -279,7 +279,7 @@ export function getAgeCategory25(ageYears: number): AgeCategory25 {
   if (ageYears < 8) return "early_child";
   if (ageYears < 13) return "child";
   if (ageYears < 18) return "teen";
-  if (ageYears < 23) return "young_adult";
+  if (ageYears < 27) return "young_adult";
   if (ageYears < 60) return "adult";
   return "senior";
 }
@@ -499,10 +499,27 @@ export async function prepareSampoornaMaster25Data(
   const maritalStatus = input?.maritalStatus || "unmarried";
   const childrenStatus = input?.childrenStatus || "no_children";
 
-  // Calculate exact astronomical decimal age at birthplace
-  const birthDt = new Date(`${birthDate}T${birthTime.length === 5 ? birthTime + ":00" : birthTime}`);
+  // Calculate exact astronomical UTC birth instant & decimal age at birthplace
+  const birthDt = wallClockBirthToUtc(
+    birthDate,
+    birthTime,
+    lat,
+    lng,
+    pin,
+    input?.timezoneIana,
+    input?.timezoneOffsetMinutes
+  );
   const now = new Date();
-  const computedAge = ageDecimalYearsAt(birthDate, birthTime, lat, lng, now);
+  const computedAge = ageDecimalYearsAt(
+    birthDate,
+    birthTime,
+    lat,
+    lng,
+    now,
+    input?.timezoneOffsetMinutes,
+    input?.timezoneIana,
+    pin
+  );
   const ageDecimal = Number.isFinite(computedAge) && computedAge > 0
     ? Math.max(0.1, computedAge)
     : (isNaN(birthDt.getTime()) ? 30 : Math.max(0.1, (now.getTime() - birthDt.getTime()) / (365.25 * 24 * 3600 * 1000)));
@@ -825,7 +842,7 @@ export async function prepareSampoornaMaster25Data(
       .filter((d) => d.isDetected)
       .slice(0, 4);
     activeDoshaNames = activeRawDoshas
-      .map((d) => cleanRegionalLabel(resolveDoshaName7L(d.name, targetLang)))
+      .map((d) => cleanRegionalLabel(resolveDoshaName7L(d, targetLang)))
       .filter(Boolean);
   } catch {
     activeRawDoshas = [];
@@ -1112,6 +1129,7 @@ export async function prepareSampoornaMaster25Data(
         isInfant: ageDecimal < 2,
         isChild: ageDecimal >= 2 && ageDecimal < 13,
         isTeen: ageDecimal >= 13 && ageDecimal < 18,
+        isGenZ: ageDecimal >= 18 && ageDecimal < 27,
         isSenior: ageDecimal >= 60,
         gender,
         maritalStatus,

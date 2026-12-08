@@ -1202,10 +1202,14 @@ export const SampoornaMaster25PdfTemplate = forwardRef<HTMLDivElement, Props>(({
 
                 {chapter.paragraphs.map((para, pIdx) => {
                   const hookTrim = (chapter.storyHook || "").trim();
-                  const cleanedPara =
+                  const strippedPara =
                     pIdx === 0 && hookTrim && para.trim().startsWith(hookTrim) && para.trim().length > hookTrim.length + 12
-                      ? para.trim().slice(hookTrim.length).trim()
+                      ? para.trim().slice(hookTrim.length).replace(/^[\s.,;:—–-]+/, "").trim()
                       : para;
+                  const cleanedPara =
+                    lang === "en" && strippedPara
+                      ? strippedPara.replace(/^([a-z])/, (_, c) => c.toUpperCase())
+                      : strippedPara;
                   const stepLabel =
                     pIdx === 0
                       ? pick7({ kn: "೧. ನಿತ್ಯ ಜೀವನದ ವಾಸ್ತವ & ಕನ್ನಡಿ", mr: "१. दैनंदिन जीवनातील वास्तव", hi: "१. दैनिक जीवन का यथार्थ", te: "1. నిత్య జీవిత వాస్తవం", ta: "1. அன்றாட வாழ்வின் நிஜம்", ml: "1. നിത്യജീവിതത്തിലെ യാഥാർത്ഥ്യം", en: "1. Everyday Real-Life Context" }, lang)

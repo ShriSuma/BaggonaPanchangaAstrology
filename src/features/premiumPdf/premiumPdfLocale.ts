@@ -754,10 +754,10 @@ export function cleanEnglishFromRegionalText(text: string, lang: string): string
     .replace(/\b(Saturn\s*Transit|Jupiter\s*Transit|Rahu[\s\-]Ketu\s*Transit)\b/gi, "")
     .replace(/\b(Transit|Impact|Phase|Remedy)\b/gi, "");
 
-  // 2. Strip parenthetical Latin glosses (e.g. "(Kuja / Manglik Dosha)", "(Janma-Saptama Transit)") & trailing "- English",
-  //    then strip any remaining single Latin words for all regional languages.
+  // 2. Strip parenthetical Latin glosses (requiring at least one ASCII letter so pure year/score digits in parens stay intact)
+  //    & trailing "- English", then strip any remaining single Latin words for all regional languages.
   cleaned = cleaned
-    .replace(/\(\s*[A-Za-z0-9\s\/\-–—&,+.:;']+\s*\)/g, "")
+    .replace(/\(\s*[A-Za-z][A-Za-z0-9\s\/\-–—&,+.:;']*\s*\)/g, "")
     .replace(/\s*[-–—\/]+\s*[A-Za-z][A-Za-z0-9\s\/\-–—()&,+.:;']*$/g, "")
     .replace(/[a-zA-Z]+/g, "");
 
@@ -798,7 +798,7 @@ export function cleanEnglishFromRegionalText(text: string, lang: string): string
   // 4b. Strip orphan colons, solitary numbers with colons/crosses/dots left behind after Latin removal (e.g. ": 7 × .."),
   // while preserving valid word-attached colons inside prose (e.g. "ಪ್ರಶ್ನೆ: ...")
   cleaned = cleaned
-    .replace(/:\s*\d+\s*[×x*•]?\s*[\.]*/g, "")
+    .replace(/:\s*\d+\s*[×x*•]+\s*[\.]*/g, "")
     .replace(/[×x*•]\s*[\.]*/g, "")
     .replace(/(?:^|\s):\s*(?=[\s,.\-×*•]|$)/gm, " ")
     .replace(/:\s*(?=[,.\-×*•]|$)/gm, "")

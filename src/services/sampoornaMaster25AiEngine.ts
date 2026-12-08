@@ -69,6 +69,7 @@ export interface SampoornaAiChartSnapshot {
   isInfant: boolean;
   isChild: boolean;
   isTeen: boolean;
+  isGenZ?: boolean;
   isSenior: boolean;
   gender: string;
   maritalStatus: string;
@@ -157,6 +158,42 @@ const MINOR_LIFE_ARENAS = [
   "choosing trustworthy, positive classmates rather than bending to peer pressure",
   "preparing step-by-step for upcoming scholarship tests or board milestones",
   "keeping a quiet mind and cheerful attitude during family prayers and festivals"
+];
+
+const GEN_Z_YOUNG_ADULT_ARENAS = [
+  "dealing with late-night doomscrolling and comparison while peers post curated milestones online",
+  "waiting on a final interview callback, offer letter, visa stamp, or creative greenlight sitting at 99%",
+  "being the emotionally dependable 'therapist friend' in group chats while silently burning out",
+  "deciding whether to leave a draining first job or switch into the skill/creative path you actually want",
+  "stopping impulsive convenience spending and weekend group FOMO so salary-day savings compound cleanly",
+  "cutting through mixed signals and hot-cold texting in close dating or friendship dynamics",
+  "navigating imposter syndrome when stepping into a bigger room, stage, or leadership role early",
+  "protecting unstructured creative play so hustle culture does not turn every passion into joyless pressure",
+  "setting respectful boundaries with loving parents who worry over unconventional modern career choices",
+  "handling a stalled collaboration, credit dispute, or delayed payment without bottling resentment quietly",
+  "fixing erratic sleep cycles, skipped meals, and caffeine crashes before nervous exhaustion piles up",
+  "building independent emergency savings from scratch before taking on lifestyle inflation or peer loans",
+  "choosing authentic long-term friendships over high-drama social circles that only appear during wins",
+  "stepping up visibly in meetings or online releases instead of letting quieter contributors go uncredited",
+  "clearing unspoken distance in a close bond with a five-minute honest check-in instead of silent withdrawal",
+  "backing out gently from overcommitting to favors just because saying 'no' feels guilty",
+  "organizing scattered half-finished side projects down to two clear priorities for the next 90 days",
+  "handling sudden relocation, remote isolation, or adapting cleanly to a fast-changing city/team",
+  "verifying terms, contracts, or creator/freelance agreements in writing before trusting verbal hype",
+  "reconnecting with calm morning breath and real-world joy outside notification noise"
+];
+
+const SENIOR_LIFE_ARENAS = [
+  "pacing daily energy gracefully with gentle morning walks, digestion care, and unhurried sleep",
+  "mentoring younger family members through calm example without carrying all their anxieties yourself",
+  "organizing property deeds, nomination papers, and family understandings cleanly while in strong spirits",
+  "protecting joint peace and emotional warmth across adult children and grandchildren without choosing sides",
+  "declining tiring social obligations and needless travel politely so quiet joy comes first",
+  "distinguishing genuine supportive counsel from relatives asking for rushed financial guarantees",
+  "preserving cherished creative hobbies, music, devotional reading, or community service every week",
+  "celebrating past chapters proudly instead of second-guessing choices already proven worthy by time",
+  "keeping regular preventive checkups and hydration steady rather than hiding minor discomforts from family",
+  "sharing wisdom succinctly when asked, leaving younger generations room to grow through their own steps"
 ];
 
 const ADULT_LIFE_ARENAS = [
@@ -401,7 +438,9 @@ function buildChartGroundingBlock(snap: SampoornaAiChartSnapshot & { isEarlyChil
     : snap.isChild || Boolean(snap.isEarlyChildSafe?.())
     ? `YOUNG CHILD (${Math.round(snap.ageYears)} yrs) — STRICT CHILDHOOD SAFETY: focus strictly on joyful schooling, curiosity, family warmth, balanced habits. ZERO romance/marriage/career-stress.`
     : snap.isTeen
-    ? `TEENAGER (${Math.round(snap.ageYears)} yrs) — STRICT MINOR SAFETY: focus on study focus, emotional confidence, mentors, creative curiosity. ZERO marriage/adult romance.`
+    ? `TEENAGER (${Math.round(snap.ageYears)} yrs) — STRICT MINOR SAFETY: focus on study/sport/skill focus, confidence, mentors, creative curiosity, healthy sleep & peer boundaries. ZERO marriage/adult romance/lending.`
+    : snap.isGenZ || (snap.ageYears >= 18 && snap.ageYears < 27)
+    ? `GEN-Z YOUNG ADULT (${Math.round(snap.ageYears)} yrs, ${snap.gender}, ${snap.maritalStatus}, ${snap.childrenStatus}) — focus on early-career momentum, creative/peer dynamics, mental clarity vs social noise, automating savings from scratch, honest communication in close bonds, and fixing late-night burnout.`
     : snap.isSenior
     ? `SENIOR (${Math.round(snap.ageYears)} yrs) — focus on dignity, health stewardship, serenity, grandchildren/family respect, spiritual solace.`
     : `ADULT (${Math.round(snap.ageYears)} yrs, ${snap.gender}, ${snap.maritalStatus}, ${snap.childrenStatus}).`;
@@ -581,7 +620,14 @@ export async function generateSampoorna25AiNarratives(
   };
   const groundingBlock = buildChartGroundingBlock(snapWithHelper as any);
 
-  const arenaPool = snapInput.isMinor ? MINOR_LIFE_ARENAS : ADULT_LIFE_ARENAS;
+  const isGenZ = Boolean(snapInput.isGenZ || (snapInput.ageYears >= 18 && snapInput.ageYears < 27));
+  const arenaPool = snapInput.isMinor
+    ? MINOR_LIFE_ARENAS
+    : isGenZ
+    ? GEN_Z_YOUNG_ADULT_ARENAS
+    : snapInput.isSenior
+    ? SENIOR_LIFE_ARENAS
+    : ADULT_LIFE_ARENAS;
   const entropySeed = fnv1aHash(
     `${snapInput.devoteeName}|${snapInput.birthDate}|${snapInput.birthTime}|${snapInput.narrativeVariant}|${aiRunId}`
   );

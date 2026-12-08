@@ -150,7 +150,7 @@ const NAME_DICTIONARY: Record<string, Record<string, string>> = {
   "sharma": { kn: "ಶರ್ಮಾ", hi: "शर्मा", te: "శర్మ", ta: "சர்மா", en: "Sharma" },
   "rao": { kn: "ರಾವ್", hi: "राव", te: "రావు", ta: "ராவ்", en: "Rao" },
   "bhat": { kn: "ಭಟ್", hi: "भट्ट", te: "భట్", ta: "பட்", en: "Bhat" },
-  "bhatt": { kn: "ಭಟ್", hi: "भट्ट", te: "భట్", ta: "பட்", en: "Bhatt" },
+  "bhatt": { kn: "ಭಟ್", hi: "भट्ट", te: "భట్", ta: "பட்", ml: "ഭട്ട്", en: "Bhatt" },
   "hegde": { kn: "ಹೆಗ್ಡೆ", hi: "हेगड़े", te: "హెగ్డే", ta: "ஹெக்டே", en: "Hegde" },
   "gowda": { kn: "ಗೌಡ", hi: "गौड़ा", te: "గౌడ", ta: "கவுடா", en: "Gowda" },
   "naidu": { kn: "ನಾಯ್ಡು", hi: "नायडू", te: "నాయుడు", ta: "நாயுடு", en: "Naidu" },
@@ -324,7 +324,7 @@ const NAME_DICTIONARY: Record<string, Record<string, string>> = {
   "ibrahim": { kn: "ಇಬ್ರಾಹಿಂ", hi: "इब्राहिम", te: "ఇబ్రహీం", ta: "இப்ராஹிம்", en: "Ibrahim" },
   "ali": { kn: "ಅಲಿ", hi: "अली", te: "అలీ", ta: "அலி", en: "Ali" },
   "ahmed": { kn: "ಅಹ್ಮದ್", hi: "अहमद", te: "అహ్మద్", ta: "அகமது", en: "Ahmed" },
-  "khan": { kn: "ಖಾನ್", hi: "ख़ान", te: "ఖాన్", ta: "கான்", en: "Khan" },
+  "khan": { kn: "ಖಾನ್", hi: "ख़ान", te: "ఖాన్", ta: "கான்", ml: "ഖാൻ", en: "Khan" },
   "syed": { kn: "ಸೈಯದ್", hi: "सैयद", te: "సయ్యద్", ta: "சையத்", en: "Syed" },
   "salman": { kn: "ಸಲ್ಮಾನ್", hi: "सलमान", te: "సల్మాన్", ta: "சல்மான்", en: "Salman" },
   "farhan": { kn: "ಫರ್ಹಾನ್", hi: "फ़रहान", te: "ఫర్హాన్", ta: "பர்ஹான்", en: "Farhan" },
@@ -353,7 +353,43 @@ const NAME_DICTIONARY: Record<string, Record<string, string>> = {
   "girija": { kn: "ಗಿರಿಜಾ", hi: "गिरिजा", te: "గిరిజ", ta: "கிரிஜா", en: "Girija" },
   "priya": { kn: "ಪ್ರಿಯಾ", hi: "प्रिया", te: "ప్రియ", ta: "பிரியா", en: "Priya" },
   "sundaram": { kn: "ಸುಂದರಂ", hi: "सुंदरम", te: "సుందరం", ta: "சுந்தரம்", en: "Sundaram" },
-  "prasad": { kn: "ಪ್ರಸಾದ್", hi: "प्रसाद", te: "ప్రసాద్", ta: "பிரசாத்", en: "Prasad" }
+  "prasad": { kn: "ಪ್ರಸಾದ್", hi: "प्रसाद", te: "ప్రసాద్", ta: "பிரசாத்", ml: "പ്രസാദ്", en: "Prasad" },
+  "vaibhav": { kn: "ವೈಭವ್", hi: "वैभव", te: "వైభవ్", ta: "வைபவ்", ml: "വൈഭവ്", en: "Vaibhav" },
+  "suryavanshi": { kn: "ಸೂರ್ಯವಂಶಿ", hi: "सूर्यवंशी", te: "సూర్యవంశి", ta: "சூர்யவன்ஷி", ml: "സൂര്യവംശി", en: "Suryavanshi" },
+  "mirra": { kn: "ಮಿರ್ರಾ", hi: "मिर्रा", te: "మిర్రా", ta: "மிர்ரா", ml: "മിറ", en: "Mirra" },
+  "andreeva": { kn: "ಆಂಡ್ರೀವಾ", hi: "एंड्रीवा", te: "ఆండ్రీవా", ta: "ஆண்ட்ரீவா", ml: "ആൻഡ്രീവ", en: "Andreeva" },
+  "gukesh": { kn: "ಗುಕೇಶ್", hi: "गुकेश", te: "గుకేష్", ta: "குகேஷ்", ml: "ഗുകേഷ്", en: "Gukesh" },
+  "dommaraju": { kn: "ದೊಮ್ಮರಾಜು", hi: "दोम्माराजू", te: "దొమ్మరాజు", ta: "தொம்மராஜு", ml: "ദൊമ്മരാജു", en: "Dommaraju" },
+  "praggnanandhaa": { kn: "ಪ್ರಜ್ಞಾನಂದ", hi: "प्रज्ञानानंद", te: "ప్రజ్ఞానానంద", ta: "பிரக்ஞானந்தா", ml: "പ്രജ്ഞാനന്ദ", en: "Praggnanandhaa" },
+  "olivia": { kn: "ಒಲಿವಿಯಾ", hi: "ओलिविया", te: "ఒలివియా", ta: "ஒலிவியா", ml: "ഒലിവിയ", en: "Olivia" },
+  "rodrigo": { kn: "ರೋಡ್ರಿಗೋ", hi: "रोड्रिगो", te: "రోడ్రిగో", ta: "ரோட்ரிகோ", ml: "റോഡ്രിഗോ", en: "Rodrigo" },
+  "manu": { kn: "ಮನು", hi: "मनु", te: "మను", ta: "மனு", ml: "മനു", en: "Manu" },
+  "bhaker": { kn: "ಭಾಕರ್", hi: "भाकर", te: "భాకర్", ta: "பாகர்", ml: "ഭാകർ", en: "Bhaker" },
+  "billie": { kn: "ಬಿಲ್ಲಿ", hi: "बिली", te: "బిల్లీ", ta: "பில்லி", ml: "ബില്ലി", en: "Billie" },
+  "eilish": { kn: "ಐಲಿಶ್", hi: "आइलिश", te: "ఐలిష్", ta: "ஐலிஷ்", ml: "ഐലിഷ്", en: "Eilish" },
+  "emma": { kn: "ಎಮ್ಮಾ", hi: "एम्मा", te: "ఎమ్మా", ta: "எம்மா", ml: "എമ്മ", en: "Emma" },
+  "chamberlain": { kn: "ಚೇಂಬರ್ಲೇನ್", hi: "चैंबरलेन", te: "చేంబర్లేన్", ta: "சேம்பர்லெய்ன்", ml: "ചേംബർലെയ്ൻ", en: "Chamberlain" },
+  "shubman": { kn: "ಶುಭಮನ್", hi: "शुभमन", te: "శుభ్‌మన్", ta: "சுப்மன்", ml: "ശുഭ്മൻ", en: "Shubman" },
+  "gill": { kn: "ಗಿಲ್", hi: "गिल", te: "గిల్", ta: "கில்", ml: "ഗിൽ", en: "Gill" },
+  "neeraj": { kn: "ನೀರಜ್", hi: "नीरज", te: "నీరజ్", ta: "நீரஜ்", ml: "നീരജ്", en: "Neeraj" },
+  "chopra": { kn: "ಚೋಪ್ರಾ", hi: "चोपड़ा", te: "చోప్రా", ta: "சோப்ரா", ml: "ചോപ്ര", en: "Chopra" },
+  "zendaya": { kn: "ಝೆಂಡಾಯಾ", hi: "ज़ेंडाया", te: "జెండాయా", ta: "செண்டாயா", ml: "സെൻഡയ", en: "Zendaya" },
+  "smriti": { kn: "ಸ್ಮೃತಿ", hi: "स्मृति", te: "స్మృతి", ta: "ஸ்மிருதி", ml: "സ്മൃതി", en: "Smriti" },
+  "mandhana": { kn: "ಮಂಧಾನಾ", hi: "मंधाना", te: "మంధానా", ta: "மந்தானா", ml: "മന്ദാന", en: "Mandhana" },
+  "rashmika": { kn: "ರಶ್ಮಿಕಾ", hi: "रश्मिका", te: "రష్మిక", ta: "ரஷ்மிகா", ml: "രശ്മിക", en: "Rashmika" },
+  "mandanna": { kn: "ಮಂದಣ್ಣ", hi: "मंदाना", te: "మందన్నా", ta: "மந்தண்ணா", ml: "മന്ദണ്ണ", en: "Mandanna" },
+  "dua": { kn: "ದುವಾ", hi: "दुआ", te: "దువా", ta: "துவா", ml: "ദുവ", en: "Dua" },
+  "lipa": { kn: "ಲಿಪಾ", hi: "लिपा", te: "లిపా", ta: "லிபா", ml: "ലിപ", en: "Lipa" },
+  "sindhu": { kn: "ಸಿಂಧು", hi: "सिंधु", te: "సింధు", ta: "சிந்து", ml: "സിന്ധു", en: "Sindhu" },
+  "ariana": { kn: "ಅರಿಯಾನಾ", hi: "अरियाना", te: "అరియానా", ta: "அரியானா", ml: "അരിയാന", en: "Ariana" },
+  "grande": { kn: "ಗ್ರಾಂಡೆ", hi: "ग्रांडे", te: "గ్రాండే", ta: "கிராண்டே", ml: "ഗ്രാൻഡെ", en: "Grande" },
+  "alia": { kn: "ಆಲಿಯಾ", hi: "आलिया", te: "ఆలియా", ta: "ஆலியா", ml: "ആലിയ", en: "Alia" },
+  "lionel": { kn: "ಲಿಯೋನೆಲ್", hi: "लियोनेल", te: "లియోనెల్", ta: "லியோனல்", ml: "ലിയണൽ", en: "Lionel" },
+  "messi": { kn: "ಮೆಸ್ಸಿ", hi: "मेसी", te: "మెస్సీ", ta: "மெஸ்ஸி", ml: "മെസ്സി", en: "Messi" },
+  "cristiano": { kn: "ಕ್ರಿಸ್ಟಿಯಾನೋ", hi: "क्रिस्टियानो", te: "క్రిస్టియానో", ta: "கிறிஸ்டியானோ", ml: "ക്രിസ്റ്റ്യാനോ", en: "Cristiano" },
+  "ronaldo": { kn: "ರೊನಾಲ್ಡೋ", hi: "रोनाल्डो", te: "రొనాల్డో", ta: "ரொனால்டோ", ml: "റൊണാൾഡോ", en: "Ronaldo" },
+  "shah": { kn: "ಶಾ", hi: "शाह", te: "షా", ta: "ஷா", ml: "ഷാ", en: "Shah" },
+  "rukh": { kn: "ರುಖ್", hi: "रुख", te: "రుఖ్", ta: "ருக்", ml: "രുഖ്", en: "Rukh" }
 };
 
 /** Syllabic consonant definitions with inherent vowel 'a' */
@@ -433,6 +469,36 @@ const SYLLABIC_VIRAMA: Record<string, string> = {
  */
 function phoneticTransliterateWord(word: string, langCode: "kn" | "hi" | "te" | "ta" | "ml"): string {
   if (!word) return word;
+  if (/^([A-Za-z]\.){1,4}[A-Za-z]?\.?$/.test(word.trim())) {
+    const letterSounds: Record<string, { kn: string; hi: string; te: string; ta: string; ml: string }> = {
+      a: { kn: "ಎ", hi: "ए", te: "ఏ", ta: "ஏ", ml: "എ" },
+      b: { kn: "ಬಿ", hi: "बी", te: "బి", ta: "பி", ml: "ബി" },
+      c: { kn: "ಸಿ", hi: "सी", te: "సి", ta: "சி", ml: "സി" },
+      d: { kn: "ಡಿ", hi: "डी", te: "డి", ta: "டி", ml: "ഡി" },
+      e: { kn: "ಇ", hi: "ई", te: "ఈ", ta: "இ", ml: "ഇ" },
+      g: { kn: "ಜಿ", hi: "जी", te: "జి", ta: "ஜி", ml: "ജി" },
+      h: { kn: "ಎಚ್", hi: "एच", te: "హెచ్", ta: "எச்", ml: "എച്ച്" },
+      j: { kn: "ಜೆ", hi: "जे", te: "జె", ta: "ஜெ", ml: "ജെ" },
+      k: { kn: "ಕೆ", hi: "के", te: "కె", ta: "கே", ml: "കെ" },
+      l: { kn: "ಎಲ್", hi: "एल", te: "ఎల్", ta: "எல்", ml: "എൽ" },
+      m: { kn: "ಎಂ", hi: "एम", te: "ఎం", ta: "எம்", ml: "എം" },
+      n: { kn: "ಎನ್", hi: "एन", te: "ఎన్", ta: "என்", ml: "എൻ" },
+      p: { kn: "ಪಿ", hi: "पी", te: "పి", ta: "பி", ml: "പി" },
+      r: { kn: "ಆರ್", hi: "आर", te: "ఆర్", ta: "ஆர்", ml: "ആർ" },
+      s: { kn: "ಎಸ್", hi: "एस", te: "ఎస్", ta: "எஸ்", ml: "എസ്" },
+      t: { kn: "ಟಿ", hi: "टी", te: "టి", ta: "டி", ml: "ടി" },
+      v: { kn: "ವಿ", hi: "वी", te: "వి", ta: "வி", ml: "വി" },
+    };
+    const parts = word
+      .trim()
+      .toLowerCase()
+      .split(".")
+      .filter(Boolean)
+      .map((ch) => letterSounds[ch]?.[langCode] || ch);
+    if (parts.length > 0 && parts.every((p) => !/[a-z]/i.test(p))) {
+      return parts.join(".") + (word.trim().endsWith(".") ? "." : "");
+    }
+  }
   if (langCode === "ml") {
     return convertIndicScript(phoneticTransliterateWord(word, "kn"), "ml");
   }

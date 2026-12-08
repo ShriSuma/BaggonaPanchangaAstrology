@@ -46,10 +46,21 @@ export const inferBirthTimezoneIana = (
   if (lat >= 59.5 && lat <= 70.1 && lng > 20.5 && lng <= 31.6) return "Europe/Helsinki";
   // Sweden (Stockholm, Solna, Danderyd, Gothenburg)
   if (lat > 55.1 && lat <= 69.2 && lng >= 10.5 && lng <= 24.5) return "Europe/Stockholm";
+  // Portugal Madeira & Azores
+  if (lat >= 32 && lat <= 33.5 && lng >= -18 && lng <= -15.5) return "Atlantic/Madeira";
+  if (lat >= 36 && lat <= 40 && lng >= -32 && lng <= -24) return "Atlantic/Azores";
+  // Argentina (Buenos Aires, Rosario, Cordoba)
+  if (lat >= -55 && lat <= -21 && lng >= -74 && lng <= -53) return "America/Argentina/Buenos_Aires";
+  // Eastern Mediterranean / Levant (Beirut, Amman, Jerusalem)
+  if (lat >= 29 && lat <= 35 && lng >= 34 && lng <= 37) return "Asia/Beirut";
+  // Russia — Siberian & Krasnoyarsk meridian
+  if (lat >= 50 && lat <= 78 && lng > 82 && lng <= 98) return "Asia/Krasnoyarsk";
   // Southern & Eastern Europe (Serbia, Greece, Poland, Romania)
   if (lat >= 35 && lat <= 55 && lng > 16 && lng <= 26) return "Europe/Belgrade";
   // Russia (Moscow / Western)
   if (lat >= 50 && lat <= 68 && lng > 26 && lng <= 50) return "Europe/Moscow";
+  // China / Hong Kong / Taiwan
+  if (lat >= 18 && lat <= 54 && lng >= 100 && lng <= 125) return "Asia/Shanghai";
   // South Africa
   if (lat >= -35 && lat <= -22 && lng >= 16 && lng <= 33) return "Africa/Johannesburg";
   // UAE & Gulf
