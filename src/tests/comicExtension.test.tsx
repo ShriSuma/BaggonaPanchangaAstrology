@@ -19,6 +19,7 @@ import {
   generateFreshStoryComicAsync,
   normalizeComicGender,
   renderComicCharacterLayers,
+  renderMentorGuruSvg,
   renderSuperheroSvgMarkup,
   resolvePersonalizedAvatar,
   resolveSuperheroArchetype,
@@ -377,7 +378,28 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
 
     expect(run1.narrativeSeed).not.toBe(run2.narrativeSeed);
     expect(run1.narrativeLensLabel).not.toBe(run2.narrativeLensLabel);
+    expect(run1.authorProfile?.name).toBeTruthy();
+    expect(run2.authorProfile?.name).toBeTruthy();
+    expect(run1.authorProfile?.name).not.toBe(run2.authorProfile?.name);
+    expect(run1.heroTitle).not.toBe(run2.heroTitle);
+    expect(run1.heroOriginReason).toBeTruthy();
+    expect(run2.heroOriginReason).toBeTruthy();
+    expect(run1.narrationPrologue?.positivePoints.length).toBeGreaterThanOrEqual(2);
+    expect(run1.narrationPrologue?.negativePoints.length).toBeGreaterThanOrEqual(1);
+    expect(run1.narrationPrologue?.clearedDoshasSummary).toBeTruthy();
     expect(run1.panchangaAngas?.tithi).toBe(run2.panchangaAngas?.tithi);
+
+    const familyBook = buildAstrologyComicBook({
+      kundli,
+      input: sampleInput,
+      language: "en",
+      focusTheme: "family",
+      randomizeFresh: true,
+    });
+    expect(familyBook.heroTitle).not.toBe(run2.heroTitle);
+    expect(familyBook.narrationPrologue?.categoryLabel).not.toBe(
+      run2.narrationPrologue?.categoryLabel
+    );
 
     const progressEvents: number[] = [];
     const asyncBook = await generateFreshStoryComicAsync(
@@ -549,9 +571,20 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     });
     expect(femaleSvg.viewBox).toBe("0 0 500 600");
     expect(femaleSvg.innerMarkup).toContain("comic-cape-wave");
+    expect(femaleSvg.innerMarkup).toContain("comic-emblem-glow");
+    expect(femaleSvg.innerMarkup).toContain("comic-star-twinkle");
     expect(femaleSvg.innerMarkup).toContain('id="ladyHeroCheck');
     expect(maleSvg.innerMarkup).toContain('id="gentsHeroCheck');
     expect(femaleSvg.innerMarkup).not.toBe(maleSvg.innerMarkup);
+
+    const guruAnimSvg = renderMentorGuruSvg({
+      emotion: "smile",
+      pose: "explaining",
+      animated: true,
+      instanceId: "guruAnimCheck",
+    });
+    expect(guruAnimSvg.innerMarkup).toContain("comic-guru-breathe");
+    expect(guruAnimSvg.innerMarkup).toContain("comic-aura-pulse");
 
     // Modal defaults to Flip Book cover-first mode and invalidates stale Male initialBook when input switches to Female
     const maleInput: KundliInput = {
@@ -598,12 +631,19 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
       />
     );
 
-    // Must regenerate for localized Suma (Female, ಸುಮಾ) instead of English "Suma" or stale Arjun
+    // Must regenerate for localized Suma (Female, ಸುಮಾ) and open FIRST on the Pre-Comic Story Narration Stage
     expect(screen.getAllByText(new RegExp(expectedKnSuma)).length).toBeGreaterThan(0);
     expect(screen.queryByText(new RegExp(expectedKnArjun))).toBeNull();
     expect(screen.queryByText(/Suma/)).toBeNull();
     expect(screen.queryByText(/Arjun/)).toBeNull();
-    // FlipBook cover navigation buttons ("Next" in Kannada) appear immediately on Cover Splash first
+
+    const enterComicBtn = screen.getByRole("button", {
+      name: /ಈಗ ಅನಿಮೇಟೆಡ್ ಕಾಮಿಕ್ ಪುಸ್ತಕಕ್ಕೆ ಪ್ರವೇಶಿಸಿ →/i,
+    });
+    expect(enterComicBtn).toBeTruthy();
+
+    // Enter Comic Book from Pre-Comic Narration Prologue -> FlipBook Cover Splash with Next button
+    fireEvent.click(enterComicBtn);
     expect(screen.getAllByRole("button", { name: /ಮುಂದಿನದು →/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/★/).length).toBeGreaterThan(0);
     // Pure Kannada flip-book button must not leak English "(Flip Book)"

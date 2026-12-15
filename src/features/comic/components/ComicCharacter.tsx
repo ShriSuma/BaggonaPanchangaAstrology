@@ -27,11 +27,13 @@ export const ComicCharacter: React.FC<ComicCharacterProps> = ({
   const safeUid = useMemo(() => reactId.replace(/[^a-zA-Z0-9_-]/g, ""), [reactId]);
 
   const rendered = useMemo(() => {
+    const isAnim = Boolean(slot.superhero?.animated ?? animated);
     if (slot.superhero?.isMentor || slot.cast === "pandit") {
       return renderMentorGuruSvg({
         emotion: slot.emotion,
         pose: slot.pose,
         mirror: slot.mirror,
+        animated: isAnim,
         instanceId: `guru_${safeUid}`,
       });
     }
@@ -47,7 +49,7 @@ export const ComicCharacter: React.FC<ComicCharacterProps> = ({
         emotion: slot.emotion,
         pose: slot.pose,
         mirror: slot.mirror,
-        animated: slot.superhero.animated ?? animated,
+        animated: isAnim,
         instanceId: `hero_${safeUid}`,
       });
     }

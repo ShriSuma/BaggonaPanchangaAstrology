@@ -15,6 +15,7 @@ import {
 import type { ComicBookSpec, ComicFocusTheme, ComicGenerationProgress } from "../types";
 import { ComicBookViewer } from "./ComicBookViewer";
 import { ComicCosmicLoader } from "./ComicCosmicLoader";
+import { ComicNarrationPrologue } from "./ComicNarrationPrologue";
 import { ComicStoryPdfTemplate } from "./ComicStoryPdfTemplate";
 
 export interface ComicStoryModalProps {
@@ -27,6 +28,8 @@ export interface ComicStoryModalProps {
   ayanamsaModel?: AyanamsaModel;
   pdfContainerId?: string;
   initialBook?: ComicBookSpec | null;
+  /** Incrementing nonce forces a fresh non-repeating storytelling edition + opens Pre-Comic Narration first. */
+  readerSessionNonce?: number;
 }
 
 /**
@@ -34,6 +37,16 @@ export interface ComicStoryModalProps {
  * interactive `inkjs` focus branching, Fresh Story non-repeating re-generation,
  * optional `gemini-3.5-flash-lite` polish, and 1%–100% SVG Loader A4 PDF download.
  */
+const PROLOGUE_TOGGLE_7L = {
+  kn: "📜 ಕಥಾ ನಿರೂಪಣೆ ನೋಡಿ",
+  en: "📜 Story Narration",
+  hi: "📜 कथा प्रस्तावना",
+  mr: "📜 कथा निवेदन",
+  te: "📜 కథా పరిచయం",
+  ta: "📜 கதை முன்னுரை",
+  ml: "📜 കഥാ ആമുഖം",
+} as const;
+
 export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   isOpen,
   onClose,
@@ -44,6 +57,7 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   ayanamsaModel = "lahiri",
   pdfContainerId = "baggona-comic-story-pdf-container",
   initialBook = null,
+  readerSessionNonce = 0,
 }) => {
   const safeLang = normalizeSevenLang(language);
   const loc = getComicLocale(safeLang);
@@ -52,6 +66,7 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   const fontFamily = getIndicFontFamily7L(safeLang);
 
   const [focusTheme, setFocusTheme] = useState<ComicFocusTheme>("career");
+  const [showPrologueFirst, setShowPrologueFirst] = useState(true);
   const [book, setBook] = useState<ComicBookSpec>(() =>
     initialBook ??
     buildAstrologyComicBook({
@@ -60,6 +75,7 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
       language: safeLang,
       focusTheme: "career",
       ayanamsaModel,
+      randomizeFresh: true,
     })
   );
   const [isAiPolishing, setIsAiPolishing] = useState(false);
@@ -75,9 +91,11 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setIsAiPolished(false);
+    setShowPrologueFirst(true);
     const localizedName = resolveLocalizedComicDevoteeName(input.name, safeLang);
     const expectedGender = normalizeComicGender(input.gender);
     const initialMatchesProfile =
+      readerSessionNonce === 0 &&
       initialBook &&
       initialBook.language === safeLang &&
       initialBook.activeFocus === focusTheme &&
@@ -95,9 +113,10 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
         language: safeLang,
         focusTheme,
         ayanamsaModel,
+        randomizeFresh: true,
       })
     );
-  }, [isOpen, initialBook, kundli, input, safeLang, focusTheme, ayanamsaModel]);
+  }, [isOpen, initialBook, kundli, input, safeLang, focusTheme, ayanamsaModel, readerSessionNonce]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -137,6 +156,7 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
       });
       setBook(fresh);
       setIsAiPolished(Boolean(geminiApiKey?.trim()));
+      setShowPrologueFirst(true);
     } finally {
       setIsAiPolishing(false);
     }
@@ -215,6 +235,15 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {!showPrologueFirst && book.narrationPrologue && (
+              <button
+                type="button"
+                onClick={() => setShowPrologueFirst(true)}
+                className="rounded-xl border border-amber-300 bg-slate-900/90 px-3 py-2 text-xs font-extrabold text-amber-200 shadow-sm transition hover:bg-slate-800"
+              >
+                {PROLOGUE_TOGGLE_7L[safeLang]}
+              </button>
+            )}
             <button
               type="button"
               disabled={isAiPolishing || isDownloadingPdf}
@@ -242,17 +271,26 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
           </div>
         </div>
 
-        {/* Scrollable Comic Body */}
+        {/* Scrollable Pre-Comic Narration Stage OR Interactive Comic Reader */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-5">
-          <ComicBookViewer
-            book={book}
-            defaultMode="flipbook"
-            onSelectFocus={(nextFocus) => setFocusTheme(nextFocus)}
-            onFreshStory={handleFreshStory}
-            onAiPolish={geminiApiKey?.trim() ? handleAiPolish : undefined}
-            isAiPolishing={isAiPolishing}
-            isAiPolished={isAiPolished}
-          />
+          {showPrologueFirst && book.narrationPrologue ? (
+            <ComicNarrationPrologue
+              book={book}
+              onEnterComic={() => setShowPrologueFirst(false)}
+              onRollFreshStory={handleFreshStory}
+              onSelectCategory={(nextFocus) => setFocusTheme(nextFocus)}
+            />
+          ) : (
+            <ComicBookViewer
+              book={book}
+              defaultMode="flipbook"
+              onSelectFocus={(nextFocus) => setFocusTheme(nextFocus)}
+              onFreshStory={handleFreshStory}
+              onAiPolish={geminiApiKey?.trim() ? handleAiPolish : undefined}
+              isAiPolishing={isAiPolishing}
+              isAiPolished={isAiPolished}
+            />
+          )}
         </div>
 
         {/* Hidden A4 PDF Container compliant with baggona-pdf-layout-guard */}

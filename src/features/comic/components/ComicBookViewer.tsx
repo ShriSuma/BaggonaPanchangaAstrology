@@ -95,22 +95,24 @@ const ComicCoverSheet: React.FC<{ book: ComicBookSpec }> = ({ book }) => {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full opacity-20"
       >
-        <circle cx="200" cy="210" r="140" fill="none" stroke="#FBBF24" strokeWidth="1.2" strokeDasharray="6 6" />
-        <circle cx="200" cy="210" r="110" fill="none" stroke="#FDE68A" strokeWidth="1" />
+        <circle cx="200" cy="210" r="140" fill="none" stroke="#FBBF24" strokeWidth="1.4" strokeDasharray="6 6" className="comic-aura-pulse" />
+        <circle cx="200" cy="210" r="110" fill="none" stroke="#FDE68A" strokeWidth="1.2" />
         <g transform="translate(200,210)">
-          {Array.from({ length: 16 }).map((_, i) => {
-            const a1 = ((i * 22.5) * Math.PI) / 180;
-            const a2 = (((i * 22.5 + 8)) * Math.PI) / 180;
-            const r = 320;
-            return (
-              <polygon
-                key={i}
-                points={`0,0 ${(Math.cos(a1) * r).toFixed(1)},${(Math.sin(a1) * r).toFixed(1)} ${(Math.cos(a2) * r).toFixed(1)},${(Math.sin(a2) * r).toFixed(1)}`}
-                fill="#FDE68A"
-                opacity="0.35"
-              />
-            );
-          })}
+          <g className="comic-sun-spin">
+            {Array.from({ length: 16 }).map((_, i) => {
+              const a1 = ((i * 22.5) * Math.PI) / 180;
+              const a2 = (((i * 22.5 + 8)) * Math.PI) / 180;
+              const r = 320;
+              return (
+                <polygon
+                  key={i}
+                  points={`0,0 ${(Math.cos(a1) * r).toFixed(1)},${(Math.sin(a1) * r).toFixed(1)} ${(Math.cos(a2) * r).toFixed(1)},${(Math.sin(a2) * r).toFixed(1)}`}
+                  fill="#FDE68A"
+                  opacity="0.35"
+                />
+              );
+            })}
+          </g>
         </g>
       </svg>
 
@@ -173,6 +175,11 @@ const ComicCoverSheet: React.FC<{ book: ComicBookSpec }> = ({ book }) => {
             <p className="mt-1 text-[11px] font-semibold leading-relaxed text-slate-800">
               {book.ownershipMessage}
             </p>
+          )}
+          {book.authorProfile && (
+            <div className="mt-1 text-[10px] font-extrabold text-amber-900">
+              ✍️ {book.authorProfile.name} • {book.authorProfile.styleLabel}
+            </div>
           )}
           {(displaySeekerName || book.rashiLabel || book.nakshatraLabel) && (
             <div className="mt-2 inline-flex flex-wrap justify-center gap-1.5 rounded border border-amber-400 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-slate-900">

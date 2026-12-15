@@ -532,7 +532,21 @@ export function renderSuperheroSvgMarkup(params: RenderSuperheroParams): {
     <g${auraClass}>
       <circle cx="250" cy="275" r="200" fill="url(#${uid}_aura)" />
     </g>
+    ${
+      params.animated
+        ? `
+      <g class="comic-star-twinkle">
+        <polygon points="88,118 93,130 105,134 93,138 88,150 83,138 71,134 83,130" fill="#fde047" opacity="0.9" />
+        <polygon points="414,132 418,142 428,146 418,150 414,160 410,150 400,146 410,142" fill="#fde047" opacity="0.85" />
+        <circle cx="110" cy="402" r="5" fill="#fef08a" opacity="0.8" />
+        <circle cx="394" cy="388" r="4.5" fill="#fef08a" opacity="0.8" />
+      </g>
+      <circle cx="250" cy="264" r="26" fill="none" stroke="#fef08a" stroke-width="2" stroke-dasharray="6 4" class="comic-emblem-glow" opacity="0.7" />
+    `
+        : ""
+    }
 
+    <g${params.animated ? ' class="comic-hero-float"' : ""}>
     <g transform="${mirrorTransform}${scaleTransform}">
       <!-- Flowing Ceremonial Royal Mantle / Hero Cape -->
       <g${capeClass}>
@@ -573,6 +587,7 @@ export function renderSuperheroSvgMarkup(params: RenderSuperheroParams): {
       ${frontHair}
       ${faceDecor}
     </g>
+    </g>
   `;
 
   return { viewBox: "0 0 500 600", innerMarkup };
@@ -585,11 +600,14 @@ export function renderMentorGuruSvg(params: {
   emotion: ComicEmotion;
   pose: ComicPose;
   mirror?: boolean;
+  animated?: boolean;
   instanceId: string;
 }): { viewBox: string; innerMarkup: string } {
   const uid = params.instanceId.replace(/[^a-zA-Z0-9_-]/g, "");
   const mirrorTransform = params.mirror ? "translate(500, 0) scale(-1, 1)" : "";
   const skin = "#e5b899";
+  const guruAuraClass = params.animated ? ' class="comic-aura-pulse"' : "";
+  const guruBodyClass = params.animated ? ' class="comic-guru-breathe"' : "";
 
   // Palm-leaf Panchanga scroll held cleanly near waist (no overlapping with arm/face)
   const scrollProp =
@@ -609,7 +627,20 @@ export function renderMentorGuruSvg(params: {
         <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
       </radialGradient>
     </defs>
-    <circle cx="250" cy="240" r="185" fill="url(#${uid}_guruAura)" />
+    <g${guruAuraClass}>
+      <circle cx="250" cy="240" r="185" fill="url(#${uid}_guruAura)" />
+    </g>
+    ${
+      params.animated
+        ? `
+      <g class="comic-star-twinkle">
+        <circle cx="96" cy="140" r="4" fill="#fbbf24" opacity="0.85" />
+        <circle cx="404" cy="155" r="4.5" fill="#fde047" opacity="0.85" />
+      </g>
+    `
+        : ""
+    }
+    <g${guruBodyClass}>
     <g transform="${mirrorTransform}">
       <!-- Flowing Saffron Silk Uttariya Drape -->
       <path d="M 180 222 C 148 310 156 440 166 530 L 334 530 C 344 440 352 310 320 222 Z" fill="#ea580c" stroke="${INK}" stroke-width="2.8" />
@@ -641,6 +672,7 @@ export function renderMentorGuruSvg(params: {
 
       <!-- Dignified Trimmed Silver Mustache -->
       <path d="M 226 164 Q 250 157 274 164 Q 264 170 250 167 Q 236 170 226 164 Z" fill="#e2e8f0" stroke="${INK}" stroke-width="1.5" />
+    </g>
     </g>
   `;
 

@@ -55,6 +55,7 @@ import {
 } from "./comicPlainLanguage7L";
 import { resolvePersonalizedAvatar } from "./avatarFactory";
 import { buildDeepDestinyChronicle } from "./deepChronicleEnricher";
+import { buildDynamicPrologueAndAudit } from "./storyVarietyAndAccuracyEngine";
 import { getComicLocale } from "./comicLocale7L";
 import {
   formatStoryTemplate,
@@ -118,8 +119,11 @@ function resolveNonRepeatingSeed(
     } catch {
       rand = Math.floor(Math.random() * 0xffffffff);
     }
-    const prev = lastVariationByProfile.get(profileKey) ?? 0;
-    const step = prev + 1;
+    const prev = lastVariationByProfile.get(profileKey);
+    const step =
+      typeof prev === "number"
+        ? prev + 1
+        : freshDownloadCounter + ((Math.floor(Date.now() / 131)) % 17);
     lastVariationByProfile.set(profileKey, step);
     const seed = ((baseSeed ^ Date.now() ^ rand ^ (step * 2654435761)) >>> 0) || step;
     return { seed, variationStep: step };
@@ -858,8 +862,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
   const explainPack = getDiagramExplainPack7L(safeLang);
 
   const ageYears = ageDecimalYearsAt(birthDate, birthTime, lat, lng, now);
-  const profileKey = `${seedIdentityName.toLowerCase()}|${birthDate}|${birthTime}|${safeLang}|${focus}`;
-  const baseSeed = seedFromProfile(seedIdentityName, birthDate, birthTime);
+  const profileKey = `${seedIdentityName.toLowerCase()}|${birthDate}|${birthTime}|${safeLang}`;
+  const baseSeed = seedFromProfile(`${seedIdentityName}|${focus}`, birthDate, birthTime);
   const { seed, variationStep } = resolveNonRepeatingSeed(
     profileKey,
     baseSeed,
@@ -1055,31 +1059,6 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       ? mlYogi?.deity || "ശ്രീ മഹാബലേശ്വരൻ"
       : fiveYear.remedies.ishtaDevata || yogiPlanetLabel;
 
-  const heroTitle = heroPack.archetypeTitles[avatarProfile.archetype];
-
-  const dynLines = buildDynamicStorylines({
-    seed,
-    variationStep,
-    lang: safeLang,
-    name: devoteeName,
-    heroTitle,
-    lagna: lagnaName,
-    moon: moonName,
-    nakshatra: nakshatraName,
-    panchanga: panchangaAngas,
-    ageYears,
-    eraChain: eraChain || mahaLabel,
-    gochara: liveGochara,
-    maha: mahaLabel,
-    bhukti: bhuktiLabel,
-    pratyantara: pratyantaraLabel,
-    until: untilDateText,
-    peakYear: peakYearDisplay,
-    peakScore: toNativeDigits7L(peakYearObj?.vitalityScore ?? 82, safeLang),
-    yogiPlanet: yogiPlanetLabel,
-    mantra: mantraLine,
-  });
-
   const localizedActiveDoshas = activeDoshas.map((d) => ({
     label: safeLang === "ml" ? DOSHA_NAMES_ML[d.id] || d.name : d.name,
     severity: safeLang === "ml" ? (d.severity === "high" || d.severity === "critical" ? "പ്രധാനം" : "മിതമായത്") : d.severityBadge,
@@ -1167,7 +1146,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     mantraLine,
   };
 
-  // --- Stage 1: Synthesize 18-Chapter In-Depth Life Chronicle (Birth -> Parents -> Education -> Asthi -> Marriage -> Family -> Health -> Yogas -> Doshas -> Right Now -> 5 Years -> Blessings) ---
+  // --- Stage 1: Synthesize 18-Chapter In-Depth Life Chronicle ---
   const chronicle = buildDeepDestinyChronicle({
     kundli: params.kundli,
     input: {
@@ -1181,6 +1160,51 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     ayanamsaModel,
     referenceDate: now,
     variationStep,
+  });
+
+  // --- Stage 1.5: Pre-Comic Storytelling Prologue (Rotating Author, Superhero Name + Origin, Positive-First/Negative-Second, Exact Yogas & Doshas) ---
+  const prologue = buildDynamicPrologueAndAudit({
+    kundli: params.kundli,
+    m25Core: chronicle.m25Core,
+    fiveYear: chronicle.fiveYear,
+    gochara: liveGochara,
+    lang: safeLang,
+    devoteeName,
+    gender: avatarProfile.gender,
+    archetype: avatarProfile.archetype,
+    ageYears,
+    focusTheme: focus,
+    variationStep,
+    seed,
+    lagnaName,
+    moonName,
+    nakshatraName,
+    yogiPlanetLabel,
+  });
+
+  const heroTitle = prologue.superheroName;
+
+  const dynLines = buildDynamicStorylines({
+    seed,
+    variationStep,
+    lang: safeLang,
+    name: devoteeName,
+    heroTitle,
+    lagna: lagnaName,
+    moon: moonName,
+    nakshatra: nakshatraName,
+    panchanga: panchangaAngas,
+    ageYears,
+    eraChain: eraChain || mahaLabel,
+    gochara: liveGochara,
+    maha: mahaLabel,
+    bhukti: bhuktiLabel,
+    pratyantara: pratyantaraLabel,
+    until: untilDateText,
+    peakYear: peakYearDisplay,
+    peakScore: toNativeDigits7L(peakYearObj?.vitalityScore ?? 82, safeLang),
+    yogiPlanet: yogiPlanetLabel,
+    mantra: mantraLine,
   });
 
   const diagramByKind: Record<
@@ -1243,9 +1267,11 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
 
     const introCaption =
       ch.chapterNumber === 1
-        ? `${hooks.opener} — ${ch.narratorIntro}`
+        ? `${prologue.author.name} (${prologue.author.styleLabel}) • ${prologue.prologueGreeting} — ${ch.narratorIntro}`
         : ch.chapterNumber === 13
         ? `${hooks.climax || hooks.transition} — ${ch.narratorIntro}`
+        : variationStep > 0 && ch.chapterNumber % 3 === variationStep % 3
+        ? `${hooks.transition} ${ch.narratorIntro}`
         : ch.narratorIntro;
 
     const focusAppendix =
@@ -1253,11 +1279,39 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         ? ` ${inkBeats.focusLine}`
         : "";
 
+    let p1BodyText = `${ch.panditParagraph1}${focusAppendix}`;
+    if (ch.chapterNumber === 1) {
+      p1BodyText = `${prologue.superheroOriginReason} ${prologue.positiveLeadHeading}: ${prologue.positivePoints.slice(0, 2).join(" ")} ${prologue.negativeLeadHeading}: ${prologue.negativePoints[0] || ""} ${p1BodyText}`;
+    } else if (ch.chapterNumber === 11) {
+      const exactYogasText =
+        prologue.specificYogas.length > 0
+          ? prologue.specificYogas
+              .map((y) => `✦ ${y.name} (${y.planetsSummary}) — ${y.lifeMeaning}`)
+              .join(" ")
+          : prologue.noMajorYogaFallbackNote || "";
+      p1BodyText = `${exactYogasText} ${p1BodyText}`;
+    } else if (ch.chapterNumber === 12) {
+      const exactDoshasText =
+        prologue.specificDoshas.length > 0
+          ? prologue.specificDoshas
+              .map(
+                (d) =>
+                  `⚡ ${d.name} [${d.severityLabel}]: ${d.technicalReason} — ${d.lifeImpact} → ${d.practicalRemedy}`
+              )
+              .join(" ")
+          : prologue.clearedDoshasSummary;
+      p1BodyText = `${exactDoshasText} (${prologue.clearedDoshasSummary}) ${p1BodyText}`;
+    }
+
     const finaleBadge = ch.chapterNumber === 18 ? shubhamBadgeMap[safeLang] : ch.sfxBadgeSpreadB;
     const finaleReactionCaption =
       ch.chapterNumber === 18
         ? `${ch.narratorReflectionLead} — ${hooks.blessing}`
         : ch.narratorReflectionLead;
+
+    // Vary pose slightly per variationStep so visual staging feels dynamic across re-triggers
+    const leadOpeningPose: ComicCharacterSlot["pose"] =
+      variationStep % 3 === 1 ? "pointingup" : variationStep % 3 === 2 ? "thinking" : "handsfolded";
 
     // Spread A (3 Wide Full-Height Panels): Opening Question -> Deep Chart Breakdown -> Immediate Real-Life Example
     const spreadAPanels: ComicPanelSpec[] = [
@@ -1268,7 +1322,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         sfxBadge: ch.sfxBadgeSpreadA,
         caption: introCaption,
         scene: ch.scene,
-        leadCharacter: seekerSlot(altEmotion ? "curious" : leadEmotion, "handsfolded"),
+        leadCharacter: seekerSlot(altEmotion ? "curious" : leadEmotion, leadOpeningPose),
         bubble: {
           speaker: devoteeName,
           text: ch.devoteeQuestion,
@@ -1285,7 +1339,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         leadCharacter: panditSlot("happy", "holdingbook"),
         bubble: {
           speaker: loc.panditSpeaker,
-          text: `${ch.panditParagraph1}${focusAppendix}`,
+          text: p1BodyText,
           type: "speech",
           tailSide: "left",
         },
@@ -1450,15 +1504,18 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
   return {
     id: `comic-destiny-${avatarProfile.avatarId}-${seed}`,
     title: `${devoteeName} — ${heroTitle}`,
-    subtitle: `${stageTitle} • ${heroTitle}`,
+    subtitle: `${stageTitle} • ${prologue.author.name}`,
     brandName: brandPack.brandName,
     heroTitle,
+    heroOriginReason: prologue.superheroOriginReason,
+    authorProfile: prologue.author,
+    narrationPrologue: prologue,
     coverCatchphrase: heroPack.starringLabel,
-    comicIssueNumber: heroPack.issueTag,
+    comicIssueNumber: `${heroPack.issueTag} (#${toNativeDigits7L(prologue.editionNumber, safeLang)})`,
     ownershipTitle: brandPack.exclusiveTitle,
     ownershipMessage,
     headerBannerTitle: brandPack.headerJourneyBanner,
-    narrativeLensLabel: dynLines.editionBadge,
+    narrativeLensLabel: `${dynLines.editionBadge} • ${prologue.author.name}`,
     narrativeSeed: seed,
     seekerName: devoteeName,
     ageYears: Math.round(ageYears),
@@ -1528,7 +1585,7 @@ export async function generateFreshStoryComicAsync(
     progress: 38,
     phase: "storyboard",
     stage: loaderPack.storyboardStage,
-    detail: book.narrativeLensLabel,
+    detail: `${book.authorProfile?.name ?? ""} • ${book.heroTitle ?? book.narrativeLensLabel}`,
   });
 
   const activeKey =

@@ -55,6 +55,7 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [loaderOpen, setLoaderOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [readerSessionNonce, setReaderSessionNonce] = useState(0);
   const [latestBook, setLatestBook] = useState<ComicBookSpec | null>(null);
 
   useEffect(() => {
@@ -124,7 +125,10 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
     <>
       {children({
         startCreateAndDownload,
-        openInteractiveReader: () => setModalOpen(true),
+        openInteractiveReader: () => {
+          setReaderSessionNonce((prev) => prev + 1);
+          setModalOpen(true);
+        },
         isGenerating,
         progress: loaderState.progress,
       })}
@@ -175,6 +179,7 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
         ayanamsaModel={ayanamsaModel}
         pdfContainerId={`${pdfContainerId}-modal`}
         initialBook={latestBook}
+        readerSessionNonce={readerSessionNonce}
       />
     </>
   );

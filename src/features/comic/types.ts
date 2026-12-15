@@ -344,12 +344,59 @@ export interface ComicChoiceOption {
   icon: string;
 }
 
+export interface ComicAuthorPersona {
+  id: string;
+  name: string;
+  title: string;
+  styleLabel: string;
+}
+
+export interface ComicYogaDetail {
+  id: string;
+  name: string;
+  planetsSummary: string;
+  lifeMeaning: string;
+}
+
+export interface ComicDoshaDetail {
+  id: string;
+  name: string;
+  severityLabel: string;
+  technicalReason: string;
+  lifeImpact: string;
+  practicalRemedy: string;
+}
+
+export interface ComicPreNarrationPrologue {
+  editionNumber: number;
+  categoryLabel: string;
+  author: ComicAuthorPersona;
+  superheroName: string;
+  superheroOriginReason: string;
+  prologueGreeting: string;
+  storyThemeOverview: string;
+  positiveLeadHeading: string;
+  positivePoints: string[];
+  negativeLeadHeading: string;
+  negativePoints: string[];
+  specificYogasHeading: string;
+  specificYogas: ComicYogaDetail[];
+  noMajorYogaFallbackNote?: string;
+  specificDoshasHeading: string;
+  specificDoshas: ComicDoshaDetail[];
+  clearedDoshasSummary: string;
+  enterComicCta: string;
+}
+
 export interface ComicBookSpec {
   id: string;
   title: string;
   subtitle?: string;
   brandName?: string;
   heroTitle?: string;
+  heroOriginReason?: string;
+  authorProfile?: ComicAuthorPersona;
+  narrationPrologue?: ComicPreNarrationPrologue;
   coverCatchphrase?: string;
   comicIssueNumber?: string;
   ownershipTitle?: string;

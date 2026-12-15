@@ -171,11 +171,11 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
     return (
       <article
         className={`relative flex ${
-          animated ? "flex-col sm:flex-row" : "flex-row"
+          animated ? "flex-col sm:flex-row comic-prologue-enter" : "flex-row"
         } items-stretch justify-between overflow-hidden rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${
-          animated ? "transition-all duration-300 hover:-translate-y-0.5" : ""
+          animated ? "transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#92400e]" : ""
         } ${
-          isSpotlighted ? "ring-4 ring-amber-400 scale-[1.005] z-20" : ""
+          isSpotlighted ? "ring-4 ring-amber-400 scale-[1.008] z-20" : ""
         } ${className}`}
         style={{ background: scene.backdropGradient, fontFamily, letterSpacing: "normal" }}
       >
@@ -188,27 +188,27 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
             preserveAspectRatio="xMidYMid slice"
             className="h-full w-full"
           >
-            <g fill={scene.celestialAccent} opacity={scene.starsOpacity}>
-              <circle cx="52" cy="40" r="2" />
-              <circle cx="140" cy="30" r="1.6" />
-              <circle cx="290" cy="48" r="2.2" />
-              <circle cx="560" cy="34" r="1.8" />
-              <circle cx="690" cy="46" r="2" />
+            <g fill={scene.celestialAccent} opacity={scene.starsOpacity} className={animated ? "comic-star-twinkle" : ""}>
+              <circle cx="52" cy="40" r="2.2" />
+              <circle cx="140" cy="30" r="1.8" />
+              <circle cx="290" cy="48" r="2.4" />
+              <circle cx="560" cy="34" r="2" />
+              <circle cx="690" cy="46" r="2.2" />
             </g>
             {scene.sunOrMoon === "sun" && (
-              <g opacity="0.28">
+              <g opacity="0.32" className={animated ? "comic-sun-spin" : ""}>
                 <circle cx="724" cy="52" r="28" fill="#F59E0B" />
-                <circle cx="724" cy="52" r="38" fill="none" stroke={scene.celestialAccent} strokeWidth="1.4" strokeDasharray="4 4" />
+                <circle cx="724" cy="52" r="38" fill="none" stroke={scene.celestialAccent} strokeWidth="1.6" strokeDasharray="4 4" />
               </g>
             )}
             {scene.sunOrMoon === "moon" && (
-              <g opacity="0.38">
+              <g opacity="0.42" className={animated ? "comic-aura-pulse" : ""}>
                 <circle cx="724" cy="52" r="22" fill="#818CF8" />
                 <circle cx="733" cy="47" r="17" fill="#EEF2FF" />
               </g>
             )}
             {scene.sunOrMoon === "storm" && (
-              <g opacity="0.3" fill="#94A3B8">
+              <g opacity="0.34" fill="#94A3B8" className={animated ? "comic-storm-drift" : ""}>
                 <ellipse cx="695" cy="52" rx="34" ry="14" />
                 <ellipse cx="732" cy="56" rx="26" ry="12" />
               </g>
@@ -237,7 +237,9 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
             )}
             {panel.sfxBadge && (
               <span
-                className="ml-auto truncate rounded border border-amber-700 bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-950"
+                className={`ml-auto truncate rounded border border-amber-700 bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-950 ${
+                  animated ? "comic-badge-pop" : ""
+                }`}
                 style={{ fontFamily, letterSpacing: "normal" }}
               >
                 {panel.sfxBadge}
