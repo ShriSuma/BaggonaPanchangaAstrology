@@ -63,6 +63,16 @@ import {
   type RashiIndex as GateRashiIndex
 } from "../engine/jyotishPrecisionGates";
 import { notifyPremiumPdfDownloaded } from "../features/notifications/notificationService";
+import {
+  ComicStudioExperience,
+  ComicStoryPdfTemplate,
+  captureComicBookPdfWithProgress,
+  generateFreshStoryComicAsync,
+  getBrandPack7L,
+  getComicLocale,
+  type ComicBookSpec
+} from "../features/comic";
+import { toNativeDigits7L } from "../services/sampoornaMaster25Locale7L";
 
 const toGrahaKey = (planet: any): GrahaKey => String(planet) as GrahaKey;
 
@@ -140,7 +150,8 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
     item6_qrCodes: true,
     item7_qna: true,
     item8_fiveYear: true,
-    item9_childFuture: true
+    item9_childFuture: true,
+    item10_comicStory: true
   });
 
   // 6. QR Code Data URLs (30, 90, 120 Days)
@@ -169,6 +180,25 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
   const [balaBundle, setBalaBundle] = useState<PreparedBalaPdfBundle | null>(null);
   const balaPdfRef = useRef<HTMLDivElement>(null);
   const [balaLinkCopiedPkg, setBalaLinkCopiedPkg] = useState<boolean>(false);
+
+  // Personalized Age & Gender Comic Story Book state
+  const [pkgComicBook, setPkgComicBook] = useState<ComicBookSpec | null>(null);
+  const comicLoc = useMemo(() => getComicLocale(selectedLang), [selectedLang]);
+  const comicBrandPack = useMemo(() => getBrandPack7L(selectedLang), [selectedLang]);
+  const pkgInput: KundliInput = useMemo(
+    () => ({
+      name: devoteeName,
+      birthDate,
+      birthTime,
+      latitude,
+      longitude,
+      gothra: gotra,
+      gender: gender === "female" ? "Female" : "Male",
+      maritalStatus,
+      childrenStatus
+    }),
+    [devoteeName, birthDate, birthTime, latitude, longitude, gotra, gender, maritalStatus, childrenStatus]
+  );
 
   // Synchronize question sample when language changes
   useEffect(() => {
@@ -947,9 +977,39 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
         }
       }
 
+      // 10. Personalized Age & Gender Comic Story Book PDF (Fresh Non-Repeating Story)
+      if (selectedItems.item10_comicStory) {
+        setZipProgress(94);
+        setZipStageText(`10/10 ${comicLoc.buttonTitle} (PDF)...`);
+        const builtComic = await generateFreshStoryComicAsync(
+          {
+            kundli: kundliResult,
+            input: pkgInput,
+            language: selectedLang,
+            ayanamsaModel: "lahiri",
+            geminiApiKey: geminiApiKey || "",
+            randomizeFresh: true
+          },
+          (prog) => {
+            if (prog.stage) setZipStageText(`10/10 ${prog.stage}`);
+          }
+        );
+        setPkgComicBook(builtComic);
+        await new Promise((r) => setTimeout(r, 450));
+        const pdf10 = await captureComicBookPdfWithProgress(
+          "pkg-comic-story-container",
+          "10_Cosmic_Comic_Story_Book.pdf",
+          false,
+          selectedLang,
+          undefined,
+          { skipAutoNotify: true }
+        );
+        zip.file(`10_Comic_Story_Book_${safeDevotee}.pdf`, pdf10.output("blob"));
+      }
+
       // 9. VIP Order Bump: Name & Mobile Yogi Vibration Audit
       if (isYogiOrderBumpChecked) {
-        setZipProgress(93);
+        setZipProgress(95);
         setZipStageText("೯/೯ ಯೋಗಿ ಸಂಖ್ಯಾಶಾಸ್ತ್ರ ಪ್ರಮಾಣಪತ್ರ ಸಿದ್ಧವಾಗುತ್ತಿದೆ (9/9 Yogi Audit)...");
         const audit = auditNameAndMobileWithYogi(devoteeName, priestPhone || "9972339362", yogiPlanetInfo.yogi, yogiPlanetInfo.avayogi);
         const certContent = `================================================================================
@@ -1699,16 +1759,41 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
         </div>
       </div>
 
-      {/* 4. The 7 Core Deliverables Card Grid */}
-      <div className="mb-6">
-        <div className="mb-4">
-          <h2 className="text-lg font-black text-amber-950 dark:text-amber-200">
-            {dict.packageContentsTitle}
-          </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            {dict.packageContentsSubtitle}
-          </p>
-        </div>
+      {/* 4. The Deliverables Card Grid + Integrated 1%-100% Comic Studio Loader */}
+      <ComicStudioExperience
+        kundli={kundliResult}
+        input={pkgInput}
+        language={selectedLang}
+        geminiApiKey={geminiApiKey || ""}
+        ayanamsaModel="lahiri"
+        pdfContainerId="pkg-single-comic-pdf-container"
+        priestName={priestName || "Shreeram Pandit"}
+      >
+        {({ startCreateAndDownload, openInteractiveReader, isGenerating, progress }) => (
+          <div className="mb-6">
+            <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-black text-amber-950 dark:text-amber-200">
+                  {dict.packageContentsTitle}
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  {dict.packageContentsSubtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isGenerating}
+                onClick={startCreateAndDownload}
+                className="shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:via-orange-400 hover:to-rose-400 text-slate-950 text-xs font-black shadow-md border border-amber-200 transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-70"
+              >
+                <span className="text-base">{isGenerating ? "⏳" : "✨"}</span>
+                <span>
+                  {isGenerating
+                    ? `${progress}% ${comicBrandPack.createDownloadBtn}`
+                    : comicBrandPack.createDownloadBtn}
+                </span>
+              </button>
+            </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Item 1: Janana Kundali */}
@@ -2027,6 +2112,49 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
               </button>
             </div>
           </div>
+
+          {/* Item 10: Personalized Age & Gender Cosmic Comic Story Book */}
+          <div className="p-4 rounded-2xl border-2 border-amber-400 dark:border-amber-600 bg-gradient-to-b from-amber-50/80 via-white to-orange-50/70 dark:from-slate-900 dark:to-amber-950/30 shadow-xs flex flex-col justify-between">
+            <div>
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={selectedItems.item10_comicStory}
+                    onChange={() => toggleItem("item10_comicStory")}
+                    className="w-4 h-4 text-amber-600 rounded"
+                  />
+                  <span className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
+                    {toNativeDigits7L(10, selectedLang)}. {comicLoc.buttonTitle}
+                  </span>
+                </label>
+                <span className="text-base">📖</span>
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+                {comicLoc.packageCardDesc}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={isGenerating}
+                onClick={startCreateAndDownload}
+                className="w-full py-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:via-orange-400 hover:to-rose-400 text-slate-950 text-xs font-black border border-amber-300 transition-all flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-70"
+              >
+                <span>{isGenerating ? "⏳" : "✨"}</span>
+                <span>
+                  {isGenerating ? `${progress}%` : comicLoc.downloadComicPdfBtn}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={openInteractiveReader}
+                className="w-full py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 dark:bg-amber-950/60 dark:text-amber-200 text-[11px] font-bold border border-amber-400/50 transition-all flex items-center justify-center gap-1"
+              >
+                <span>{comicBrandPack.readComicBtn}</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Product D: Checkout Order Bump (Name & Mobile Yogi Frequency Audit) */}
@@ -2041,7 +2169,9 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
             onToggle={setIsYogiOrderBumpChecked}
           />
         </div>
-      </div>
+          </div>
+        )}
+      </ComicStudioExperience>
 
       {/* 5. Master ZIP Action Bar */}
       <div className="sticky bottom-4 z-30 p-4 md:p-5 rounded-2xl bg-gradient-to-r from-amber-900 via-amber-800 to-orange-900 border-2 border-amber-300 text-white shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -2289,6 +2419,14 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
               calendarQrDataUrl={balaBundle.calendarQrDataUrl}
             />
           </div>
+        )}
+
+        {/* 10. Personalized Age & Gender Comic Story Book Container */}
+        {pkgComicBook && (
+          <ComicStoryPdfTemplate
+            id="pkg-comic-story-container"
+            book={pkgComicBook}
+          />
         )}
       </div>
     </div>

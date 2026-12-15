@@ -1,0 +1,475 @@
+import React from "react";
+import { getIndicFontFamily7L, toNativeDigits7L } from "../../../services/sampoornaMaster25Locale7L";
+import type {
+  ComicLanguage,
+  ComicPanelSpec,
+  ComicSceneTheme,
+  ComicSpeechBubble,
+} from "../types";
+import { ComicCharacter } from "./ComicCharacter";
+
+interface SceneVisualStyle {
+  backdropGradient: string;
+  celestialAccent: string;
+  groundColor: string;
+  starsOpacity: number;
+  sunOrMoon: "sun" | "moon" | "storm";
+}
+
+/**
+ * Refined Heritage Graphic-Novel paper palettes with light, breathable luminosity
+ * so all obsidian ink typography and character linework stand out crisply.
+ */
+const SCENE_STYLES: Record<ComicSceneTheme, SceneVisualStyle> = {
+  "dawn-temple": {
+    backdropGradient: "linear-gradient(180deg, #FEF9C3 0%, #FFEDD5 60%, #FFFDF7 100%)",
+    celestialAccent: "#D97706",
+    groundColor: "#B45309",
+    starsOpacity: 0.08,
+    sunOrMoon: "sun",
+  },
+  "nakshatra-night": {
+    backdropGradient: "linear-gradient(180deg, #E0E7FF 0%, #EEF2FF 55%, #F8FAFC 100%)",
+    celestialAccent: "#4338CA",
+    groundColor: "#312E81",
+    starsOpacity: 0.45,
+    sunOrMoon: "moon",
+  },
+  "golden-gurukula": {
+    backdropGradient: "linear-gradient(180deg, #FEF3C7 0%, #FFFBEB 60%, #FFFDF7 100%)",
+    celestialAccent: "#B45309",
+    groundColor: "#92400E",
+    starsOpacity: 0.05,
+    sunOrMoon: "sun",
+  },
+  "karmic-storm": {
+    backdropGradient: "linear-gradient(180deg, #E2E8F0 0%, #F1F5F9 60%, #F8FAFC 100%)",
+    celestialAccent: "#475569",
+    groundColor: "#1E293B",
+    starsOpacity: 0.18,
+    sunOrMoon: "storm",
+  },
+  "auspicious-sun": {
+    backdropGradient: "linear-gradient(180deg, #FEF08A 0%, #FEF3C7 55%, #FFFDF7 100%)",
+    celestialAccent: "#EA580C",
+    groundColor: "#C2410C",
+    starsOpacity: 0.06,
+    sunOrMoon: "sun",
+  },
+};
+
+const SpeechBalloon: React.FC<{
+  bubble: ComicSpeechBubble;
+  fontFamily: string;
+  compact?: boolean;
+  wide?: boolean;
+}> = ({ bubble, fontFamily, compact = false, wide = false }) => {
+  const isThought = bubble.type === "thought";
+  const isShout = bubble.type === "shout";
+  const isPandit = Boolean(
+    bubble.speaker &&
+      /(ಪಂಡಿತ್|पंडित|పండిట్|பண்டிட்|പണ്ഡിറ്റ്|Pandit)/i.test(bubble.speaker)
+  );
+  const tailSide = bubble.tailSide ?? "left";
+
+  const tailAlignClass =
+    tailSide === "right"
+      ? "right-6"
+      : tailSide === "center"
+        ? "left-1/2 -translate-x-1/2"
+        : "left-6";
+
+  const cardBg = isThought
+    ? "bg-sky-50 border-dashed border-slate-700 rounded-2xl"
+    : isShout
+      ? "bg-[#FFFBEB] border-[#92400E] rounded-xl"
+      : isPandit
+        ? "bg-[#FFFDF7] border-[#B45309] rounded-xl"
+        : "bg-white border-slate-800 rounded-xl";
+
+  const speakerBadgeClass = isPandit
+    ? "bg-amber-100 text-[#78350F] border border-amber-400"
+    : "bg-slate-100 text-[#0F172A] border border-slate-300";
+
+  return (
+    <div
+      className={`relative border-2 px-3.5 py-2.5 text-slate-950 shadow-[2px_2px_0px_0px_#0f172a] ${cardBg} ${
+        compact
+          ? "text-xs leading-[1.6]"
+          : wide
+            ? "text-[12.5px] sm:text-[13.2px] leading-[1.72]"
+            : "text-xs sm:text-[13px] leading-[1.65]"
+      }`}
+      style={{ fontFamily, letterSpacing: "normal" }}
+    >
+      {bubble.speaker && (
+        <div className="mb-1 flex items-center gap-1.5">
+          <span
+            className={`inline-block rounded px-2 py-0.5 text-[10.5px] font-black tracking-normal ${speakerBadgeClass}`}
+          >
+            {isPandit ? "✦ " : ""}
+            {bubble.speaker}
+          </span>
+        </div>
+      )}
+      <p
+        className="whitespace-pre-line font-semibold text-slate-900"
+        style={{ letterSpacing: "normal" }}
+      >
+        {bubble.text}
+      </p>
+
+      {isThought ? (
+        <div className={`absolute -bottom-2.5 flex gap-1 ${tailAlignClass}`} aria-hidden="true">
+          <span className="h-2 w-2 rounded-full border border-slate-700 bg-sky-50" />
+          <span className="mt-1 h-1.5 w-1.5 rounded-full border border-slate-700 bg-sky-50" />
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className={`absolute -bottom-2 h-3 w-3 rotate-45 border-b-2 border-r-2 ${
+            isPandit ? "border-[#B45309]" : "border-slate-800"
+          } ${isShout ? "bg-[#FFFBEB]" : isPandit ? "bg-[#FFFDF7]" : "bg-white"} ${tailAlignClass}`}
+        />
+      )}
+    </div>
+  );
+};
+
+export interface ComicPanelProps {
+  panel: ComicPanelSpec;
+  language: ComicLanguage;
+  className?: string;
+  panelNumber?: number;
+  /** Highlight this panel during interactive Director Story Spotlight playback. */
+  isSpotlighted?: boolean;
+  /** Enable interactive comic hover & entrance motion (disable inside static PDF capture). */
+  animated?: boolean;
+}
+
+/**
+ * Heritage Graphic-Novel Comic Panel:
+ * - Zero text clipping (`overflow-visible` text column sitting cleanly above the SVG portrait stage)
+ * - Unambiguous Narrator Caption Plate vs Shreeram Pandit Dialogue vs Devotee Dialogue
+ * - High-contrast obsidian-on-ivory typography safe for all 7 Indic scripts
+ */
+export const ComicPanel: React.FC<ComicPanelProps> = ({
+  panel,
+  language,
+  className = "",
+  panelNumber,
+  isSpotlighted = false,
+  animated = true,
+}) => {
+  const scene = SCENE_STYLES[panel.scene] ?? SCENE_STYLES["dawn-temple"];
+  const fontFamily = getIndicFontFamily7L(language);
+  const hasCompanion = Boolean(panel.companionCharacter);
+  const captionPos = panel.captionPosition ?? "top";
+  const isWide = panel.layoutVariant === "wide";
+
+  if (isWide) {
+    return (
+      <article
+        className={`relative flex ${
+          animated ? "flex-col sm:flex-row" : "flex-row"
+        } items-stretch justify-between overflow-hidden rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${
+          animated ? "transition-all duration-300 hover:-translate-y-0.5" : ""
+        } ${
+          isSpotlighted ? "ring-4 ring-amber-400 scale-[1.005] z-20" : ""
+        } ${className}`}
+        style={{ background: scene.backdropGradient, fontFamily, letterSpacing: "normal" }}
+      >
+        {/* Background Celestial Horizon Scenery */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[4px]" aria-hidden="true">
+          <svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 800 320"
+            preserveAspectRatio="xMidYMid slice"
+            className="h-full w-full"
+          >
+            <g fill={scene.celestialAccent} opacity={scene.starsOpacity}>
+              <circle cx="52" cy="40" r="2" />
+              <circle cx="140" cy="30" r="1.6" />
+              <circle cx="290" cy="48" r="2.2" />
+              <circle cx="560" cy="34" r="1.8" />
+              <circle cx="690" cy="46" r="2" />
+            </g>
+            {scene.sunOrMoon === "sun" && (
+              <g opacity="0.28">
+                <circle cx="724" cy="52" r="28" fill="#F59E0B" />
+                <circle cx="724" cy="52" r="38" fill="none" stroke={scene.celestialAccent} strokeWidth="1.4" strokeDasharray="4 4" />
+              </g>
+            )}
+            {scene.sunOrMoon === "moon" && (
+              <g opacity="0.38">
+                <circle cx="724" cy="52" r="22" fill="#818CF8" />
+                <circle cx="733" cy="47" r="17" fill="#EEF2FF" />
+              </g>
+            )}
+            {scene.sunOrMoon === "storm" && (
+              <g opacity="0.3" fill="#94A3B8">
+                <ellipse cx="695" cy="52" rx="34" ry="14" />
+                <ellipse cx="732" cy="56" rx="26" ry="12" />
+              </g>
+            )}
+            <path
+              d="M0 282 Q240 264 520 280 T800 274 L800 320 L0 320 Z"
+              fill={scene.groundColor}
+              opacity="0.12"
+            />
+          </svg>
+        </div>
+
+        {/* Left Zone: Framed Graphic-Novel Character Stage */}
+        <div
+          className={`relative z-10 flex shrink-0 flex-col items-center justify-between border-slate-900 bg-white/40 px-2 py-2 ${
+            animated
+              ? "w-full border-b-2 sm:w-[196px] sm:border-b-0 sm:border-r-2"
+              : "w-[184px] border-r-2"
+          }`}
+        >
+          <div className="flex w-full items-center justify-between gap-1.5">
+            {typeof panelNumber === "number" && (
+              <span className="inline-flex h-5 min-w-[24px] items-center justify-center rounded border border-slate-900 bg-amber-200 px-1.5 text-[11px] font-black text-slate-950">
+                {toNativeDigits7L(panelNumber, language)}
+              </span>
+            )}
+            {panel.sfxBadge && (
+              <span
+                className="ml-auto truncate rounded border border-amber-700 bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-950"
+                style={{ fontFamily, letterSpacing: "normal" }}
+              >
+                {panel.sfxBadge}
+              </span>
+            )}
+          </div>
+
+          <div className="my-auto flex w-full items-end justify-center pt-2">
+            {hasCompanion ? (
+              <div className="flex w-full items-end justify-around gap-1">
+                <ComicCharacter
+                  slot={panel.leadCharacter}
+                  animated={animated}
+                  className="h-36 w-[49%] sm:h-40"
+                />
+                {panel.companionCharacter && (
+                  <ComicCharacter
+                    slot={{
+                      ...panel.companionCharacter,
+                      mirror: panel.companionCharacter.mirror ?? true,
+                    }}
+                    animated={animated}
+                    className="h-36 w-[49%] sm:h-40"
+                  />
+                )}
+              </div>
+            ) : (
+              <ComicCharacter
+                slot={panel.leadCharacter}
+                animated={animated}
+                className="h-40 w-40 sm:h-44 sm:w-44"
+              />
+            )}
+          </div>
+
+          {panel.domainTag && (
+            <div
+              className="mt-1.5 w-full rounded border border-amber-700/60 bg-amber-100/90 px-2 py-0.5 text-center text-[10px] font-extrabold text-amber-950"
+              style={{ fontFamily, letterSpacing: "normal" }}
+            >
+              {panel.domainTag}
+            </div>
+          )}
+        </div>
+
+        {/* Right Zone: Breathable Full-Width Multi-Paragraph Narration & Speech */}
+        <div className="relative z-10 flex flex-1 flex-col justify-center gap-2 px-3.5 py-2.5">
+          {panel.caption && captionPos === "top" && (
+            <div
+              className="rounded border border-amber-700/70 border-l-4 border-l-amber-800 bg-[#FEF3C7] px-3 py-1.5 text-[11.5px] sm:text-[12px] font-bold leading-[1.58] text-slate-950"
+              style={{ fontFamily, letterSpacing: "normal" }}
+            >
+              {panel.caption}
+            </div>
+          )}
+
+          {(panel.bubble || panel.secondaryBubble) && (
+            <div className="flex flex-col gap-2">
+              {panel.bubble && (
+                <SpeechBalloon
+                  bubble={panel.bubble}
+                  fontFamily={fontFamily}
+                  wide={true}
+                />
+              )}
+              {panel.secondaryBubble && (
+                <SpeechBalloon
+                  bubble={panel.secondaryBubble}
+                  fontFamily={fontFamily}
+                  compact={panel.secondaryBubble.text.length < 180}
+                  wide={true}
+                />
+              )}
+            </div>
+          )}
+
+          {panel.caption && captionPos === "bottom" && (
+            <div
+              className="mt-auto rounded border border-amber-700/70 border-l-4 border-l-amber-800 bg-[#FEF3C7] px-3 py-1.5 text-[11.5px] font-bold leading-[1.6] text-slate-950"
+              style={{ fontFamily, letterSpacing: "normal" }}
+            >
+              {panel.caption}
+            </div>
+          )}
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      className={`relative flex flex-col justify-between rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${
+        animated ? "transition-all duration-300 hover:-translate-y-0.5" : ""
+      } ${
+        isSpotlighted ? "ring-4 ring-amber-400 scale-[1.01] z-20" : ""
+      } ${className}`}
+      style={{ background: scene.backdropGradient, fontFamily, letterSpacing: "normal" }}
+    >
+      {/* Background Celestial Horizon Scenery (explicit width/height for SVG-to-Canvas fidelity) */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[4px]" aria-hidden="true">
+        <svg
+          width="100%"
+          height="100%"
+          viewBox="0 0 400 260"
+          preserveAspectRatio="xMidYMid slice"
+          className="h-full w-full"
+        >
+          <g fill={scene.celestialAccent} opacity={scene.starsOpacity}>
+            <circle cx="42" cy="36" r="1.8" />
+            <circle cx="110" cy="28" r="1.5" />
+            <circle cx="176" cy="48" r="2" />
+            <circle cx="248" cy="32" r="1.6" />
+            <circle cx="318" cy="44" r="2.1" />
+            <circle cx="364" cy="26" r="1.5" />
+          </g>
+
+          {scene.sunOrMoon === "sun" && (
+            <g opacity="0.32">
+              <circle cx="332" cy="48" r="24" fill="#F59E0B" />
+              <circle cx="332" cy="48" r="34" fill="none" stroke={scene.celestialAccent} strokeWidth="1.4" strokeDasharray="4 4" />
+            </g>
+          )}
+          {scene.sunOrMoon === "moon" && (
+            <g opacity="0.45">
+              <circle cx="332" cy="48" r="20" fill="#818CF8" />
+              <circle cx="340" cy="43" r="16" fill="#EEF2FF" />
+            </g>
+          )}
+          {scene.sunOrMoon === "storm" && (
+            <g opacity="0.35" fill="#94A3B8">
+              <ellipse cx="310" cy="48" rx="30" ry="13" />
+              <ellipse cx="338" cy="52" rx="24" ry="11" />
+            </g>
+          )}
+
+          {/* Dignified Temple Horizon */}
+          <path
+            d="M0 228 Q120 212 240 226 T400 220 L400 260 L0 260 Z"
+            fill={scene.groundColor}
+            opacity="0.14"
+          />
+        </svg>
+      </div>
+
+      {/* Top Zone: Panel Numeral, Editorial Narrator Bar & Speech Balloons (NEVER clipped) */}
+      <div className="relative z-10 flex flex-col gap-2 p-2.5 sm:p-3">
+        <div className="flex items-center justify-between gap-2">
+          {typeof panelNumber === "number" && (
+            <span className="inline-flex h-5 min-w-[22px] items-center justify-center rounded border border-slate-900 bg-amber-200 px-1.5 text-[11px] font-black text-slate-950">
+              {toNativeDigits7L(panelNumber, language)}
+            </span>
+          )}
+          {panel.sfxBadge && (
+            <span
+              className="ml-auto inline-block rounded border border-amber-700 bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-950"
+              style={{ fontFamily, letterSpacing: "normal" }}
+            >
+              {panel.sfxBadge}
+            </span>
+          )}
+        </div>
+
+        {/* Narrator Chronicle Box */}
+        {panel.caption && captionPos === "top" && (
+          <div
+            className="rounded border border-amber-700/70 border-l-4 border-l-amber-800 bg-[#FEF3C7] px-2.5 py-1.5 text-[11px] font-bold leading-[1.55] text-slate-950"
+            style={{ fontFamily, letterSpacing: "normal" }}
+          >
+            {panel.caption}
+          </div>
+        )}
+
+        {/* Dialogue Balloons (stacked vertically if both present so Kannada never crushes into narrow columns) */}
+        {(panel.bubble || panel.secondaryBubble) && (
+          <div className="mt-0.5 flex flex-col gap-2">
+            {panel.bubble && (
+              <SpeechBalloon
+                bubble={panel.bubble}
+                fontFamily={fontFamily}
+                compact={Boolean(panel.secondaryBubble)}
+              />
+            )}
+            {panel.secondaryBubble && (
+              <SpeechBalloon
+                bubble={panel.secondaryBubble}
+                fontFamily={fontFamily}
+                compact
+              />
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Dedicated Character Illustration Stage */}
+      <div className="relative z-10 mt-auto flex items-end justify-center px-2 pt-2 pb-1">
+        {hasCompanion ? (
+          <div className="flex w-full items-end justify-around gap-1">
+            <ComicCharacter
+              slot={panel.leadCharacter}
+              animated={animated}
+              className="h-36 w-[48%] sm:h-40"
+            />
+            {panel.companionCharacter && (
+              <ComicCharacter
+                slot={{
+                  ...panel.companionCharacter,
+                  mirror: panel.companionCharacter.mirror ?? true,
+                }}
+                animated={animated}
+                className="h-36 w-[48%] sm:h-40"
+              />
+            )}
+          </div>
+        ) : (
+          <ComicCharacter
+            slot={panel.leadCharacter}
+            animated={animated}
+            className="h-36 w-40 sm:h-40 sm:w-44"
+          />
+        )}
+      </div>
+
+      {panel.caption && captionPos === "bottom" && (
+        <div
+          className="relative z-20 mx-2.5 mb-2.5 rounded border border-amber-700/70 border-l-4 border-l-amber-800 bg-[#FEF3C7] px-2.5 py-1.5 text-[11px] font-bold leading-[1.55] text-slate-950"
+          style={{ fontFamily, letterSpacing: "normal" }}
+        >
+          {panel.caption}
+        </div>
+      )}
+    </article>
+  );
+};
+
+export default ComicPanel;

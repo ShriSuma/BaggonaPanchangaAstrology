@@ -430,20 +430,18 @@ function resolveNextNarrativeEdition(personKey: string, explicitVariant?: number
   return next;
 }
 
-export async function prepareSampoornaMaster25Data(
+export function prepareSampoornaMaster25CoreSync(
   sessionOrData: any,
   langArg?: SevenLang | string,
   options?: {
     onProgress?: (pct: number, msg: string) => void;
     narrativeVariant?: number;
-    enableAi?: boolean;
-    geminiApiKey?: string;
     timePrecision?: "exact" | "approx_window" | "date_only_chandra" | "no_dob_instant";
     resolvedBtrSummary?: string;
     sankhyaSummary?: string;
     laterTimeUpdateUrl?: string;
   }
-): Promise<SampoornaMaster25Payload> {
+) {
   const timePrecision = options?.timePrecision || "exact";
   const isChandraBasisOnly = timePrecision === "date_only_chandra" || timePrecision === "no_dob_instant";
   const targetLang: SevenLang = normalizeSevenLang(langArg || (sessionOrData?.targetLanguage as string) || "kn");
@@ -1088,6 +1086,198 @@ export async function prepareSampoornaMaster25Data(
 
   // Build deterministic 25-chapter astronomical chassis & fallback foundation
   const chapters: Master25Chapter[] = buildDynamicStoryChapters(storyCtx, activeDoshaProfiles);
+
+  return {
+    result,
+    input,
+    now,
+    targetLang,
+    timePrecision,
+    isChandraBasisOnly,
+    chandraTagLocalized,
+    rawName,
+    localizedDevoteeName,
+    birthDate,
+    birthTime,
+    birthPlace,
+    birthPlaceShort,
+    lat,
+    lng,
+    pin,
+    cleanRegionalLabel,
+    gender,
+    maritalStatus,
+    childrenStatus,
+    ageDecimal,
+    ageCategory,
+    narrativeVariant,
+    sunP,
+    lagnaRashiIdx,
+    moonRashiIdx,
+    moonNakIdx,
+    nakshatraName,
+    nakshatraPada,
+    lagnaNameLocalized,
+    lagnaLord,
+    moonRashiLocalized,
+    moonLord,
+    pakshaName,
+    tithiName,
+    weekdayName,
+    yogaName,
+    karanaName,
+    sunriseTime,
+    sunsetTime,
+    horaLordName,
+    janmaHora,
+    livePrashnaHora,
+    ayanamshaName,
+    currentMahadasha,
+    currentBhuktiLord,
+    bhuktiEndDate,
+    janmaDashaBalance,
+    isDashaSandhi,
+    rawMaha,
+    rawBhukti,
+    yogiPlanetName,
+    yogiNakshatra,
+    localizedYogiColor,
+    localizedYogiDirection,
+    localizedYogiDay,
+    localizedYogiGemstone,
+    localizedYogiDeity,
+    avayogiPlanetName,
+    avayogiNakshatra,
+    bhriguBinduRashiName,
+    bhriguDeg,
+    maandiHouse,
+    maandiRashiName,
+    shaniTransitRashi,
+    shaniHouseFromMoon,
+    guruTransitRashi,
+    guruHouseFromMoon,
+    dominantElement,
+    detectedYogasSummary,
+    detectedDoshasSummary,
+    savTable,
+    secretProfile,
+    extendedPrecision,
+    shaniVedha,
+    guruVedha,
+    heroPlanetName,
+    heroPlanetHouse,
+    heroPlanetRashi,
+    nearestColleagueName,
+    nearestColleagueHouse,
+    nearestColleagueRashi,
+    storyCtx,
+    coverPage,
+    activeDoshaProfiles,
+    chartVisualMetrics,
+    chapters,
+  };
+}
+
+export async function prepareSampoornaMaster25Data(
+  sessionOrData: any,
+  langArg?: SevenLang | string,
+  options?: {
+    onProgress?: (pct: number, msg: string) => void;
+    narrativeVariant?: number;
+    enableAi?: boolean;
+    geminiApiKey?: string;
+    timePrecision?: "exact" | "approx_window" | "date_only_chandra" | "no_dob_instant";
+    resolvedBtrSummary?: string;
+    sankhyaSummary?: string;
+    laterTimeUpdateUrl?: string;
+  }
+): Promise<SampoornaMaster25Payload> {
+  const {
+    result,
+    now,
+    targetLang,
+    timePrecision,
+    isChandraBasisOnly,
+    chandraTagLocalized,
+    rawName,
+    localizedDevoteeName,
+    birthDate,
+    birthTime,
+    birthPlace,
+    lat,
+    lng,
+    pin,
+    cleanRegionalLabel,
+    gender,
+    maritalStatus,
+    childrenStatus,
+    ageDecimal,
+    ageCategory,
+    narrativeVariant,
+    sunP,
+    lagnaRashiIdx,
+    moonRashiIdx,
+    nakshatraName,
+    nakshatraPada,
+    lagnaNameLocalized,
+    lagnaLord,
+    moonRashiLocalized,
+    moonLord,
+    pakshaName,
+    tithiName,
+    weekdayName,
+    yogaName,
+    karanaName,
+    sunriseTime,
+    sunsetTime,
+    horaLordName,
+    janmaHora,
+    livePrashnaHora,
+    ayanamshaName,
+    currentMahadasha,
+    currentBhuktiLord,
+    bhuktiEndDate,
+    janmaDashaBalance,
+    isDashaSandhi,
+    rawMaha,
+    rawBhukti,
+    yogiPlanetName,
+    yogiNakshatra,
+    localizedYogiColor,
+    localizedYogiDirection,
+    localizedYogiDay,
+    localizedYogiGemstone,
+    localizedYogiDeity,
+    avayogiPlanetName,
+    avayogiNakshatra,
+    bhriguBinduRashiName,
+    bhriguDeg,
+    maandiHouse,
+    maandiRashiName,
+    shaniTransitRashi,
+    shaniHouseFromMoon,
+    guruTransitRashi,
+    guruHouseFromMoon,
+    dominantElement,
+    detectedYogasSummary,
+    detectedDoshasSummary,
+    savTable,
+    secretProfile,
+    extendedPrecision,
+    shaniVedha,
+    guruVedha,
+    heroPlanetName,
+    heroPlanetHouse,
+    heroPlanetRashi,
+    nearestColleagueName,
+    nearestColleagueHouse,
+    nearestColleagueRashi,
+    storyCtx,
+    coverPage,
+    activeDoshaProfiles,
+    chartVisualMetrics,
+    chapters,
+  } = prepareSampoornaMaster25CoreSync(sessionOrData, langArg, options);
 
   // ──────────────────────────────────────────────────────────────────────────
   // GEMINI AI DYNAMIC NARRATION & UNIQUE EXAMPLES ENGINE (gemini-3.5-flash-lite)

@@ -118,6 +118,15 @@ import { DevoteeDatabaseSearchModal } from "../components/kundli/DevoteeDatabase
 import type { DevoteeProfile } from "../services/devoteeSearchService";
 import { SpecialDivineConsultationModal } from "../components/consultation/SpecialDivineConsultationModal";
 import { KundliReadingGurukulaModal } from "../components/kundli/KundliReadingGurukulaModal";
+import {
+  ComicStudioExperience,
+  ComicStoryPdfTemplate,
+  captureComicBookPdfWithProgress,
+  generateFreshStoryComicAsync,
+  getBrandPack7L,
+  getComicLocale,
+  type ComicBookSpec
+} from "../features/comic";
 
 const parseYmdToDate = (ymd: string): Date | null => {
   if (!ymd) return null;
@@ -185,7 +194,8 @@ export default function KundliPage(): JSX.Element {
     qrCalendar: true,
     fiveYear: true,
     master25: true,
-    balaBhavishya: true
+    balaBhavishya: true,
+    comicStory: true
   });
   const [priestsList, setPriestsList] = useState<PriestProfile[]>(() => getAllPriests());
   const [selectedPriestId, setSelectedPriestId] = useState<string>("chaitanya-pandit");
@@ -207,8 +217,10 @@ export default function KundliPage(): JSX.Element {
     fiveYear?: { blob: Blob; fileName: string; url: string };
     master25?: { blob: Blob; fileName: string; url: string };
     balaBhavishya?: { blob: Blob; fileName: string; url: string };
+    comicStory?: { blob: Blob; fileName: string; url: string };
     zip?: { blob: Blob; fileName: string; url: string };
   } | null>(null);
+  const [kundliComicBook, setKundliComicBook] = useState<ComicBookSpec | null>(null);
   const [qrCardDataUrl, setQrCardDataUrl] = useState<string>("");
   const [premiumBhavishyaPayload, setPremiumBhavishyaPayload] = useState<BhavishyaV1Payload | null>(null);
   const premiumBhavishyaPdfRef = useRef<HTMLDivElement>(null);
@@ -1343,6 +1355,28 @@ export default function KundliPage(): JSX.Element {
     setIsPackageSelectModalOpen(true);
   };
 
+  const comicLoc = useMemo(
+    () => getComicLocale(pdfLanguage || i18n.language || "kn"),
+    [pdfLanguage, i18n.language]
+  );
+
+  const comicBrandPack = useMemo(
+    () => getBrandPack7L(pdfLanguage || i18n.language || "kn"),
+    [pdfLanguage, i18n.language]
+  );
+
+  const comicInput: KundliInput = useMemo(() => ({
+    ...(effectiveSession?.input ?? form),
+    name: form.name || effectiveSession?.input?.name || "",
+    birthDate: (birthDatePicker ? formatPickerDateLocalYmd(birthDatePicker) : (effectiveSession?.birthDateYmd || form.birthDate)) || "1993-03-16",
+    birthTime: (birthTimeHm.trim() || effectiveSession?.birthTimeHm || form.birthTime) || "12:00",
+    latitude: typeof form.latitude === "number" ? form.latitude : 14.5479,
+    longitude: typeof form.longitude === "number" ? form.longitude : 74.3188,
+    gender: form.gender || effectiveSession?.input?.gender || "Male",
+    maritalStatus: form.maritalStatus ?? effectiveSession?.input?.maritalStatus,
+    childrenStatus: form.childrenStatus ?? effectiveSession?.input?.childrenStatus,
+  }), [effectiveSession, form, birthDatePicker, birthTimeHm]);
+
   const handleConfirmPremiumBundleDownload = async () => {
     if (!result || !birthDatePicker || !birthTimeHm.trim() || isGeneratingPremiumBundle) return;
 
@@ -1354,7 +1388,8 @@ export default function KundliPage(): JSX.Element {
       packageSelectedItems.qrCalendar ||
       packageSelectedItems.fiveYear ||
       packageSelectedItems.master25 ||
-      packageSelectedItems.balaBhavishya;
+      packageSelectedItems.balaBhavishya ||
+      packageSelectedItems.comicStory;
 
     if (!atLeastOne) {
       alert(
@@ -1397,6 +1432,7 @@ export default function KundliPage(): JSX.Element {
     let pdf6Blob: Blob | null = null;
     let pdf7Blob: Blob | null = null;
     let pdf8Blob: Blob | null = null;
+    let pdf9Blob: Blob | null = null;
 
     const pdf1FileName = `1_Baggona_Janana_Kundali_${langName}_${safeName}.pdf`;
     const pdf2FileName = `2_Baggona_Daivika_Parihara_${langName}_${safeName}.pdf`;
@@ -1406,6 +1442,7 @@ export default function KundliPage(): JSX.Element {
     const pdf6FileName = `6_Baggona_Next_5_Years_Report_${langName}_${safeName}.pdf`;
     const pdf7FileName = `7_Baggona_Sampoorna_25_Chapters_${langName}_${safeName}.pdf`;
     const pdf8FileName = `8_Baggona_Child_Future_100Day_Quest_${langName}_${safeName}.pdf`;
+    const pdf9FileName = `9_Baggona_Comic_Destiny_${langName}_${safeName}.pdf`;
 
     try {
       // 1. Baggona Janana Kundali & Dasha PDF
@@ -1718,6 +1755,36 @@ export default function KundliPage(): JSX.Element {
         pdf8Blob = pdf8.output("blob");
       }
 
+      // 7c. Personalized Astrology Comic Story Book PDF (Fresh Non-Repeating Story)
+      if (packageSelectedItems.comicStory) {
+        setBundleProgress(95);
+        setBundleStageText(`9/9 ${comicLoc.buttonTitle} (PDF)...`);
+        const builtComic = await generateFreshStoryComicAsync(
+          {
+            kundli: result,
+            input: comicInput,
+            language: pdfLanguage || i18n.language || "kn",
+            ayanamsaModel,
+            geminiApiKey: useAppStore.getState().geminiApiKey || "",
+            randomizeFresh: true
+          },
+          (prog) => {
+            if (prog.stage) setBundleStageText(`9/9 ${prog.stage}`);
+          }
+        );
+        setKundliComicBook(builtComic);
+        await new Promise((r) => setTimeout(r, 450));
+        const pdf9 = await captureComicBookPdfWithProgress(
+          "kundli-bundle-comic-container",
+          pdf9FileName,
+          false,
+          pdfLanguage || i18n.language || "kn",
+          undefined,
+          { skipAutoNotify: true }
+        );
+        pdf9Blob = pdf9.output("blob");
+      }
+
       // 8. Packaging into ZIP
       setBundleProgress(96);
       setBundleStageText(
@@ -1744,6 +1811,7 @@ export default function KundliPage(): JSX.Element {
           );
         }
       }
+      if (pdf9Blob) zip.file(pdf9FileName, pdf9Blob);
 
       const zipBlob = await zip.generateAsync({ type: "blob" });
       const zipFileName = `${safeName}_${safePriest}_${todayStr}.zip`;
@@ -1767,6 +1835,7 @@ export default function KundliPage(): JSX.Element {
         fiveYear: pdf6Blob ? { blob: pdf6Blob, fileName: pdf6FileName, url: URL.createObjectURL(pdf6Blob) } : undefined,
         master25: pdf7Blob ? { blob: pdf7Blob, fileName: pdf7FileName, url: URL.createObjectURL(pdf7Blob) } : undefined,
         balaBhavishya: pdf8Blob ? { blob: pdf8Blob, fileName: pdf8FileName, url: URL.createObjectURL(pdf8Blob) } : undefined,
+        comicStory: pdf9Blob ? { blob: pdf9Blob, fileName: pdf9FileName, url: URL.createObjectURL(pdf9Blob) } : undefined,
         zip: { blob: zipBlob, fileName: zipFileName, url: zipUrl }
       });
 
@@ -2877,6 +2946,50 @@ export default function KundliPage(): JSX.Element {
                     </div>
                   )}
 
+                  {/* Personalized Comic Story Narration & 1%-100% SVG Loader Download */}
+                  <ComicStudioExperience
+                    kundli={result}
+                    input={comicInput}
+                    language={pdfLanguage || i18n.language || "kn"}
+                    geminiApiKey={useAppStore.getState().geminiApiKey || ""}
+                    ayanamsaModel={ayanamsaModel}
+                    pdfContainerId="kundli-single-comic-pdf-container"
+                    priestName={priestNameInput || "Shreeram Pandit"}
+                  >
+                    {({ startCreateAndDownload, openInteractiveReader, isGenerating, progress }) => (
+                      <div className="w-full space-y-2">
+                        <button
+                          type="button"
+                          disabled={isTranslating || isGeneratingDashaPdf || isGeneratingPremiumBundle || isGenerating}
+                          onClick={startCreateAndDownload}
+                          className={`w-full rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:via-orange-400 hover:to-rose-400 px-5 py-3.5 text-sm md:text-base font-black text-slate-950 shadow-xl border-2 border-amber-200 transition-all flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] ${
+                            (isTranslating || isGeneratingDashaPdf || isGeneratingPremiumBundle || isGenerating) ? "opacity-75 cursor-not-allowed" : "cursor-pointer"
+                          }`}
+                        >
+                          <div className="flex items-center justify-center gap-2">
+                            <span className="text-xl sm:text-2xl">{isGenerating ? "⏳" : "✨"}</span>
+                            <span>
+                              {isGenerating
+                                ? `${progress}% ${comicBrandPack.createDownloadBtn}`
+                                : comicBrandPack.createDownloadBtn}
+                            </span>
+                          </div>
+                          <span className="text-xs font-bold text-slate-900/90 text-center">
+                            {comicBrandPack.createDownloadSub}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isGenerating}
+                          onClick={openInteractiveReader}
+                          className="w-full rounded-xl bg-amber-950/80 hover:bg-amber-900 text-amber-200 px-4 py-2 text-xs font-extrabold border border-amber-400/50 transition-all flex items-center justify-center gap-1.5"
+                        >
+                          <span>{comicBrandPack.readComicBtn}</span>
+                        </button>
+                      </div>
+                    )}
+                  </ComicStudioExperience>
+
                   {/* Single Janana Kundali Download Button */}
                   <button
                     type="button"
@@ -3158,6 +3271,30 @@ export default function KundliPage(): JSX.Element {
             data={balaBundle.payload}
             portalQrDataUrl={balaBundle.portalQrDataUrl}
             calendarQrDataUrl={balaBundle.calendarQrDataUrl}
+          />
+        </div>
+      )}
+
+      {/* Hidden Personalized Comic Story Book PDF Container for ZIP Bundle */}
+      {kundliComicBook && (
+        <div
+          id="kundli-bundle-comic-pdf-render-host"
+          style={{
+            position: "fixed",
+            left: 0,
+            top: 0,
+            width: 900,
+            opacity: 0,
+            pointerEvents: "none",
+            zIndex: -1,
+            overflow: "hidden",
+            height: 0
+          }}
+          aria-hidden="true"
+        >
+          <ComicStoryPdfTemplate
+            id="kundli-bundle-comic-container"
+            book={kundliComicBook}
           />
         </div>
       )}
@@ -3558,6 +3695,24 @@ export default function KundliPage(): JSX.Element {
                     </p>
                   </div>
                 </label>
+
+                {/* Item 9: Personalized Comic Story Narration Book */}
+                <label className="flex items-start gap-3 p-2.5 sm:p-3 rounded-2xl bg-amber-950/50 border border-amber-500/40 hover:border-amber-400 cursor-pointer transition-all">
+                  <input
+                    type="checkbox"
+                    checked={packageSelectedItems.comicStory}
+                    onChange={(e) => setPackageSelectedItems(prev => ({ ...prev, comicStory: e.target.checked }))}
+                    className="mt-0.5 h-5 w-5 rounded border-amber-600 text-amber-500 focus:ring-amber-400 shrink-0"
+                  />
+                  <div className="text-left text-xs min-w-0">
+                    <p className="font-bold text-amber-300 text-sm">
+                      {toNativeDigits7L(9, pdfLanguage || "kn")}. 📖 {comicLoc.buttonTitle} (PDF)
+                    </p>
+                    <p className="text-amber-100/80 mt-0.5 leading-snug">
+                      {comicLoc.zipCheckDesc}
+                    </p>
+                  </div>
+                </label>
               </div>
 
               {/* Conditional Priest Database Selector & Editor when Item 5 (QR Calendar) is checked */}
@@ -3800,10 +3955,18 @@ export default function KundliPage(): JSX.Element {
                         </span>
                       </div>
                     )}
+                    {packageSelectedItems.comicStory && (
+                      <div className="flex items-center gap-2">
+                        <span>{bundleProgress >= 96 ? "✅" : "⏳"}</span>
+                        <span className={bundleProgress >= 96 ? "text-amber-300 font-semibold" : "text-slate-400"}>
+                          9. {comicLoc.buttonTitle} (PDF)
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-2">
                       <span>{bundleProgress >= 100 ? "✅" : "⏳"}</span>
                       <span className={bundleProgress >= 100 ? "text-amber-200 font-semibold" : "text-slate-400"}>
-                        9. High-Compression ZIP Bundle Packaging
+                        10. High-Compression ZIP Bundle Packaging
                       </span>
                     </div>
                   </div>
@@ -3999,6 +4162,25 @@ export default function KundliPage(): JSX.Element {
                           </button>
                         )}
                       </div>
+                    )}
+
+                    {bundleDownloadedPdfs.comicStory && (
+                      <a
+                        href={bundleDownloadedPdfs.comicStory.url}
+                        download={bundleDownloadedPdfs.comicStory.fileName}
+                        className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/40 text-amber-200 text-xs font-bold transition-all"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="shrink-0">📖</span>
+                          <div className="text-left min-w-0 truncate">
+                            <p className="font-semibold text-white truncate">
+                              {toNativeDigits7L(9, pdfLanguage || "kn")}. {comicLoc.buttonTitle} (PDF)
+                            </p>
+                            <p className="text-[10px] text-amber-300/80 font-normal truncate">{bundleDownloadedPdfs.comicStory.fileName}</p>
+                          </div>
+                        </div>
+                        <span className="text-amber-300 text-[11px] shrink-0 ml-2">⬇️</span>
+                      </a>
                     )}
                   </div>
                 </div>

@@ -1,0 +1,643 @@
+import React from "react";
+import { describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Compiler } from "inkjs/full";
+import tracery from "tracery-grammar";
+import { calculateKundli } from "../core/KundliEngine";
+import type { KundliInput } from "../core/AstroTypes";
+import { resolveDevoteeDisplayName } from "../utils/transliterator";
+import {
+  COMIC_LAYOUTS,
+  ComicBookViewer,
+  ComicCharacter,
+  ComicCosmicLoader,
+  ComicPanel,
+  ComicStoryModal,
+  ComicStoryPdfTemplate,
+  buildAstrologyComicBook,
+  convertStoryNarrationToComic,
+  generateFreshStoryComicAsync,
+  normalizeComicGender,
+  renderComicCharacterLayers,
+  renderSuperheroSvgMarkup,
+  resolvePersonalizedAvatar,
+  resolveSuperheroArchetype,
+  selectComicLayout,
+} from "../features/comic";
+
+describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pageflip)", () => {
+  it("composes curated comicgen SVG cast layers with unique scoped defs IDs", () => {
+    const panditSvg = renderComicCharacterLayers(
+      { cast: "pandit", emotion: "smile", pose: "explaining" },
+      "panelA"
+    );
+    const devi1 = renderComicCharacterLayers(
+      { cast: "devi", emotion: "happy", pose: "explaining" },
+      "panel1"
+    );
+    const devi2 = renderComicCharacterLayers(
+      { cast: "devi", emotion: "surprised", pose: "pointingup", mirror: true },
+      "panel2"
+    );
+
+    expect(panditSvg.viewBox).toBe("0 0 500 600");
+    expect(panditSvg.innerMarkup).toContain("<svg");
+    expect(devi1.innerMarkup).toContain('id="panel1_L2_a"');
+    expect(devi2.innerMarkup).toContain('id="panel2_L2_a"');
+    expect(devi1.innerMarkup).not.toContain('id="a"');
+    expect(devi2.innerMarkup).toContain("scale(-1, 1)");
+  });
+
+  it("renders all 6 curated comicgen cast characters cleanly", () => {
+    const casts = ["pandit", "devi", "priya", "aryan", "ava", "yuva"] as const;
+    for (const cast of casts) {
+      const { container } = render(
+        <ComicCharacter slot={{ cast, emotion: "happy", pose: "handsfolded" }} />
+      );
+      const svg = container.querySelector("svg");
+      expect(svg).toBeTruthy();
+      expect(svg?.getAttribute("viewBox")).toBe("0 0 500 600");
+    }
+  });
+
+  it("selects ai-comic-factory layouts cleanly based on panel counts", () => {
+    expect(selectComicLayout(3, 0)).toBe("hero-top-3");
+    expect(selectComicLayout(3, 1)).toBe("wide-finale-3");
+    expect(selectComicLayout(4, 0)).toBe("asymmetric-4");
+    expect(selectComicLayout(4, 1)).toBe("grid-2x2");
+    expect(selectComicLayout(6, 0)).toBe("story-6");
+    expect(COMIC_LAYOUTS["asymmetric-4"].slotClasses).toHaveLength(4);
+  });
+
+  it("converts English and Kannada astrology narration into multi-panel comic books", () => {
+    const knBook = convertStoryNarrationToComic({
+      title: "ಮುಂದಿನ ೫ ವರ್ಷದ ಭವಿಷ್ಯ ಕಥೆ",
+      subtitle: "ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ವಿಶೇಷ",
+      seekerName: "ಪ್ರಮೋದ್",
+      seekerGender: "M",
+      rashiLabel: "ವೃಷಭ ರಾಶಿ",
+      nakshatraLabel: "ರೋಹಿಣಿ",
+      language: "kn",
+      narration: [
+        "ಗುರು ಗ್ರಹದ ಅನುಕೂಲದಿಂದ ಈ ವರ್ಷ ವೃತ್ತಿ ಮತ್ತು ಧನಲಾಭದಲ್ಲಿ ಶುಭ ಯೋಗವಿದೆ. ಹೊಸ ಯೋಜನೆಗಳಿಗೆ ಉತ್ತಮ ಕಾಲ.",
+        "ಶನಿ ಗೋಚರದ ಕಾರಣದಿಂದ ಕೆಲವು ಕೆಲಸಗಳಲ್ಲಿ ನಿಧಾನ ಮತ್ತು ಜಾಗರೂಕತೆ ಅಗತ್ಯ. ತಾಳ್ಮೆಯಿಂದ ಮುಂದುವರಿಯಿರಿ.",
+        "ಶುಭ ದಿನಗಳಲ್ಲಿ ದೀಪಾರಾಧನೆ ಮತ್ತು ಗುರು ಸ್ಮರಣೆಯಿಂದ ಯಶಸ್ಸು ಖಚಿತ.",
+      ],
+    });
+
+    expect(knBook.pages.length).toBe(1);
+    expect(knBook.pages[0]!.panels).toHaveLength(3);
+    expect(knBook.pages[0]!.panels[0]!.sfxBadge).toContain("Shubha Yoga");
+    expect(knBook.pages[0]!.panels[1]!.scene).toBe("karmic-storm");
+    expect(knBook.pages[0]!.panels[0]!.bubble?.text).toContain("ಹೊಸ ಯೋಜನೆಗಳಿಗೆ");
+  });
+
+  it("renders ComicPanel and ComicBookViewer with Indic speech bubbles and mode toggle", () => {
+    const book = convertStoryNarrationToComic({
+      title: "Future Astrology Story",
+      seekerName: "Ananya",
+      seekerGender: "F",
+      language: "en",
+      narration: [
+        "Jupiter enters an auspicious house bringing success and growth.",
+        "Saturn asks for patience and careful planning before major steps.",
+        "By year end, harmony and fortune shine across family life.",
+      ],
+    });
+
+    render(<ComicBookViewer book={book} defaultMode="strip" />);
+
+    expect(screen.getAllByText("Future Astrology Story").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Jupiter enters an auspicious house/i)).toBeTruthy();
+
+    // Switch to interactive Flip Book mode powered by react-pageflip
+    const flipButton = screen.getByRole("button", { name: /Flip Book/i });
+    fireEvent.click(flipButton);
+    expect(screen.getByRole("button", { name: /Next →/i })).toBeTruthy();
+  });
+
+  it("renders standalone ComicPanel with thought bubble and companion character", () => {
+    const { container } = render(
+      <ComicPanel
+        language="kn"
+        panelNumber={1}
+        panel={{
+          id: "p1",
+          caption: "ನಕ್ಷತ್ರ ದರ್ಶನ",
+          scene: "nakshatra-night",
+          sfxBadge: "✨ ಗುರು ಬಲ!",
+          leadCharacter: { cast: "pandit", emotion: "smile", pose: "pointingup" },
+          companionCharacter: { cast: "devi", emotion: "curious", pose: "handsfolded" },
+          bubble: {
+            speaker: "ಶ್ರೀರಾಮ್ ಪಂಡಿತ್",
+            text: "ನಿಮ್ಮ ಜಾತಕದಲ್ಲಿ ಶುಭ ಯೋಗವಿದೆ.",
+            type: "thought",
+          },
+        }}
+      />
+    );
+
+    expect(container.querySelectorAll("svg").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText("ನಿಮ್ಮ ಜಾತಕದಲ್ಲಿ ಶುಭ ಯೋಗವಿದೆ.")).toBeTruthy();
+    expect(screen.getByText("✨ ಗುರು ಬಲ!")).toBeTruthy();
+  });
+
+  it("compiles and runs age/gender branching scripts with inkjs and deterministic tracery-grammar", () => {
+    const story = new Compiler(
+      'VAR age = 10\nVAR gender = "Female"\n{age < 13: Young Star | Wise Seeker} ({gender}) begins the journey.\n-> END'
+    ).Compile();
+    const output = story.ContinueMaximally().trim();
+    expect(output).toBe("Young Star (Female) begins the journey.");
+
+    tracery.setRng(() => 0);
+    const grammar = tracery.createGrammar({
+      origin: ["#hook# #seeker# steps under the Nakshatra sky!"],
+      hook: ["Look closely!"],
+      seeker: ["Ananya"],
+    });
+    grammar.addModifiers(tracery.baseEngModifiers);
+    expect(grammar.flatten("#origin#")).toBe("Look closely! Ananya steps under the Nakshatra sky!");
+  });
+
+  it("assigns age- and gender-authentic avatars with distinct IDs across 10+ different people", () => {
+    const profiles = [
+      { name: "Aarav", birthDate: "2020-04-10", birthTime: "07:15", ageYears: 6, gender: "Male", rashiIndex: 0, nakshatraIndex: 1 },
+      { name: "Diya", birthDate: "2018-09-22", birthTime: "10:05", ageYears: 8, gender: "Female", rashiIndex: 3, nakshatraIndex: 7 },
+      { name: "Rohan", birthDate: "2009-01-19", birthTime: "16:30", ageYears: 17, gender: "Male", rashiIndex: 5, nakshatraIndex: 12 },
+      { name: "Meera", birthDate: "2005-11-04", birthTime: "05:45", ageYears: 21, gender: "Female", rashiIndex: 7, nakshatraIndex: 16 },
+      { name: "Manoj", birthDate: "1993-03-16", birthTime: "01:40", ageYears: 33, gender: "Male", rashiIndex: 8, nakshatraIndex: 19 },
+      { name: "Kavya", birthDate: "1994-08-12", birthTime: "14:20", ageYears: 32, gender: "Female", rashiIndex: 6, nakshatraIndex: 14 },
+      { name: "Vikram", birthDate: "1986-06-28", birthTime: "11:10", ageYears: 40, gender: "Male", rashiIndex: 10, nakshatraIndex: 23 },
+      { name: "Shreesuma", birthDate: "1991-02-05", birthTime: "09:05", ageYears: 35, gender: "Female", rashiIndex: 1, nakshatraIndex: 3 },
+      { name: "Narayana", birthDate: "1958-05-18", birthTime: "06:30", ageYears: 68, gender: "Male", rashiIndex: 2, nakshatraIndex: 4 },
+      { name: "Lakshmi", birthDate: "1961-12-09", birthTime: "18:50", ageYears: 65, gender: "Female", rashiIndex: 11, nakshatraIndex: 26 },
+    ];
+
+    const resolved = profiles.map((p) => resolvePersonalizedAvatar(p));
+    const uniqueIds = new Set(resolved.map((r) => r.avatarId));
+    expect(uniqueIds.size).toBe(10);
+
+    // Child casts never receive adult beards or senior hair
+    expect(resolved[0]!.cast).toBe("boy");
+    expect(resolved[1]!.cast).toBe("girl");
+    expect(["teenBoy"]).toContain(resolved[2]!.cast);
+    expect(["teenGirl", "ava", "priya"]).toContain(resolved[3]!.cast);
+    expect(["adultMan", "aryan"]).toContain(resolved[4]!.cast);
+    expect(["adultWoman", "devi", "priya"]).toContain(resolved[5]!.cast);
+    expect(resolved[8]!.cast).toBe("elderMan");
+    expect(resolved[9]!.cast).toBe("elderWoman");
+
+    // Rendering custom avatar heads and palettes compiles valid SVG markup
+    const childSvg = renderComicCharacterLayers(
+      {
+        cast: resolved[0]!.cast,
+        headStyle: resolved[0]!.headStyle,
+        attireStyle: resolved[0]!.attireStyle,
+        shirtColor: resolved[0]!.shirtColor,
+        accentColor: resolved[0]!.accentColor,
+        skinColor: resolved[0]!.skinColor,
+        emotion: "happy",
+        pose: "thumbsup",
+      },
+      "child0"
+    );
+    expect(childSvg.innerMarkup).toContain("<svg");
+    expect(childSvg.innerMarkup).toContain("scale(0.9)");
+  });
+
+  it("builds a complete 6-act whole-life comic book with page-matched diagrams, Gochara, and Panchanga across all 7 languages", () => {
+    const sampleInput: KundliInput = {
+      name: "Manoj",
+      birthDate: "1993-03-16",
+      birthTime: "01:40",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Male",
+      maritalStatus: "married",
+      childrenStatus: "has_children",
+    };
+    const kundli = calculateKundli(sampleInput, { ayanamsaModel: "lahiri" });
+    const languages = ["kn", "en", "hi", "mr", "te", "ta", "ml"] as const;
+    const expectedDiagramKinds = [
+      "rashi-chart",
+      "life-timeline",
+      "dosha-shield",
+      "dasha-compass",
+      "five-year-wave",
+      "power-seal",
+    ];
+
+    for (const lang of languages) {
+      const book = buildAstrologyComicBook({
+        kundli,
+        input: sampleInput,
+        language: lang,
+        focusTheme: "career",
+        referenceDate: new Date("2026-06-15T10:00:00Z"),
+      });
+
+      expect(book.language).toBe(lang);
+      expect(book.brandName).toBeTruthy();
+      expect(book.ownershipMessage).toContain(resolveDevoteeDisplayName("Manoj", lang));
+      expect(book.headerBannerTitle).toBeTruthy();
+      expect(book.panchangaAngas?.tithi).toBeTruthy();
+      expect(book.panchangaAngas?.vara).toBeTruthy();
+      expect(book.panchangaAngas?.yoga).toBeTruthy();
+      expect(book.panchangaAngas?.karana).toBeTruthy();
+      expect(book.pages).toHaveLength(36);
+      expect(book.pages.flatMap((p) => p.panels)).toHaveLength(102);
+      expect(book.pages.map((p) => p.diagram?.kind).filter(Boolean)).toEqual(expectedDiagramKinds);
+      expect(book.avatarProfile?.gender).toBe("Male");
+
+      const lifeDiag = book.pages[3]!.diagram;
+      expect(lifeDiag?.kind).toBe("life-timeline");
+      if (lifeDiag?.kind === "life-timeline") {
+        expect(lifeDiag.milestones.length).toBeGreaterThanOrEqual(1);
+        expect(lifeDiag.milestones[0]!.humanMeaning).toBeTruthy();
+        expect(lifeDiag.horizonMeaning).toBeTruthy();
+        expect(lifeDiag.timelineGuide).toBeTruthy();
+        expect(lifeDiag.gochara.length).toBeGreaterThanOrEqual(4);
+        expect(lifeDiag.gochara[0]!.plainMeaning).toBeTruthy();
+        expect(lifeDiag.gochara[0]!.statusLabel).toBeTruthy();
+      }
+
+      const dashaDiag = book.pages[25]!.diagram;
+      expect(dashaDiag?.kind).toBe("dasha-compass");
+      if (dashaDiag?.kind === "dasha-compass") {
+        expect(dashaDiag.seasonAnalogyNote).toBeTruthy();
+        expect(dashaDiag.mahaMeaning).toBeTruthy();
+        expect(dashaDiag.bhuktiMeaning).toBeTruthy();
+        expect(dashaDiag.elementMeanings?.fire).toBeTruthy();
+      }
+
+      if (lang === "ml") {
+        const powerSeal = book.pages[35]!.diagram;
+        expect(powerSeal?.kind).toBe("power-seal");
+        if (powerSeal?.kind === "power-seal") {
+          expect(powerSeal.mantraLine).toContain("ഓം");
+          expect(powerSeal.mantraLine).not.toContain("Om Namah Shivaya");
+        }
+      }
+    }
+
+    // Focus branching changes narrative beats cleanly in Chapter 6 (page index 10, panel 1)
+    const careerBook = buildAstrologyComicBook({
+      kundli,
+      input: sampleInput,
+      language: "en",
+      focusTheme: "career",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    const spiritualBook = buildAstrologyComicBook({
+      kundli,
+      input: sampleInput,
+      language: "en",
+      focusTheme: "spiritual",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    expect(spiritualBook.activeFocus).toBe("spiritual");
+    expect(spiritualBook.pages[10]!.panels[1]!.bubble?.text).not.toBe(
+      careerBook.pages[10]!.panels[1]!.bubble?.text
+    );
+
+    // Every single one of the 18 Chapters fills Spread A (3 panels) + Spread B cleanly with direct examples (>= 260 chars each) & zero meta-headers
+    for (let chIdx = 0; chIdx < 18; chIdx++) {
+      const spreadA = careerBook.pages[chIdx * 2]!;
+      const spreadB = careerBook.pages[chIdx * 2 + 1]!;
+      expect(spreadA.panels).toHaveLength(3);
+      expect(spreadA.practicalTakeaway).toBeTruthy();
+      expect(spreadB.practicalTakeaway).toBeTruthy();
+      expect(spreadA.astroFacts?.length).toBe(4);
+
+      const p1MathText = spreadA.panels[1]!.bubble?.text || "";
+      const p2ExampleText = spreadA.panels[2]!.bubble?.text || "";
+      const p3StrategyText = spreadB.diagram
+        ? spreadB.panels[0]!.secondaryBubble?.text || ""
+        : spreadB.panels[1]!.bubble?.text || "";
+
+      expect(p1MathText.length).toBeGreaterThanOrEqual(260);
+      expect(p2ExampleText.length).toBeGreaterThanOrEqual(260);
+      expect(p3StrategyText.length).toBeGreaterThanOrEqual(260);
+
+      for (const pn of [...spreadA.panels, ...spreadB.panels]) {
+        expect(pn.caption || "").not.toMatch(/Pandit (?:illustrates|examines|shares|shows|turns|will tell)/i);
+      }
+      expect(p2ExampleText).not.toMatch(/^Consider an everyday example:/i);
+    }
+
+    // All requested life aspects appear cleanly across the English 36-page graphic novel
+    const fullEnglishText = careerBook.pages
+      .map((p) => `${p.chapterTitle} ${p.panels.map((pn) => `${pn.caption} ${pn.bubble?.text}`).join(" ")}`)
+      .join(" ");
+    for (const pillarRegex of [
+      /Father/i,
+      /Mother/i,
+      /Education/i,
+      /Career/i,
+      /Real Estate|Asthi/i,
+      /Marriage/i,
+      /Children/i,
+      /Functions/i,
+      /Health|Aarogya/i,
+      /Yogas/i,
+      /Doshas|Maandi/i,
+      /Happening Right Now/i,
+      /Gochara/i,
+      /Next 5 Years/i,
+      /Muhurta|Ceremonies/i,
+      /Yogi Shield/i,
+    ]) {
+      expect(pillarRegex.test(fullEnglishText)).toBe(true);
+    }
+  });
+
+  it("generates non-repeating fresh stories on repeated runs for the same user and streams 1%-100% loader states", async () => {
+    const sampleInput: KundliInput = {
+      name: "Manoj",
+      birthDate: "1993-03-16",
+      birthTime: "01:40",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Male",
+    };
+    const kundli = calculateKundli(sampleInput, { ayanamsaModel: "lahiri" });
+
+    const run1 = buildAstrologyComicBook({
+      kundli,
+      input: sampleInput,
+      language: "en",
+      randomizeFresh: true,
+    });
+    const run2 = buildAstrologyComicBook({
+      kundli,
+      input: sampleInput,
+      language: "en",
+      randomizeFresh: true,
+    });
+
+    expect(run1.narrativeSeed).not.toBe(run2.narrativeSeed);
+    expect(run1.narrativeLensLabel).not.toBe(run2.narrativeLensLabel);
+    expect(run1.panchangaAngas?.tithi).toBe(run2.panchangaAngas?.tithi);
+
+    const progressEvents: number[] = [];
+    const asyncBook = await generateFreshStoryComicAsync(
+      {
+        kundli,
+        input: sampleInput,
+        language: "en",
+        randomizeFresh: true,
+        enableAi: false,
+      },
+      (evt) => progressEvents.push(evt.progress)
+    );
+    expect(asyncBook.pages).toHaveLength(36);
+    expect(progressEvents.length).toBeGreaterThanOrEqual(4);
+    expect(progressEvents[progressEvents.length - 1]).toBe(70);
+
+    const { unmount: unmountLoader } = render(
+      <ComicCosmicLoader
+        isOpen={true}
+        seekerName="Manoj"
+        language="en"
+        state={{
+          progress: 62,
+          phase: "comic",
+          stage: "Rendering age/gender avatar...",
+        }}
+        editionBadge={asyncBook.narrativeLensLabel}
+      />
+    );
+    expect(screen.getByText("62%")).toBeTruthy();
+    expect(screen.getByText(/Rendering age\/gender avatar/i)).toBeTruthy();
+    unmountLoader();
+  });
+
+  it("renders ComicStoryPdfTemplate with 7 stacked .pdf-page sheets and interactive ComicStoryModal", () => {
+    const sampleInput: KundliInput = {
+      name: "Ananya",
+      birthDate: "2018-05-14",
+      birthTime: "08:30",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Female",
+    };
+    const kundli = calculateKundli(sampleInput, { ayanamsaModel: "lahiri" });
+    const book = buildAstrologyComicBook({
+      kundli,
+      input: sampleInput,
+      language: "kn",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+
+    const { container: pdfDom } = render(
+      <ComicStoryPdfTemplate id="test-comic-pdf-sheet" book={book} />
+    );
+    const pdfPages = pdfDom.querySelectorAll(".pdf-page");
+    expect(pdfPages.length).toBe(37);
+    expect(pdfPages.length).toBeGreaterThanOrEqual(30);
+    expect(pdfPages.length).toBeLessThanOrEqual(50);
+
+    // Minor age safety: 8-year-old Ananya never receives adult marriage matchmaking copy
+    const minorCh8En = buildAstrologyComicBook({
+      kundli,
+      input: sampleInput,
+      language: "en",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    }).pages
+      .slice(14, 16)
+      .map((p) => `${p.chapterTitle} ${p.panels.map((pn) => `${pn.caption} ${pn.bubble?.text}`).join(" ")}`)
+      .join(" ");
+    expect(minorCh8En).toMatch(/Friendships/i);
+    expect(minorCh8En).not.toMatch(/wedding|spouse/i);
+
+    let closed = false;
+    render(
+      <ComicStoryModal
+        isOpen={true}
+        onClose={() => {
+          closed = true;
+        }}
+        kundli={kundli}
+        input={sampleInput}
+        language="en"
+        pdfContainerId="test-modal-comic-pdf"
+      />
+    );
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getAllByText(/BAGGONA PANCHANGA/i).length).toBeGreaterThan(0);
+    const spiritualChoiceBtn = screen.getByRole("button", { name: /Peace & Remedies/i });
+    fireEvent.click(spiritualChoiceBtn);
+    expect(screen.getAllByText(/Power Seal/i).length).toBeGreaterThan(0);
+
+    const closeBtn = screen.getByRole("button", { name: /Close/i });
+    fireEvent.click(closeBtn);
+    expect(closed).toBe(true);
+  });
+
+  it("enforces strict age & gender superhero archetypes (no lady-to-boy mismatch) and opens Modal on animated Cover Splash", () => {
+    // Multilingual & varied gender strings resolve accurately
+    expect(normalizeComicGender("Female")).toBe("Female");
+    expect(normalizeComicGender("Lady")).toBe("Female");
+    expect(normalizeComicGender("Woman")).toBe("Female");
+    expect(normalizeComicGender("ಮಹಿಳೆ")).toBe("Female");
+    expect(normalizeComicGender("महिला")).toBe("Female");
+    expect(normalizeComicGender("Male")).toBe("Male");
+
+    // 12 strict brackets: baby -> toddler (Chintu) -> kid (Bheem/Vira) -> teen -> adult (Shaktimaan/Maha Shakti) -> senior
+    expect(resolveSuperheroArchetype(1.5, "Male")).toBe("baby_boy");
+    expect(resolveSuperheroArchetype(1.5, "Female")).toBe("baby_girl");
+    expect(resolveSuperheroArchetype(4, "Male")).toBe("toddler_boy");
+    expect(resolveSuperheroArchetype(4, "Female")).toBe("toddler_girl");
+    expect(resolveSuperheroArchetype(9, "Male")).toBe("kid_boy");
+    expect(resolveSuperheroArchetype(9, "Female")).toBe("kid_girl");
+    expect(resolveSuperheroArchetype(16, "Male")).toBe("teen_boy");
+    expect(resolveSuperheroArchetype(16, "Female")).toBe("teen_girl");
+    expect(resolveSuperheroArchetype(32, "Male")).toBe("gents_hero");
+    expect(resolveSuperheroArchetype(32, "Female")).toBe("lady_hero");
+    expect(resolveSuperheroArchetype(68, "Male")).toBe("senior_man_hero");
+    expect(resolveSuperheroArchetype(68, "Female")).toBe("senior_woman_hero");
+
+    const femaleProfile = resolvePersonalizedAvatar({
+      name: "Suma",
+      birthDate: "1994-07-12",
+      birthTime: "09:15",
+      ageYears: 32,
+      gender: "Lady",
+      rashiIndex: 3,
+      nakshatraIndex: 7,
+    });
+    const maleProfile = resolvePersonalizedAvatar({
+      name: "Arjun",
+      birthDate: "1994-07-12",
+      birthTime: "09:15",
+      ageYears: 32,
+      gender: "Male",
+      rashiIndex: 3,
+      nakshatraIndex: 7,
+    });
+    expect(femaleProfile.gender).toBe("Female");
+    expect(femaleProfile.archetype).toBe("lady_hero");
+    expect(maleProfile.gender).toBe("Male");
+    expect(maleProfile.archetype).toBe("gents_hero");
+
+    const femaleSvg = renderSuperheroSvgMarkup({
+      archetype: femaleProfile.archetype,
+      variantIdx: femaleProfile.variantIdx,
+      skinColor: femaleProfile.skinColor,
+      shirtColor: femaleProfile.shirtColor,
+      capeColor: femaleProfile.capeColor,
+      accentColor: femaleProfile.accentColor,
+      emblemSymbol: femaleProfile.emblemSymbol,
+      emotion: "excited",
+      pose: "super",
+      animated: true,
+      instanceId: "ladyHeroCheck",
+    });
+    const maleSvg = renderSuperheroSvgMarkup({
+      archetype: maleProfile.archetype,
+      variantIdx: maleProfile.variantIdx,
+      skinColor: maleProfile.skinColor,
+      shirtColor: maleProfile.shirtColor,
+      capeColor: maleProfile.capeColor,
+      accentColor: maleProfile.accentColor,
+      emblemSymbol: maleProfile.emblemSymbol,
+      emotion: "excited",
+      pose: "super",
+      animated: true,
+      instanceId: "gentsHeroCheck",
+    });
+    expect(femaleSvg.viewBox).toBe("0 0 500 600");
+    expect(femaleSvg.innerMarkup).toContain("comic-cape-wave");
+    expect(femaleSvg.innerMarkup).toContain('id="ladyHeroCheck');
+    expect(maleSvg.innerMarkup).toContain('id="gentsHeroCheck');
+    expect(femaleSvg.innerMarkup).not.toBe(maleSvg.innerMarkup);
+
+    // Modal defaults to Flip Book cover-first mode and invalidates stale Male initialBook when input switches to Female
+    const maleInput: KundliInput = {
+      name: "Arjun",
+      birthDate: "1994-07-12",
+      birthTime: "09:15",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Male",
+    };
+    const femaleInput: KundliInput = {
+      name: "Suma",
+      birthDate: "1994-07-12",
+      birthTime: "09:15",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Female",
+    };
+    const femaleKundli = calculateKundli(femaleInput, { ayanamsaModel: "lahiri" });
+    const staleMaleBook = buildAstrologyComicBook({
+      kundli: calculateKundli(maleInput, { ayanamsaModel: "lahiri" }),
+      input: maleInput,
+      language: "kn",
+    });
+
+    const expectedKnArjun = resolveDevoteeDisplayName("Arjun", "kn");
+    const expectedKnSuma = resolveDevoteeDisplayName("Suma", "kn");
+    expect(staleMaleBook.heroTitle).toBeTruthy();
+    expect(staleMaleBook.coverCatchphrase).toBeTruthy();
+    expect(staleMaleBook.ownershipMessage).toContain(expectedKnArjun);
+    expect(staleMaleBook.comicIssueNumber).toBeTruthy();
+
+    // Clean previous portals before mounting Kannada modal
+    cleanup();
+    render(
+      <ComicStoryModal
+        isOpen={true}
+        onClose={() => {}}
+        kundli={femaleKundli}
+        input={femaleInput}
+        language="kn"
+        initialBook={staleMaleBook}
+        pdfContainerId="test-modal-female-override"
+      />
+    );
+
+    // Must regenerate for localized Suma (Female, ಸುಮಾ) instead of English "Suma" or stale Arjun
+    expect(screen.getAllByText(new RegExp(expectedKnSuma)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(new RegExp(expectedKnArjun))).toBeNull();
+    expect(screen.queryByText(/Suma/)).toBeNull();
+    expect(screen.queryByText(/Arjun/)).toBeNull();
+    // FlipBook cover navigation buttons ("Next" in Kannada) appear immediately on Cover Splash first
+    expect(screen.getAllByRole("button", { name: /ಮುಂದಿನದು →/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/★/).length).toBeGreaterThan(0);
+    // Pure Kannada flip-book button must not leak English "(Flip Book)"
+    expect(screen.queryByRole("button", { name: /Flip Book/i })).toBeNull();
+
+    // Verify clear Narrator / Shreeram Pandit / Devotee role separation + localized devotee name in Kannada panels
+    const knFemaleBook = buildAstrologyComicBook({
+      kundli: femaleKundli,
+      input: femaleInput,
+      language: "kn",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    expect(knFemaleBook.seekerName).toBe(expectedKnSuma);
+    expect(knFemaleBook.ownershipMessage).toContain(expectedKnSuma);
+    const allKnPanels = knFemaleBook.pages.flatMap((p) => p.panels);
+    const devoteeBubbles = allKnPanels
+      .map((p) => p.bubble)
+      .filter((b) => b && b.speaker === expectedKnSuma);
+    const panditBubbles = allKnPanels
+      .map((p) => p.bubble)
+      .filter((b) => b && b.speaker === "ಶ್ರೀರಾಮ್ ಪಂಡಿತ್");
+
+    expect(devoteeBubbles.length).toBeGreaterThanOrEqual(18);
+    expect(panditBubbles.length).toBeGreaterThanOrEqual(36);
+    for (const db of devoteeBubbles) {
+      expect(db!.text.trim()).not.toBe("🙏");
+      expect(db!.text).not.toContain("Suma ಅವರೇ");
+      expect(db!.text).not.toContain(`${expectedKnSuma} ಅವರೇ`);
+    }
+    const secondaryBubbles = allKnPanels.map((p) => p.secondaryBubble).filter(Boolean);
+    expect(secondaryBubbles.length).toBe(24);
+    for (const sb of secondaryBubbles) {
+      expect(sb!.speaker).toBe("ಶ್ರೀರಾಮ್ ಪಂಡಿತ್");
+      expect(sb!.text.trim().length).toBeGreaterThanOrEqual(30);
+    }
+  });
+});

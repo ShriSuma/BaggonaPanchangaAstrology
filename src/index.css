@@ -392,3 +392,55 @@ section:hover {
   letter-spacing: -0.02em;
 }
 
+/* 💥 Baggona Superhero Comic Book Halftone & Cape Animations */
+.comic-halftone-bg {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.14) 1.4px, transparent 1.4px);
+  background-size: 9px 9px;
+}
+
+@keyframes comicCapeWave {
+  0%, 100% {
+    transform: skewX(-2deg) scaleY(1);
+  }
+  50% {
+    transform: skewX(4deg) scaleY(1.03);
+  }
+}
+
+@keyframes comicHeroFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes comicAuraPulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+.comic-cape-wave {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: comicCapeWave 2.8s ease-in-out infinite;
+}
+
+.comic-hero-float {
+  animation: comicHeroFloat 3.4s ease-in-out infinite;
+}
+
+.comic-aura-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: comicAuraPulse 2.6s ease-in-out infinite;
+}
+
+
