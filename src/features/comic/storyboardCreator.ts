@@ -1262,7 +1262,16 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
   for (const ch of chronicle.chapters) {
     const spreadAPageNum = runningPageNum++;
     const spreadBPageNum = runningPageNum++;
-    const leadEmotion = ch.chapterNumber === 12 ? "thinking" : ch.chapterNumber === 18 ? "excited" : "curious";
+    const leadEmotion: ComicCharacterSlot["emotion"] =
+      ch.chapterNumber === 12 || ch.chapterNumber === 14 || ch.scene === "karmic-storm"
+        ? altEmotion
+          ? "thinking"
+          : "worried"
+        : ch.chapterNumber === 18 || ch.chapterNumber === 11
+        ? "excited"
+        : ch.chapterNumber % 2 === 0
+        ? "thinking"
+        : "curious";
     const chapterDiagram = ch.diagramKind ? diagramByKind[ch.diagramKind] : undefined;
 
     const introCaption =
@@ -1313,6 +1322,15 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     const leadOpeningPose: ComicCharacterSlot["pose"] =
       variationStep % 3 === 1 ? "pointingup" : variationStep % 3 === 2 ? "thinking" : "handsfolded";
 
+    const panditChartEmotion: ComicCharacterSlot["emotion"] =
+      ch.chapterNumber === 12 || ch.chapterNumber === 14 || ch.scene === "karmic-storm"
+        ? "thinking"
+        : ch.chapterNumber % 2 === 0
+        ? "smile"
+        : "happy";
+    const panditChartPose: ComicCharacterSlot["pose"] =
+      ch.chapterNumber % 2 === 0 ? "explaining" : "holdingbook";
+
     // Spread A (3 Wide Full-Height Panels): Opening Question -> Deep Chart Breakdown -> Immediate Real-Life Example
     const spreadAPanels: ComicPanelSpec[] = [
       {
@@ -1322,7 +1340,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         sfxBadge: ch.sfxBadgeSpreadA,
         caption: introCaption,
         scene: ch.scene,
-        leadCharacter: seekerSlot(altEmotion ? "curious" : leadEmotion, leadOpeningPose),
+        leadCharacter: seekerSlot(altEmotion && leadEmotion === "curious" ? "thinking" : leadEmotion, leadOpeningPose),
         bubble: {
           speaker: devoteeName,
           text: ch.devoteeQuestion,
@@ -1336,7 +1354,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         domainTag: ch.domainTag,
         caption: ch.narratorChartLead,
         scene: ch.scene,
-        leadCharacter: panditSlot("happy", "holdingbook"),
+        leadCharacter: panditSlot(panditChartEmotion, panditChartPose),
         bubble: {
           speaker: loc.panditSpeaker,
           text: p1BodyText,
@@ -1351,8 +1369,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         sfxBadge: ch.sfxBadgeSpreadB,
         caption: ch.narratorExampleLead,
         scene: ch.scene,
-        leadCharacter: panditSlot("smile", "pointingright"),
-        companionCharacter: seekerSlot("curious", "thinking", true),
+        leadCharacter: panditSlot(ch.chapterNumber % 3 === 0 ? "excited" : "smile", "pointingright"),
+        companionCharacter: seekerSlot(ch.chapterNumber === 11 ? "surprised" : "curious", "thinking", true),
         bubble: {
           speaker: loc.panditSpeaker,
           text: ch.panditParagraph2Example,
@@ -1363,6 +1381,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     ];
 
     // Spread B: Diagram pages use 2 Tall Rich Panels + Diagram; Non-diagram pages use 3 Full-Height Panels!
+    const spreadBFollowPose: ComicCharacterSlot["pose"] =
+      variationStep % 2 === 1 ? "handsfolded" : "pointingup";
     const spreadBPanels: ComicPanelSpec[] = chapterDiagram
       ? [
           {
@@ -1372,7 +1392,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             sfxBadge: finaleBadge,
             caption: ch.followUpSceneLead || ch.actionSignalLead,
             scene: ch.scene,
-            leadCharacter: seekerSlot("thinking", "pointingup"),
+            leadCharacter: seekerSlot(ch.chapterNumber % 2 === 0 ? "curious" : "thinking", spreadBFollowPose),
             companionCharacter: panditSlot("smile", "explaining", true),
             bubble: {
               speaker: devoteeName,
@@ -1395,8 +1415,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             caption: finaleReactionCaption,
             scene: ch.scene === "karmic-storm" ? "dawn-temple" : ch.scene,
             leadCharacter: seekerSlot(
-              ch.chapterNumber === 18 ? "excited" : "happy",
-              ch.chapterNumber === 18 ? "super" : "thumbsup"
+              ch.chapterNumber === 18 || ch.chapterNumber === 11 ? "excited" : "happy",
+              ch.chapterNumber === 18 || variationStep % 2 === 1 ? "super" : "thumbsup"
             ),
             companionCharacter: panditSlot("happy", "handsfolded", true),
             bubble: {
@@ -1421,7 +1441,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             sfxBadge: finaleBadge,
             caption: ch.followUpSceneLead,
             scene: ch.scene,
-            leadCharacter: seekerSlot("thinking", "pointingup"),
+            leadCharacter: seekerSlot(ch.chapterNumber % 2 === 0 ? "curious" : "thinking", spreadBFollowPose),
             bubble: {
               speaker: devoteeName,
               text: ch.followUpQuestion || ch.devoteeQuestion,
@@ -1451,7 +1471,10 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             sfxBadge: ch.chapterNumber === 18 ? shubhamBadgeMap[safeLang] : undefined,
             caption: finaleReactionCaption,
             scene: ch.scene === "karmic-storm" ? "dawn-temple" : ch.scene,
-            leadCharacter: seekerSlot("happy", "thumbsup"),
+            leadCharacter: seekerSlot(
+              ch.chapterNumber === 18 || variationStep % 2 === 1 ? "excited" : "happy",
+              ch.chapterNumber === 18 ? "super" : "thumbsup"
+            ),
             companionCharacter: panditSlot("happy", "handsfolded", true),
             bubble: {
               speaker: devoteeName,

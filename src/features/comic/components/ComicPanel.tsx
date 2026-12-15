@@ -179,7 +179,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
         } ${className}`}
         style={{ background: scene.backdropGradient, fontFamily, letterSpacing: "normal" }}
       >
-        {/* Background Celestial Horizon Scenery */}
+        {/* Background Celestial Horizon + Manga Halftone Screentone & Focus Speedlines */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[4px]" aria-hidden="true">
           <svg
             width="100%"
@@ -194,6 +194,23 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
               <circle cx="290" cy="48" r="2.4" />
               <circle cx="560" cy="34" r="2" />
               <circle cx="690" cy="46" r="2.2" />
+            </g>
+            {/* Manga radial speedlines focusing gently from stage left toward dialogue */}
+            <g opacity="0.11" stroke={scene.celestialAccent} strokeWidth="1.2">
+              <line x1="95" y1="175" x2="8" y2="30" />
+              <line x1="95" y1="175" x2="10" y2="115" />
+              <line x1="95" y1="175" x2="12" y2="255" />
+              <line x1="95" y1="175" x2="185" y2="16" />
+              <line x1="95" y1="175" x2="188" y2="306" />
+            </g>
+            {/* Corner Manga halftone dots */}
+            <g fill={scene.groundColor} opacity="0.14">
+              <circle cx="766" cy="284" r="2.2" />
+              <circle cx="778" cy="284" r="2.2" />
+              <circle cx="790" cy="284" r="2.2" />
+              <circle cx="772" cy="296" r="2.6" />
+              <circle cx="784" cy="296" r="2.6" />
+              <circle cx="778" cy="308" r="3" />
             </g>
             {scene.sunOrMoon === "sun" && (
               <g opacity="0.32" className={animated ? "comic-sun-spin" : ""}>
@@ -221,12 +238,12 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           </svg>
         </div>
 
-        {/* Left Zone: Framed Graphic-Novel Character Stage */}
+        {/* Left Zone: Framed Manga Studio Character Stage with Crisp Ink Framing */}
         <div
-          className={`relative z-10 flex shrink-0 flex-col items-center justify-between border-slate-900 bg-white/40 px-2 py-2 ${
+          className={`relative z-10 flex shrink-0 flex-col items-center justify-between border-slate-900 bg-gradient-to-b from-white/75 via-amber-50/45 to-amber-100/60 px-2 py-2 ${
             animated
-              ? "w-full border-b-2 sm:w-[196px] sm:border-b-0 sm:border-r-2"
-              : "w-[184px] border-r-2"
+              ? "w-full border-b-2 sm:w-[202px] sm:border-b-0 sm:border-r-[3px]"
+              : "w-[192px] border-r-[3px]"
           }`}
         >
           <div className="flex w-full items-center justify-between gap-1.5">
@@ -347,7 +364,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           preserveAspectRatio="xMidYMid slice"
           className="h-full w-full"
         >
-          <g fill={scene.celestialAccent} opacity={scene.starsOpacity}>
+          <g fill={scene.celestialAccent} opacity={scene.starsOpacity} className={animated ? "comic-star-twinkle" : ""}>
             <circle cx="42" cy="36" r="1.8" />
             <circle cx="110" cy="28" r="1.5" />
             <circle cx="176" cy="48" r="2" />
@@ -356,20 +373,38 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
             <circle cx="364" cy="26" r="1.5" />
           </g>
 
+          {/* Subtle Manga focus speedlines toward the character stage */}
+          <g opacity="0.1" stroke={scene.celestialAccent} strokeWidth="1.1">
+            <line x1="200" y1="196" x2="18" y2="24" />
+            <line x1="200" y1="196" x2="12" y2="120" />
+            <line x1="200" y1="196" x2="382" y2="24" />
+            <line x1="200" y1="196" x2="388" y2="120" />
+          </g>
+
+          {/* Corner Manga halftone screentone dots */}
+          <g fill={scene.groundColor} opacity="0.13">
+            <circle cx="364" cy="226" r="2" />
+            <circle cx="376" cy="226" r="2" />
+            <circle cx="388" cy="226" r="2" />
+            <circle cx="370" cy="238" r="2.4" />
+            <circle cx="382" cy="238" r="2.4" />
+            <circle cx="376" cy="250" r="2.8" />
+          </g>
+
           {scene.sunOrMoon === "sun" && (
-            <g opacity="0.32">
+            <g opacity="0.32" className={animated ? "comic-sun-spin" : ""}>
               <circle cx="332" cy="48" r="24" fill="#F59E0B" />
               <circle cx="332" cy="48" r="34" fill="none" stroke={scene.celestialAccent} strokeWidth="1.4" strokeDasharray="4 4" />
             </g>
           )}
           {scene.sunOrMoon === "moon" && (
-            <g opacity="0.45">
+            <g opacity="0.45" className={animated ? "comic-aura-pulse" : ""}>
               <circle cx="332" cy="48" r="20" fill="#818CF8" />
               <circle cx="340" cy="43" r="16" fill="#EEF2FF" />
             </g>
           )}
           {scene.sunOrMoon === "storm" && (
-            <g opacity="0.35" fill="#94A3B8">
+            <g opacity="0.35" fill="#94A3B8" className={animated ? "comic-storm-drift" : ""}>
               <ellipse cx="310" cy="48" rx="30" ry="13" />
               <ellipse cx="338" cy="52" rx="24" ry="11" />
             </g>
@@ -394,7 +429,9 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           )}
           {panel.sfxBadge && (
             <span
-              className="ml-auto inline-block rounded border border-amber-700 bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-950"
+              className={`ml-auto inline-block rounded border border-amber-700 bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-950 ${
+                animated ? "comic-badge-pop" : ""
+              }`}
               style={{ fontFamily, letterSpacing: "normal" }}
             >
               {panel.sfxBadge}
@@ -433,8 +470,8 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
         )}
       </div>
 
-      {/* Bottom Dedicated Character Illustration Stage */}
-      <div className="relative z-10 mt-auto flex items-end justify-center px-2 pt-2 pb-1">
+      {/* Bottom Dedicated Manga Character Illustration Stage */}
+      <div className="relative z-10 mt-auto mx-2 mb-1.5 flex items-end justify-center rounded-lg border border-slate-900/15 bg-gradient-to-t from-amber-100/55 via-white/35 to-transparent px-2 pt-2 pb-1">
         {hasCompanion ? (
           <div className="flex w-full items-end justify-around gap-1">
             <ComicCharacter

@@ -11,6 +11,7 @@ import {
   ComicBookViewer,
   ComicCharacter,
   ComicCosmicLoader,
+  ComicPageDiagram,
   ComicPanel,
   ComicStoryModal,
   ComicStoryPdfTemplate,
@@ -574,8 +575,27 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     expect(femaleSvg.innerMarkup).toContain("comic-emblem-glow");
     expect(femaleSvg.innerMarkup).toContain("comic-star-twinkle");
     expect(femaleSvg.innerMarkup).toContain('id="ladyHeroCheck');
+    expect(femaleSvg.innerMarkup).toContain('id="ladyHeroCheck_iris"');
+    expect(femaleSvg.innerMarkup).toContain('id="ladyHeroCheck_skin"');
     expect(maleSvg.innerMarkup).toContain('id="gentsHeroCheck');
+    expect(maleSvg.innerMarkup).toContain('id="gentsHeroCheck_iris"');
     expect(femaleSvg.innerMarkup).not.toBe(maleSvg.innerMarkup);
+
+    const worriedThumbSvg = renderSuperheroSvgMarkup({
+      archetype: "senior_woman_hero",
+      variantIdx: 2,
+      skinColor: "#F5C6A5",
+      shirtColor: "#7C3AED",
+      capeColor: "#C026D3",
+      accentColor: "#FDE047",
+      emblemSymbol: "lotus",
+      emotion: "worried",
+      pose: "thumbsup",
+      animated: false,
+      instanceId: "seniorMangaCheck",
+    });
+    expect(worriedThumbSvg.innerMarkup).toContain('id="seniorMangaCheck_iris"');
+    expect(worriedThumbSvg.innerMarkup).toContain('id="seniorMangaCheck_skin"');
 
     const guruAnimSvg = renderMentorGuruSvg({
       emotion: "smile",
@@ -585,6 +605,8 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     });
     expect(guruAnimSvg.innerMarkup).toContain("comic-guru-breathe");
     expect(guruAnimSvg.innerMarkup).toContain("comic-aura-pulse");
+    expect(guruAnimSvg.innerMarkup).toContain('id="guruAnimCheck_iris"');
+    expect(guruAnimSvg.innerMarkup).toContain('id="guruAnimCheck_skin"');
 
     // Modal defaults to Flip Book cover-first mode and invalidates stale Male initialBook when input switches to Female
     const maleInput: KundliInput = {
@@ -678,6 +700,20 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     for (const sb of secondaryBubbles) {
       expect(sb!.speaker).toBe("ಶ್ರೀರಾಮ್ ಪಂಡಿತ್");
       expect(sb!.text.trim().length).toBeGreaterThanOrEqual(30);
+    }
+
+    // Verify all 6 redesigned studio infographic diagrams render cleanly in Kannada with varied Manga emotions
+    const diagramPages = knFemaleBook.pages.filter((p) => Boolean(p.diagram));
+    expect(diagramPages.length).toBe(6);
+    const emotionsPresent = new Set(allKnPanels.map((p) => p.leadCharacter.emotion));
+    expect(emotionsPresent.size).toBeGreaterThanOrEqual(4);
+    for (const dp of diagramPages) {
+      const { container, unmount } = render(
+        <ComicPageDiagram diagram={dp.diagram!} language="kn" />
+      );
+      expect(container.textContent).toContain(dp.diagram!.title);
+      expect(container.textContent).not.toContain("VEDIC JYOTISHA MANDALA");
+      unmount();
     }
   });
 });
