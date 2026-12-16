@@ -71,45 +71,60 @@ export function renderMangaFace(params: {
   tier: "baby" | "toddler" | "kid" | "teen" | "adult" | "senior";
   skinColor: string;
   glasses?: boolean;
+  isCrying?: boolean;
+  isLaughing?: boolean;
 }): string {
-  const { uid, emotion, isFemale, isElder, tier, skinColor, glasses } = params;
+  const { uid, emotion, isFemale, isElder, tier, skinColor, glasses, isCrying, isLaughing } = params;
   const eyeY = tier === "baby" ? 136 : 138;
+  const isWideShock = emotion === "surprised" || emotion === "shocked";
   const eyeHalfW = tier === "baby" || tier === "toddler" ? 13 : isFemale ? 12.2 : 11.5;
-  const eyeTall = tier === "baby" || tier === "toddler" ? 11.2 : isFemale ? 10.5 : 8.8;
-  const browY = eyeY - eyeTall - 7;
+  const baseEyeTall = tier === "baby" || tier === "toddler" ? 11.2 : isFemale ? 10.5 : 8.8;
+  const eyeTall = isWideShock ? baseEyeTall * 1.24 : baseEyeTall;
+  const browY = eyeY - eyeTall - (isWideShock ? 10 : 7);
   const mouthY = tier === "baby" ? 172 : 173;
   const skinShadow = shadeHex(skinColor, 0.78);
 
   // Expressive anime cheek flush / highlight
   const cheeks =
-    isFemale || tier === "baby" || tier === "toddler" || emotion === "blush" || emotion === "excited"
+    isFemale ||
+    tier === "baby" ||
+    tier === "toddler" ||
+    emotion === "blush" ||
+    emotion === "excited" ||
+    isLaughing
       ? `
-        <ellipse cx="212" cy="${eyeY + 17}" rx="10.5" ry="4.6" fill="#fb7185" opacity="0.28" />
-        <ellipse cx="288" cy="${eyeY + 17}" rx="10.5" ry="4.6" fill="#fb7185" opacity="0.28" />
+        <ellipse cx="212" cy="${eyeY + 17}" rx="10.5" ry="4.6" fill="#fb7185" opacity="0.32" />
+        <ellipse cx="288" cy="${eyeY + 17}" rx="10.5" ry="4.6" fill="#fb7185" opacity="0.32" />
         <path d="M 207 ${eyeY + 18} L 210 ${eyeY + 14} M 214 ${eyeY + 18} L 217 ${eyeY + 14}" stroke="#f43f5e" stroke-width="1.2" opacity="0.45" stroke-linecap="round" />
         <path d="M 284 ${eyeY + 18} L 287 ${eyeY + 14} M 291 ${eyeY + 18} L 294 ${eyeY + 14}" stroke="#f43f5e" stroke-width="1.2" opacity="0.45" stroke-linecap="round" />
       `
       : `<path d="M 211 163 Q 216 173 224 178 M 289 163 Q 284 173 276 178" stroke="${skinShadow}" stroke-width="1.3" fill="none" opacity="0.42" />`;
 
-  // Manga eyebrows matched strictly to emotion
+  // Manga eyebrows matched strictly to emotion & Navarasa expression
   let brows = `
     <path d="M 213 ${browY} Q 226 ${browY - 5.5} 239 ${browY - 1.5}" stroke="${MANGA_INK}" stroke-width="${isFemale ? 2 : 2.8}" fill="none" stroke-linecap="round" />
     <path d="M 261 ${browY - 1.5} Q 274 ${browY - 5.5} 287 ${browY}" stroke="${MANGA_INK}" stroke-width="${isFemale ? 2 : 2.8}" fill="none" stroke-linecap="round" />
   `;
-  if (emotion === "thinking" || emotion === "curious") {
+  if (isWideShock) {
+    brows = `
+      <path d="M 211 ${browY - 2} Q 225 ${browY - 10} 239 ${browY - 4}" stroke="${MANGA_INK}" stroke-width="2.4" fill="none" stroke-linecap="round" />
+      <path d="M 261 ${browY - 4} Q 275 ${browY - 10} 289 ${browY - 2}" stroke="${MANGA_INK}" stroke-width="2.4" fill="none" stroke-linecap="round" />
+    `;
+  } else if (emotion === "thinking" || emotion === "curious") {
     brows = `
       <path d="M 213 ${browY + 1} Q 226 ${browY - 3} 239 ${browY - 1}" stroke="${MANGA_INK}" stroke-width="${isFemale ? 2 : 2.6}" fill="none" stroke-linecap="round" />
       <path d="M 261 ${browY - 4} Q 274 ${browY - 8} 287 ${browY - 3}" stroke="${MANGA_INK}" stroke-width="${isFemale ? 2 : 2.6}" fill="none" stroke-linecap="round" />
     `;
-  } else if (emotion === "worried" || emotion === "sad") {
+  } else if (emotion === "worried" || emotion === "sad" || isCrying) {
     brows = `
-      <path d="M 213 ${browY + 3} Q 226 ${browY} 239 ${browY - 5}" stroke="${MANGA_INK}" stroke-width="2.3" fill="none" stroke-linecap="round" />
-      <path d="M 261 ${browY - 5} Q 274 ${browY} 287 ${browY + 3}" stroke="${MANGA_INK}" stroke-width="2.3" fill="none" stroke-linecap="round" />
+      <path d="M 213 ${browY + 4} Q 226 ${browY} 239 ${browY - 6}" stroke="${MANGA_INK}" stroke-width="2.3" fill="none" stroke-linecap="round" />
+      <path d="M 261 ${browY - 6} Q 274 ${browY} 287 ${browY + 4}" stroke="${MANGA_INK}" stroke-width="2.3" fill="none" stroke-linecap="round" />
     `;
   } else if (emotion === "angry") {
     brows = `
-      <path d="M 213 ${browY - 5} L 240 ${browY + 3}" stroke="${MANGA_INK}" stroke-width="3" fill="none" stroke-linecap="round" />
-      <path d="M 287 ${browY - 5} L 260 ${browY + 3}" stroke="${MANGA_INK}" stroke-width="3" fill="none" stroke-linecap="round" />
+      <path d="M 213 ${browY - 6} L 241 ${browY + 4}" stroke="${MANGA_INK}" stroke-width="3.2" fill="none" stroke-linecap="round" />
+      <path d="M 287 ${browY - 6} L 259 ${browY + 4}" stroke="${MANGA_INK}" stroke-width="3.2" fill="none" stroke-linecap="round" />
+      <path d="M 246 ${browY + 1} L 246 ${browY + 6} M 254 ${browY + 1} L 254 ${browY + 6}" stroke="${skinShadow}" stroke-width="1.3" stroke-linecap="round" />
     `;
   }
 
@@ -118,8 +133,8 @@ export function renderMangaFace(params: {
     const ry = eyeTall;
     const wingDx = isLeft ? -4.5 : 4.5;
     const starSpark =
-      emotion === "excited"
-        ? `<polygon points="${cx - 1.5},${eyeY - 1} ${cx + 0.5},${eyeY - 1} ${cx + 1.5},${eyeY - 3} ${cx + 2.5},${eyeY - 1} ${cx + 4.5},${eyeY} ${cx + 2.5},${eyeY + 1} ${cx + 1.5},${eyeY + 3} ${cx + 0.5},${eyeY + 1}" fill="#fef08a" />`
+      emotion === "excited" || isWideShock
+        ? `<polygon points="${cx - 1.5},${eyeY - 1} ${cx + 0.5},${eyeY - 1} ${cx + 1.5},${eyeY - 3.5} ${cx + 2.5},${eyeY - 1} ${cx + 4.8},${eyeY} ${cx + 2.5},${eyeY + 1} ${cx + 1.5},${eyeY + 3.5} ${cx + 0.5},${eyeY + 1}" fill="#fef08a" />`
         : "";
     return `
       <!-- Soft upper eyelid crease fold -->
@@ -143,13 +158,33 @@ export function renderMangaFace(params: {
   };
 
   let eyeMarkup: string;
-  if (emotion === "happy" && isElder) {
+  if (isLaughing && !isCrying) {
+    eyeMarkup = `
+      <path d="M 214 ${eyeY + 2} Q 226 ${eyeY - 10} 238 ${eyeY + 2}" stroke="${MANGA_INK}" stroke-width="3.2" fill="none" stroke-linecap="round" />
+      <path d="M 262 ${eyeY + 2} Q 274 ${eyeY - 10} 286 ${eyeY + 2}" stroke="${MANGA_INK}" stroke-width="3.2" fill="none" stroke-linecap="round" />
+      <circle cx="215" cy="${eyeY + 5}" r="1.8" fill="#fbbf24" />
+      <circle cx="285" cy="${eyeY + 5}" r="1.8" fill="#fbbf24" />
+    `;
+  } else if (emotion === "happy" && isElder) {
     eyeMarkup = `${renderAnimeEye(226, true)}${renderAnimeEye(274, false)}`;
   } else if (emotion === "wink") {
     eyeMarkup = `${renderAnimeEye(226, true)}<path d="M 262 ${eyeY + 2} Q 274 ${eyeY - 8} 286 ${eyeY + 2}" stroke="${MANGA_INK}" stroke-width="3" fill="none" stroke-linecap="round" />`;
   } else {
     eyeMarkup = `${renderAnimeEye(226, true)}${renderAnimeEye(274, false)}`;
   }
+
+  const tearDrops = isCrying
+    ? `
+      <g class="comic-teardrop-fall">
+        <ellipse cx="222" cy="${eyeY + 10}" rx="4.2" ry="2.2" fill="#bae6fd" stroke="#0284c7" stroke-width="0.9" opacity="0.9" />
+        <ellipse cx="278" cy="${eyeY + 10}" rx="4.2" ry="2.2" fill="#bae6fd" stroke="#0284c7" stroke-width="0.9" opacity="0.9" />
+        <path d="M 218 ${eyeY + 12} Q 214 ${eyeY + 26} 218 ${eyeY + 34} Q 224 ${eyeY + 26} 218 ${eyeY + 12} Z" fill="#7dd3fc" stroke="#0284c7" stroke-width="1.1" />
+        <path d="M 282 ${eyeY + 12} Q 276 ${eyeY + 26} 282 ${eyeY + 34} Q 288 ${eyeY + 26} 282 ${eyeY + 12} Z" fill="#7dd3fc" stroke="#0284c7" stroke-width="1.1" />
+        <circle cx="216" cy="${eyeY + 41}" r="2.8" fill="#bae6fd" stroke="#0284c7" stroke-width="0.9" />
+        <circle cx="284" cy="${eyeY + 41}" r="2.8" fill="#bae6fd" stroke="#0284c7" stroke-width="0.9" />
+      </g>
+    `
+    : "";
 
   // Minimalist crisp Manga nose (bridge tick + tiny nostril shadow)
   const nose = `
@@ -159,15 +194,23 @@ export function renderMangaFace(params: {
 
   // Clean anime mouth expressions
   let mouth = `<path d="M 239 ${mouthY} Q 250 ${mouthY + 7.5} 261 ${mouthY}" stroke="${MANGA_INK}" stroke-width="2.1" fill="none" stroke-linecap="round" />`;
-  if (emotion === "excited" || emotion === "happy") {
+  if (isCrying) {
     mouth = `
-      <path d="M 237 ${mouthY - 1} Q 250 ${mouthY + 12.5} 263 ${mouthY - 1} Q 250 ${mouthY + 1.5} 237 ${mouthY - 1} Z" fill="#ffffff" stroke="${MANGA_INK}" stroke-width="1.9" stroke-linejoin="round" />
-      <path d="M 242 ${mouthY + 5.5} Q 250 ${mouthY + 9.5} 258 ${mouthY + 5.5}" fill="#fb7185" stroke="none" />
+      <path d="M 238 ${mouthY + 7} Q 244 ${mouthY + 1} 250 ${mouthY + 4} Q 256 ${mouthY + 1} 262 ${mouthY + 7}" stroke="${MANGA_INK}" stroke-width="2.2" fill="#9f1239" stroke-linecap="round" />
+    `;
+  } else if (emotion === "angry") {
+    mouth = `
+      <path d="M 237 ${mouthY + 4} L 245 ${mouthY} L 255 ${mouthY} L 263 ${mouthY + 4} Z" fill="#ffffff" stroke="${MANGA_INK}" stroke-width="2" stroke-linejoin="round" />
+    `;
+  } else if (emotion === "excited" || emotion === "happy" || isLaughing) {
+    mouth = `
+      <path d="M 236 ${mouthY - 1} Q 250 ${mouthY + 15} 264 ${mouthY - 1} Q 250 ${mouthY + 1.5} 236 ${mouthY - 1} Z" fill="#ffffff" stroke="${MANGA_INK}" stroke-width="1.9" stroke-linejoin="round" />
+      <path d="M 241 ${mouthY + 6.5} Q 250 ${mouthY + 11.5} 259 ${mouthY + 6.5}" fill="#fb7185" stroke="none" />
     `;
   } else if (emotion === "worried" || emotion === "sad") {
     mouth = `<path d="M 240 ${mouthY + 5} Q 250 ${mouthY - 1.5} 260 ${mouthY + 5}" stroke="${MANGA_INK}" stroke-width="2.1" fill="none" stroke-linecap="round" />`;
   } else if (emotion === "surprised" || emotion === "shocked") {
-    mouth = `<ellipse cx="250" cy="${mouthY + 2}" rx="6.2" ry="5.5" fill="#9f1239" stroke="${MANGA_INK}" stroke-width="1.8" />`;
+    mouth = `<ellipse cx="250" cy="${mouthY + 2}" rx="6.6" ry="6.2" fill="#9f1239" stroke="${MANGA_INK}" stroke-width="1.8" />`;
   } else if (emotion === "thinking" || emotion === "curious") {
     mouth = `<path d="M 241 ${mouthY + 2} Q 251 ${mouthY + 4.5} 259 ${mouthY - 0.5}" stroke="${MANGA_INK}" stroke-width="2.1" fill="none" stroke-linecap="round" />`;
   } else if (isFemale) {
@@ -186,7 +229,7 @@ export function renderMangaFace(params: {
       `
       : "";
 
-  return `${brows}${eyeMarkup}${cheeks}${nose}${mouth}${elderGlasses}`;
+  return `${brows}${eyeMarkup}${cheeks}${tearDrops}${nose}${mouth}${elderGlasses}`;
 }
 
 /**

@@ -171,7 +171,10 @@ const ComicCoverSheet: React.FC<{
   const displaySeekerName = book.seekerName
     ? resolveDevoteeDisplayName(book.seekerName, book.language)
     : "";
-  const localizedPersona = activeEntry.titles7L[book.language] || book.heroTitle || "";
+  const localizedPersona =
+    (!avatara30Id || avatara30Id === book.avatarProfile?.avatara30Id) && book.heroTitle
+      ? book.heroTitle
+      : activeEntry.titles7L[book.language] || book.heroTitle || "";
   const heroBannerText = [displaySeekerName, book.heroTitle].filter(Boolean).join(" — ");
 
   // Hand-drawn comic sketchy seal outline generated via `roughjs` (MIT)

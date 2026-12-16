@@ -671,13 +671,14 @@ function buildIntelligentDynamicMetaPrompt(params: {
     buildAgeRealityDirective(dossier.ageYears, dossier.gender, dossier.isMarried),
     batchArcGoal,
     `ANTI-REPETITION DIRECTIVE: Do NOT copy seed text verbatim. NEVER use worn metaphors (seed under stone, eagle in storm, iron on anvil, uncut diamond, bowstring, lighthouse, lamp in palms, or flower garland). Invent completely original real-world scenes for ${dossier.devoteeName}.`,
+    `NAVARASA VISUAL DIRECTIVE: Portray distinct vivid physical actions matching the chapter's Rasa (surprise wonder, silent tears turned to courage, joyful family meal with warm laddoo, sprinting past fear, smashing obstacles with Hanuman-like resolve, laughing with loved ones) alongside a simple Divine Companion feeling.`,
     `LIVE MATHEMATICAL CHART DATA (100% truth basis for ${dossier.devoteeName}):`,
     dossier.promptDigest,
     `STRICT LANGUAGE & SIMPLICITY RULES:`,
     `1. Pure ${targetLangName}. If regional Indic (not English), include ZERO English words or Latin letters.`,
     `2. Explain planetary cause in max 1-2 short everyday lines (simple words, zero degrees "°", zero "/40", zero "1/4", zero coordinates, zero House numbers, zero "SAV"/"Badhaka"/"Bhrigu Bindu"); spend 85% on warm human storytelling!`,
     `3. Address the mentor ONLY as Guruji (${dossier.lang === "kn" ? "ಗುರೂಜಿ" : dossier.lang === "hi" || dossier.lang === "mr" ? "गुरुजी" : dossier.lang === "te" ? "గురూజీ" : dossier.lang === "ta" ? "குருஜி" : dossier.lang === "ml" ? "ഗുരുജി" : "Guruji"}), never Pandit.`,
-    `4. For each chapter (${batch.startCh}..${batch.endCh}) produce: question (80-150 chars), mathInsight (290-410 chars), exampleLead (1 teaser line), exampleBody (290-410 chars vivid fresh story matching ${world.title}), followUpQuestion (70-140 chars), guidance (290-410 chars showing how good path ensures victory by ${dossier.peakYear}), reflection, blessing (suspense page-turner hook; Ch 18 = grand triumphant blessing), takeaway.`,
+    `4. For each chapter (${batch.startCh}..${batch.endCh}) produce: question (75-135 chars), mathInsight (220-310 chars — keep crisp and conversational so panel layout stays clean!), exampleLead (1 teaser line), exampleBody (220-310 chars vivid fresh action scene matching ${world.title}), followUpQuestion (65-125 chars), guidance (220-310 chars showing how good path ensures victory by ${dossier.peakYear}), reflection, blessing (suspense page-turner hook; Ch 18 = grand triumphant blessing), takeaway.`,
     isMinor && batch.startCh <= 10 && batch.endCh >= 5
       ? `5. STRICT CHILD/TEEN CHAPTER SAFETY (< 18y): Never mention marriage, spouse, salary, loans, real-estate buying, or having children. For Ch 5 focus ONLY on Concentration & Memory; Ch 6 on Activity, Sports & Hobbies; Ch 7 on Brothers, Sisters & Sibling Sharing; Ch 8 on School Friendships; Ch 9 on Home Festivals & Parents' Pride.`
       : `5. Keep emotional tension magnetic so every chapter ends pulling the reader to turn the next page.`,

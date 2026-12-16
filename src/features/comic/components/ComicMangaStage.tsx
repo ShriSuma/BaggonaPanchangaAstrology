@@ -10,20 +10,27 @@ import {
 } from "../avataraRoster30";
 import { getAvatara120ById } from "../avataraRoster120";
 import type {
+  ComicActionScene,
   ComicCharacterSlot,
+  ComicDivineCompanion,
   ComicHeldProp,
+  ComicLanguage,
+  ComicNavarasa,
   ComicPanelSpec,
   ComicSceneMode,
   ComicSceneTheme,
   ComicVisualMood,
+  ComicVisualRenderMode,
 } from "../types";
 import { ComicCharacter } from "./ComicCharacter";
+import { ComicRasaActionStage } from "./ComicRasaActionStage";
 
 export interface ComicMangaStageProps {
   mode: "cover" | "panel" | "prologue";
   lead: ComicCharacterSlot;
   companion?: ComicCharacterSlot;
   scene: ComicSceneTheme;
+  language?: ComicLanguage;
   avatara30Id?: string;
   chapterNumber?: number;
   visualMood?: ComicVisualMood;
@@ -35,6 +42,11 @@ export interface ComicMangaStageProps {
   childAvataraId?: string;
   shotVariant?: ComicPanelSpec["shotVariant"];
   motionVariant?: ComicPanelSpec["motionVariant"];
+  navarasa?: ComicNavarasa;
+  navarasaLabel?: string;
+  actionPose?: ComicActionScene;
+  divineCompanion?: ComicDivineCompanion;
+  visualRenderMode?: ComicVisualRenderMode;
   animated?: boolean;
   isSpotlighted?: boolean;
   className?: string;
@@ -510,6 +522,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   lead,
   companion,
   scene,
+  language = "en",
   avatara30Id,
   chapterNumber = 1,
   visualMood,
@@ -521,6 +534,11 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   childAvataraId,
   shotVariant,
   motionVariant,
+  navarasa,
+  navarasaLabel,
+  actionPose,
+  divineCompanion,
+  visualRenderMode,
   animated = true,
   isSpotlighted = false,
   className = "",
@@ -601,6 +619,38 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   const motionClass = resolveDynamicMotionClass(motionVariant, baseMotionClass, animated);
   const shotFrameClass = resolveShotFrameClass(shotVariant);
   const stageEntranceClass = animated ? "comic-slide-in-stage" : "";
+
+  if (
+    mode === "panel" &&
+    sceneMode !== "married-couple" &&
+    sceneMode !== "parent-child" &&
+    (visualRenderMode === "rasa-action" || visualRenderMode === "divine-guardian") &&
+    navarasa &&
+    actionPose
+  ) {
+    return (
+      <div className={`relative h-full w-full overflow-hidden bg-slate-950 ${stageEntranceClass} ${className}`}>
+        <ComicRasaActionStage
+          uid={`rasa_${chapterNumber}_${heroEntry.id}_${actionPose}`}
+          language={language}
+          slot={heroSlot}
+          scene={scene}
+          navarasa={navarasa}
+          navarasaLabel={navarasaLabel}
+          actionPose={actionPose}
+          divineCompanion={divineCompanion}
+          visualRenderMode={visualRenderMode}
+          animated={animated}
+          className="h-full w-full"
+        />
+        {hiddenTruthLabel && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-7 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
+            {hiddenTruthLabel}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (artEngineMode === "comicgen" && mode === "panel") {
     const bgUrl = resolveBackdropUrlForScene(
@@ -1106,7 +1156,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
       !isSurprisePandit &&
       !hasSpecialMoodOverlay &&
       !heldProp &&
-      (scene === "nakshatra-night" || (lead.pose === "explaining" && chapterNumber % 4 === 1));
+      chapterNumber === 1;
 
     if (useCosmicZodiacScene) {
       return (

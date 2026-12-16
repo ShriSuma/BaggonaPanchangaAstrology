@@ -76,15 +76,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fef08a",
     capeColor: "#dc2626",
     emblemSymbol: "lotus",
-    personaLabel: "Bala Krishna Cosmic Star",
+    personaLabel: "Bal Krishna",
     titles7L: mkTitles(
-      "Bala Krishna Cosmic Star",
-      "ಬಾಲ ಕೃಷ್ಣ ಕಾಸ್ಮಿಕ್ ಸ್ಟಾರ್",
-      "बाल कृष्ण कॉस्मिक स्टार",
-      "बाळ कृष्ण कॉस्मिक स्टार",
-      "బాల కృష్ణ కాస్మిక్ స్టార్",
-      "பால கிருஷ்ணா காஸ்மிக் ஸ்டார்",
-      "ബാലകൃഷ്ണ കോസ്മിക് സ്റ്റാർ"
+      "Bal Krishna",
+      "ಬಾಲ ಕೃಷ್ಣ",
+      "बाल कृष्ण",
+      "बाळ कृष्ण",
+      "బాల కృష్ణ",
+      "பால கிருஷ்ணா",
+      "ബാലകൃഷ്ണ"
     ),
   },
   {
@@ -102,15 +102,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#7e22ce",
     emblemSymbol: "star",
-    personaLabel: "Baby Tara Nakshatra Princess",
+    personaLabel: "Bal Tara",
     titles7L: mkTitles(
-      "Baby Tara Nakshatra Princess",
-      "ಬೇಬಿ ತಾರಾ ನಕ್ಷತ್ರ ರಾಜಕುಮಾರಿ",
-      "बेबी तारा नक्षत्र राजकुमारी",
-      "बेबी तारा नक्षत्र राजकन्या",
-      "బేబీ తారా నక్షత్ర యువరాణి",
-      "பேபி தாரா நட்சத்திர இளவரசி",
-      "ബേബി താര നക്ഷത്ര രാജകുമാരി"
+      "Bal Tara",
+      "ಬಾಲ ತಾರಾ",
+      "बाल तारा",
+      "बाळ तारा",
+      "బాల తార",
+      "பால தாரா",
+      "ബാല താര"
     ),
   },
 
@@ -130,15 +130,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#b91c1c",
     emblemSymbol: "lightning",
-    personaLabel: "Mini Vira Bheem Lightning",
+    personaLabel: "Bal Bheem",
     titles7L: mkTitles(
-      "Mini Vira Bheem Lightning",
-      "ಮಿನಿ ವೀರ ಭೀಮ ವಿದ್ಯುತ್",
-      "मिनी वीर भीम विद्युत्",
-      "मिनी वीर भीम विद्युत्",
-      "మిని వీర భీమ విద్యుత్",
-      "மினி வீர பீம் மின்னல்",
-      "മിനി വീര ഭീമ വിദ്യുത്"
+      "Bal Bheem",
+      "ಬಾಲ ಭೀಮ",
+      "बाल भीम",
+      "बाळ भीम",
+      "బాల భీమ",
+      "பால பீமன்",
+      "ബാല ഭീമൻ"
     ),
   },
   {
@@ -156,15 +156,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#1d4ed8",
     emblemSymbol: "chakra",
-    personaLabel: "Mini Balarama Chakra Guardian",
+    personaLabel: "Balaram",
     titles7L: mkTitles(
-      "Mini Balarama Chakra Guardian",
-      "ಮಿನಿ ಬಲರಾಮ ಚಕ್ರ ರಕ್ಷಕ",
-      "मिनी बलराम चक्र रक्षक",
-      "मिनी बलराम चक्र रक्षक",
-      "మిని బలరామ చక్ర రక్షకుడు",
-      "மினி பலராம சக்கர காப்பாளர்",
-      "മിനി ബലരാമ ചക്ര രക്ഷകൻ"
+      "Balaram",
+      "ಬಲರಾಮ",
+      "बलराम",
+      "बलराम",
+      "బలరామ",
+      "பலராமன்",
+      "ബലരാമൻ"
     ),
   },
   {
@@ -182,15 +182,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#dc2626",
     emblemSymbol: "star",
-    personaLabel: "Mini Chutki Jyoti Star",
+    personaLabel: "Bal Radha",
     titles7L: mkTitles(
-      "Mini Chutki Jyoti Star",
-      "ಮಿನಿ ಚುಟ್ಕಿ ಜ್ಯೋತಿ ತಾರೆ",
-      "मिनी चुटकी ज्योति तारा",
-      "मिनी चुटकी ज्योती तारा",
-      "మిని చుట్కీ జ్యోతి తార",
-      "மினி சுட்கி ஜோதி நட்சத்திரம்",
-      "മിനി ചുട്കി ജ്യോതി താര"
+      "Bal Radha",
+      "ಬಾಲ ರಾಧಾ",
+      "बाल राधा",
+      "बाळ राधा",
+      "బాల రాధ",
+      "பால ராதா",
+      "ബാല രാധ"
     ),
   },
   {
@@ -208,15 +208,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fbbf24",
     capeColor: "#d97706",
     emblemSymbol: "lotus",
-    personaLabel: "Mini Radha Lotus Blossom",
+    personaLabel: "Radha",
     titles7L: mkTitles(
-      "Mini Radha Lotus Blossom",
-      "ಮಿನಿ ರಾಧಾ ಪದ್ಮ ಪುಷ್ಪ",
-      "मिनी राधा पद्म पुष्प",
-      "मिनी राधा कमळ पुष्प",
-      "మిని రాధా పద్మ పుష్పం",
-      "மினி ராதா தாமரை மலர்",
-      "മിനി രാധ പത്മ പുഷ്പം"
+      "Radha",
+      "ರಾಧಾ",
+      "राधा",
+      "राधा",
+      "రాధ",
+      "ராதா",
+      "രാധ"
     ),
   },
 
@@ -237,15 +237,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#dc2626",
     emblemSymbol: "sun",
-    personaLabel: "Bala Dharma Titan",
+    personaLabel: "Bal Ganesha",
     titles7L: mkTitles(
-      "Bala Dharma Titan",
-      "ಬಾಲ ಧರ್ಮ ವೀರ ಮಹಾರಥಿ",
-      "बाल धर्म वीर महारथी",
-      "बाल धर्म वीर महारथी",
-      "బాల ధర్మ వీర మహారథి",
-      "பால தர்ம வீர மகாரதி",
-      "ബാല ധർമ്മ വീര മഹാരഥി"
+      "Bal Ganesha",
+      "ಬಾಲ ಗಣೇಶ",
+      "बाल गणेश",
+      "बाळ गणेश",
+      "బాల గణేశ",
+      "பால கணேஷ்",
+      "ബാല ഗണേശൻ"
     ),
   },
   {
@@ -263,15 +263,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#dc2626",
     emblemSymbol: "lightning",
-    personaLabel: "Bala Chintu Sky-Runner",
+    personaLabel: "Bal Hanuman",
     titles7L: mkTitles(
-      "Bala Chintu Sky-Runner",
-      "ಬಾಲ ಚಿಂಟು ಗಗನ ವೀರ",
-      "बाल चिंटू गगन वीर",
-      "बाल चिंटू गगन वीर",
-      "బాల చింటు గగన వీరుడు",
-      "பால சிண்டு வான் வீரன்",
-      "ബാല ചിന്റു ഗഗന വീരൻ"
+      "Bal Hanuman",
+      "ಬಾಲ ಹನುಮಾನ್",
+      "बाल हनुमान",
+      "बाळ हनुमान",
+      "బాల హనుమాన్",
+      "பால ஹனுமான்",
+      "ബാല ഹനുമാൻ"
     ),
   },
   {
@@ -289,16 +289,16 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde68a",
     capeColor: "#1e40af",
     emblemSymbol: "chakra",
-    personaLabel: "Bala Vidya Prodigy",
+    personaLabel: "Dhruv",
     hasGlasses: true,
     titles7L: mkTitles(
-      "Bala Vidya Prodigy",
-      "ಬಾಲ ವಿದ್ಯಾ ಮೇಧಾವಿ",
-      "बाल विद्या मेधावी",
-      "बाल विद्या मेधावी",
-      "బాల విద్యా మేధావి",
-      "பால வித்யா மேதை",
-      "ബാല വിദ്യാ മേധാവി"
+      "Dhruv",
+      "ಧ್ರುವ",
+      "ध्रुव",
+      "ध्रुव",
+      "ధ్రువ",
+      "துருவன்",
+      "ധ്രുവൻ"
     ),
   },
   {
@@ -316,15 +316,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#d97706",
     emblemSymbol: "lotus",
-    personaLabel: "Bala Shakti Lotus Girl",
+    personaLabel: "Bal Gauri",
     titles7L: mkTitles(
-      "Bala Shakti Lotus Girl",
-      "ಬಾಲ ಶಕ್ತಿ ಪದ್ಮ ತಾರೆ",
-      "बाल शक्ति पद्म तारा",
-      "बाल शक्ती पद्म तारा",
-      "బాల శక్తి పద్మ తార",
-      "பால சக்தி தாமரை தாரகை",
-      "ബാല ശക്തി പത്മ താര"
+      "Bal Gauri",
+      "ಬಾಲ ಗೌರಿ",
+      "बाल गौरी",
+      "बाळ गौरी",
+      "బాల గౌరి",
+      "பால கௌரி",
+      "ബാല ഗൗരി"
     ),
   },
   {
@@ -342,15 +342,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#9333ea",
     emblemSymbol: "star",
-    personaLabel: "Bala Nakshatra Comet",
+    personaLabel: "Meera",
     titles7L: mkTitles(
-      "Bala Nakshatra Comet",
-      "ಬಾಲ ನಕ್ಷತ್ರ ದೀಪ್ತಿ",
-      "बाल नक्षत्र दीप्ति",
-      "बाल नक्षत्र दीप्ती",
-      "బాల నక్షత్ర దీప్తి",
-      "பால நட்சத்திர தீப்தி",
-      "ബാല നക്ഷത്ര ദീപ്തി"
+      "Meera",
+      "ಮೀರಾ",
+      "मीरा",
+      "मीरा",
+      "మీరా",
+      "மீரா",
+      "മീര"
     ),
   },
   {
@@ -368,15 +368,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fef08a",
     capeColor: "#1e40af",
     emblemSymbol: "sun",
-    personaLabel: "Bala Surya Agni Girl",
+    personaLabel: "Sita",
     titles7L: mkTitles(
-      "Bala Surya Agni Girl",
-      "ಬಾಲ ಸೂರ್ಯ ಅಗ್ನಿ ಕನ್ಯೆ",
-      "बाल सूर्य अग्नि कन्या",
-      "बाल सूर्य अग्नी कन्या",
-      "బాల సూర్య అగ్ని కన్య",
-      "பால சூர்ய அக்னி கன்னி",
-      "ബാല സൂര്യ അഗ്നി കന്യ"
+      "Sita",
+      "ಸೀತಾ",
+      "सीता",
+      "सीता",
+      "సీత",
+      "சீதா",
+      "സീത"
     ),
   },
 
@@ -396,15 +396,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#1d4ed8",
     emblemSymbol: "lightning",
-    personaLabel: "Vidyut Spider-Runner",
+    personaLabel: "Lakshmana",
     titles7L: mkTitles(
-      "Vidyut Spider-Runner",
-      "ವಿದ್ಯುತ್ ತರುಣ ಸಾಹಸಿ",
-      "विद्युत् तरुण साहसी",
-      "विद्युत् तरुण साहसी",
-      "విద్యుత్ తరుణ సాహసి",
-      "வித்யுத் இளைய வீரன்",
-      "വിദ്യുത് തരുണ സാഹസി"
+      "Lakshmana",
+      "ಲಕ್ಷ್ಮಣ",
+      "लक्ष्मण",
+      "लक्ष्मण",
+      "లక్ష్మణ",
+      "லட்சுமணன்",
+      "ലക്ഷ്മണൻ"
     ),
   },
   {
@@ -422,15 +422,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#dc2626",
     emblemSymbol: "sun",
-    personaLabel: "Abhimanyu Dharma Titan",
+    personaLabel: "Abhimanyu",
     titles7L: mkTitles(
-      "Abhimanyu Dharma Titan",
-      "ಅಭಿಮನ್ಯು ಸೂರ್ಯ ಮಹಾರಥಿ",
-      "अभिमन्यु सूर्य महारथी",
-      "अभिमन्यू सूर्य महारथी",
-      "అభిమన్యు సూర్య మహారథి",
-      "அபிமன்யு சூர்ய மகாரதி",
-      "അഭിമന്യു സൂര്യ മഹാരഥി"
+      "Abhimanyu",
+      "ಅಭಿಮನ್ಯು",
+      "अभिमन्यु",
+      "अभिमन्यू",
+      "అభిమన్యు",
+      "அபிமன்யு",
+      "അഭിമന്യു"
     ),
   },
   {
@@ -448,15 +448,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#e2e8f0",
     capeColor: "#0891b2",
     emblemSymbol: "star",
-    personaLabel: "Chandra Starlight Prodigy",
+    personaLabel: "Karna",
     titles7L: mkTitles(
-      "Chandra Starlight Prodigy",
-      "ಚಂದ್ರ ತೇಜಸ್ವಿ ತರುಣ",
-      "चन्द्र तेजस्वी तरुण",
-      "चंद्र तेजस्वी तरुण",
-      "చంద్ర తేజస్వి తరుణుడు",
-      "சந்திர தேஜஸ்வி இளைஞன்",
-      "ചന്ദ്ര തേജസ്വി തരുണൻ"
+      "Karna",
+      "ಕರ್ಣ",
+      "कर्ण",
+      "कर्ण",
+      "కర్ణ",
+      "கர்ணன்",
+      "കർണ്ണൻ"
     ),
   },
   {
@@ -474,15 +474,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#b45309",
     emblemSymbol: "sun",
-    personaLabel: "Radiant Tejaswini Heroine",
+    personaLabel: "Bhavani",
     titles7L: mkTitles(
-      "Radiant Tejaswini Heroine",
-      "ತೇಜಸ್ವಿನಿ ರವಿ ನಾಯಕಿ",
-      "तेजस्विनी रवि नायिका",
-      "तेजस्विनी रवी नायिका",
-      "తేజస్విని రవి నాయిక",
-      "தேஜஸ்வினி ரவி நாயகி",
-      "തേജസ്വിനി രവി നായിക"
+      "Bhavani",
+      "ಭವಾನಿ",
+      "भवानी",
+      "भवानी",
+      "భవాని",
+      "பவானி",
+      "ഭവാനി"
     ),
   },
   {
@@ -500,16 +500,16 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#4338ca",
     emblemSymbol: "chakra",
-    personaLabel: "Saraswati Vaani Guardian",
+    personaLabel: "Saraswati",
     hasGlasses: true,
     titles7L: mkTitles(
-      "Saraswati Vaani Guardian",
-      "ವಾಣಿ ಜ್ಞಾನ ರಕ್ಷಕಿ",
-      "वाणी ज्ञान रक्षिका",
-      "वाणी ज्ञान रक्षिका",
-      "వాణి జ్ఞాన రక్షకి",
-      "வாணி ஞான காவலி",
-      "വാണി ജ്ഞാന രക്ഷകി"
+      "Saraswati",
+      "ಸರಸ್ವತಿ",
+      "सरस्वती",
+      "सरस्वती",
+      "సరస్వతి",
+      "சரஸ்வதி",
+      "സരസ്വതി"
     ),
   },
   {
@@ -527,15 +527,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#db2777",
     emblemSymbol: "lightning",
-    personaLabel: "Aster Durga Warrior",
+    personaLabel: "Durga",
     titles7L: mkTitles(
-      "Aster Durga Warrior",
-      "ದುರ್ಗಾ ಶಕ್ತಿ ತರುಣಿ",
-      "दुर्गा शक्ति तरुणी",
-      "दुर्गा शक्ती तरुणी",
-      "దుర్గా శక్తి తరుణి",
-      "துர்கா சக்தி வீராங்கனை",
-      "ദുർഗ്ഗാ ശക്തി തരുണി"
+      "Durga",
+      "ದುರ್ಗಾ",
+      "दुर्गा",
+      "दुर्गा",
+      "దుర్గ",
+      "துர்கா",
+      "ദുർഗ്ഗ"
     ),
   },
 
@@ -557,15 +557,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#dc2626",
     emblemSymbol: "sun",
-    personaLabel: "Surya Shaktimaan Sovereign",
+    personaLabel: "Surya",
     titles7L: mkTitles(
-      "Surya Shaktimaan Sovereign",
-      "ಸೂರ್ಯ ಶಕ್ತಿಮಾನ್ ಮಹಾರಥಿ",
-      "सूर्य शक्तिमान महारथी",
-      "सूर्य शक्तिमान महारथी",
-      "సూర్య శక్తిమాన్ మహారథి",
-      "சூர்ய சக்திமான் மகாரதி",
-      "സൂര്യ ശക്തിമാൻ മഹാരഥി"
+      "Surya",
+      "ಸೂರ್ಯ",
+      "सूर्य",
+      "सूर्य",
+      "సూర్య",
+      "சூர்யா",
+      "സൂര്യൻ"
     ),
   },
   {
@@ -585,15 +585,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#d97706",
     emblemSymbol: "lightning",
-    personaLabel: "Vajra Agni Titan",
+    personaLabel: "Hanuman",
     titles7L: mkTitles(
-      "Vajra Agni Titan",
-      "ವಜ್ರ ಅಗ್ನಿ ಮಹಾವೀರ",
-      "वज्र अग्नि महावीर",
-      "वज्र अग्नी महावीर",
-      "వజ్ర అగ్ని మహావీరుడు",
-      "வஜ்ர அக்னி மகாவீரன்",
-      "വജ്ര അഗ്നി മഹാവീരൻ"
+      "Hanuman",
+      "ಹನುಮಾನ್",
+      "हनुमान",
+      "हनुमान",
+      "హనుమాన్",
+      "ஹனுமான்",
+      "ഹനുമാൻ"
     ),
   },
   {
@@ -613,15 +613,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#dc2626",
     emblemSymbol: "chakra",
-    personaLabel: "Neelakantha Chakra Strategist",
+    personaLabel: "Shiva",
     titles7L: mkTitles(
-      "Neelakantha Chakra Strategist",
-      "ನೀಲಕಂಠ ಚಕ್ರ ಧುರೀಣ",
-      "नीलकंठ चक्र धुरंधर",
-      "नीलकंठ चक्र धुरंधर",
-      "నీలకంఠ చక్ర ధురీణుడు",
-      "நீலகண்ட சக்கர தலைவன்",
-      "നീലകണ്ഠ ചക്ര ധുരീണൻ"
+      "Shiva",
+      "ಶಿವ",
+      "शिव",
+      "शिव",
+      "శివ",
+      "சிவா",
+      "ശിവൻ"
     ),
   },
   {
@@ -641,15 +641,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#7e22ce",
     emblemSymbol: "crown",
-    personaLabel: "Vrishabha Dharma Guardian",
+    personaLabel: "Shri Ram",
     titles7L: mkTitles(
-      "Vrishabha Dharma Guardian",
-      "ವೃಷಭ ಧರ್ಮ ರಕ್ಷಕ",
-      "वृषभ धर्म रक्षक",
-      "वृषभ धर्म रक्षक",
-      "వృషభ ధర్మ రక్షకుడు",
-      "ரிஷப தர்ம காவலன்",
-      "വൃഷഭ ധർമ്മ രക്ഷകൻ"
+      "Shri Ram",
+      "ಶ್ರೀ ರಾಮ",
+      "श्री राम",
+      "श्रीराम",
+      "శ్రీ రామ్",
+      "ஸ்ரீ ராம்",
+      "ശ്രീരാം"
     ),
   },
 
@@ -670,15 +670,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#dc2626",
     emblemSymbol: "lotus",
-    personaLabel: "Maha Shakti Devi",
+    personaLabel: "Parvati",
     titles7L: mkTitles(
-      "Maha Shakti Devi",
-      "ಮಹಾ ಶಕ್ತಿ ದೇವಿ ಮಹಾರಥಿ",
-      "महा शक्ति देवी महारथी",
-      "महा शक्ती देवी महारथी",
-      "మహా శక్తి దేవి మహారథి",
-      "மகா சக்தி தேவி மகாரதி",
-      "മഹാ ശക്തി ദേവി മഹാരഥി"
+      "Parvati",
+      "ಪಾರ್ವತಿ",
+      "पार्वती",
+      "पार्वती",
+      "పార్వతి",
+      "பார்வதி",
+      "പാർവ്വതി"
     ),
   },
   {
@@ -697,15 +697,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#be123c",
     emblemSymbol: "crown",
-    personaLabel: "Sri Vahini Teal Sovereign",
+    personaLabel: "Lakshmi",
     titles7L: mkTitles(
-      "Sri Vahini Teal Sovereign",
-      "ಶ್ರೀ ವಾಹಿನಿ ದಿವ್ಯ ನಾಯಕಿ",
-      "श्री वाहिनी दिव्य नायिका",
-      "श्री वाहिनी दिव्य नायिका",
-      "శ్రీ వాహిని దివ్య నాయిక",
-      "ஸ்ரீ வாஹினி திவ்ய நாயகி",
-      "ശ്രീ വാഹിനി ദിവ്യ നായിക"
+      "Lakshmi",
+      "ಲಕ್ಷ್ಮಿ",
+      "लक्ष्मी",
+      "लक्ष्मी",
+      "లక్ష్మి",
+      "லட்சுமி",
+      "ലക്ഷ്മി"
     ),
   },
   {
@@ -725,15 +725,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#ea580c",
     emblemSymbol: "star",
-    personaLabel: "Astral Gayatri Heroine",
+    personaLabel: "Gayatri",
     titles7L: mkTitles(
-      "Astral Gayatri Heroine",
-      "ಗಾಯತ್ರಿ ನಕ್ಷತ್ರ ರಕ್ಷಕಿ",
-      "गायत्री नक्षत्र रक्षिका",
-      "गायत्री नक्षत्र रक्षिका",
-      "గాయత్రి నక్షత్ర రక్షకి",
-      "காயத்ரி நட்சத்திர காவலி",
-      "ഗായത്രി നക്ഷത്ര രക്ഷകി"
+      "Gayatri",
+      "ಗಾಯತ್ರಿ",
+      "गायत्री",
+      "गायत्री",
+      "గాయత్రి",
+      "காயத்ரி",
+      "ഗായത്രി"
     ),
   },
   {
@@ -753,15 +753,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fbbf24",
     capeColor: "#7e22ce",
     emblemSymbol: "sun",
-    personaLabel: "Surya Agni Shakti",
+    personaLabel: "Kali",
     titles7L: mkTitles(
-      "Surya Agni Shakti",
-      "ಸೂರ್ಯ ಅಗ್ನಿ ಶಕ್ತಿ ನಾಯಕಿ",
-      "सूर्य अग्नि शक्ति नायिका",
-      "सूर्य अग्नी शक्ती नायिका",
-      "సూర్య అగ్ని శక్తి నాయిక",
-      "சூர்ய அக்னி சக்தி நாயகி",
-      "സൂര്യ അഗ്നി ശക്തി നായിക"
+      "Kali",
+      "ಕಾಳಿ",
+      "काली",
+      "काली",
+      "కాళి",
+      "காளி",
+      "കാളി"
     ),
   },
 
@@ -782,15 +782,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#b45309",
     emblemSymbol: "sun",
-    personaLabel: "Bhishma Pitamaha Guardian",
+    personaLabel: "Bhishma",
     titles7L: mkTitles(
-      "Bhishma Pitamaha Guardian",
-      "ಭೀಷ್ಮ ಪಿತಾಮಹ ಮಹಾವೀರ",
-      "भीष्म पितामह महावीर",
-      "भीष्म पितामह महावीर",
-      "భీష్మ పితామహ మహావీరుడు",
-      "பீஷ்ம பிதாமக மகாவீரன்",
-      "ഭീഷ്മ പിതാമഹ മഹാവീരൻ"
+      "Bhishma",
+      "ಭೀಷ್ಮ",
+      "भीष्म",
+      "भीष्म",
+      "భీష్మ",
+      "பீஷ்மர்",
+      "ഭീഷ്മർ"
     ),
   },
   {
@@ -809,15 +809,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#facc15",
     capeColor: "#0891b2",
     emblemSymbol: "chakra",
-    personaLabel: "Acharya Vasishta Elder Sage",
+    personaLabel: "Vasishta",
     titles7L: mkTitles(
-      "Acharya Vasishta Elder Sage",
-      "ಆಚಾರ್ಯ ವಸಿಷ್ಠ ಧರ್ಮ ವೀರ",
-      "आचार्य वशिष्ठ धर्म वीर",
-      "आचार्य वशिष्ठ धर्म वीर",
-      "ఆచార్య వశిష్ఠ ధర్మ వీరుడు",
-      "ஆச்சார்ய வசிஷ்ட தர்ம வீரன்",
-      "ആചാര്യ വസിഷ്ഠ ധർമ്മ വീരൻ"
+      "Vasishta",
+      "ವಸಿಷ್ಠ",
+      "वशिष्ठ",
+      "वशिष्ठ",
+      "వశిష్ఠ",
+      "வசிஷ்டர்",
+      "വസിഷ്ഠൻ"
     ),
   },
   {
@@ -836,15 +836,15 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde68a",
     capeColor: "#b45309",
     emblemSymbol: "lotus",
-    personaLabel: "Rajmata Gayatri Devi",
+    personaLabel: "Yashoda",
     titles7L: mkTitles(
-      "Rajmata Gayatri Devi",
-      "ರಾಜಮಾತಾ ಗಾಯತ್ರಿ ದೇವಿ",
-      "राजमाता गायत्री देवी",
-      "राजमाता गायत्री देवी",
-      "రాజమాత గాయత్రి దేవి",
-      "ராஜமாதா காயத்ரி தேவி",
-      "രാജമാതാ ഗായത്രി ദേവി"
+      "Yashoda",
+      "ಯಶೋದಾ",
+      "यशोदा",
+      "यशोदा",
+      "యశోద",
+      "யசோதா",
+      "യശോദ"
     ),
   },
   {
@@ -863,16 +863,16 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     accentColor: "#fde047",
     capeColor: "#d97706",
     emblemSymbol: "crown",
-    personaLabel: "Matri Annapurna Sovereign",
+    personaLabel: "Annapurna",
     hasGlasses: true,
     titles7L: mkTitles(
-      "Matri Annapurna Sovereign",
-      "ಮಾತೃ ಅನ್ನಪೂರ್ಣೇಶ್ವರಿ ದೇವಿ",
-      "मातृ अन्नपूर्णा देवी",
-      "मातृ अन्नपूर्णा देवी",
-      "మాతృ అన్నపూర్ణా దేవి",
-      "அன்னபூரணி மாதா தேவி",
-      "മാതൃ അന്നപൂർണ്ണ ദേവി"
+      "Annapurna",
+      "ಅನ್ನಪೂರ್ಣ",
+      "अन्नपूर्णा",
+      "अन्नपूर्णा",
+      "అన్నపూర్ణ",
+      "அன்னபூரணி",
+      "അന്നപൂർണ്ണ"
     ),
   },
 ] as const;

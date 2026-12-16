@@ -329,6 +329,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           >
             <ComicMangaStage
               mode="panel"
+              language={language}
               lead={panel.leadCharacter}
               companion={panel.companionCharacter}
               scene={panel.scene}
@@ -343,6 +344,11 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
               childAvataraId={panel.childAvataraId}
               shotVariant={panel.shotVariant}
               motionVariant={panel.motionVariant}
+              navarasa={panel.navarasa}
+              navarasaLabel={panel.navarasaLabel}
+              actionPose={panel.actionPose}
+              divineCompanion={panel.divineCompanion}
+              visualRenderMode={panel.visualRenderMode}
               animated={animated}
               isSpotlighted={isSpotlighted}
               className="h-full w-full"
@@ -374,7 +380,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           )}
 
           {(panel.bubble || panel.secondaryBubble) && (
-            <div className="flex flex-col gap-2.5 pb-1">
+            <div className="flex flex-col gap-3 pb-3">
               {panel.bubble && (
                 <SpeechBalloon
                   bubble={panel.bubble}
@@ -517,7 +523,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
         )}
 
         {(panel.bubble || panel.secondaryBubble) && (
-          <div className="mt-0.5 flex flex-col gap-2">
+          <div className="mt-0.5 flex flex-col gap-2.5 pb-2.5">
             {panel.bubble && (
               <SpeechBalloon
                 bubble={panel.bubble}
@@ -552,6 +558,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
       <div className="relative z-10 mt-auto mx-2 mb-2 h-44 overflow-hidden rounded-lg border-[1.8px] border-slate-900 bg-slate-950 shadow-inner">
         <ComicMangaStage
           mode="panel"
+          language={language}
           lead={panel.leadCharacter}
           companion={panel.companionCharacter}
           scene={panel.scene}
@@ -566,6 +573,11 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           childAvataraId={panel.childAvataraId}
           shotVariant={panel.shotVariant}
           motionVariant={panel.motionVariant}
+          navarasa={panel.navarasa}
+          navarasaLabel={panel.navarasaLabel}
+          actionPose={panel.actionPose}
+          divineCompanion={panel.divineCompanion}
+          visualRenderMode={panel.visualRenderMode}
           animated={animated}
           isSpotlighted={isSpotlighted}
           className="h-full w-full"

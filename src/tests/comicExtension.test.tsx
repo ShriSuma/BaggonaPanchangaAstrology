@@ -1735,5 +1735,64 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     const motionVariants = new Set(allKidPanels.map((p) => p.motionVariant).filter(Boolean));
     expect(shotVariants.size).toBeGreaterThanOrEqual(4);
     expect(motionVariants.size).toBeGreaterThanOrEqual(4);
+
+    // F. Navarasa Coverage (All 9 Rasas), Real Physical Action Choreography, Simple God Hero Names & Pure Kannada Check
+    const adultInputKn: KundliInput = {
+      name: "Vidyashri KN",
+      birthDate: "1994-06-14",
+      birthTime: "09:30",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Female",
+      maritalStatus: "Married",
+    };
+    const adultBookKn = buildAstrologyComicBook({
+      kundli: calculateKundli(adultInputKn, { ayanamsaModel: "lahiri" }),
+      input: adultInputKn,
+      language: "kn",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    const adultPanels = adultBookKn.pages.flatMap((p) => p.panels);
+
+    // 1) All 9 Navarasas appear cleanly across the book
+    const coveredRasas = new Set(adultPanels.map((p) => p.navarasa).filter(Boolean));
+    expect(coveredRasas.size).toBe(9);
+
+    // 2) Core distinct physical actions appear across panels (surprised, crying, running, eating, fighting, laughing)
+    const coveredActions = new Set(adultPanels.map((p) => p.actionPose).filter(Boolean));
+    expect(coveredActions.has("surprised")).toBe(true);
+    expect(coveredActions.has("crying")).toBe(true);
+    expect(coveredActions.has("running")).toBe(true);
+    expect(coveredActions.has("eating")).toBe(true);
+
+    // 3) Simple short god-inspired hero titles (1-2 words, zero long 5-word compound strings)
+    expect((adultBookKn.heroTitle || "").trim().split(/\s+/).length).toBeLessThanOrEqual(2);
+    expect((elderBook.heroTitle || "").trim().split(/\s+/).length).toBeLessThanOrEqual(2);
+
+    // 4) Visual anti-repetition: P1..P6 within a chapter never put two identical rasa-action + actionPose side by side
+    for (const p of adultBookKn.pages) {
+      for (let i = 1; i < p.panels.length; i++) {
+        const prev = p.panels[i - 1]!;
+        const curr = p.panels[i]!;
+        const sameActionAndMode =
+          prev.visualRenderMode === curr.visualRenderMode &&
+          prev.actionPose === curr.actionPose &&
+          prev.sceneMode === curr.sceneMode;
+        expect(sameActionAndMode).toBe(false);
+      }
+    }
+
+    // 5) Render full adult Kannada book DOM & verify teardrop / feast / god companion elements AND zero English leakage
+    const { container: knDom } = render(
+      <ComicBookViewer book={adultBookKn} defaultMode="strip" />
+    );
+    expect(knDom.querySelector('[data-action="crying"]')).not.toBeNull();
+    expect(knDom.querySelector('[data-action="eating"]')).not.toBeNull();
+    expect(knDom.querySelector('[data-action="running"]')).not.toBeNull();
+    expect(knDom.querySelector('[data-companion]:not([data-companion="none"])')).not.toBeNull();
+    const knPanelLabels = adultPanels
+      .map((p) => p.navarasaLabel || "")
+      .join(" ");
+    expect(knPanelLabels).not.toMatch(/[A-Za-z]{2,}/);
   });
 });

@@ -210,6 +210,42 @@ export interface ComicSpeechBubble {
   tailSide?: "left" | "right" | "center";
 }
 
+export type ComicNavarasa =
+  | "shringara"
+  | "hasya"
+  | "karuna"
+  | "raudra"
+  | "veera"
+  | "bhayanaka"
+  | "bibhatsa"
+  | "adbhuta"
+  | "shanta";
+
+export type ComicActionScene =
+  | "running"
+  | "eating"
+  | "crying"
+  | "surprised"
+  | "laughing"
+  | "fighting"
+  | "shielding"
+  | "studying"
+  | "praying"
+  | "blessing";
+
+export type ComicDivineCompanion =
+  | "krishna"
+  | "hanuman"
+  | "ganesha"
+  | "saraswati"
+  | "lakshmi"
+  | "shiva"
+  | "rama"
+  | "durga"
+  | "surya";
+
+export type ComicVisualRenderMode = "rasa-action" | "portrait" | "divine-guardian";
+
 export type ComicVisualMood =
   | "good"
   | "bad"
@@ -274,6 +310,16 @@ export interface ComicPanelSpec {
   shotVariant?: "wide" | "closeup" | "pan-left" | "pan-right" | "flip" | "hero-low";
   /** Dynamic stage entrance & continuous motion style. */
   motionVariant?: "slide-left" | "slide-right" | "zoom-in" | "hero-dash" | "float" | "shake" | "pop";
+  /** One of the classical 9 Navarasas driving visual emotion, expression, lighting & animation. */
+  navarasa?: ComicNavarasa;
+  /** Localized badge pill naming the Rasa/emotion shown in this panel (e.g. "✨ ಅದ್ಭುತ"). */
+  navarasaLabel?: string;
+  /** Distinct human life action illustration: running, eating, crying, surprised, fighting, praying, studying. */
+  actionPose?: ComicActionScene;
+  /** Simple divine god guardian motif accompanying the scene (Krishna, Hanuman, Ganesha, Saraswati, etc.). */
+  divineCompanion?: ComicDivineCompanion;
+  /** Forces visual renderer diversity so pages never repeat the same static image. */
+  visualRenderMode?: ComicVisualRenderMode;
 }
 
 export interface PanchangaAngaSummary {

@@ -1037,7 +1037,195 @@ section:hover {
   will-change: transform, opacity;
 }
 
+/* Navarasa Action Stage Dedicated Movable Animations */
+@keyframes comicRasaRunSprint {
+  0%, 100% {
+    transform: translateX(-6px) translateY(0px) skewX(-2deg);
+  }
+  25% {
+    transform: translateX(4px) translateY(-7px) skewX(-5deg);
+  }
+  50% {
+    transform: translateX(10px) translateY(-1px) skewX(-3deg);
+  }
+  75% {
+    transform: translateX(2px) translateY(-6px) skewX(-4deg);
+  }
+}
+
+@keyframes comicRasaEatJoy {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg) scale(1);
+  }
+  35% {
+    transform: translateY(-4px) rotate(2deg) scale(1.03);
+  }
+  65% {
+    transform: translateY(-2px) rotate(-1.5deg) scale(1.02);
+  }
+}
+
+@keyframes comicRasaCrySob {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  25% {
+    transform: translateY(2px) translateX(-1.8px);
+  }
+  50% {
+    transform: translateY(3px) translateX(1.8px);
+  }
+  75% {
+    transform: translateY(1.5px) translateX(-1.2px);
+  }
+}
+
+@keyframes comicTeardropFall {
+  0% {
+    transform: translateY(-2px);
+    opacity: 0.95;
+  }
+  70% {
+    transform: translateY(8px);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(14px);
+    opacity: 0.2;
+  }
+}
+
+@keyframes comicRasaSmashImpact {
+  0%, 100% {
+    transform: translateY(0px) scale(1) rotate(-1deg);
+  }
+  45% {
+    transform: translateY(-8px) scale(1.05) rotate(2.5deg);
+  }
+}
+
+@keyframes comicDustPuff {
+  0% {
+    transform: translateX(0px) scale(0.8);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(-20px) scale(1.35);
+    opacity: 0.1;
+  }
+}
+
+@keyframes comicGodFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.55));
+  }
+  50% {
+    transform: translateY(-6px) scale(1.04);
+    filter: drop-shadow(0 0 16px rgba(251, 191, 36, 0.9));
+  }
+}
+
+@keyframes comicSteamRise {
+  0% {
+    transform: translateY(4px) scale(0.95);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translateY(-5px) scale(1.05);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(-13px) scale(1.12);
+    opacity: 0.1;
+  }
+}
+
+@keyframes comicRasaLaughBounce {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-7px) rotate(-2.5deg);
+  }
+  60% {
+    transform: translateY(-2px) rotate(2.5deg);
+  }
+}
+
+.comic-rasa-run-sprint {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: comicRasaRunSprint 1.45s ease-in-out infinite;
+  will-change: transform;
+}
+
+.comic-rasa-eat-joy {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: comicRasaEatJoy 2.1s ease-in-out infinite;
+  will-change: transform;
+}
+
+.comic-rasa-cry-sob {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: comicRasaCrySob 1.9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.comic-teardrop-fall {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: comicTeardropFall 1.35s linear infinite;
+  will-change: transform, opacity;
+}
+
+.comic-rasa-smash-impact {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: comicRasaSmashImpact 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.comic-dust-puff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: comicDustPuff 1.15s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.comic-god-float {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: comicGodFloat 3s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+.comic-steam-rise {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: comicSteamRise 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.comic-rasa-laugh-bounce {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: comicRasaLaughBounce 1.75s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .comic-rasa-run-sprint,
+  .comic-rasa-eat-joy,
+  .comic-rasa-cry-sob,
+  .comic-teardrop-fall,
+  .comic-rasa-smash-impact,
+  .comic-dust-puff,
+  .comic-god-float,
+  .comic-steam-rise,
+  .comic-rasa-laugh-bounce,
   .comic-stage-kenburns,
   .comic-bg-spin-pulse,
   .comic-bg-drift,

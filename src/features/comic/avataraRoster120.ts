@@ -493,6 +493,7 @@ const AVATARA_120_BY_ID = new Map<string, AvataraHero120Entry>([
 ]);
 
 const lastPicked120ByProfile = new Map<string, string>();
+const lastBase30ByProfile = new Map<string, string>();
 const RECENT_GLOBAL_PORTRAITS_KEY = "baggona_comic_recent_portraits_v1";
 const recentPortraitDirHistory: string[] = [];
 
@@ -608,21 +609,26 @@ export function resolveRandomAvatara120Entry(params: {
 
   if (params.randomize || typeof params.variationSeed === "number") {
     const lastId = lastPicked120ByProfile.get(seedStr);
+    const lastBase30 = lastBase30ByProfile.get(seedStr);
     const nonSameId = fullPool.filter((x) => x.id !== lastId && !excludedIdSet.has(x.id));
-    // First prefer entries whose effective visual portraitDir wasn't just shown to a prior user!
-    const distinctDirCandidates = nonSameId.filter(
+    const nonSameBase30 = nonSameId.filter((x) => x.baseAvatara30Id !== lastBase30);
+    // Prefer alternating BOTH baseAvatara30Id (never repeat the same character face!) AND unseen portraitDirs
+    const distinctDirFresh = (nonSameBase30.length > 0 ? nonSameBase30 : nonSameId).filter(
       (x) => !excludedDirs.has(getEffectivePortraitDirFor120(x))
     );
     const candidates =
-      distinctDirCandidates.length > 0
-        ? distinctDirCandidates
-        : nonSameId.length > 0
-          ? nonSameId
-          : fullPool;
+      distinctDirFresh.length > 0
+        ? distinctDirFresh
+        : nonSameBase30.length > 0
+          ? nonSameBase30
+          : nonSameId.length > 0
+            ? nonSameId
+            : fullPool;
     const entropy =
       (baseHash ^ ((params.variationSeed ?? 0) * 2654435761) ^ cryptoRandUint32()) >>> 0;
     const chosen = candidates[entropy % candidates.length]!;
     lastPicked120ByProfile.set(seedStr, chosen.id);
+    lastBase30ByProfile.set(seedStr, chosen.baseAvatara30Id);
     recordRecentPortraitDir(getEffectivePortraitDirFor120(chosen));
     return chosen;
   }

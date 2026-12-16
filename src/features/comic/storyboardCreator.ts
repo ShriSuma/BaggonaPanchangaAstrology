@@ -73,6 +73,7 @@ import {
   type MathKundliDossier,
 } from "./destinedStoryboardEngine";
 import { buildOpenSourceStoryboardPlan } from "./openSourceStoryboardPlugin";
+import { buildChapterRasaChoreography } from "./navarasaSceneDirector";
 
 const BOOK_DOSSIER_CACHE = new WeakMap<ComicBookSpec, MathKundliDossier>();
 import { buildDynamicPrologueAndAudit } from "./storyVarietyAndAccuracyEngine";
@@ -1384,6 +1385,21 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     const isChildFamilyScene =
       origChNum === 9 && !isMinorHero && (chronicle.isMarried || chronicle.ageYears >= 26);
 
+    const rasaDir = buildChapterRasaChoreography({
+      seedKey: `${seed}:${devoteeName}`,
+      chapterNumber: chNum,
+      originalChapterNumber: origChNum,
+      totalChapters: chronicle.chapters.length,
+      language: safeLang,
+      heroPlanetHint: mathDossier.heroPlanet,
+      chapterTopicHint: ch.title,
+      isMinor: isMinorHero,
+      isCaution: isCautionCh,
+      isSurprise: isSurpriseCh,
+      isLastChapter,
+      variationStep,
+    });
+
     const leadEmotion: ComicCharacterSlot["emotion"] = isStormCh
       ? origChNum === 12
         ? "shocked"
@@ -1467,7 +1483,10 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         : "";
 
     // Strictly keep every chapter inside its own topic (zero cross-chapter Prologue/Dosha dump into Ch 1!)
-    let p1BodyText = boundComicSpeech(`${ch.panditParagraph1}${focusAppendix}`, 465);
+    // Also preserve `focusAppendix` (selected life focus) even within compact 360-char dialogue bounds.
+    let p1BodyText = focusAppendix
+      ? boundComicSpeech(`${boundComicSpeech(ch.panditParagraph1, 310)} ${focusAppendix.trim()}`, 455)
+      : boundComicSpeech(ch.panditParagraph1, 445);
     if (origChNum === 11) {
       const compactYogasText =
         prologue.specificYogas.length > 0
@@ -1476,7 +1495,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
               .map((y) => `${y.name}`)
               .join(" • ")
           : prologue.noMajorYogaFallbackNote || "";
-      p1BodyText = boundComicSpeech(`${compactYogasText ? `${compactYogasText}: ` : ""}${ch.panditParagraph1}`, 465);
+      p1BodyText = boundComicSpeech(`${compactYogasText ? `${compactYogasText}: ` : ""}${ch.panditParagraph1}`, 445);
     } else if (origChNum === 12) {
       const compactDoshasText =
         prologue.specificDoshas.length > 0
@@ -1485,7 +1504,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
               .map((d) => `${d.name} (${d.practicalRemedy})`)
               .join(" • ")
           : prologue.clearedDoshasSummary;
-      p1BodyText = boundComicSpeech(`${ch.panditParagraph1} ${compactDoshasText}.`, 465);
+      p1BodyText = boundComicSpeech(`${ch.panditParagraph1} ${compactDoshasText}.`, 445);
     }
 
     const finaleBadge = isLastChapter ? shubhamBadgeMap[safeLang] : ch.sfxBadgeSpreadB;
@@ -1553,10 +1572,15 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         sceneMode: "solo-hero",
         shotVariant: shotAt(0),
         motionVariant: motionAt(0),
+        navarasa: rasaDir.slots[0].navarasa,
+        navarasaLabel: rasaDir.slots[0].navarasaLabel,
+        actionPose: rasaDir.slots[0].actionPose,
+        divineCompanion: rasaDir.slots[0].divineCompanion,
+        visualRenderMode: rasaDir.slots[0].visualRenderMode,
         leadCharacter: seekerSlot(leadEmotion, inkDir?.spreadAPose ?? leadOpeningPose),
         bubble: {
           speaker: devoteeName,
-          text: boundComicSpeech(ch.devoteeQuestion, 420),
+          text: boundComicSpeech(ch.devoteeQuestion, 320),
           type: "speech",
           tailSide: "left",
         },
@@ -1572,6 +1596,11 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         sceneMode: "solo-pandit",
         shotVariant: shotAt(1),
         motionVariant: motionAt(1),
+        navarasa: rasaDir.slots[1].navarasa,
+        navarasaLabel: rasaDir.slots[1].navarasaLabel,
+        actionPose: rasaDir.slots[1].actionPose,
+        divineCompanion: rasaDir.slots[1].divineCompanion,
+        visualRenderMode: rasaDir.slots[1].visualRenderMode,
         leadCharacter: panditSlot(panditChartEmotion, panditChartPose),
         bubble: {
           speaker: loc.panditSpeaker,
@@ -1585,7 +1614,10 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         layoutVariant: "wide",
         domainTag: ch.domainTag,
         sfxBadge: ch.sfxBadgeSpreadB,
-        caption: ch.narratorExampleLead,
+        caption:
+          isMarriedScene || isChildFamilyScene || (chNum + variationStep) % 2 === 0
+            ? ch.narratorExampleLead
+            : rasaDir.slots[2].actionSparkCaption,
         scene: isMarriedScene || isChildFamilyScene ? "auspicious-sun" : ch.scene,
         visualMood: p3Mood,
         heldProp: p3Mood === "holding" ? inkDir?.heldProp : undefined,
@@ -1593,6 +1625,12 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         sceneMode: p3SceneMode,
         shotVariant: shotAt(2),
         motionVariant: motionAt(2),
+        navarasa: rasaDir.slots[2].navarasa,
+        navarasaLabel: rasaDir.slots[2].navarasaLabel,
+        actionPose: rasaDir.slots[2].actionPose,
+        divineCompanion: rasaDir.slots[2].divineCompanion,
+        visualRenderMode:
+          isMarriedScene || isChildFamilyScene ? "portrait" : rasaDir.slots[2].visualRenderMode,
         partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
         childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
         leadCharacter:
@@ -1609,7 +1647,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
               ),
         bubble: {
           speaker: loc.panditSpeaker,
-          text: boundComicSpeech(ch.panditParagraph2Example, 465),
+          text: boundComicSpeech(ch.panditParagraph2Example, 445),
           type: "speech",
           tailSide: "left",
         },
@@ -1674,6 +1712,12 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             sceneMode: p4SceneMode,
             shotVariant: shotAt(3),
             motionVariant: motionAt(3),
+            navarasa: rasaDir.slots[3].navarasa,
+            navarasaLabel: rasaDir.slots[3].navarasaLabel,
+            actionPose: rasaDir.slots[3].actionPose,
+            divineCompanion: rasaDir.slots[3].divineCompanion,
+            visualRenderMode:
+              isMarriedScene || isChildFamilyScene ? "portrait" : rasaDir.slots[3].visualRenderMode,
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
             leadCharacter: seekerSlot(p4LeadEmotion, spreadBFollowPose),
@@ -1683,13 +1727,13 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
                 : panditSlot(p4Mood === "bad" ? "thinking" : "smile", "explaining", true),
             bubble: {
               speaker: devoteeName,
-              text: boundComicSpeech(ch.followUpQuestion || ch.devoteeQuestion, 400),
+              text: boundComicSpeech(ch.followUpQuestion || ch.devoteeQuestion, 290),
               type: "speech",
               tailSide: "left",
             },
             secondaryBubble: {
               speaker: loc.panditSpeaker,
-              text: boundComicSpeech(ch.panditParagraph3Guidance || ch.panditParagraph2Example, 465),
+              text: boundComicSpeech(ch.panditParagraph3Guidance || ch.panditParagraph2Example, 445),
               type: "speech",
               tailSide: "right",
             },
@@ -1711,6 +1755,12 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
                 : "dual-pandit",
             shotVariant: shotAt(4),
             motionVariant: motionAt(4),
+            navarasa: rasaDir.slots[5].navarasa,
+            navarasaLabel: rasaDir.slots[5].navarasaLabel,
+            actionPose: rasaDir.slots[5].actionPose,
+            divineCompanion: rasaDir.slots[5].divineCompanion,
+            visualRenderMode:
+              isMarriedScene || isChildFamilyScene ? "portrait" : rasaDir.slots[5].visualRenderMode,
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
             leadCharacter: seekerSlot(finaleEmotion, finalePose),
@@ -1720,13 +1770,16 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
                 : panditSlot("happy", "handsfolded", true),
             bubble: {
               speaker: devoteeName,
-              text: boundComicSpeech(ch.devoteeReflection, 380),
+              text: boundComicSpeech(
+                (chNum + variationStep) % 2 === 1 ? rasaDir.freshReactionLine : ch.devoteeReflection,
+                280
+              ),
               type: "speech",
               tailSide: "left",
             },
             secondaryBubble: {
               speaker: loc.panditSpeaker,
-              text: boundComicSpeech(ch.panditBlessing, 380),
+              text: boundComicSpeech(ch.panditBlessing, 290),
               type: "shout",
               tailSide: "right",
             },
@@ -1750,12 +1803,18 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
                 : "solo-hero",
             shotVariant: shotAt(3),
             motionVariant: motionAt(3),
+            navarasa: rasaDir.slots[3].navarasa,
+            navarasaLabel: rasaDir.slots[3].navarasaLabel,
+            actionPose: rasaDir.slots[3].actionPose,
+            divineCompanion: rasaDir.slots[3].divineCompanion,
+            visualRenderMode:
+              isMarriedScene || isChildFamilyScene ? "portrait" : rasaDir.slots[3].visualRenderMode,
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
             leadCharacter: seekerSlot(p4LeadEmotion, spreadBFollowPose),
             bubble: {
               speaker: devoteeName,
-              text: boundComicSpeech(ch.followUpQuestion || ch.devoteeQuestion, 400),
+              text: boundComicSpeech(ch.followUpQuestion || ch.devoteeQuestion, 310),
               type: "speech",
               tailSide: "left",
             },
@@ -1764,12 +1823,20 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             id: `ch${chNum}-p5`,
             layoutVariant: "wide",
             domainTag: ch.domainTag,
-            caption: ch.actionSignalLead,
+            caption:
+              (chNum + variationStep) % 2 === 1
+                ? rasaDir.slots[4].actionSparkCaption
+                : ch.actionSignalLead,
             scene: ch.scene,
             visualMood: isCautionCh ? "bad" : isSurpriseCh ? "surprise" : "wisdom",
             sceneMode: "dual-pandit",
             shotVariant: shotAt(4),
             motionVariant: motionAt(4),
+            navarasa: rasaDir.slots[4].navarasa,
+            navarasaLabel: rasaDir.slots[4].navarasaLabel,
+            actionPose: rasaDir.slots[4].actionPose,
+            divineCompanion: rasaDir.slots[4].divineCompanion,
+            visualRenderMode: rasaDir.slots[4].visualRenderMode,
             leadCharacter: panditSlot(isCautionCh ? "thinking" : "smile", isCautionCh ? "holdingbook" : "explaining"),
             companionCharacter: seekerSlot(
               isCautionCh ? "worried" : isSurpriseCh ? "surprised" : "happy",
@@ -1778,7 +1845,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             ),
             bubble: {
               speaker: loc.panditSpeaker,
-              text: boundComicSpeech(ch.panditParagraph3Guidance || ch.panditParagraph2Example, 465),
+              text: boundComicSpeech(ch.panditParagraph3Guidance || ch.panditParagraph2Example, 445),
               type: "speech",
               tailSide: "left",
             },
@@ -1800,6 +1867,12 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
                 : "dual-pandit",
             shotVariant: shotAt(5),
             motionVariant: motionAt(5),
+            navarasa: rasaDir.slots[5].navarasa,
+            navarasaLabel: rasaDir.slots[5].navarasaLabel,
+            actionPose: rasaDir.slots[5].actionPose,
+            divineCompanion: rasaDir.slots[5].divineCompanion,
+            visualRenderMode:
+              isMarriedScene || isChildFamilyScene ? "portrait" : rasaDir.slots[5].visualRenderMode,
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
             leadCharacter: seekerSlot(finaleEmotion, finalePose),
@@ -1809,13 +1882,16 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
                 : panditSlot("happy", "handsfolded", true),
             bubble: {
               speaker: devoteeName,
-              text: boundComicSpeech(ch.devoteeReflection, 380),
+              text: boundComicSpeech(
+                (chNum + variationStep) % 2 === 1 ? rasaDir.freshReactionLine : ch.devoteeReflection,
+                280
+              ),
               type: "speech",
               tailSide: "left",
             },
             secondaryBubble: {
               speaker: loc.panditSpeaker,
-              text: boundComicSpeech(ch.panditBlessing, 380),
+              text: boundComicSpeech(ch.panditBlessing, 290),
               type: "shout",
               tailSide: "right",
             },
