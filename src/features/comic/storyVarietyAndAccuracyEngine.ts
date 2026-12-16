@@ -18,6 +18,7 @@ import {
   type SevenLang,
 } from "../../services/sampoornaMaster25Locale7L";
 import { getHousePlainLabel7L, sanitizeComicPlainAstroText } from "./comicPlainLanguage7L";
+import { getAgeGroupFromBracketOrYears, type AvataraAgeGroup } from "./avataraRoster30";
 import type {
   ComicAuthorPersona,
   ComicDoshaDetail,
@@ -42,6 +43,10 @@ const AUTHORS_7L: Record<SevenLang, ComicAuthorPersona[]> = {
     { id: "agastya", name: "ಅಗಸ್ತ್ಯ ಪಂಚಾಂಗ ಯಾತ್ರಿ", title: "ಕಾಲಚಕ್ರ ಕಥೆಗಾರ", styleLabel: "ಭವಿಷ್ಯ ದರ್ಶನ ಶೈಲಿ" },
     { id: "bharadwaja", name: "ಭಾರದ್ವಾಜ ಕುಟುಂಬ ವಾಚಕ", title: "ಗೃಹ ಸೌಹಾರ್ದ ಲೇಖಕ", styleLabel: "ಕುಟುಂಬ & ಮನೆ ಶಾಂತಿ ಶೈಲಿ" },
     { id: "vishwamitra", name: "ವಿಶ್ವಾಮಿತ್ರ ಸಾಹಸ ಕಥೆಗಾರ", title: "ಸೂಪರ್‌ಹೀರೋ ಕಥಾ ನಿರ್ದೇಶಕ", styleLabel: "ಸಾಹಸ & ವಿಜಯ ಶೈಲಿ" },
+    { id: "valmiki", name: "ಮಹರ್ಷಿ ವಾಲ್ಮೀಕಿ ಕರುಣಾ ದೀಪ", title: "ಭಾವನಾತ್ಮಕ ಜೀವನ ಚರಿತ್ರಕಾರ", styleLabel: "ಹೃದಯಸ್ಪರ್ಶಿ ಕರುಣೆ & ಬೆಳಕು ಶೈಲಿ" },
+    { id: "arundhati", name: "ಸಾಧ್ವಿ ಅರುಂಧತಿ ಜ್ಞಾನ ದರ್ಪಣ", title: "ಅಂತರಂಗ ಸತ್ಯ ದರ್ಶಕ", styleLabel: "ಒಳಗಿನ ಸತ್ಯ & ಆತ್ಮಬಲ ಶೈಲಿ" },
+    { id: "atreyamuni", name: "ಆತ್ರೇಯ ಮುನಿ ಉತ್ಸಾಹ ವಾಣಿ", title: "ಸಂಭ್ರಮ & ಯಶಸ್ಸು ನಿರೂಪಕ", styleLabel: "ಸಂಭ್ರಮ & ಮುನ್ನಡೆ ಶೈಲಿ" },
+    { id: "gargivachaknavi", name: "ಬ್ರಹ್ಮವಾದಿನಿ ಗಾರ್ಗಿ ಕಾವ್ಯ", title: "ತೇಜಸ್ವಿ ಸಂವಾದ ರಚಯಿತ್ರಿ", styleLabel: "ಬುದ್ಧಿಶಕ್ತಿ & ವಿಸ್ಮಯ ಶೈಲಿ" },
   ],
   en: [
     { id: "vyasa", name: "Sage Vyasa Chronicle Desk", title: "Classical Epic Storyteller", styleLabel: "Mythic Hero Narrative" },
@@ -52,6 +57,10 @@ const AUTHORS_7L: Record<SevenLang, ComicAuthorPersona[]> = {
     { id: "agastya", name: "Sage Agastya Time-Traveler", title: "5-Year Horizon Author", styleLabel: "Time-Wheel & Destiny Vision" },
     { id: "bharadwaja", name: "Bharadwaja Home & Hearth Desk", title: "Family Chronicle Writer", styleLabel: "Warm Everyday Family Lens" },
     { id: "vishwamitra", name: "Vishwamitra Action Studio", title: "Graphic Novel Director", styleLabel: "Bold Superhero Origin Saga" },
+    { id: "valmiki", name: "Maharishi Valmiki Heart Desk", title: "Emotional Truth Biographer", styleLabel: "Deep Empathy & Compassion Arc" },
+    { id: "arundhati", name: "Sadhvi Arundhati Inner Mirror", title: "Hidden-Truth Illuminator", styleLabel: "Inner Light & Quiet Strength Lens" },
+    { id: "atreyamuni", name: "Atreya Muni Victory Press", title: "Celebration & Milestone Bard", styleLabel: "Festive Breakthrough & Joy Arc" },
+    { id: "gargivachaknavi", name: "Gargi Vachaknavi Wonder Guild", title: "Surprise & Curiosity Scribe", styleLabel: "Twilight Mystery & Insight Style" },
   ],
   hi: [
     { id: "vyasa", name: "कथाचार्य वेदव्यास शैली", title: "महाकाव्य कथाकार", styleLabel: "पौराणिक वीर गाथा शैली" },
@@ -62,6 +71,10 @@ const AUTHORS_7L: Record<SevenLang, ComicAuthorPersona[]> = {
     { id: "agastya", name: "महर्षि अगस्त्य कालदर्शी", title: "पंचांग समय लेखक", styleLabel: "भविष्य यात्रा व दिशा शैली" },
     { id: "bharadwaja", name: "भारद्वाज परिवार कथामंच", title: "गृहस्थ जीवन लेखक", styleLabel: "परिवार व स्नेह केंद्रित शैली" },
     { id: "vishwamitra", name: "विश्वामित्र महानायक स्टूडियो", title: "चित्रकथा निर्देशक", styleLabel: "सुपरहीरो उत्पत्ति व विजय शैली" },
+    { id: "valmiki", name: "महर्षि वाल्मीकि भाव दर्पण", title: "करुणा व भावना कथाकार", styleLabel: "हृदय की भावना व संबल शैली" },
+    { id: "arundhati", name: "साध्वी अरुंधती अंतर्दृष्टि", title: "अंतर्निहित सत्य प्रकाशक", styleLabel: "भीतरी शक्ति व रहस्योद्घाटन शैली" },
+    { id: "atreyamuni", name: "आत्रेय मुनि उत्सव मंच", title: "विजय व उत्सव कथाकार", styleLabel: "उमंग, उत्सव व प्रगति शैली" },
+    { id: "gargivachaknavi", name: "विदुषी गार्गी विस्मय पीठ", title: "रोमांच व जिज्ञासा लेखिका", styleLabel: "रहस्य व चमकदार बोध शैली" },
   ],
   mr: [
     { id: "vyasa", name: "कथाचार्य व्यास परंपरा", title: "महाकाव्य कथालेखक", styleLabel: "पौराणिक महानायक शैली" },
@@ -72,6 +85,10 @@ const AUTHORS_7L: Record<SevenLang, ComicAuthorPersona[]> = {
     { id: "agastya", name: "अगस्त्य कालचक्र यात्री", title: "पंचवर्षीय भविष्य लेखक", styleLabel: "प्रवास व प्रगती दृष्टी शैली" },
     { id: "bharadwaja", name: "भारद्वाज कुटुंब कथामंच", title: "कौटुंबिक सौख्य लेखक", styleLabel: "घर व नातेसंबंध शैली" },
     { id: "vishwamitra", name: "विश्वामित्र शौर्य स्टुडिओ", title: "चित्रकथा दिग्दर्शक", styleLabel: "धडाकेबाज हिरो कथा शैली" },
+    { id: "valmiki", name: "महर्षी वाल्मिकी भावदालन", title: "भावनिक सत्य कथाकार", styleLabel: "मनातील भावना व आपुलकी शैली" },
+    { id: "arundhati", name: "साध्वी अरुंधती अंतर्दीप", title: "सुप्त शक्ती प्रकाशक", styleLabel: "आतील गुप्त सत्य व प्रकाश शैली" },
+    { id: "atreyamuni", name: "आत्रेय मुनी आनंदमंच", title: "उत्सव व विजय लेखक", styleLabel: "यश, आनंद व सण-समारंभ शैली" },
+    { id: "gargivachaknavi", name: "विदुषी गार्गी विस्मय कक्ष", title: "उत्कंठा व ज्ञान लेखिका", styleLabel: "आश्चर्य व नवी दिशा शैली" },
   ],
   te: [
     { id: "vyasa", name: "వేదవ్యాస కథా పీఠం", title: "మహాకావ్య రచయిత", styleLabel: "పౌరాణిక గాథా శైలి" },
@@ -82,6 +99,10 @@ const AUTHORS_7L: Record<SevenLang, ComicAuthorPersona[]> = {
     { id: "agastya", name: "అగస్త్య కాలచక్ర యాత్రికుడు", title: "భవిష్యత్ దర్శకుడు", styleLabel: "ఐదేళ్ల ప్రగతి మార్గ శైలి" },
     { id: "bharadwaja", name: "భరద్వాజ కుటుంబ కథామండపం", title: "కుటుంబ శ్రేయస్సు రచయిత", styleLabel: "ఇంటి ఆనందం & బంధాల శైలి" },
     { id: "vishwamitra", name: "విశ్వామిత్ర సాహస స్టూడియో", title: "చిత్రకథా దర్శకుడు", styleLabel: "సూపర్‌హీరో సాహస శైలి" },
+    { id: "valmiki", name: "మహర్షి వాల్మీకి హృదయ వాణి", title: "భావోద్వేగ కథా రచయిత", styleLabel: "ఆప్యాయత & కరుణామయ శైలి" },
+    { id: "arundhati", name: "సాధ్వి అరుంధతి అంతర్జ్యోతి", title: "అంతర్గత సత్య దర్శకురాలు", styleLabel: "లోపలి దాగిన శక్తి శైలి" },
+    { id: "atreyamuni", name: "ఆత్రేయ ముని వేడుక పీఠం", title: "విజయ & ఉత్సవ రచయిత", styleLabel: "సంతోషం & సంబరాల శైలి" },
+    { id: "gargivachaknavi", name: "విదుషి గార్గి విస్మయ వేదిక", title: "ఆశ్చర్య & ఆలోచన రచయిత్రి", styleLabel: "ఉత్కంఠ & కొత్త వెలుగు శైలి" },
   ],
   ta: [
     { id: "vyasa", name: "வேதவியாசர் கதைப் பீடம்", title: "காவியக் கதை ஆசிரியர்", styleLabel: "புராண நாயகக் கதை நடை" },
@@ -92,6 +113,10 @@ const AUTHORS_7L: Record<SevenLang, ComicAuthorPersona[]> = {
     { id: "agastya", name: "அகத்தியர் காலச்சக்கரப் பயணி", title: "ஐந்தாண்டு தரிசன எழுத்தாளர்", styleLabel: "காலப் பயணத் தொலைநோக்கு நடை" },
     { id: "bharadwaja", name: "பரத்வாஜர் குடும்பக் கதைமணி", title: "குடும்ப நல எழுத்தாளர்", styleLabel: "இல்லற அமைதி & பாச நடை" },
     { id: "vishwamitra", name: "விசுவாமித்திரர் சாகசப் பதிப்பு", title: "சித்திரக் கதை இயக்குநர்", styleLabel: "சூப்பர்ஹீரோ வீரக் கதை நடை" },
+    { id: "valmiki", name: "வால்மீகி உள்ளுணர்வுக் கூடம்", title: "உணர்ச்சிப்பூர்வ கதைஞர்", styleLabel: "நெகிழ்ச்சி & அன்புக் கதை நடை" },
+    { id: "arundhati", name: "அருந்ததி அகஒளி மன்றம்", title: "உள்ரகசிய உண்மை எழுத்தாளர்", styleLabel: "உள்ளே ஒளிரும் சக்தி நடை" },
+    { id: "atreyamuni", name: "ஆத்ரேய முனி கொண்டாட்டப் பீடம்", title: "வெற்றி & மகிழ்ச்சி ஆசிரியர்", styleLabel: "கொண்டாட்டம் & எழுச்சி நடை" },
+    { id: "gargivachaknavi", name: "கார்கி வியப்பு இலக்கிய மேடை", title: "வியப்பும் அறிவும் படைப்பாளர்", styleLabel: "திடீர் திருப்பம் & ஞான நடை" },
   ],
   ml: [
     { id: "vyasa", name: "വ്യാസ കഥാ പീഠം", title: "മഹാകാവ്യ കഥാകാരൻ", styleLabel: "പുരാണ നായക കഥാശൈലി" },
@@ -102,8 +127,101 @@ const AUTHORS_7L: Record<SevenLang, ComicAuthorPersona[]> = {
     { id: "agastya", name: "അഗസ്ത്യ കാലചക്ര സഞ്ചാരി", title: "ഭവിഷ്യത് ദർശന രചയിതാവ്", styleLabel: "അഞ്ചു വർഷത്തെ ദിശാശൈലി" },
     { id: "bharadwaja", name: "ഭരദ്വാജ കുടുംബ കഥാസദസ്സ്", title: "കുടുംബസൗഖ്യ എഴുത്തുകാരൻ", styleLabel: "കുടുംബബന്ധ ശൈലി" },
     { id: "vishwamitra", name: "വിശ്വാമിത്ര സാഹസിക സ്റ്റുഡിയോ", title: "ചിത്രകഥാ സംവിധായകൻ", styleLabel: "സൂപ്പർഹീറോ ഉദയ ശൈലി" },
+    { id: "valmiki", name: "വാല്മീകി ഹൃദയദർപ്പണം", title: "വൈകാരിക സത്യ കഥാകാരൻ", styleLabel: "ഹൃദയസ്പർശിയായ കരുണാ ശൈലി" },
+    { id: "arundhati", name: "അരുന്ധതി അന്തർജ്യോതി", title: "ആന്തരിക സത്യ പ്രകാശക", styleLabel: "ഉള്ളിലെ മറഞ്ഞിരിക്കുന്ന ശക്തി ശൈലി" },
+    { id: "atreyamuni", name: "ആത്രേയ മുനി ആഘോഷവേദി", title: "വിജയ-ഉത്സവ കഥാകാരൻ", styleLabel: "സന്തോഷവും ആഘോഷവും നിറഞ്ഞ ശൈലി" },
+    { id: "gargivachaknavi", name: "ഗാർഗി വിസ്മയ വേദി", title: "ആകാംക്ഷയും അറിവും എഴുത്തുകാരി", styleLabel: "അതിശയവും വെളിച്ചവും നിറഞ്ഞ ശൈലി" },
   ],
 };
+
+const AGE_STAGE_AUTHOR_TAG_7L: Record<
+  AvataraAgeGroup,
+  Record<"Male" | "Female", Record<SevenLang, string>>
+> = {
+  infant: {
+    Male: { en: "Little Prince Lullaby", kn: "ಬಾಲ ರಾಜಕುಮಾರ ಆಶೀರ್ವಾದ", hi: "बाल कुमार लोरी", mr: "बाळ राजकुमार आशीर्वाद", te: "బాల రాకుమార దీవెన", ta: "பால இளவரசன் ஆசி", ml: "ബാല രാജകുമാര അനുഗ്രഹം" },
+    Female: { en: "Little Princess Starlight", kn: "ಬಾಲ ತಾರೆ ಆಶೀರ್ವಾದ", hi: "नन्ही राजकुमारी ज्योति", mr: "बाळ राजकन्या प्रकाश", te: "బాల తార దీవెన", ta: "பால இளவரசி ஒளி", ml: "ബാല രാജകുമാരി താരകം" },
+  },
+  toddler: {
+    Male: { en: "Playful Cub Explorer", kn: "ಚಿನ್ನಾರಿ ವೀರ ಸಾಹಸ", hi: "नन्हा बाल साहस", mr: "चिमुकला वीर प्रवास", te: "బాల వీర విహారం", ta: "சின்ன வீரப் பயணம்", ml: "കുഞ്ഞു വീര യാത്ര" },
+    Female: { en: "Bright Blossom Explorer", kn: "ಮಿನಿ ತೇಜಸ್ವಿನಿ ಕಥೆ", hi: "नन्ही किरण सफर", mr: "चिमुकली ज्योती कथा", te: "బాల దీప్తి కథ", ta: "சின்ன சுடர் கதை", ml: "കുഞ്ഞു താരക കഥ" },
+  },
+  kid: {
+    Male: { en: "Young Scholar Quest", kn: "ಬಾಲ ಪ್ರತಿಭಾ ಸಾಹಸ", hi: "बाल प्रतिभा अभियान", mr: "बाल गुणसंपदा मोहीम", te: "బాల ప్రతిభా యాత్ర", ta: "இளம் சாதனையாளர் களம்", ml: "ബാല പ്രതിഭാ യാത്ര" },
+    Female: { en: "Young Wonder Academy", kn: "ಬಾಲ ಶಕ್ತಿ ವಿದ್ಯಾ ಮಾರ್ಗ", hi: "बाल शक्ति विद्या पथ", mr: "बाल शक्ती विद्या मार्ग", te: "బాల శక్తి విద్యా పథం", ta: "இளமை சக்தி கல்வி வழி", ml: "ബാലശക്തി വിദ്യാ പാത" },
+  },
+  teen: {
+    Male: { en: "Rising Trailblazer", kn: "ತರುಣ ವೀರ ಮುನ್ನಡೆ", hi: "युवा नायक उत्कर्ष", mr: "युवा वीर झेप", te: "యువ నాయక వికాసం", ta: "இளைய வீர எழுச்சி", ml: "യുവ നായക മുന്നേറ്റം" },
+    Female: { en: "Rising Starblazer", kn: "ತರುಣಿ ತೇಜಸ್ವಿನಿ ದಾರಿ", hi: "तेजस्विनी युवा उड़ान", mr: "तेजस्विनी युवा झेप", te: "తేజస్విని యువ పథం", ta: "இளமை நாயகி எழுச்சி", ml: "തേജസ്വിനി യുവ മുന്നേറ്റം" },
+  },
+  adult: {
+    Male: { en: "Karmayogi Hero Odyssey", kn: "ಕರ್ಮಯೋಗಿ ನಾಯಕ ಯಾತ್ರೆ", hi: "कर्मयोगी नायक गाथा", mr: "कर्मयोगी नायक प्रवास", te: "కర్మయోగి నాయక యాత్ర", ta: "கர்மயோகி நாயகக் காவியம்", ml: "കർമ്മയോഗി നായക യാത്ര" },
+    Female: { en: "Shakti Sovereign Odyssey", kn: "ಮಹಾಶಕ್ತಿ ನಾಯಕಿ ಗಾಥೆ", hi: "महाशक्ति नायिका गाथा", mr: "महाशक्ती नायिका गाथा", te: "మహాశక్తి నాయిక గాథ", ta: "மகாசக்தி நாயகி காவியம்", ml: "മഹാശക്തി നായിക യാത്ര" },
+  },
+  senior: {
+    Male: { en: "Golden Patriarch Wisdom", kn: "ಹಿರಿಯ ಧರ್ಮ ತೇಜ", hi: "वरिष्ठ धर्म प्रकाश", mr: "ज्येष्ठ ज्ञान प्रवास", te: "పెద్దల ధర్మ వెలుగు", ta: "மூத்த ஞான ஒளி", ml: "മുതിർന്ന ജ്ഞാന ദീപം" },
+    Female: { en: "Golden Matriarch Grace", kn: "ಮಾತೃಶಕ್ತಿ ಆಶೀರ್ವಾದ", hi: "मातृशक्ति आशीर्वाद", mr: "मातृशक्ती आशीर्वाद", te: "మాతృశక్తి దీవెన", ta: "தாய்மை சக்தி ஆசி", ml: "മാതൃശക്തി അനുഗ്രഹം" },
+  },
+};
+
+const lastPickedAuthorByBucket = new Map<string, string>();
+
+/**
+ * Returns at least 12 (strictly >= 10) distinct Author Personas specifically tailored
+ * to the seeker's exact AgeGroup x Gender across all 7 languages.
+ */
+export function getAuthorPoolForAgeGender(
+  lang: SevenLang,
+  ageYears: number,
+  gender: "Male" | "Female"
+): ComicAuthorPersona[] {
+  const group = getAgeGroupFromBracketOrYears(ageYears);
+  const baseList = AUTHORS_7L[lang];
+  const stageTag = AGE_STAGE_AUTHOR_TAG_7L[group][gender][lang];
+  return baseList.map((base, idx) => ({
+    id: `${base.id}_${group}_${gender.toLowerCase()}`,
+    name: base.name,
+    title: `${base.title} • ${stageTag}`,
+    styleLabel: base.styleLabel,
+    ...(idx >= 0 ? {} : {}),
+  }));
+}
+
+function resolveAuthorForTrigger(
+  lang: SevenLang,
+  ageYears: number,
+  gender: "Male" | "Female",
+  variationStep: number,
+  lagnaIndex: number
+): ComicAuthorPersona {
+  const group = getAgeGroupFromBracketOrYears(ageYears);
+  const pool = getAuthorPoolForAgeGender(lang, ageYears, gender);
+  const bucketKey = `${lang}|${group}|${gender}`;
+  const prevId = lastPickedAuthorByBucket.get(bucketKey);
+  const nonRepeatPool =
+    prevId && pool.length >= 2 ? pool.filter((a) => a.id !== prevId) : pool;
+
+  let rand = 0;
+  try {
+    if (typeof globalThis.crypto !== "undefined" && globalThis.crypto.getRandomValues) {
+      const u = new Uint32Array(1);
+      globalThis.crypto.getRandomValues(u);
+      rand = u[0] ?? 0;
+    } else {
+      rand = Math.floor(Math.random() * 1_000_000);
+    }
+  } catch {
+    rand = Math.floor(Math.random() * 1_000_000);
+  }
+
+  const genderOffset = gender === "Female" ? 1 : 0;
+  const pickIdx =
+    (Math.abs(variationStep) + genderOffset + lagnaIndex + rand) %
+    nonRepeatPool.length;
+  const chosen = nonRepeatPool[pickIdx]!;
+  lastPickedAuthorByBucket.set(bucketKey, chosen.id);
+  return chosen;
+}
 
 // ============================================================================
 // 2. ROTATING AGE x GENDER STRICT SUPERHERO TITLES (60+ TITLES PER LANG)
@@ -385,13 +503,15 @@ export function buildDynamicPrologueAndAudit(params: {
   const ageInt = Math.max(0, Math.round(ageYears));
   const editionNumber = Math.max(1, variationStep || 1);
 
-  // 1) Rotating Author Persona (strictly advances +1 per trigger; focus shapes theme without mod collision)
+  // 1) Rotating Age x Gender Strictly Matched Author Persona (>= 10 authors per group, non-repeating)
   const genderOffset = gender === "Female" ? 1 : 0;
-  const authorList = AUTHORS_7L[lang];
-  const authorIdx =
-    (Math.abs(variationStep) + genderOffset + kundli.lagnaRashi.index) %
-    authorList.length;
-  const author = authorList[authorIdx]!;
+  const author = resolveAuthorForTrigger(
+    lang,
+    ageYears,
+    gender,
+    variationStep,
+    kundli.lagnaRashi.index
+  );
 
   // 2) Rotating Age x Gender Strictly Matched Superhero Name (guaranteed distinct per consecutive trigger)
   const heroPool = SUPERHERO_POOL_7L[lang][archetype] || SUPERHERO_POOL_7L[lang].gents_hero;

@@ -91,6 +91,10 @@ export interface ComicAvatarProfile {
   avatarId: string;
   /** Deterministic ID from the 30 Studio-Manga Avatara roster (ava_01..ava_30). */
   avatara30Id?: string;
+  /** Expanded 120-character ID (>= 10 per AgeGroup x Gender with unique comicgen DNA & styling). */
+  avatara120Id?: string;
+  /** Subtle costume/aura accent hue rotation (-24..+24 deg) keeping natural skin tones intact. */
+  visualHueDeg?: number;
   cast: ComicCastId;
   archetype: ComicSuperheroArchetype;
   variantIdx: number;
@@ -169,6 +173,8 @@ export interface ComicCharacterSlot {
   superhero?: {
     archetype: ComicSuperheroArchetype;
     avatara30Id?: string;
+    avatara120Id?: string;
+    visualHueDeg?: number;
     variantIdx?: number;
     capeColor?: string;
     emblemSymbol?: ComicEmblemSymbol;
@@ -203,10 +209,21 @@ export type ComicVisualMood =
   | "good"
   | "bad"
   | "surprise"
+  | "emotional"
+  | "celebrating"
+  | "holding"
+  | "hidden-truth"
   | "married"
   | "child"
   | "wisdom"
   | "action";
+
+export type ComicHeldProp =
+  | "grantha-scroll"
+  | "deepa-lamp"
+  | "chakra-compass"
+  | "dharma-shield"
+  | "lotus-kalasha";
 
 export type ComicSceneMode =
   | "solo-hero"
@@ -238,6 +255,10 @@ export interface ComicPanelSpec {
   domainTag?: string;
   /** Expressive visual mood driving distinct facial expressions, color atmosphere & animation. */
   visualMood?: ComicVisualMood;
+  /** Sacred object visibly held by the character during prophecy, remedy, or milestone panels. */
+  heldProp?: ComicHeldProp;
+  /** Localized short inner-truth label shown during "hidden-truth" aura reveal scenes. */
+  hiddenTruthLabel?: string;
   /** Special chapter composition mode (e.g. Married Couple in Ch 8, Parent+Child in Ch 9). */
   sceneMode?: ComicSceneMode;
   /** Explicit Avatara30 ID for companion spouse in Married Couple panels. */
@@ -449,6 +470,9 @@ export interface ComicBookSpec {
     heroArcMotto: string;
     obstacleCount: number;
     victoryYear: string;
+    openSourcePlugins?: string[];
+    authorPoolSize?: number;
+    avatarPoolSize?: number;
   };
   pages: ComicPageSpec[];
 }

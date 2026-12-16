@@ -65,6 +65,7 @@ import {
   synthesizeGeminiStoryboardAsync,
   type MathKundliDossier,
 } from "./destinedStoryboardEngine";
+import { buildOpenSourceStoryboardPlan } from "./openSourceStoryboardPlugin";
 
 const BOOK_DOSSIER_CACHE = new WeakMap<ComicBookSpec, MathKundliDossier>();
 import { buildDynamicPrologueAndAudit } from "./storyVarietyAndAccuracyEngine";
@@ -1019,6 +1020,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     superhero: {
       archetype: avatarProfile.archetype,
       avatara30Id: avatarProfile.avatara30Id,
+      avatara120Id: avatarProfile.avatara120Id,
+      visualHueDeg: avatarProfile.visualHueDeg,
       variantIdx: avatarProfile.variantIdx,
       capeColor: avatarProfile.capeColor,
       emblemSymbol: avatarProfile.emblemSymbol,
@@ -1233,6 +1236,26 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
   });
   chronicle.chapters = proceduralStoryboard.chapters;
 
+  // Stage 2B: Run 100% Open-Source Storyboard Plugin (inkjs 18-ch state machine + tracery + comicgen emotions/props)
+  const openSourcePlan = buildOpenSourceStoryboardPlan({
+    ageYears,
+    isMinor: chronicle.isMinor,
+    isMarried: chronicle.isMarried,
+    hasActiveDosha: chronicle.m25Core.activeDoshaProfiles.length > 0,
+    hasYogas: chronicle.m25Core.detectedYogasSummary.length > 0,
+    hasGuruBala: Boolean(fiveYear.currentLifeStatus?.hasGuruBala),
+    isSadeSati: Boolean(fiveYear.currentLifeStatus?.isSadeSati),
+    focusTheme: focus,
+    variationStep,
+    seed,
+    lang: safeLang,
+    heroName: devoteeName,
+    heroPlanet: mathDossier.heroPlanet,
+    yogiPlanet: mathDossier.yogiPlanet,
+    moon: mathDossier.moon,
+    dominantElement: mathDossier.dominantElement,
+  });
+
   const dynLines = buildDynamicStorylines({
     seed,
     variationStep,
@@ -1318,11 +1341,18 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     const spreadAPageNum = runningPageNum++;
     const spreadBPageNum = runningPageNum++;
     const chNum = ch.chapterNumber;
+    const inkDir = openSourcePlan.chapterDirections.get(chNum);
 
-    // Distinct emotional choreography per chapter so every page carries fresh, authentic facial expressions
+    // Distinct emotional choreography per chapter backed by inkjs + comicgen state machine
     const isStormCh = chNum === 10 || chNum === 12 || chNum === 14 || ch.scene === "karmic-storm";
     const isCautionCh = chNum === 6 || chNum === 7 || isStormCh;
-    const isSurpriseCh = chNum === 1 || chNum === 5 || chNum === 11 || chNum === 13 || chNum === 16;
+    const isSurpriseCh =
+      chNum === 1 ||
+      chNum === 5 ||
+      chNum === 11 ||
+      chNum === 13 ||
+      chNum === 16 ||
+      inkDir?.spreadAMood === "surprise";
     const isMarriedScene = chNum === 8 && isMarriedChapter8;
     const isChildFamilyScene = chNum === 9;
 
@@ -1330,35 +1360,37 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       ? chNum === 12
         ? "shocked"
         : "worried"
-      : isSurpriseCh
-        ? "surprised"
-        : isCautionCh
-          ? "worried"
-          : chNum === 3 || chNum === 4 || chNum === 8 || chNum === 9 || chNum === 17 || chNum === 18
-            ? "happy"
-            : altEmotion
-              ? "curious"
-              : "thinking";
+      : inkDir?.spreadAEmotion
+        ? inkDir.spreadAEmotion
+        : isSurpriseCh
+          ? "surprised"
+          : isCautionCh
+            ? "worried"
+            : chNum === 3 || chNum === 4 || chNum === 8 || chNum === 9 || chNum === 17 || chNum === 18
+              ? "happy"
+              : altEmotion
+                ? "curious"
+                : "thinking";
 
     const p1Mood: ComicVisualMood = isCautionCh
       ? "bad"
       : isSurpriseCh
         ? "surprise"
-        : chNum === 8 && isMarriedChapter8
+        : isMarriedScene
           ? "married"
-          : chNum === 9
+          : isChildFamilyScene
             ? "child"
-            : chNum === 2
-              ? "wisdom"
-              : "good";
+            : inkDir?.spreadAMood ?? (chNum === 2 ? "wisdom" : "good");
 
     const p2Mood: ComicVisualMood = isStormCh
       ? "bad"
       : isSurpriseCh
         ? "surprise"
-        : chNum === 2 || chNum === 5 || chNum === 6
-          ? "wisdom"
-          : "good";
+        : inkDir?.heldProp && (chNum === 2 || chNum === 6 || chNum === 14 || chNum === 17)
+          ? "holding"
+          : chNum === 2 || chNum === 5 || chNum === 6
+            ? "wisdom"
+            : "good";
 
     const p3Mood: ComicVisualMood = isMarriedScene
       ? "married"
@@ -1366,9 +1398,13 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         ? "child"
         : isCautionCh
           ? "bad"
-          : isSurpriseCh || chNum === 7
-            ? "surprise"
-            : "good";
+          : inkDir?.spreadBMood === "hidden-truth" ||
+              inkDir?.spreadBMood === "emotional" ||
+              inkDir?.spreadBMood === "holding"
+            ? inkDir.spreadBMood
+            : isSurpriseCh || chNum === 7
+              ? "surprise"
+              : "good";
 
     const p3SceneMode: ComicSceneMode = isMarriedScene
       ? "married-couple"
@@ -1382,9 +1418,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         ? "child"
         : isStormCh || chNum === 6
           ? "bad"
-          : isSurpriseCh
-            ? "surprise"
-            : "wisdom";
+          : inkDir?.spreadBMood ?? (isSurpriseCh ? "surprise" : "wisdom");
 
     const p4SceneMode: ComicSceneMode = isMarriedScene
       ? "married-couple"
@@ -1470,8 +1504,10 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         caption: introCaption,
         scene: ch.scene,
         visualMood: p1Mood,
+        heldProp: p1Mood === "holding" ? inkDir?.heldProp : undefined,
+        hiddenTruthLabel: p1Mood === "hidden-truth" ? inkDir?.hiddenTruthLabel : undefined,
         sceneMode: "solo-hero",
-        leadCharacter: seekerSlot(leadEmotion, leadOpeningPose),
+        leadCharacter: seekerSlot(leadEmotion, inkDir?.spreadAPose ?? leadOpeningPose),
         bubble: {
           speaker: devoteeName,
           text: boundComicSpeech(ch.devoteeQuestion, 420),
@@ -1486,6 +1522,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         caption: ch.narratorChartLead,
         scene: ch.scene,
         visualMood: p2Mood,
+        heldProp: p2Mood === "holding" ? inkDir?.heldProp : undefined,
         sceneMode: "solo-pandit",
         leadCharacter: panditSlot(panditChartEmotion, panditChartPose),
         bubble: {
@@ -1503,6 +1540,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         caption: ch.narratorExampleLead,
         scene: isMarriedScene || isChildFamilyScene ? "auspicious-sun" : ch.scene,
         visualMood: p3Mood,
+        heldProp: p3Mood === "holding" ? inkDir?.heldProp : undefined,
+        hiddenTruthLabel: p3Mood === "hidden-truth" ? inkDir?.hiddenTruthLabel : undefined,
         sceneMode: p3SceneMode,
         partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
         childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
@@ -1550,19 +1589,25 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         ? "married"
         : isChildFamilyScene
           ? "child"
-          : chNum === 11 || chNum === 16 || chNum === 18
-            ? "action"
-            : "good";
+          : chNum === 5 || chNum === 11 || chNum === 15 || chNum === 17 || chNum === 18
+            ? "celebrating"
+            : chNum === 16
+              ? "action"
+              : inkDir?.spreadBMood ?? "good";
     const finaleEmotion: ComicCharacterSlot["emotion"] =
-      chNum === 18 || chNum === 11 || chNum === 16 ? "excited" : "happy";
+      chNum === 18 || chNum === 11 || chNum === 15 || chNum === 16 || chNum === 17
+        ? "excited"
+        : inkDir?.spreadBEmotion ?? "happy";
     const finalePose: ComicCharacterSlot["pose"] =
       chNum === 18 || chNum === 11 || chNum === 16
         ? "super"
         : isMarriedScene || isChildFamilyScene
           ? "handsfolded"
-          : variationStep % 2 === 1
-            ? "thumbsup"
-            : "handsfolded";
+          : inkDir?.heldProp
+            ? "holdingbook"
+            : variationStep % 2 === 1
+              ? "thumbsup"
+              : "handsfolded";
 
     const spreadBPanels: ComicPanelSpec[] = chapterDiagram
       ? [
@@ -1571,9 +1616,11 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             layoutVariant: "wide",
             domainTag: ch.domainTag,
             sfxBadge: finaleBadge,
-            caption: ch.followUpSceneLead || ch.actionSignalLead,
+            caption: inkDir?.stageBeatNote || ch.followUpSceneLead || ch.actionSignalLead,
             scene: isMarriedScene || isChildFamilyScene ? "golden-gurukula" : ch.scene,
             visualMood: p4Mood,
+            heldProp: inkDir?.heldProp,
+            hiddenTruthLabel: inkDir?.hiddenTruthLabel,
             sceneMode: p4SceneMode,
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
@@ -1603,6 +1650,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             caption: finaleReactionCaption,
             scene: ch.scene === "karmic-storm" ? "dawn-temple" : ch.scene,
             visualMood: finaleMood,
+            heldProp: finaleMood === "holding" ? inkDir?.heldProp : undefined,
+            hiddenTruthLabel: finaleMood === "hidden-truth" ? inkDir?.hiddenTruthLabel : undefined,
             sceneMode: isMarriedScene
               ? "married-couple"
               : isChildFamilyScene
@@ -1635,9 +1684,11 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             layoutVariant: "wide",
             domainTag: ch.domainTag,
             sfxBadge: finaleBadge,
-            caption: ch.followUpSceneLead,
+            caption: inkDir?.stageBeatNote || ch.followUpSceneLead,
             scene: isMarriedScene || isChildFamilyScene ? "golden-gurukula" : ch.scene,
             visualMood: p4Mood,
+            heldProp: inkDir?.heldProp,
+            hiddenTruthLabel: inkDir?.hiddenTruthLabel,
             sceneMode: isMarriedScene
               ? "married-couple"
               : isChildFamilyScene
@@ -1682,6 +1733,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             caption: finaleReactionCaption,
             scene: ch.scene === "karmic-storm" ? "dawn-temple" : ch.scene,
             visualMood: finaleMood,
+            heldProp: finaleMood === "holding" ? inkDir?.heldProp : undefined,
+            hiddenTruthLabel: finaleMood === "hidden-truth" ? inkDir?.hiddenTruthLabel : undefined,
             sceneMode: isMarriedScene
               ? "married-couple"
               : isChildFamilyScene
@@ -1785,6 +1838,9 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       heroArcMotto: proceduralStoryboard.heroArcMotto,
       obstacleCount: proceduralStoryboard.obstacleCount,
       victoryYear: mathDossier.peakYear,
+      openSourcePlugins: openSourcePlan.pluginsUsed,
+      authorPoolSize: 12,
+      avatarPoolSize: 10,
     },
     pages,
   };

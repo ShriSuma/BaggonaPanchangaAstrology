@@ -10,10 +10,12 @@ import {
 } from "../avataraRoster30";
 import type {
   ComicCharacterSlot,
+  ComicHeldProp,
   ComicSceneMode,
   ComicSceneTheme,
   ComicVisualMood,
 } from "../types";
+import { ComicCharacter } from "./ComicCharacter";
 
 export interface ComicMangaStageProps {
   mode: "cover" | "panel" | "prologue";
@@ -23,6 +25,9 @@ export interface ComicMangaStageProps {
   avatara30Id?: string;
   chapterNumber?: number;
   visualMood?: ComicVisualMood;
+  heldProp?: ComicHeldProp;
+  hiddenTruthLabel?: string;
+  artEngineMode?: "hybrid" | "comicgen";
   sceneMode?: ComicSceneMode;
   partnerAvataraId?: string;
   childAvataraId?: string;
@@ -62,9 +67,75 @@ type OverlayKind =
   | "storm"
   | "temple"
   | "surprise"
+  | "emotional"
+  | "celebrating"
+  | "holding"
+  | "hidden-truth"
   | "married"
   | "child"
   | "good";
+
+const HeldPropStageLayer: React.FC<{
+  prop: ComicHeldProp;
+  animated?: boolean;
+}> = ({ prop, animated = true }) => {
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute right-2 bottom-2 z-20 flex h-[62px] w-[72px] items-center justify-center rounded-xl border border-amber-300/80 bg-slate-950/65 p-1 shadow-[0_4px_14px_rgba(0,0,0,0.55)] backdrop-blur-[1px] ${
+        animated ? "comic-prop-float" : ""
+      }`}
+    >
+      <svg viewBox="0 0 80 70" className="h-full w-full">
+        {prop === "grantha-scroll" && (
+          <g>
+            <rect x="14" y="16" width="52" height="36" rx="4" fill="#FEF3C7" stroke="#B45309" strokeWidth="2.5" />
+            <rect x="8" y="13" width="9" height="42" rx="4" fill="#D97706" stroke="#78350F" strokeWidth="1.8" />
+            <rect x="63" y="13" width="9" height="42" rx="4" fill="#D97706" stroke="#78350F" strokeWidth="1.8" />
+            <line x1="22" y1="26" x2="58" y2="26" stroke="#92400E" strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="22" y1="34" x2="54" y2="34" stroke="#92400E" strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="22" y1="42" x2="46" y2="42" stroke="#DC2626" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="53" cy="42" r="4" fill="#F59E0B" />
+          </g>
+        )}
+        {prop === "deepa-lamp" && (
+          <g>
+            <ellipse cx="40" cy="30" rx="14" ry="18" fill="#FEF08A" opacity="0.4" />
+            <path d="M 40 12 Q 48 24 40 33 Q 32 24 40 12 Z" fill="#FDE047" stroke="#F97316" strokeWidth="1.6" />
+            <path d="M 20 38 Q 40 50 60 38 L 54 49 Q 40 56 26 49 Z" fill="#D97706" stroke="#78350F" strokeWidth="2" />
+            <rect x="35" y="49" width="10" height="8" rx="1.5" fill="#B45309" />
+            <ellipse cx="40" cy="59" rx="16" ry="3.5" fill="#92400E" />
+          </g>
+        )}
+        {prop === "chakra-compass" && (
+          <g transform="translate(40,35)">
+            <circle cx="0" cy="0" r="24" fill="#1E1B4B" stroke="#FBBF24" strokeWidth="2.8" />
+            <circle cx="0" cy="0" r="14" fill="none" stroke="#FDE047" strokeWidth="1.6" strokeDasharray="3 3" />
+            <polygon points="0,-22 5,-5 22,0 5,5 0,22 -5,5 -22,0 -5,-5" fill="#FBBF24" />
+            <circle cx="0" cy="0" r="4.5" fill="#FFFBEB" stroke="#B45309" strokeWidth="1.5" />
+          </g>
+        )}
+        {prop === "dharma-shield" && (
+          <g>
+            <path d="M 40 8 L 64 18 L 60 44 Q 52 58 40 64 Q 28 58 20 44 L 16 18 Z" fill="#B45309" stroke="#FDE047" strokeWidth="2.5" />
+            <path d="M 40 15 L 57 22 L 54 41 Q 47 52 40 57 Q 33 52 26 41 L 23 22 Z" fill="#1E1B4B" />
+            <circle cx="40" cy="34" r="9" fill="#FBBF24" />
+            <polygon points="40,22 43,31 52,34 43,37 40,46 37,37 28,34 37,31" fill="#FEF08A" />
+          </g>
+        )}
+        {prop === "lotus-kalasha" && (
+          <g>
+            <path d="M 28 32 Q 18 46 28 58 L 52 58 Q 62 46 52 32 Z" fill="#D97706" stroke="#78350F" strokeWidth="2" />
+            <ellipse cx="40" cy="31" rx="14" ry="4" fill="#F59E0B" stroke="#78350F" strokeWidth="1.5" />
+            <circle cx="40" cy="21" r="8" fill="#FDE047" stroke="#B45309" strokeWidth="1.6" />
+            <path d="M 26 27 Q 18 18 26 15 Q 32 20 34 28 Z" fill="#10B981" />
+            <path d="M 54 27 Q 62 18 54 15 Q 48 20 46 28 Z" fill="#10B981" />
+          </g>
+        )}
+      </svg>
+    </div>
+  );
+};
 
 /**
  * Animated SVG Motion-Comic VFX Overlay matched strictly to chapter mood & scenario:
@@ -246,6 +317,94 @@ const MangaMotionVfxOverlay: React.FC<{
         </g>
       )}
 
+      {/* Emotional Scene: Warm Heart Aura + Shimmering Empathy Pearls */}
+      {kind === "emotional" && (
+        <g>
+          <radialGradient id="comicEmotionalGlow" cx="50%" cy="48%" r="54%">
+            <stop offset="0%" stopColor="#F43F5E" stopOpacity="0.22" />
+            <stop offset="65%" stopColor="#818CF8" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#0F172A" stopOpacity="0.32" />
+          </radialGradient>
+          <rect x="0" y="0" width="240" height="320" fill="url(#comicEmotionalGlow)" />
+          <g transform="translate(120, 152)" className={animated ? "comic-emotional-pulse" : ""}>
+            <circle cx="0" cy="0" r="24" fill="#FB7185" opacity="0.24" />
+            <path
+              d="M 0 11 C -15 1 -16 -12 -6 -12 C -2 -12 0 -7 0 -7 C 0 -7 2 -12 6 -12 C 16 -12 15 1 0 11 Z"
+              fill="#FB7185"
+              fillOpacity="0.72"
+              stroke="#FFF1F2"
+              strokeWidth="1.4"
+            />
+          </g>
+          {animated && (
+            <g className="comic-petal-drift" fill="#BAE6FD" opacity="0.82">
+              <path d="M 38 68 C 34 76 34 82 38 86 C 42 82 42 76 38 68 Z" />
+              <path d="M 204 82 C 200 90 200 96 204 100 C 208 96 208 90 204 82 Z" />
+              <circle cx="54" cy="138" r="2.2" fill="#FDA4AF" />
+              <circle cx="190" cy="148" r="2.2" fill="#FDA4AF" />
+            </g>
+          )}
+        </g>
+      )}
+
+      {/* Celebrating Scene: Festival Torana + Golden Sparkles & Joy Fireworks */}
+      {kind === "celebrating" && (
+        <g>
+          <path d="M 4 14 Q 60 36 120 14 Q 180 36 236 14" fill="none" stroke="#F59E0B" strokeWidth="4" strokeLinecap="round" />
+          {[22, 56, 90, 150, 184, 218].map((cx, i) => (
+            <circle key={cx} cx={cx} cy={i % 2 === 0 ? 22 : 26} r="4.2" fill={i % 2 === 0 ? "#FACC15" : "#FB923C"} stroke="#7C2D12" strokeWidth="1" />
+          ))}
+          <g className={animated ? "comic-badge-pop" : ""} fill="#FDE047">
+            <polygon points="36,54 39,62 47,63 41,68 43,76 36,71 29,76 31,68 25,63 33,62" />
+            <polygon points="204,50 207,58 215,59 209,64 211,72 204,67 197,72 199,64 193,59 201,58" />
+          </g>
+          {animated && (
+            <g className="comic-petal-drift" fill="#FB923C" opacity="0.88">
+              <rect x="64" y="42" width="5" height="9" rx="1.5" transform="rotate(20 66 46)" fill="#38BDF8" />
+              <rect x="172" y="38" width="5" height="9" rx="1.5" transform="rotate(-18 174 42)" fill="#F43F5E" />
+              <circle cx="96" cy="70" r="3.2" fill="#FEF08A" />
+              <circle cx="144" cy="64" r="3" fill="#4ADE80" />
+            </g>
+          )}
+        </g>
+      )}
+
+      {/* Holding Prop Aura: Guiding Mandala Spotlight */}
+      {kind === "holding" && (
+        <g>
+          <circle
+            cx="198"
+            cy="265"
+            r="38"
+            fill="none"
+            stroke="#FDE047"
+            strokeWidth="2"
+            strokeDasharray="5 5"
+            opacity="0.72"
+            className={animated ? "comic-zodiac-rotate" : ""}
+          />
+          <circle cx="120" cy="40" r="24" fill="#FDE047" opacity="0.16" />
+        </g>
+      )}
+
+      {/* Hidden Truth Reveal: Luminous Chest Chakra & Inner Spirit Prism */}
+      {kind === "hidden-truth" && (
+        <g>
+          <radialGradient id="comicInnerTruthBeam" cx="50%" cy="54%" r="52%">
+            <stop offset="0%" stopColor="#FEF08A" stopOpacity="0.48" />
+            <stop offset="42%" stopColor="#38BDF8" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#0F172A" stopOpacity="0" />
+          </radialGradient>
+          <rect x="0" y="0" width="240" height="320" fill="url(#comicInnerTruthBeam)" />
+          <g transform="translate(120, 174)" className={animated ? "comic-inner-truth-reveal" : ""}>
+            <circle cx="0" cy="0" r="36" fill="none" stroke="#FEF08A" strokeWidth="2.2" strokeDasharray="4 4" />
+            <circle cx="0" cy="0" r="22" fill="none" stroke="#38BDF8" strokeWidth="1.8" />
+            <polygon points="0,-28 7,-7 28,0 7,7 0,28 -7,7 -28,0 -7,-7" fill="#FEF08A" fillOpacity="0.58" />
+            <circle cx="0" cy="0" r="7" fill="#FFFFFF" opacity="0.88" />
+          </g>
+        </g>
+      )}
+
       {/* Rotating Celestial Constellation Halo */}
       {kind === "zodiac" && (
         <g transform="translate(120, 128)" opacity="0.46">
@@ -284,6 +443,9 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   avatara30Id,
   chapterNumber = 1,
   visualMood,
+  heldProp,
+  hiddenTruthLabel,
+  artEngineMode = "hybrid",
   sceneMode,
   partnerAvataraId,
   childAvataraId,
@@ -318,17 +480,25 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
         ? "child"
         : inferredMood === "bad" || scene === "karmic-storm"
           ? "storm"
-          : inferredMood === "surprise"
-            ? "surprise"
-            : mode === "cover" || inferredMood === "action"
-              ? "lightning"
-              : inferredMood === "good"
-                ? "good"
-                : leadIsMentor && !hasCompanion
-                  ? "zodiac"
-                  : scene === "dawn-temple" || scene === "golden-gurukula"
-                    ? "temple"
-                    : "solar";
+          : inferredMood === "hidden-truth"
+            ? "hidden-truth"
+            : inferredMood === "celebrating"
+              ? "celebrating"
+              : inferredMood === "emotional"
+                ? "emotional"
+                : inferredMood === "holding"
+                  ? "holding"
+                  : inferredMood === "surprise"
+                    ? "surprise"
+                    : mode === "cover" || inferredMood === "action"
+                      ? "lightning"
+                      : inferredMood === "good"
+                        ? "good"
+                        : leadIsMentor && !hasCompanion
+                          ? "zodiac"
+                          : scene === "dawn-temple" || scene === "golden-gurukula"
+                            ? "temple"
+                            : "solar";
 
   const motionClass = !animated
     ? ""
@@ -338,13 +508,72 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
         ? "comic-bad-shake"
         : inferredMood === "surprise"
           ? "comic-surprise-pop"
-          : inferredMood === "child"
-            ? "comic-good-glow"
-            : inferredMood === "good" || inferredMood === "married"
-              ? "comic-good-glow"
-              : leadIsMentor && !hasCompanion
-                ? "comic-guru-breathe"
-                : "comic-hero-float";
+          : inferredMood === "emotional"
+            ? "comic-emotional-pulse"
+            : inferredMood === "celebrating"
+              ? "comic-celebrate-jump"
+              : inferredMood === "holding"
+                ? "comic-hero-float"
+                : inferredMood === "hidden-truth"
+                  ? "comic-good-glow"
+                  : inferredMood === "child"
+                    ? "comic-good-glow"
+                    : inferredMood === "good" || inferredMood === "married"
+                      ? "comic-good-glow"
+                      : leadIsMentor && !hasCompanion
+                        ? "comic-guru-breathe"
+                        : "comic-hero-float";
+
+  const auraTint = lead.superhero?.capeColor || heroEntry.auraColor;
+
+  if (artEngineMode === "comicgen" && mode === "panel") {
+    const bgUrl = resolveBackdropUrlForScene(
+      inferredMood === "bad" ? "karmic-storm" : scene,
+      false
+    );
+    return (
+      <div className={`relative h-full w-full overflow-hidden bg-slate-900 ${className}`}>
+        <img
+          src={bgUrl}
+          alt=""
+          aria-hidden="true"
+          className={`absolute inset-0 h-full w-full object-cover ${animated ? "comic-bg-drift" : ""}`}
+          loading="eager"
+          decoding="sync"
+          draggable={false}
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `radial-gradient(circle at 50% 45%, ${auraTint}36 0%, rgba(15,23,42,0.42) 100%)`,
+          }}
+        />
+        <div className={`relative z-10 flex h-full w-full items-end justify-center px-1 pt-1 ${motionClass}`}>
+          {companion ? (
+            <div className="flex h-full w-full items-end justify-center gap-0">
+              <div className="h-[95%] w-[56%] -mr-3">
+                <ComicCharacter slot={lead} animated={animated} />
+              </div>
+              <div className="h-[92%] w-[56%] -ml-3">
+                <ComicCharacter slot={companion} animated={animated} />
+              </div>
+            </div>
+          ) : (
+            <div className="h-[96%] w-[90%]">
+              <ComicCharacter slot={lead} animated={animated} />
+            </div>
+          )}
+        </div>
+        {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
+        <MangaMotionVfxOverlay kind={vfxKind} auraColor={auraTint} animated={animated} />
+        {hiddenTruthLabel && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
+            {hiddenTruthLabel}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const imgProps = {
     loading: "eager" as const,
@@ -586,17 +815,33 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
                 ? animated
                   ? "comic-surprise-pop scale-[1.06]"
                   : "scale-[1.06]"
-                : animated
-                  ? "comic-stage-kenburns"
-                  : ""
+                : inferredMood === "emotional" && animated
+                  ? "comic-emotional-pulse"
+                  : inferredMood === "celebrating" && animated
+                    ? "comic-celebrate-jump"
+                    : animated
+                      ? "comic-stage-kenburns"
+                      : ""
             }`}
             {...imgProps}
           />
+          {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
           <MangaMotionVfxOverlay
-            kind={isSurpriseBeat ? "surprise" : isVictoryBeat ? "lightning" : vfxKind}
-            auraColor={heroEntry.auraColor}
+            kind={
+              isSurpriseBeat
+                ? "surprise"
+                : isVictoryBeat && inferredMood !== "celebrating"
+                  ? "lightning"
+                  : vfxKind
+            }
+            auraColor={auraTint}
             animated={animated}
           />
+          {hiddenTruthLabel && (
+            <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
+              {hiddenTruthLabel}
+            </div>
+          )}
         </div>
       );
     }
@@ -641,31 +886,37 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
               : "linear-gradient(180deg, rgba(15,23,42,0.12) 0%, rgba(15,23,42,0.04) 65%, rgba(15,23,42,0.38) 100%)",
           }}
         />
-        <div className="pointer-events-none absolute inset-x-0 top-2 bottom-0 z-10 flex items-end justify-between px-1">
-          <div className="flex h-full w-[51%] items-end justify-center">
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center px-0.5">
+          <div className="flex h-full w-[58%] items-end justify-center">
             <img
               src={comicArtUrl(`pandit/${panditPoseFile}.webp`)}
               alt="Shreeram Pandit"
-              className={`max-h-[96%] max-w-full h-auto w-auto object-contain object-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] ${
+              className={`h-[92%] w-full object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] ${
                 animated ? "comic-guru-breathe" : ""
               }`}
               {...imgProps}
             />
           </div>
-          <div className="flex h-full w-[51%] -ml-2 items-end justify-center">
+          <div className="flex h-full w-[58%] -ml-[16%] items-end justify-center">
             <img
               src={comicArtUrl(`avatars/${heroEntry.id}/${heroPoseFile}.webp`)}
               alt={heroEntry.personaLabel}
-              className={`max-h-[94%] max-w-full h-auto w-auto object-contain object-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.48)] ${motionClass}`}
+              className={`h-[92%] w-full object-contain object-bottom scale-[1.08] origin-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.48)] ${motionClass}`}
               {...imgProps}
             />
           </div>
         </div>
+        {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
         <MangaMotionVfxOverlay
           kind={isBadBeat ? "storm" : isSurpriseBeat ? "surprise" : isVictoryBeat ? "lightning" : vfxKind}
-          auraColor={heroEntry.auraColor}
+          auraColor={auraTint}
           animated={animated}
         />
+        {hiddenTruthLabel && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
+            {hiddenTruthLabel}
+          </div>
+        )}
       </div>
     );
   }
@@ -676,9 +927,16 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   if (leadIsMentor) {
     const isBadPandit = inferredMood === "bad" || scene === "karmic-storm";
     const isSurprisePandit = inferredMood === "surprise";
+    const hasSpecialMoodOverlay =
+      vfxKind === "hidden-truth" ||
+      vfxKind === "celebrating" ||
+      vfxKind === "emotional" ||
+      vfxKind === "holding";
     const useCosmicZodiacScene =
       !isBadPandit &&
       !isSurprisePandit &&
+      !hasSpecialMoodOverlay &&
+      !heldProp &&
       (scene === "nakshatra-night" || (lead.pose === "explaining" && chapterNumber % 2 === 1));
 
     if (useCosmicZodiacScene) {
@@ -722,15 +980,15 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
               : "linear-gradient(180deg, rgba(120,53,15,0.08) 0%, transparent 65%, rgba(120,53,15,0.28) 100%)",
           }}
         />
-        <div className="pointer-events-none absolute inset-x-0 top-1.5 bottom-0 z-10 flex items-end justify-center px-1">
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1">
           <img
             src={comicArtUrl(`pandit/${panditPose}.webp`)}
             alt="Acharya Shreeram Pandit"
-            className={`max-h-[96%] max-w-[96%] h-auto w-auto object-contain object-bottom drop-shadow-[0_5px_12px_rgba(0,0,0,0.52)] ${
+            className={`h-[94%] w-[94%] object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_5px_12px_rgba(0,0,0,0.52)] ${
               isSurprisePandit && animated
                 ? "comic-surprise-pop"
-                : isBadPandit && animated
-                  ? "comic-guru-breathe"
+                : hasSpecialMoodOverlay
+                  ? motionClass
                   : animated
                     ? "comic-guru-breathe"
                     : ""
@@ -738,11 +996,25 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
             {...imgProps}
           />
         </div>
+        {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
         <MangaMotionVfxOverlay
-          kind={isBadPandit ? "storm" : isSurprisePandit ? "surprise" : "zodiac"}
-          auraColor="#f59e0b"
+          kind={
+            isBadPandit
+              ? "storm"
+              : isSurprisePandit
+                ? "surprise"
+                : hasSpecialMoodOverlay
+                  ? vfxKind
+                  : "zodiac"
+          }
+          auraColor={auraTint}
           animated={animated}
         />
+        {hiddenTruthLabel && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
+            {hiddenTruthLabel}
+          </div>
+        )}
       </div>
     );
   }
@@ -755,9 +1027,13 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
       ? "worried"
       : inferredMood === "surprise"
         ? "surprised"
-        : inferredMood === "good"
-          ? "happy"
-          : heroSlot.emotion;
+        : inferredMood === "celebrating"
+          ? "excited"
+          : inferredMood === "emotional"
+            ? "blush"
+            : inferredMood === "good"
+              ? "happy"
+              : heroSlot.emotion;
 
   const poseFile = mapEmotionPoseToHeroPoseFile(
     effectiveEmotion,
@@ -780,7 +1056,13 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
           }`}
           {...imgProps}
         />
-        <MangaMotionVfxOverlay kind={vfxKind} auraColor={heroEntry.auraColor} animated={animated} />
+        {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
+        <MangaMotionVfxOverlay kind={vfxKind} auraColor={auraTint} animated={animated} />
+        {hiddenTruthLabel && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
+            {hiddenTruthLabel}
+          </div>
+        )}
       </div>
     );
   }
@@ -810,17 +1092,23 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
               : `radial-gradient(circle at 50% 42%, ${heroEntry.auraColor}30 0%, rgba(15,23,42,0.28) 100%)`,
         }}
       />
-      <div className="pointer-events-none absolute inset-x-0 top-1.5 bottom-0 z-10 flex items-end justify-center px-1">
+      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1">
         <img
           src={comicArtUrl(`avatars/${heroEntry.id}/${poseFile}.webp`)}
           alt={heroEntry.personaLabel}
-          className={`max-h-[96%] max-w-[96%] h-auto w-auto object-contain object-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.52)] ${
-            inferredMood === "surprise" ? "scale-[1.06] origin-top " : ""
+          className={`h-[94%] w-[94%] object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.52)] ${
+            inferredMood === "surprise" ? "scale-[1.1] origin-center " : ""
           }${motionClass}`}
           {...imgProps}
         />
       </div>
-      <MangaMotionVfxOverlay kind={vfxKind} auraColor={heroEntry.auraColor} animated={animated} />
+      {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
+      <MangaMotionVfxOverlay kind={vfxKind} auraColor={auraTint} animated={animated} />
+      {hiddenTruthLabel && (
+        <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
+          {hiddenTruthLabel}
+        </div>
+      )}
     </div>
   );
 };

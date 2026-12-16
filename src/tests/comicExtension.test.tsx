@@ -10,6 +10,7 @@ import type { KundliInput } from "../core/AstroTypes";
 import { resolveDevoteeDisplayName } from "../utils/transliterator";
 import {
   AVATARA_ROSTER_30,
+  AVATARA_ROSTER_120,
   COMIC_LAYOUTS,
   ComicBookViewer,
   ComicCharacter,
@@ -22,6 +23,8 @@ import {
   buildAstrologyComicBook,
   convertStoryNarrationToComic,
   generateFreshStoryComicAsync,
+  getAuthorPoolForAgeGender,
+  getAvatara120PoolForProfile,
   normalizeComicGender,
   renderComicCharacterLayers,
   renderMentorGuruSvg,
@@ -1158,5 +1161,163 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
         expect(combined).not.toMatch(/[A-Za-z]{2,}/);
       }
     }
+  });
+
+  it("provides at least 10 Authors and 10 Hero Characters per AgeGroup x Gender across languages and rotates randomly", () => {
+    expect(AVATARA_ROSTER_120).toHaveLength(120);
+    const sampleAges = [1, 4, 9, 16, 29, 64];
+    for (const age of sampleAges) {
+      for (const gender of ["Male", "Female"] as const) {
+        const heroes = getAvatara120PoolForProfile(age, gender);
+        expect(heroes.length).toBeGreaterThanOrEqual(10);
+        expect(heroes.every((h) => h.gender === gender)).toBe(true);
+        for (const h of heroes) {
+          expect(h.titles7L.kn).not.toMatch(/[A-Za-z]{2,}/);
+        }
+
+        for (const lang of ["en", "kn", "hi", "mr", "te", "ta", "ml"] as const) {
+          const authors = getAuthorPoolForAgeGender(lang, age, gender);
+          expect(authors.length).toBeGreaterThanOrEqual(10);
+          if (lang === "kn") {
+            for (const au of authors) {
+              expect(`${au.name} ${au.title} ${au.styleLabel}`).not.toMatch(/[A-Za-z]{2,}/);
+            }
+          }
+        }
+      }
+    }
+
+    const input: KundliInput = {
+      name: "Vidyashri",
+      gender: "Female",
+      birthDate: "1996-09-12",
+      birthTime: "10:15",
+      latitude: 12.9716,
+      longitude: 77.5946,
+    };
+    const kundli = calculateKundli(input, { ayanamsaModel: "lahiri" });
+    const heroIds = new Set<string>();
+    const authorIds = new Set<string>();
+    for (let i = 0; i < 4; i++) {
+      const b = buildAstrologyComicBook({
+        kundli,
+        input,
+        language: "en",
+        randomizeFresh: true,
+        referenceDate: new Date("2026-06-15T10:00:00Z"),
+      });
+      if (b.avatarProfile?.avatara120Id) heroIds.add(b.avatarProfile.avatara120Id);
+      if (b.authorProfile?.id) authorIds.add(b.authorProfile.id);
+    }
+    expect(heroIds.size).toBeGreaterThanOrEqual(2);
+    expect(authorIds.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it("utilizes 100% open-source plugins (inkjs, tracery-grammar, comicgen, ai-comic-factory, react-pageflip) to animate surprise, emotional, celebrating, held props, and hidden truths", () => {
+    const adultInput: KundliInput = {
+      name: "Meghna",
+      gender: "Female",
+      birthDate: "1993-04-18",
+      birthTime: "06:40",
+      latitude: 12.9716,
+      longitude: 77.5946,
+      maritalStatus: "Married",
+    };
+    const kundli = calculateKundli(adultInput, { ayanamsaModel: "lahiri" });
+    const book = buildAstrologyComicBook({
+      kundli,
+      input: adultInput,
+      language: "en",
+      randomizeFresh: true,
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+
+    expect(book.storyboardMeta?.openSourcePlugins).toEqual(
+      expect.arrayContaining(["inkjs", "tracery-grammar", "comicgen", "ai-comic-factory", "react-pageflip"])
+    );
+    expect(book.storyboardMeta?.authorPoolSize).toBeGreaterThanOrEqual(10);
+    expect(book.storyboardMeta?.avatarPoolSize).toBeGreaterThanOrEqual(10);
+
+    const panels = book.pages.flatMap((p) => p.panels);
+    const moods = new Set(panels.map((p) => p.visualMood).filter(Boolean));
+    expect(moods.has("surprise")).toBe(true);
+    expect(moods.has("emotional")).toBe(true);
+    expect(moods.has("celebrating")).toBe(true);
+    expect(moods.has("holding")).toBe(true);
+    expect(moods.has("hidden-truth")).toBe(true);
+    expect(moods.has("good")).toBe(true);
+    expect(moods.has("bad")).toBe(true);
+    expect(moods.has("married")).toBe(true);
+    expect(moods.has("child")).toBe(true);
+
+    const propPanel = panels.find((p) => Boolean(p.heldProp));
+    const truthPanel = panels.find((p) => p.visualMood === "hidden-truth" && Boolean(p.hiddenTruthLabel));
+    expect(propPanel).toBeDefined();
+    expect(truthPanel).toBeDefined();
+
+    cleanup();
+    const { container: emDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={book.pages[4]!.panels[0]!.leadCharacter}
+        scene="dawn-temple"
+        visualMood="emotional"
+        animated={true}
+      />
+    );
+    expect(emDom.querySelector(".comic-emotional-pulse")).toBeTruthy();
+
+    const { container: celDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={book.pages[28]!.panels[0]!.leadCharacter}
+        scene="auspicious-sun"
+        visualMood="celebrating"
+        animated={true}
+      />
+    );
+    expect(celDom.querySelector(".comic-celebrate-jump")).toBeTruthy();
+
+    const { container: propDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={propPanel!.leadCharacter}
+        scene="golden-gurukula"
+        visualMood="holding"
+        heldProp="grantha-scroll"
+        animated={true}
+      />
+    );
+    expect(propDom.querySelector(".comic-prop-float")).toBeTruthy();
+
+    const { container: truthDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={truthPanel!.leadCharacter}
+        scene="nakshatra-night"
+        visualMood="hidden-truth"
+        hiddenTruthLabel={truthPanel!.hiddenTruthLabel}
+        animated={true}
+      />
+    );
+    expect(truthDom.querySelector(".comic-inner-truth-reveal")).toBeTruthy();
+    expect(truthDom.textContent).toContain(truthPanel!.hiddenTruthLabel!);
+
+    const { container: cgDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={propPanel!.leadCharacter}
+        scene="dawn-temple"
+        artEngineMode="comicgen"
+        heldProp="deepa-lamp"
+        animated={true}
+      />
+    );
+    expect(cgDom.querySelector('svg[viewBox="0 0 500 600"]')).toBeTruthy();
+
+    const { container: panelWithSpeakerCg } = render(
+      <ComicPanel panel={book.pages[0]!.panels[0]!} language="en" panelNumber={1} animated={true} />
+    );
+    expect(panelWithSpeakerCg.querySelector('svg[viewBox="0 0 500 600"]')).toBeTruthy();
   });
 });

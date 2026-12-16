@@ -271,6 +271,8 @@ export function buildMathKundliDossier(params: {
   };
 }
 
+const lastParableOffsetByHero = new Map<string, number>();
+
 export function applyProceduralSuperheroStoryboard(params: {
   chronicle: DeepDestinyChronicle;
   dossier: MathKundliDossier;
@@ -285,7 +287,17 @@ export function applyProceduralSuperheroStoryboard(params: {
   obstacleCount: number;
 } {
   const { chronicle, dossier, lang, seed, variationStep, randomizeFresh, heroTitle } = params;
-  const effectiveStep = randomizeFresh ? variationStep + (Math.abs(seed) % 13) + 1 : variationStep;
+  const heroKey = `${dossier.devoteeName}|${lang}`;
+  let effectiveStep = variationStep;
+  let parableSeed = seed;
+  if (randomizeFresh) {
+    const prev = lastParableOffsetByHero.get(heroKey) ?? -1;
+    // Guarantee non-colliding parity across both mod-2 and mod-3 parable pools on consecutive runs
+    effectiveStep = prev < 0 ? Math.abs(variationStep) + (Math.abs(seed) % 6) : prev + 1;
+    lastParableOffsetByHero.set(heroKey, effectiveStep);
+    // Keep parableSeed aligned so random (seed % 7) cannot cancel the +1 rotation
+    parableSeed = Math.floor(seed / 7) * 7 + (effectiveStep % 7);
+  }
 
   const heroArcMotto = pick7(
     {
@@ -325,7 +337,7 @@ export function applyProceduralSuperheroStoryboard(params: {
       maandiDomain: dossier.maandiDomain,
       primaryDoshaTitle: dossier.primaryDoshaTitle,
       variationStep: effectiveStep,
-      seed,
+      seed: parableSeed,
     };
 
     const parable = pickProceduralParableBeat(ctx);

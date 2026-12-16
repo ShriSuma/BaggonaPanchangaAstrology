@@ -7,6 +7,7 @@ import {
   comicArtUrl,
   getAvatara30ById,
 } from "../avataraRoster30";
+import { getAvatara120PoolForProfile, getLocalizedAvatara120Title } from "../avataraRoster120";
 import { COMIC_LAYOUTS } from "../comicLayouts";
 import { getComicLocale } from "../comicLocale7L";
 import { getBrandPack7L, getHeroCoverPack7L, getPanchangaLabels7L } from "../comicNarrativePacks7L";
@@ -69,13 +70,31 @@ const VIEWER_MOTION_LABELS = {
     ml: "🔊 ശബ്ദ കഥ",
   },
   avataraBtn: {
-    kn: "🎭 ೩೦ ಅವತಾರಗಳು",
-    en: "🎭 30 Avatara",
-    hi: "🎭 30 अवतार",
-    mr: "🎭 ३० अवतार",
-    te: "🎭 30 అవతారాలు",
-    ta: "🎭 30 அவதாரம்",
-    ml: "🎭 30 അവതാരം",
+    kn: "🎭 ೩೦ ಅವತಾರ • ೧೨೦ ವೀರರು",
+    en: "🎭 30 Avatara • 120 Heroes",
+    hi: "🎭 30 अवतार • 120 रूप",
+    mr: "🎭 ३० अवतार • १२० रूपे",
+    te: "🎭 30 అవతారాలు • 120 రూపాలు",
+    ta: "🎭 30 அவதாரம் • 120 வடிவங்கள்",
+    ml: "🎭 30 അവതാരം • 120 രൂപങ്ങൾ",
+  },
+  artHybrid: {
+    kn: "🎨 ಮಂಗಾ + ಕಾಮಿಕ್‌ಜೆನ್",
+    en: "🎨 Manga + ComicGen",
+    hi: "🎨 मंगा + कॉमिकजेन",
+    mr: "🎨 मंगा + कॉमिकजेन",
+    te: "🎨 మాంగా + కామిక్‌జెన్",
+    ta: "🎨 மங்கா + காமிக்ஜென்",
+    ml: "🎨 മാംഗ + കോമിക്‌ജെൻ",
+  },
+  artComicgen: {
+    kn: "🎭 ಕಾಮಿಕ್‌ಜೆನ್ ಭಾವನೆ",
+    en: "🎭 ComicGen Expressions",
+    hi: "🎭 कॉमिकजेन भाव",
+    mr: "🎭 कॉमिकजेन भाव",
+    te: "🎭 కామిక్‌జెన్ భావాలు",
+    ta: "🎭 காமிக்ஜென் பாவனை",
+    ml: "🎭 കോമിക്‌ജെൻ ഭാവം",
   },
 } as const;
 
@@ -293,6 +312,7 @@ const ComicStorySheet: React.FC<{
   avatara30Id?: string;
   animated?: boolean;
   pageAnimationKey?: number;
+  artEngineMode?: "hybrid" | "comicgen";
 }> = ({
   page,
   book,
@@ -302,6 +322,7 @@ const ComicStorySheet: React.FC<{
   avatara30Id,
   animated = true,
   pageAnimationKey = 0,
+  artEngineMode = "hybrid",
 }) => {
   const fontFamily = getIndicFontFamily7L(language);
   const pLabels = getPanchangaLabels7L(language);
@@ -377,6 +398,7 @@ const ComicStorySheet: React.FC<{
             avatara30Id={avatara30Id}
             staggerIdx={idx}
             animated={animated}
+            artEngineMode={artEngineMode}
             isSpotlighted={spotlightPanelId === panel.id}
             className={layout.slotClasses[idx] ?? "min-h-[200px]"}
           />
@@ -428,6 +450,7 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [motionFxEnabled, setMotionFxEnabled] = useState(true);
   const [voiceSyncEnabled, setVoiceSyncEnabled] = useState(false);
+  const [artEngineMode, setArtEngineMode] = useState<"hybrid" | "comicgen">("hybrid");
   const [showAvataraDrawer, setShowAvataraDrawer] = useState(false);
   const [selectedAvataraId, setSelectedAvataraId] = useState<string | undefined>(
     book.avatarProfile?.avatara30Id
@@ -440,6 +463,10 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
 
   const activeAvataraId = selectedAvataraId || book.avatarProfile?.avatara30Id;
   const activeAvataraEntry = getAvatara30ById(activeAvataraId);
+  const ageGenderPool120 = useMemo(
+    () => getAvatara120PoolForProfile(book.ageYears ?? 28, book.gender ?? "Male"),
+    [book.ageYears, book.gender]
+  );
 
   const flatPanels = useMemo(() => {
     const list: Array<{ panelId: string; flipIndex: number; pageId: string; speakText: string }> = [];
@@ -622,6 +649,20 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
 
           <button
             type="button"
+            onClick={() => setArtEngineMode((m) => (m === "hybrid" ? "comicgen" : "hybrid"))}
+            className={`rounded-lg border-2 border-stone-900 px-2.5 py-1 text-xs font-extrabold shadow-[2px_2px_0_#1c1917] transition ${
+              artEngineMode === "comicgen"
+                ? "bg-violet-200 text-violet-950"
+                : "bg-white text-slate-800 hover:bg-violet-50"
+            }`}
+          >
+            {artEngineMode === "comicgen"
+              ? VIEWER_MOTION_LABELS.artComicgen[book.language]
+              : VIEWER_MOTION_LABELS.artHybrid[book.language]}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowAvataraDrawer((v) => !v)}
             className={`rounded-lg border-2 border-stone-900 px-2.5 py-1 text-xs font-extrabold shadow-[2px_2px_0_#1c1917] transition ${
               showAvataraDrawer
@@ -680,16 +721,40 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
         </div>
       </div>
 
-      {/* Collapsible 30-Avatara Age x Gender Studio Manga Roster Switcher */}
+      {/* Collapsible 10-Per-Bucket + 30 Studio-Manga Avatara Age x Gender Switcher */}
       {showAvataraDrawer && (
         <div className="mb-3 rounded-xl border-2 border-purple-400/70 bg-slate-950/95 p-3 text-white shadow-lg">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-black text-amber-300">
-              ✦ 30 Studio-Manga Avatara (15 Male / 15 Female across Infant • Toddler • Kid • Teen • Adult • Senior)
+              ✦ {ageGenderPool120.length} Hero Variants for {activeAvataraEntry.ageGroup} {activeAvataraEntry.gender} • 30 Studio-Manga Avatara + ComicGen DNA
             </span>
             <span className="text-[10px] font-bold text-slate-300">
               {activeAvataraEntry.code} {activeAvataraEntry.personaLabel} ({activeAvataraEntry.gender} • {activeAvataraEntry.ageGroup})
             </span>
+          </div>
+          <div className="mb-2.5 grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+            {ageGenderPool120.map((h120) => {
+              const title = getLocalizedAvatara120Title(h120, book.language);
+              return (
+                <button
+                  key={h120.id}
+                  type="button"
+                  onClick={() => setSelectedAvataraId(h120.baseAvatara30Id)}
+                  title={`${h120.globalCode} ${title}`}
+                  className="flex flex-col items-center rounded-lg border border-amber-500/40 bg-slate-900/90 p-1 transition hover:border-amber-300"
+                >
+                  <img
+                    src={comicArtUrl(`avatars/${h120.baseAvatara30Id}/anjali.webp`)}
+                    alt={title}
+                    className="h-9 w-9 rounded-full border object-cover object-top"
+                    style={{ borderColor: h120.auraColor }}
+                  />
+                  <span className="mt-0.5 w-full truncate text-center text-[8.5px] font-bold text-amber-200">
+                    {h120.globalCode}
+                  </span>
+                </button>
+              );
+            })}
           </div>
           <div className="grid max-h-44 grid-cols-5 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-10">
             {AVATARA_ROSTER_30.map((ava) => {
@@ -827,6 +892,7 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
                     spotlightPanelId={activeSpotlightId}
                     avatara30Id={activeAvataraId}
                     animated={motionFxEnabled}
+                    artEngineMode={artEngineMode}
                     pageAnimationKey={currentPage === idx + 1 ? currentPage : 0}
                   />
                 </FlipSheet>
@@ -872,6 +938,7 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
               spotlightPanelId={activeSpotlightId}
               avatara30Id={activeAvataraId}
               animated={motionFxEnabled}
+              artEngineMode={artEngineMode}
             />
           ))}
         </div>

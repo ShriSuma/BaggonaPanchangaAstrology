@@ -1,11 +1,13 @@
 import React from "react";
 import { getIndicFontFamily7L, toNativeDigits7L } from "../../../services/sampoornaMaster25Locale7L";
 import type {
+  ComicCharacterSlot,
   ComicLanguage,
   ComicPanelSpec,
   ComicSceneTheme,
   ComicSpeechBubble,
 } from "../types";
+import { ComicCharacter } from "./ComicCharacter";
 import { ComicMangaStage } from "./ComicMangaStage";
 
 interface SceneVisualStyle {
@@ -64,7 +66,8 @@ const SpeechBalloon: React.FC<{
   compact?: boolean;
   wide?: boolean;
   animClass?: string;
-}> = ({ bubble, fontFamily, compact = false, wide = false, animClass = "" }) => {
+  speakerSlot?: ComicCharacterSlot;
+}> = ({ bubble, fontFamily, compact = false, wide = false, animClass = "", speakerSlot }) => {
   const isThought = bubble.type === "thought";
   const isShout = bubble.type === "shout";
   const isPandit = Boolean(
@@ -106,10 +109,20 @@ const SpeechBalloon: React.FC<{
       {bubble.speaker && (
         <div className="mb-1 flex items-center gap-1.5">
           <span
-            className={`inline-block rounded px-2 py-0.5 text-[10.5px] font-black tracking-normal ${speakerBadgeClass}`}
+            className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[10.5px] font-black tracking-normal ${speakerBadgeClass}`}
           >
-            {isPandit ? "✦ " : ""}
-            {bubble.speaker}
+            {speakerSlot && (
+              <span
+                aria-hidden="true"
+                className="inline-flex h-6 w-6 shrink-0 items-end justify-center overflow-hidden rounded-full border border-amber-500/70 bg-amber-50 shadow-inner"
+              >
+                <ComicCharacter slot={speakerSlot} animated={false} className="h-full w-full" />
+              </span>
+            )}
+            <span>
+              {isPandit ? "✦ " : ""}
+              {bubble.speaker}
+            </span>
           </span>
         </div>
       )}
@@ -156,6 +169,28 @@ export interface ComicPanelProps {
   isSpotlighted?: boolean;
   /** Enable interactive comic hover, VFX & motion-comic animations (disable inside static PDF capture). */
   animated?: boolean;
+  /** Render engine mode: "hybrid" (Studio Manga + ComicGen reactions) or "comicgen" (Full ComicGen SVG Cast). */
+  artEngineMode?: "hybrid" | "comicgen";
+}
+
+function resolveSpeakerSlotForBubble(
+  bubble: ComicSpeechBubble,
+  lead: ComicCharacterSlot,
+  companion?: ComicCharacterSlot
+): ComicCharacterSlot {
+  const isPandit = Boolean(
+    bubble.speaker &&
+      /(ಪಂಡಿತ್|पंडित|పండిట్|பண்டிட்|പണ്ഡിറ്റ്|Pandit)/i.test(bubble.speaker)
+  );
+  const leadIsMentor = Boolean(lead.superhero?.isMentor || lead.cast === "pandit");
+  if (isPandit) {
+    if (leadIsMentor) return lead;
+    if (companion && (companion.superhero?.isMentor || companion.cast === "pandit")) return companion;
+    return { cast: "pandit", emotion: "smile", pose: "explaining" };
+  }
+  if (!leadIsMentor) return lead;
+  if (companion && !(companion.superhero?.isMentor || companion.cast === "pandit")) return companion;
+  return lead;
 }
 
 /**
@@ -174,6 +209,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
   staggerIdx = 0,
   isSpotlighted = false,
   animated = true,
+  artEngineMode = "hybrid",
 }) => {
   const scene = SCENE_STYLES[panel.scene] ?? SCENE_STYLES["dawn-temple"];
   const fontFamily = getIndicFontFamily7L(language);
@@ -299,6 +335,9 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
               avatara30Id={avatara30Id}
               chapterNumber={chapterNumber}
               visualMood={panel.visualMood}
+              heldProp={panel.heldProp}
+              hiddenTruthLabel={panel.hiddenTruthLabel}
+              artEngineMode={artEngineMode}
               sceneMode={panel.sceneMode}
               partnerAvataraId={panel.partnerAvataraId}
               childAvataraId={panel.childAvataraId}
@@ -340,6 +379,11 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
                   fontFamily={fontFamily}
                   wide={true}
                   animClass={animated ? "comic-bubble-pop-1" : ""}
+                  speakerSlot={resolveSpeakerSlotForBubble(
+                    panel.bubble,
+                    panel.leadCharacter,
+                    panel.companionCharacter
+                  )}
                 />
               )}
               {panel.secondaryBubble && (
@@ -349,6 +393,11 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
                   compact={panel.secondaryBubble.text.length < 180}
                   wide={true}
                   animClass={animated ? "comic-bubble-pop-2" : ""}
+                  speakerSlot={resolveSpeakerSlotForBubble(
+                    panel.secondaryBubble,
+                    panel.leadCharacter,
+                    panel.companionCharacter
+                  )}
                 />
               )}
             </div>
@@ -473,6 +522,11 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
                 fontFamily={fontFamily}
                 compact={Boolean(panel.secondaryBubble)}
                 animClass={animated ? "comic-bubble-pop-1" : ""}
+                speakerSlot={resolveSpeakerSlotForBubble(
+                  panel.bubble,
+                  panel.leadCharacter,
+                  panel.companionCharacter
+                )}
               />
             )}
             {panel.secondaryBubble && (
@@ -481,6 +535,11 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
                 fontFamily={fontFamily}
                 compact
                 animClass={animated ? "comic-bubble-pop-2" : ""}
+                speakerSlot={resolveSpeakerSlotForBubble(
+                  panel.secondaryBubble,
+                  panel.leadCharacter,
+                  panel.companionCharacter
+                )}
               />
             )}
           </div>
@@ -497,6 +556,9 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           avatara30Id={avatara30Id}
           chapterNumber={chapterNumber}
           visualMood={panel.visualMood}
+          heldProp={panel.heldProp}
+          hiddenTruthLabel={panel.hiddenTruthLabel}
+          artEngineMode={artEngineMode}
           sceneMode={panel.sceneMode}
           partnerAvataraId={panel.partnerAvataraId}
           childAvataraId={panel.childAvataraId}

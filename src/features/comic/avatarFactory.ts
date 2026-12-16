@@ -16,7 +16,11 @@
  * - Every distinct user receives a distinct, relatable superhero identity
  */
 
-import { resolveAvatara30Entry } from "./avataraRoster30";
+import { resolveAvatara30Entry, type Avatara30Entry } from "./avataraRoster30";
+import {
+  resolveBaseAvatara30From120,
+  resolveRandomAvatara120Entry,
+} from "./avataraRoster120";
 import type {
   ComicAgeBracket,
   ComicAttireStyle,
@@ -188,18 +192,33 @@ export function resolvePersonalizedAvatar(params: {
   const isFemale = normalizedGender === "Female";
   const ageBracket = resolveAgeBracket(params.ageYears);
   const archetype = resolveSuperheroArchetype(params.ageYears, normalizedGender);
-  const avatara30 = resolveAvatara30Entry({
+  const isRandomMode = Boolean(params.randomize) || typeof params.variationSeed === "number";
+
+  const avatara120 = resolveRandomAvatara120Entry({
     name: params.name,
     birthDate: params.birthDate,
     birthTime: params.birthTime,
     ageYears: params.ageYears,
     gender: normalizedGender,
-    rashiIndex: params.rashiIndex,
-    nakshatraIndex: params.nakshatraIndex,
-    preferredId: params.preferredAvatara30Id,
+    preferredAvatara30Id: params.preferredAvatara30Id,
     variationSeed: params.variationSeed,
     randomize: params.randomize,
   });
+
+  const avatara30: Avatara30Entry = isRandomMode
+    ? resolveAvatara30Entry({
+        name: params.name,
+        birthDate: params.birthDate,
+        birthTime: params.birthTime,
+        ageYears: params.ageYears,
+        gender: normalizedGender,
+        rashiIndex: params.rashiIndex,
+        nakshatraIndex: params.nakshatraIndex,
+        preferredId: params.preferredAvatara30Id,
+        variationSeed: params.variationSeed,
+        randomize: params.randomize,
+      })
+    : resolveBaseAvatara30From120(avatara120);
 
   let pool: PoolCandidate[];
   if (ageBracket === "infant" || ageBracket === "early_child" || ageBracket === "tween") {
@@ -213,33 +232,36 @@ export function resolvePersonalizedAvatar(params: {
   }
 
   const seedStr = `${params.name.trim().toLowerCase()}|${params.birthDate}|${params.birthTime ?? ""}|${normalizedGender}|${params.rashiIndex ?? 0}|${params.nakshatraIndex ?? 0}`;
-  const isRandomMode = Boolean(params.randomize) || typeof params.variationSeed === "number";
   const extraEntropy = isRandomMode
-    ? ((params.variationSeed ?? 0) ^ avatara30.index * 7919) >>> 0
+    ? ((params.variationSeed ?? 0) ^ (avatara120.slotNumber * 7919) ^ (avatara30.index * 313)) >>> 0
     : 0;
   const hash = (hashSeed(seedStr) ^ extraEntropy) >>> 0;
 
   const picked = pool[hash % pool.length]!;
-  const skinColor = SKIN_TONES[(hash >>> 9) % SKIN_TONES.length]!;
+  const skinColor = isRandomMode
+    ? avatara120.skinColor
+    : SKIN_TONES[(hash >>> 9) % SKIN_TONES.length]!;
   const variantIdx = (hash >>> 3) % 4;
 
-  const avatarId = `${archetype}_v${variantIdx}_${avatara30.id}_${skinColor.slice(1, 4)}`;
+  const avatarId = `${archetype}_v${variantIdx}_${avatara120.id}_${avatara30.id}_${skinColor.slice(1, 4)}`;
 
   return {
     avatarId,
     avatara30Id: avatara30.id,
-    cast: picked.cast,
+    avatara120Id: avatara120.id,
+    visualHueDeg: isRandomMode ? avatara120.visualHueDeg : 0,
+    cast: isRandomMode ? avatara120.cast : picked.cast,
     archetype,
     variantIdx,
-    capeColor: avatara30.capeColor,
-    emblemSymbol: avatara30.emblemSymbol,
-    headStyle: picked.headStyle,
-    attireStyle: picked.attireStyle,
-    shirtColor: avatara30.shirtColor,
-    accentColor: avatara30.accentColor,
+    capeColor: isRandomMode ? avatara120.capeColor : avatara30.capeColor,
+    emblemSymbol: isRandomMode ? avatara120.emblemSymbol : avatara30.emblemSymbol,
+    headStyle: isRandomMode ? avatara120.headStyle : picked.headStyle,
+    attireStyle: isRandomMode ? avatara120.attireStyle : picked.attireStyle,
+    shirtColor: isRandomMode ? avatara120.shirtColor : avatara30.shirtColor,
+    accentColor: isRandomMode ? avatara120.accentColor : avatara30.accentColor,
     skinColor,
     ageBracket,
     gender: normalizedGender,
-    personaLabel: avatara30.personaLabel || picked.label,
+    personaLabel: isRandomMode ? avatara120.personaLabel : avatara30.personaLabel || picked.label,
   };
 }
