@@ -9,6 +9,8 @@ export * from "./comicNarrativePacks7L";
 export * from "./deepChronicleEnricher";
 export * from "./deepChronicleExtensions";
 export * from "./storyboardCreator";
+export * from "./destinedStoryboardEngine";
+export * from "./superheroParablePools7L";
 export * from "./storyToComicAdapter";
 export * from "./comicPdfCapture";
 export * from "./comicPlainLanguage7L";

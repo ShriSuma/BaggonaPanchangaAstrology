@@ -181,6 +181,8 @@ export function resolvePersonalizedAvatar(params: {
   rashiIndex?: number;
   nakshatraIndex?: number;
   preferredAvatara30Id?: string;
+  variationSeed?: number;
+  randomize?: boolean;
 }): ComicAvatarProfile {
   const normalizedGender = normalizeComicGender(params.gender);
   const isFemale = normalizedGender === "Female";
@@ -195,6 +197,8 @@ export function resolvePersonalizedAvatar(params: {
     rashiIndex: params.rashiIndex,
     nakshatraIndex: params.nakshatraIndex,
     preferredId: params.preferredAvatara30Id,
+    variationSeed: params.variationSeed,
+    randomize: params.randomize,
   });
 
   let pool: PoolCandidate[];
@@ -209,7 +213,11 @@ export function resolvePersonalizedAvatar(params: {
   }
 
   const seedStr = `${params.name.trim().toLowerCase()}|${params.birthDate}|${params.birthTime ?? ""}|${normalizedGender}|${params.rashiIndex ?? 0}|${params.nakshatraIndex ?? 0}`;
-  const hash = hashSeed(seedStr);
+  const isRandomMode = Boolean(params.randomize) || typeof params.variationSeed === "number";
+  const extraEntropy = isRandomMode
+    ? ((params.variationSeed ?? 0) ^ avatara30.index * 7919) >>> 0
+    : 0;
+  const hash = (hashSeed(seedStr) ^ extraEntropy) >>> 0;
 
   const picked = pool[hash % pool.length]!;
   const skinColor = SKIN_TONES[(hash >>> 9) % SKIN_TONES.length]!;

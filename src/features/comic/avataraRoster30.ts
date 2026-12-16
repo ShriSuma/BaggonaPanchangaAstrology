@@ -892,8 +892,25 @@ export function getAvatara30ById(id?: string | null): Avatara30Entry {
   return AVATARA_ROSTER_30[18]!; // ava_19_gents_surya default
 }
 
+const lastPickedAvataraByProfile = new Map<string, string>();
+
+function secureRandomUint32(): number {
+  try {
+    if (typeof globalThis.crypto !== "undefined" && globalThis.crypto.getRandomValues) {
+      const buf = new Uint32Array(1);
+      globalThis.crypto.getRandomValues(buf);
+      return buf[0] ?? 0;
+    }
+  } catch {
+    // Fallback to Math.random below
+  }
+  return Math.floor(Math.random() * 0xffffffff);
+}
+
 /**
- * Deterministically assigns one of the 30 Studio-Manga Avatara matching exact AgeGroup x Gender.
+ * Assigns an Avatara from the 30 Studio-Manga roster matching exact AgeGroup x Gender.
+ * When `randomize` or `variationSeed` is active, randomly rotates through all
+ * age- and gender-matched avatars so every generation feels fresh and never repeats.
  */
 export function resolveAvatara30Entry(params: {
   name: string;
@@ -904,6 +921,8 @@ export function resolveAvatara30Entry(params: {
   rashiIndex?: number;
   nakshatraIndex?: number;
   preferredId?: string;
+  variationSeed?: number;
+  randomize?: boolean;
 }): Avatara30Entry {
   if (params.preferredId && AVATARA_BY_ID.has(params.preferredId)) {
     const pref = AVATARA_BY_ID.get(params.preferredId)!;
@@ -920,6 +939,25 @@ export function resolveAvatara30Entry(params: {
       : AVATARA_ROSTER_30.filter((item) => item.gender === params.gender);
 
   const seedStr = `${params.name.trim().toLowerCase()}|${params.birthDate}|${params.birthTime ?? ""}|${params.gender}|${params.rashiIndex ?? 0}|${params.nakshatraIndex ?? 0}`;
+  const isRandomMode = Boolean(params.randomize) || typeof params.variationSeed === "number";
+
+  if (isRandomMode) {
+    const profileKey = `${params.name.trim().toLowerCase()}|${params.birthDate}|${params.gender}|${group}`;
+    const lastId = lastPickedAvataraByProfile.get(profileKey);
+    const nonRepeatingPool =
+      lastId && safePool.length >= 2
+        ? safePool.filter((item) => item.id !== lastId)
+        : safePool;
+    const entropy =
+      (hashAvataraSeed(seedStr) ^
+        ((params.variationSeed ?? 0) * 2654435761) ^
+        secureRandomUint32()) >>>
+      0;
+    const picked = nonRepeatingPool[entropy % nonRepeatingPool.length]!;
+    lastPickedAvataraByProfile.set(profileKey, picked.id);
+    return picked;
+  }
+
   const idx = hashAvataraSeed(seedStr) % safePool.length;
   return safePool[idx]!;
 }
@@ -976,12 +1014,17 @@ export function mapEmotionPoseToHeroPoseFile(
 }
 
 /** Picks an age-matched opposite-gender partner Avatara ID for Chapter 8 Couple panels. */
-export function resolveSpouseAvataraFor(heroEntry: Avatara30Entry): Avatara30Entry {
+export function resolveSpouseAvataraFor(heroEntry: Avatara30Entry, variantSeed = 0): Avatara30Entry {
   const isSenior = heroEntry.ageGroup === "senior";
-  if (heroEntry.gender === "Male") {
-    return getAvatara30ById(isSenior ? "ava_29_senior_woman_gayatri" : "ava_24_lady_lakshmi");
+  const targetGroup: AvataraAgeGroup = isSenior ? "senior" : "adult";
+  const targetGender = heroEntry.gender === "Male" ? "Female" : "Male";
+  const candidates = AVATARA_ROSTER_30.filter(
+    (entry) => entry.ageGroup === targetGroup && entry.gender === targetGender
+  );
+  if (candidates.length > 0) {
+    return candidates[(heroEntry.index + Math.abs(variantSeed)) % candidates.length]!;
   }
-  return getAvatara30ById(isSenior ? "ava_27_senior_man_bhishma" : "ava_19_gents_surya");
+  return getAvatara30ById(targetGender === "Female" ? "ava_24_lady_lakshmi" : "ava_19_gents_surya");
 }
 
 /** Picks a crisp alpha-transparent Child Avatara ID for Chapter 9 Parent-Child / Family panels. */

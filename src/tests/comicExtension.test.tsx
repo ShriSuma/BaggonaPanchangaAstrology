@@ -721,6 +721,126 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     }
   });
 
+  it("rotates random Age x Gender Avatara across fresh triggers without repeats while enforcing strict bracket boundaries", () => {
+    const profiles: Array<{
+      name: string;
+      birthDate: string;
+      gender: "Male" | "Female";
+      expectedAgeGroup: "kid" | "adult" | "senior";
+    }> = [
+      { name: "Kavya Hero", birthDate: "1994-06-12", gender: "Female", expectedAgeGroup: "adult" },
+      { name: "Rohan Hero", birthDate: "1992-05-10", gender: "Male", expectedAgeGroup: "adult" },
+      { name: "Aarav Junior", birthDate: "2016-05-10", gender: "Male", expectedAgeGroup: "kid" },
+      { name: "Lakshmi Amma", birthDate: "1958-04-20", gender: "Female", expectedAgeGroup: "senior" },
+    ];
+
+    for (const prof of profiles) {
+      const input: KundliInput = {
+        name: prof.name,
+        birthDate: prof.birthDate,
+        birthTime: "08:30",
+        latitude: 12.9716,
+        longitude: 77.5946,
+        gender: prof.gender,
+      };
+      const kundli = calculateKundli(input, { ayanamsaModel: "lahiri" });
+      const matchingPool = AVATARA_ROSTER_30.filter(
+        (a) => a.gender === prof.gender && a.ageGroup === prof.expectedAgeGroup
+      );
+      expect(matchingPool.length).toBeGreaterThanOrEqual(2);
+
+      const pickedIds = new Set<string>();
+      for (let runIdx = 0; runIdx < 3; runIdx++) {
+        const book = buildAstrologyComicBook({
+          kundli,
+          input,
+          language: "en",
+          randomizeFresh: true,
+          referenceDate: new Date("2026-06-15T10:00:00Z"),
+        });
+        const chosenId = book.avatarProfile?.avatara30Id;
+        expect(chosenId).toBeTruthy();
+        const entry = AVATARA_ROSTER_30.find((a) => a.id === chosenId);
+        expect(entry).toBeDefined();
+        expect(entry!.gender).toBe(prof.gender);
+        expect(entry!.ageGroup).toBe(prof.expectedAgeGroup);
+        pickedIds.add(chosenId!);
+      }
+      expect(pickedIds.size).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("feeds 100% live math into non-repeating Superhero Storyboards with varied parables, Next-5-Years victory motto, and pure Kannada output", async () => {
+    const heroInput: KundliInput = {
+      name: "Pranav Kumar",
+      birthDate: "1993-08-14",
+      birthTime: "07:15",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Male",
+    };
+    const kundli = calculateKundli(heroInput, { ayanamsaModel: "lahiri" });
+
+    const runA = buildAstrologyComicBook({
+      kundli,
+      input: heroInput,
+      language: "en",
+      randomizeFresh: true,
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    const runB = await generateFreshStoryComicAsync({
+      kundli,
+      input: heroInput,
+      language: "en",
+      enableAi: false,
+      randomizeFresh: true,
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+
+    expect(runA.pages).toHaveLength(36);
+    expect(runB.pages).toHaveLength(36);
+    expect(runA.storyboardMeta?.mathEngineCount).toBe(6);
+    expect(runA.storyboardMeta?.source).toBe("procedural-storyboard");
+    expect(runA.storyboardMeta?.heroArcMotto.length).toBeGreaterThanOrEqual(30);
+    expect(runA.storyboardMeta?.victoryYear.length).toBeGreaterThan(0);
+    expect(runA.storyboardMeta?.obstacleCount).toBeGreaterThanOrEqual(4);
+    expect(runB.storyboardMeta?.mathEngineCount).toBe(6);
+
+    // Ensure parables and cliffhanger endings vary across fresh triggers, not just labels
+    let changedParableCount = 0;
+    for (let i = 0; i < 18; i++) {
+      const pA = runA.pages[i * 2]?.panels[2]?.bubble?.text || "";
+      const pB = runB.pages[i * 2]?.panels[2]?.bubble?.text || "";
+      if (pA && pB && pA !== pB) {
+        changedParableCount += 1;
+      }
+    }
+    expect(changedParableCount).toBeGreaterThanOrEqual(6);
+
+    const knBook = await generateFreshStoryComicAsync({
+      kundli,
+      input: heroInput,
+      language: "kn",
+      enableAi: false,
+      randomizeFresh: true,
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    expect(knBook.pages).toHaveLength(36);
+    expect(knBook.storyboardMeta?.heroArcMotto).not.toMatch(/[A-Za-z]{2,}/);
+    const knText = knBook.pages
+      .flatMap((p) => [
+        p.practicalTakeaway || "",
+        ...p.panels.flatMap((pn) => [
+          pn.caption || "",
+          pn.bubble?.text || "",
+          pn.secondaryBubble?.text || "",
+        ]),
+      ])
+      .join(" ");
+    expect(knText).not.toMatch(/\/40|\/೪೦|°|\(\)/);
+    expect(knText).not.toMatch(/[A-Za-z]{2,}/);
+  });
+
   it("provides 30 balanced Age x Gender Studio-Manga Avatara with real WebP assets on disk and cinema motion-comic VFX", () => {
     expect(AVATARA_ROSTER_30).toHaveLength(30);
     const males = AVATARA_ROSTER_30.filter((a) => a.gender === "Male");

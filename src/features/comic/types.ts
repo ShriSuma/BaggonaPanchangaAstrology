@@ -443,5 +443,12 @@ export interface ComicBookSpec {
   activeFocus?: ComicFocusTheme;
   focusChoices?: ComicChoiceOption[];
   language: ComicLanguage;
+  storyboardMeta?: {
+    mathEngineCount: number;
+    source: "gemini-3.5-flash-lite" | "procedural-storyboard";
+    heroArcMotto: string;
+    obstacleCount: number;
+    victoryYear: string;
+  };
   pages: ComicPageSpec[];
 }

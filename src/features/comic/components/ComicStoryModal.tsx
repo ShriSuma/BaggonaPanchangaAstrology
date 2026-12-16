@@ -102,21 +102,45 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
       resolveLocalizedComicDevoteeName(initialBook.seekerName, safeLang) === localizedName &&
       initialBook.avatarProfile?.gender === expectedGender;
 
-    if (initialMatchesProfile) {
-      setBook(initialBook);
-      return;
+    const baseBook = initialMatchesProfile
+      ? initialBook
+      : buildAstrologyComicBook({
+          kundli,
+          input,
+          language: safeLang,
+          focusTheme,
+          ayanamsaModel,
+          randomizeFresh: true,
+        });
+    setBook(baseBook);
+
+    const activeKey = (geminiApiKey || "").trim();
+    if (
+      activeKey.length > 10 &&
+      baseBook.storyboardMeta?.source !== "gemini-3.5-flash-lite"
+    ) {
+      let cancelled = false;
+      setIsAiPolishing(true);
+      enhanceStoryboardWithGemini(baseBook, activeKey)
+        .then((aiBook) => {
+          if (!cancelled) {
+            setBook(aiBook);
+            if (aiBook.storyboardMeta?.source === "gemini-3.5-flash-lite") {
+              setIsAiPolished(true);
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) {
+            setIsAiPolishing(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
     }
-    setBook(
-      buildAstrologyComicBook({
-        kundli,
-        input,
-        language: safeLang,
-        focusTheme,
-        ayanamsaModel,
-        randomizeFresh: true,
-      })
-    );
-  }, [isOpen, initialBook, kundli, input, safeLang, focusTheme, ayanamsaModel, readerSessionNonce]);
+  }, [isOpen, initialBook, kundli, input, safeLang, focusTheme, ayanamsaModel, readerSessionNonce, geminiApiKey]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -145,17 +169,20 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
     if (isDownloadingPdf || isAiPolishing) return;
     setIsAiPolishing(true);
     try {
-      const fresh = await generateFreshStoryComicAsync({
-        kundli,
-        input,
-        language: safeLang,
-        focusTheme,
-        ayanamsaModel,
-        geminiApiKey,
-        randomizeFresh: true,
-      });
+      const fresh = await generateFreshStoryComicAsync(
+        {
+          kundli,
+          input,
+          language: safeLang,
+          focusTheme,
+          ayanamsaModel,
+          geminiApiKey,
+          randomizeFresh: true,
+        },
+        (info) => setLoaderState(info)
+      );
       setBook(fresh);
-      setIsAiPolished(Boolean(geminiApiKey?.trim()));
+      setIsAiPolished(fresh.storyboardMeta?.source === "gemini-3.5-flash-lite");
       setShowPrologueFirst(true);
     } finally {
       setIsAiPolishing(false);

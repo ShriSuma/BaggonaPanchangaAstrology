@@ -18,7 +18,6 @@ import { Compiler } from "inkjs/full";
 import tracery from "tracery-grammar";
 import type { AyanamsaModel, KundliInput, KundliOutput } from "../../core/AstroTypes";
 import { ageDecimalYearsAt } from "../../core/birthTime";
-import { askGemini } from "../../core/GeminiEngine";
 import { computeKundliInsights } from "../../core/KundliInsightsEngine";
 import { calculateKundli } from "../../core/KundliEngine";
 import { calculateTraditionalBaggona } from "../../core/TraditionalBaggonaEngine";
@@ -60,6 +59,14 @@ import {
   resolveSpouseAvataraFor,
 } from "./avataraRoster30";
 import { buildDeepDestinyChronicle } from "./deepChronicleEnricher";
+import {
+  applyProceduralSuperheroStoryboard,
+  buildMathKundliDossier,
+  synthesizeGeminiStoryboardAsync,
+  type MathKundliDossier,
+} from "./destinedStoryboardEngine";
+
+const BOOK_DOSSIER_CACHE = new WeakMap<ComicBookSpec, MathKundliDossier>();
 import { buildDynamicPrologueAndAudit } from "./storyVarietyAndAccuracyEngine";
 import { getComicLocale } from "./comicLocale7L";
 import {
@@ -925,6 +932,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     gender: params.input.gender,
     rashiIndex: params.kundli.moonSign.index,
     nakshatraIndex: params.kundli.moonSign.index * 2 + (params.kundli.moonPada ?? 1),
+    variationSeed: params.randomizeFresh || typeof params.freshSeed === "number" ? seed : undefined,
+    randomize: Boolean(params.randomizeFresh),
   });
 
   const isFemale = avatarProfile.gender === "Female";
@@ -1207,6 +1216,23 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
 
   const heroTitle = prologue.superheroName;
 
+  // Stage 1 -> Stage 2: Extract 100% Math Dossier & build Procedural Superhero Storyboard
+  const mathDossier = buildMathKundliDossier({
+    chronicle,
+    gochara: liveGochara,
+    panchangaAngas,
+  });
+  const proceduralStoryboard = applyProceduralSuperheroStoryboard({
+    chronicle,
+    dossier: mathDossier,
+    lang: safeLang,
+    seed,
+    variationStep,
+    randomizeFresh: Boolean(params.randomizeFresh),
+    heroTitle,
+  });
+  chronicle.chapters = proceduralStoryboard.chapters;
+
   const dynLines = buildDynamicStorylines({
     seed,
     variationStep,
@@ -1280,7 +1306,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
   // --- Stage 2: Compile every Chapter into 2 Facing Full-Sheet Graphic Novel Pages (36 Story Pages + Cover = 37 PDF Sheets, 102 Panels) ---
   const altEmotion = variationStep % 2 === 1;
   const heroAvataraEntry = getAvatara30ById(avatarProfile.avatara30Id);
-  const spouseAvatara = resolveSpouseAvataraFor(heroAvataraEntry);
+  const spouseAvatara = resolveSpouseAvataraFor(heroAvataraEntry, variationStep);
   const childAvatara = resolveChildAvataraFor(heroAvataraEntry, variationStep);
   const isMinorHero = chronicle.isMinor;
   const isMarriedChapter8 = !isMinorHero;
@@ -1721,7 +1747,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     heroTitle,
   });
 
-  return {
+  const builtBook: ComicBookSpec = {
     id: `comic-destiny-${avatarProfile.avatarId}-${seed}`,
     title: `${devoteeName} — ${heroTitle}`,
     subtitle: `${stageTitle} • ${prologue.author.name}`,
@@ -1753,8 +1779,17 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       { id: "spiritual", ...loc.focusChoices.spiritual },
     ],
     language: safeLang,
+    storyboardMeta: {
+      mathEngineCount: mathDossier.mathEngineCount,
+      source: "procedural-storyboard",
+      heroArcMotto: proceduralStoryboard.heroArcMotto,
+      obstacleCount: proceduralStoryboard.obstacleCount,
+      victoryYear: mathDossier.peakYear,
+    },
     pages,
   };
+  BOOK_DOSSIER_CACHE.set(builtBook, mathDossier);
+  return builtBook;
 }
 
 const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 25));
@@ -1816,14 +1851,31 @@ export async function generateFreshStoryComicAsync(
     params.enableAi === false
       ? ""
       : (params.geminiApiKey || import.meta.env?.VITE_GEMINI_API_KEY || "").trim();
+  const dossier = BOOK_DOSSIER_CACHE.get(book) || buildFallbackDossierFromBook(book);
   if (activeKey.length > 10) {
     try {
-      book = await Promise.race([
-        enhanceStoryboardWithGemini(book, activeKey),
-        new Promise<ComicBookSpec>((resolve) => setTimeout(() => resolve(book), 9000)),
+      const synthesized = await Promise.race([
+        synthesizeGeminiStoryboardAsync({
+          book,
+          dossier,
+          apiKey: activeKey,
+          variationToken: book.narrativeSeed ?? Date.now(),
+          onProgress: (pct, detail) => {
+            onProgress?.({
+              progress: Math.min(54, Math.max(39, Math.round(38 + (pct / 100) * 16))),
+              phase: "storyboard",
+              stage: loaderPack.storyboardStage,
+              detail,
+            });
+          },
+        }),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 26000)),
       ]);
+      if (synthesized && book.storyboardMeta) {
+        book.storyboardMeta.source = "gemini-3.5-flash-lite";
+      }
     } catch {
-      // Deterministic rich 7L storyboard already populated
+      // Procedural Superhero Storyboard already populated with full 7L accuracy
     }
   }
 
@@ -1846,71 +1898,117 @@ export async function generateFreshStoryComicAsync(
   return book;
 }
 
+function buildFallbackDossierFromBook(book: ComicBookSpec): MathKundliDossier {
+  const safeLang = normalizeSevenLang(book.language);
+  const ageYears = book.ageYears ?? 28;
+  const seekerName = book.seekerName || "";
+  const gender: "Male" | "Female" = book.gender || "Male";
+  const lagna = book.lagnaLabel || "";
+  const moon = book.rashiLabel || "";
+  const nakshatra = book.nakshatraLabel || "";
+  const pa = book.panchangaAngas;
+  const rawYogas = book.narrationPrologue?.specificYogas;
+  const yogasSummary = Array.isArray(rawYogas)
+    ? rawYogas.map((y) => y.name).join(", ")
+    : rawYogas || "";
+  const rawDoshas = book.narrationPrologue?.specificDoshas;
+  const doshaSummary = Array.isArray(rawDoshas)
+    ? rawDoshas.map((d) => d.name).join(", ")
+    : rawDoshas || "";
+
+  const chapterSeeds = book.pages
+    .filter((_, i) => i % 2 === 0)
+    .slice(0, 6)
+    .map((p) => `${p.chapterTitle}: ${(p.panels[1]?.bubble?.text || "").slice(0, 90)}`)
+    .join(" | ");
+  const promptDigest = [
+    `Hero: ${seekerName} (${book.heroTitle || book.title})`,
+    `Age: ${ageYears} (${book.ageBracket || "young_adult"}), Gender: ${gender}, Minor: ${ageYears < 18}`,
+    `Birth Sky: Lagna ${lagna}, Moon ${moon}, Nakshatra ${nakshatra}`,
+    pa ? `Panchanga: ${pa.vara}, ${pa.tithi}, ${pa.yoga}, ${pa.karana}` : "",
+    `Next 5 Years Peak: ${book.storyboardMeta?.victoryYear || ""}`,
+    chapterSeeds ? `Math Anchors: ${chapterSeeds}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return {
+    mathEngineCount: book.storyboardMeta?.mathEngineCount ?? 6,
+    devoteeName: seekerName,
+    heroTitle: book.heroTitle || book.title,
+    lang: safeLang,
+    ageYears,
+    gender,
+    isMinor: ageYears < 18,
+    isMarried: ageYears >= 24 && book.activeFocus === "family",
+    lagna,
+    moon,
+    nakshatra,
+    dominantElement: "",
+    heroPlanet: "",
+    yogiPlanet: "",
+    yogiDay: "",
+    yogiColor: "",
+    yogiDirection: "",
+    yogiDeity: "",
+    maha: "",
+    bhukti: "",
+    bhuktiEndDate: "",
+    shaniRashi: "",
+    guruRashi: "",
+    year0: "",
+    peakYear: book.storyboardMeta?.victoryYear || "",
+    cautionYear: "",
+    destinyTheme: "",
+    pivotalTurningPoint: "",
+    yogasSummary,
+    doshaSummary,
+    primaryDoshaTitle: "",
+    maandiDomain: "",
+    panchangaHeadline: pa ? `${pa.vara} • ${pa.tithi} • ${pa.yoga} • ${pa.karana}` : "",
+    gocharaHeadline: "",
+    next5YearsDigest: "",
+    promptDigest,
+  };
+}
+
 /**
- * Optional AI Dialogue Polish strictly using `gemini-3.5-flash-lite`
- * (`src/core/GeminiEngine.ts`). Preserves all authentic astronomical diagrams,
- * age/gender avatars, and numerical scores while creating fresh non-repeating dialogue.
+ * Full AI Screenplay Storyboard Synthesis strictly using `gemini-3.5-flash-lite`
+ * (`src/core/GeminiEngine.ts`). Rewrites all 18 chapters freshly from the 100%
+ * mathematical Janma Kundali dossier into an emotional, suspenseful superhero comic
+ * culminating in Next-5-Years victory.
  */
 export async function enhanceStoryboardWithGemini(
   book: ComicBookSpec,
   apiKey: string
 ): Promise<ComicBookSpec> {
   const activeKey = (apiKey || import.meta.env?.VITE_GEMINI_API_KEY || "").trim();
-  if (!activeKey) return book;
+  if (activeKey.length <= 10) return book;
 
-  const summaryPayload = book.pages
-    .filter((_, idx) => idx % 2 === 0)
-    .map((p) => ({
-      pageNumber: p.pageNumber,
-      title: p.chapterTitle,
-      lines: [p.panels[0]?.bubble?.text || ""],
-    }));
-
-  const prompt = `You are an acclaimed Vedic graphic-novel writer crafting a personal epic for Baggona Panchanga.
-Rewrite ONLY the 1-per-spread opening question/curiosity dialogue lines below so the hero (${book.seekerName} starring as "${book.heroTitle || "Cosmic Hero"}", Age ${book.ageYears}, Gender ${book.gender}, Rashi ${book.rashiLabel}, Nakshatra ${book.nakshatraLabel}, Edition: ${book.narrativeLensLabel || "Origin"}) sounds vividly personal across every life chapter (parents, education, career, Asthi, partnership, family functions, health, Yogas, Doshas, right now, next 5 years).
-Keep detailed 6-line Pandit expositions untouched; polish ONLY slot index 0 of each provided Spread A page!
-Match speech tone strictly to Age (${book.ageYears}) & Gender (${book.gender}) — never confuse lady vs boy, and NEVER discuss romance/marriage if Age < 18!
-Language MUST BE PURE ${book.language.toUpperCase()} native script with ZERO English words when regional.
-Make this edition fresh & non-repeating (Seed ${book.narrativeSeed ?? Date.now()}). Keep all factual planets, Bhava numbers, scores & years intact.
-Return ONLY valid JSON: {"pages":[{"pageNumber":1,"dialogues":["line1"]}]}
-Input:
-${JSON.stringify(summaryPayload)}`;
-
+  const clonedBook: ComicBookSpec = {
+    ...book,
+    storyboardMeta: book.storyboardMeta ? { ...book.storyboardMeta } : undefined,
+    pages: book.pages.map((p) => ({
+      ...p,
+      panels: p.panels.map((panel) => ({
+        ...panel,
+        bubble: panel.bubble ? { ...panel.bubble } : undefined,
+        secondaryBubble: panel.secondaryBubble ? { ...panel.secondaryBubble } : undefined,
+      })),
+    })),
+  };
+  const dossier = BOOK_DOSSIER_CACHE.get(book) || buildFallbackDossierFromBook(clonedBook);
   try {
-    const raw = await askGemini("bhavishya-comic-screenplay", prompt, activeKey, book.language, {
-      raw: true,
-      temperature: 0.72,
+    const ok = await synthesizeGeminiStoryboardAsync({
+      book: clonedBook,
+      dossier,
+      apiKey: activeKey,
+      variationToken: (book.narrativeSeed ?? Date.now()) + Math.floor(Math.random() * 997),
     });
-    const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) return book;
-    const parsed = JSON.parse(match[0]) as {
-      pages?: Array<{ pageNumber: number; dialogues: string[] }>;
-    };
-    if (!Array.isArray(parsed.pages)) return book;
-
-    const updatedPages = book.pages.map((page) => {
-      const hit = parsed.pages?.find((p) => p.pageNumber === page.pageNumber);
-      if (!hit || !Array.isArray(hit.dialogues)) return page;
-      return {
-        ...page,
-        panels: page.panels.map((panel, idx) => {
-          const newLine = hit.dialogues[idx]?.trim();
-          if (!newLine || !panel.bubble) return panel;
-          return {
-            ...panel,
-            bubble: {
-              ...panel.bubble,
-              text: newLine,
-            },
-          };
-        }),
-      };
-    });
-
-    return {
-      ...book,
-      pages: updatedPages,
-    };
+    if (ok) {
+      BOOK_DOSSIER_CACHE.set(clonedBook, dossier);
+    }
+    return clonedBook;
   } catch {
     return book;
   }
