@@ -45,7 +45,7 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
   geminiApiKey = "",
   ayanamsaModel = "lahiri",
   pdfContainerId,
-  priestName = "Shreeram Pandit",
+  priestName = "Guruji",
   children,
 }) => {
   const safeLang = normalizeSevenLang(language);

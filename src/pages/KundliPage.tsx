@@ -2954,7 +2954,7 @@ export default function KundliPage(): JSX.Element {
                     geminiApiKey={useAppStore.getState().geminiApiKey || ""}
                     ayanamsaModel={ayanamsaModel}
                     pdfContainerId="kundli-single-comic-pdf-container"
-                    priestName={priestNameInput || "Shreeram Pandit"}
+                    priestName="Guruji"
                   >
                     {({ startCreateAndDownload, openInteractiveReader, isGenerating, progress }) => (
                       <div className="w-full space-y-2">

@@ -1767,7 +1767,7 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
         geminiApiKey={geminiApiKey || ""}
         ayanamsaModel="lahiri"
         pdfContainerId="pkg-single-comic-pdf-container"
-        priestName={priestName || "Shreeram Pandit"}
+        priestName="Guruji"
       >
         {({ startCreateAndDownload, openInteractiveReader, isGenerating, progress }) => (
           <div className="mb-6">

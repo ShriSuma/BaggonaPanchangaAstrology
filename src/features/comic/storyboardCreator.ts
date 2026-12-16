@@ -674,24 +674,24 @@ function buildTraceryHooks(seed: number, loc: ReturnType<typeof getComicLocale>)
 function buildSeekerQuestionText(lang: SevenLang, ageBracket: ComicAgeBracket, name: string): string {
   if (ageBracket === "infant" || ageBracket === "early_child" || ageBracket === "tween") {
     const map: Record<SevenLang, string> = {
-      kn: `ಪಂಡಿತರೇ, ${name} ಅವರ ವಿದ್ಯಾಭ್ಯಾಸ, ಪ್ರತಿಭೆ ಮತ್ತು ಮುಂದಿನ ವರ್ಷಗಳು ಹೇಗಿರಲಿವೆ?`,
-      en: `Panditji, what bright gifts and growth await ${name} in the coming years?`,
-      hi: `पंडितजी, ${name} की पढ़ाई, प्रतिभा और आने वाले वर्ष कैसे रहेंगे?`,
-      mr: `पंडितजी, ${name} चे शिक्षण, गुण आणि पुढील वर्षे कशी असतील?`,
-      te: `పండిట్ గారూ, ${name} చదువు, ప్రతిభ మరియు రాబోయే సంవత్సరాలు ఎలా ఉంటాయి?`,
-      ta: `பண்டிட்ஜி, ${name} கல்வி, திறமை மற்றும் வரும் ஆண்டுகள் எப்படி இருக்கும்?`,
-      ml: `പണ്ഡിറ്റ്ജി, ${name} വിദ്യാഭ്യാസവും കഴിവും വരുന്ന വർഷങ്ങളും എങ്ങനെയായിരിക്കും?`,
+      kn: `ಗುರೂಜಿ, ${name} ಅವರ ವಿದ್ಯಾಭ್ಯಾಸ, ಪ್ರತಿಭೆ ಮತ್ತು ಮುಂದಿನ ವರ್ಷಗಳು ಹೇಗಿರಲಿವೆ?`,
+      en: `Guruji, what bright gifts and growth await ${name} in the coming years?`,
+      hi: `गुरुजी, ${name} की पढ़ाई, प्रतिभा और आने वाले वर्ष कैसे रहेंगे?`,
+      mr: `गुरुजी, ${name} चे शिक्षण, गुण आणि पुढील वर्षे कशी असतील?`,
+      te: `గురూజీ, ${name} చదువు, ప్రతిభ మరియు రాబోయే సంవత్సరాలు ఎలా ఉంటాయి?`,
+      ta: `குருஜி, ${name} கல்வி, திறமை மற்றும் வரும் ஆண்டுகள் எப்படி இருக்கும்?`,
+      ml: `ഗുരുജി, ${name} വിദ്യാഭ്യാസവും കഴിവും വരുന്ന വർഷങ്ങളും എങ്ങനെയായിരിക്കും?`,
     };
     return map[lang];
   }
   const map: Record<SevenLang, string> = {
-    kn: `ಪಂಡಿತರೇ, ನನ್ನ (${name}) ಪ್ರಸ್ತುತ ಸಮಯ ಮತ್ತು ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಕಥೆ ಏನು ಹೇಳುತ್ತದೆ?`,
-    en: `Panditji, what does my (${name}) birth sky reveal for right now and my Next 5 Years?`,
-    hi: `पंडितजी, मेरी (${name}) कुंडली वर्तमान समय और अगले ५ वर्षों के बारे में क्या कहती है?`,
-    mr: `पंडितजी, माझी (${name}) कुंडली आत्ताचा काळ आणि पुढील ५ वर्षांबद्दल काय सांगते?`,
-    te: `పండిట్ గారూ, నా (${name}) జాతకం ప్రస్తుత సమయం మరియు రాబోయే 5 ఏళ్ల గురించి ఏమి చెబుతోంది?`,
-    ta: `பண்டிட்ஜி, என் (${name}) ஜாதகம் தற்போதைய நிலை மற்றும் அடுத்த 5 ஆண்டுகளைப் பற்றி என்ன சொல்கிறது?`,
-    ml: `പണ്ഡിറ്റ്ജി, എന്റെ (${name}) ജാതകം ഇപ്പോഴത്തെ സമയവും അടുത്ത 5 വർഷവും എങ്ങനെ കാണിക്കുന്നു?`,
+    kn: `ಗುರೂಜಿ, ನನ್ನ (${name}) ಪ್ರಸ್ತುತ ಸಮಯ ಮತ್ತು ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಕಥೆ ಏನು ಹೇಳುತ್ತದೆ?`,
+    en: `Guruji, what does my (${name}) birth sky reveal for right now and my Next 5 Years?`,
+    hi: `गुरुजी, मेरी (${name}) कुंडली वर्तमान समय और अगले ५ वर्षों के बारे में क्या कहती है?`,
+    mr: `गुरुजी, माझी (${name}) कुंडली आत्ताचा काळ आणि पुढील ५ वर्षांबद्दल काय सांगते?`,
+    te: `గురూజీ, నా (${name}) జాతకం ప్రస్తుత సమయం మరియు రాబోయే 5 ఏళ్ల గురించి ఏమి చెబుతోంది?`,
+    ta: `குருஜி, என் (${name}) ஜாதகம் தற்போதைய நிலை மற்றும் அடுத்த 5 ஆண்டுகளைப் பற்றி என்ன சொல்கிறது?`,
+    ml: `ഗുരുജി, എന്റെ (${name}) ജാതകം ഇപ്പോഴത്തെ സമയവും അടുത്ത 5 വർഷവും എങ്ങനെ കാണിക്കുന്നു?`,
   };
   return map[lang];
 }
@@ -749,13 +749,13 @@ function buildDashaNarration(
 
 function buildFinaleBlessingLine(lang: SevenLang, name: string, mantra: string, blessing: string): string {
   const map: Record<SevenLang, string> = {
-    kn: `ಪಂಡಿತರೇ, "${mantra}" ಸ್ಮರಣೆ ಹಾಗೂ ನಿಮ್ಮ ಮಾರ್ಗದರ್ಶನದೊಂದಿಗೆ ನಾನು (${name}) ಧೈರ್ಯ ಮತ್ತು ಶ್ರದ್ಧೆಯಿಂದ ಮುಂದುವರಿಯುತ್ತೇನೆ. ಧನ್ಯವಾದಗಳು!`,
-    en: `Panditji, I (${name}) will carry "${mantra}" with gratitude and step forward calmly. ${blessing}`,
-    hi: `पंडितजी, मैं (${name}) प्रतिदिन "${mantra}" के स्मरण और आपके मार्गदर्शन से आगे बढ़ूँगा। धन्यवाद!`,
-    mr: `पंडितजी, मी (${name}) दररोज "${mantra}" चे स्मरण करून शांतपणे पुढे वाटचाल करेन. धन्यवाद!`,
-    te: `పండిట్ గారూ, నేను (${name}) ప్రతిరోజూ "${mantra}" స్మరణతో మరియు మీ సూచనలతో ధైర్యంగా ముందుకు సాగుతాను. ధన్యవాదాలు!`,
-    ta: `பண்டிட்ஜி, நான் (${name}) தினமும் "${mantra}" மந்திரத்தையும் உங்கள் அறிவுரையையும் மனதில் கொண்டு முன்னேறுவேன். நன்றி!`,
-    ml: `പണ്ഡിറ്റ്ജി, ഞാൻ (${name}) നിത്യവും "${mantra}" സ്മരണയോടെ ശാന്തമായി മുന്നോട്ട് പോകും. നന്ദി!`,
+    kn: `ಗುರೂಜಿ, "${mantra}" ಸ್ಮರಣೆ ಹಾಗೂ ನಿಮ್ಮ ಮಾರ್ಗದರ್ಶನದೊಂದಿಗೆ ನಾನು (${name}) ಧೈರ್ಯ ಮತ್ತು ಶ್ರದ್ಧೆಯಿಂದ ಮುಂದುವರಿಯುತ್ತೇನೆ. ಧನ್ಯವಾದಗಳು!`,
+    en: `Guruji, I (${name}) will carry "${mantra}" with gratitude and step forward calmly. ${blessing}`,
+    hi: `गुरुजी, मैं (${name}) प्रतिदिन "${mantra}" के स्मरण और आपके मार्गदर्शन से आगे बढ़ूँगा। धन्यवाद!`,
+    mr: `गुरुजी, मी (${name}) दररोज "${mantra}" चे स्मरण करून शांतपणे पुढे वाटचाल करेन. धन्यवाद!`,
+    te: `గురూజీ, నేను (${name}) ప్రతిరోజూ "${mantra}" స్మరణతో మరియు మీ సూచనలతో ధైర్యంగా ముందుకు సాగుతాను. ధన్యవాదాలు!`,
+    ta: `குருஜி, நான் (${name}) தினமும் "${mantra}" மந்திரத்தையும் உங்கள் அறிவுரையையும் மனதில் கொண்டு முன்னேறுவேன். நன்றி!`,
+    ml: `ഗുരുജി, ഞാൻ (${name}) നിത്യവും "${mantra}" സ്മരണയോടെ ശാന്തമായി മുന്നോട്ട് പോകും. നന്ദി!`,
   };
   return map[lang];
 }
@@ -805,13 +805,13 @@ function buildDevoteeTransitThought(lang: SevenLang, mahaLabel: string): string 
 
 function buildDevoteeDashaQuestion(lang: SevenLang, mahaLabel: string, bhuktiLabel: string): string {
   const map: Record<SevenLang, string> = {
-    kn: `ಪಂಡಿತರೇ, ಈ ${mahaLabel} ಮಹಾದಶೆ ಹಾಗೂ ${bhuktiLabel} ಭುಕ್ತಿಯಲ್ಲಿ ನಾನು ಯಾವ ವಿಚಾರಕ್ಕೆ ಹೆಚ್ಚು ಆದ್ಯತೆ ನೀಡಬೇಕು?`,
-    en: `Panditji, during this ${mahaLabel} Mahadasha and ${bhuktiLabel} Bhukti, where should I invest my primary focus?`,
-    hi: `पंडितजी, इस ${mahaLabel} महादशा और ${bhuktiLabel} भुक्ति में मुझे किस कार्य पर सर्वाधिक ध्यान देना चाहिए?`,
-    mr: `पंडितजी, या ${mahaLabel} महादशा आणि ${bhuktiLabel} भुक्तीमध्ये मी कशावर विशेष लक्ष केंद्रित करावे?`,
-    te: `పండిట్ గారూ, ఈ ${mahaLabel} మహాదశ మరియు ${bhuktiLabel} భుక్తి కాలంలో నేను దేనికి ప్రాధాన్యత ఇవ్వాలి?`,
-    ta: `பண்டிட்ஜி, இந்த ${mahaLabel} மகாதசை மற்றும் ${bhuktiLabel} புக்தியில் நான் எதில் அதிக கவனம் செலுத்த வேண்டும்?`,
-    ml: `പണ്ഡിറ്റ്ജി, ഈ ${mahaLabel} മഹാദശയിലും ${bhuktiLabel} ഭുക്തിയിലും ഞാൻ എന്തിലാണ് കൂടുതൽ ശ്രദ്ധിക്കേണ്ടത്?`,
+    kn: `ಗುರೂಜಿ, ಈ ${mahaLabel} ಮಹಾದಶೆ ಹಾಗೂ ${bhuktiLabel} ಭುಕ್ತಿಯಲ್ಲಿ ನಾನು ಯಾವ ವಿಚಾರಕ್ಕೆ ಹೆಚ್ಚು ಆದ್ಯತೆ ನೀಡಬೇಕು?`,
+    en: `Guruji, during this ${mahaLabel} Mahadasha and ${bhuktiLabel} Bhukti, where should I invest my primary focus?`,
+    hi: `गुरुजी, इस ${mahaLabel} महादशा और ${bhuktiLabel} भुक्ति में मुझे किस कार्य पर सर्वाधिक ध्यान देना चाहिए?`,
+    mr: `गुरुजी, या ${mahaLabel} महादशा आणि ${bhuktiLabel} भुक्तीमध्ये मी कशावर विशेष लक्ष केंद्रित करावे?`,
+    te: `గురూజీ, ఈ ${mahaLabel} మహాదశ మరియు ${bhuktiLabel} భుక్తి కాలంలో నేను దేనికి ప్రాధాన్యత ఇవ్వాలి?`,
+    ta: `குருஜி, இந்த ${mahaLabel} மகாதசை மற்றும் ${bhuktiLabel} புக்தியில் நான் எதில் அதிக கவனம் செலுத்த வேண்டும்?`,
+    ml: `ഗുരുജി, ഈ ${mahaLabel} മഹാദശയിലും ${bhuktiLabel} ഭുക്തിയിലും ഞാൻ എന്തിലാണ് കൂടുതൽ ശ്രദ്ധിക്കേണ്ടത്?`,
   };
   return map[lang];
 }
@@ -819,37 +819,37 @@ function buildDevoteeDashaQuestion(lang: SevenLang, mahaLabel: string, bhuktiLab
 function buildDevoteeDoshaInquiry(lang: SevenLang, doshaLabel?: string): string {
   if (doshaLabel) {
     const map: Record<SevenLang, string> = {
-      kn: `ಪಂಡಿತರೇ, ನನ್ನ ಜಾತಕದಲ್ಲಿ ಕಂಡುಬರುವ "${doshaLabel}" ಕುರಿತು ನಾನು ಎಚ್ಚರ ವಹಿಸಬೇಕಾದ ಅಂಶಗಳು ಮತ್ತು ಪರಿಹಾರವೇನು?`,
-      en: `Panditji, regarding "${doshaLabel}" seen in my chart, what practical precautions and remedies should I follow?`,
-      hi: `पंडितजी, मेरी कुंडली में दिख रहे "${doshaLabel}" के विषय में मुझे क्या सावधानी और उपाय करने चाहिए?`,
-      mr: `पंडितजी, माझ्या पत्रिकेतील "${doshaLabel}" बद्दल मी कोणती काळजी व उपाय पाळावेत?`,
-      te: `పండిట్ గారూ, నా జాతకంలో కనిపిస్తున్న "${doshaLabel}" గురించి నేను తీసుకోవాల్సిన జాగ్రత్తలు మరియు పరిహారం ఏమిటి?`,
-      ta: `பண்டிட்ஜி, என் ஜாதகத்தில் உள்ள "${doshaLabel}" குறித்து நான் கடைப்பிடிக்க வேண்டிய எளிய பரிகாரங்கள் யாவை?`,
-      ml: `പണ്ഡിറ്റ്ജി, എന്റെ ജാതകത്തിലെ "${doshaLabel}" സംബന്ധിച്ച് ഞാൻ ശ്രദ്ധിക്കേണ്ട കാര്യങ്ങളും പരിഹാരവും എന്തെല്ലാമാണ്?`,
+      kn: `ಗುರೂಜಿ, ನನ್ನ ಜಾತಕದಲ್ಲಿ ಕಂಡುಬರುವ "${doshaLabel}" ಕುರಿತು ನಾನು ಎಚ್ಚರ ವಹಿಸಬೇಕಾದ ಅಂಶಗಳು ಮತ್ತು ಪರಿಹಾರವೇನು?`,
+      en: `Guruji, regarding "${doshaLabel}" seen in my chart, what practical precautions and remedies should I follow?`,
+      hi: `गुरुजी, मेरी कुंडली में दिख रहे "${doshaLabel}" के विषय में मुझे क्या सावधानी और उपाय करने चाहिए?`,
+      mr: `गुरुजी, माझ्या पत्रिकेतील "${doshaLabel}" बद्दल मी कोणती काळजी व उपाय पाळावेत?`,
+      te: `గురూజీ, నా జాతకంలో కనిపిస్తున్న "${doshaLabel}" గురించి నేను తీసుకోవాల్సిన జాగ్రత్తలు మరియు పరిహారం ఏమిటి?`,
+      ta: `குருஜி, என் ஜாதகத்தில் உள்ள "${doshaLabel}" குறித்து நான் கடைப்பிடிக்க வேண்டிய எளிய பரிகாரங்கள் யாவை?`,
+      ml: `ഗുരുജി, എന്റെ ജാതകത്തിലെ "${doshaLabel}" സംബന്ധിച്ച് ഞാൻ ശ്രദ്ധിക്കേണ്ട കാര്യങ്ങളും പരിഹാരവും എന്തെല്ലാമാണ്?`,
     };
     return map[lang];
   }
   const map: Record<SevenLang, string> = {
-    kn: `ಮುಂದಿನ ವರ್ಷಗಳಲ್ಲಿ ಗ್ರಹಗಳಿಂದ ಯಾವುದಾದರೂ ಸವಾಲು ಅಥವಾ ಪರೀಕ್ಷೆ ಎದುರಾಗಬಹುದೇ ಪಂಡಿತರೇ?`,
-    en: `Are there any challenging transits or subtle cautions I should prepare for over the coming years, Panditji?`,
-    hi: `क्या आने वाले वर्षों में किसी ग्रह गोचर को लेकर मुझे विशेष सतर्कता रखनी चाहिए, पंडितजी?`,
-    mr: `पुढील काही वर्षांत कोणत्या ग्रहांच्या स्थितीबद्दल मला विशेष दक्षता घ्यावी लागेल का, पंडितजी?`,
-    te: `రాబోయే సంవత్సరాలలో ఏవైనా కఠిన గ్రహ స్థితుల గురించి నేను జాగ్రత్తగా ఉండాలా పండిట్ గారూ?`,
-    ta: `வரும் ஆண்டுகளில் ஏதேனும் கிரக சவால்களுக்கு நான் கவனமாக இருக்க வேண்டுமா, பண்டிட்ஜி?`,
-    ml: `വരുന്ന വർഷങ്ങളിൽ ഏതെങ്കിലും ഗ്രഹനിലകളിൽ ഞാൻ പ്രത്യേകം ജാഗ്രത പാലിക്കേണ്ടതുണ്ടോ പണ്ഡിറ്റ്ജി?`,
+    kn: `ಮುಂದಿನ ವರ್ಷಗಳಲ್ಲಿ ಗ್ರಹಗಳಿಂದ ಯಾವುದಾದರೂ ಸವಾಲು ಅಥವಾ ಪರೀಕ್ಷೆ ಎದುರಾಗಬಹುದೇ ಗುರೂಜಿ?`,
+    en: `Are there any challenging transits or subtle cautions I should prepare for over the coming years, Guruji?`,
+    hi: `क्या आने वाले वर्षों में किसी ग्रह गोचर को लेकर मुझे विशेष सतर्कता रखनी चाहिए, गुरुजी?`,
+    mr: `पुढील काही वर्षांत कोणत्या ग्रहांच्या स्थितीबद्दल मला विशेष दक्षता घ्यावी लागेल का, गुरुजी?`,
+    te: `రాబోయే సంవత్సరాలలో ఏవైనా కఠిన గ్రహ స్థితుల గురించి నేను జాగ్రత్తగా ఉండాలా గురూజీ?`,
+    ta: `வரும் ஆண்டுகளில் ஏதேனும் கிரக சவால்களுக்கு நான் கவனமாக இருக்க வேண்டுமா, குருஜி?`,
+    ml: `വരുന്ന വർഷങ്ങളിൽ ഏതെങ്കിലും ഗ്രഹനിലകളിൽ ഞാൻ പ്രത്യേകം ജാഗ്രത പാലിക്കേണ്ടതുണ്ടോ ഗുരുജി?`,
   };
   return map[lang];
 }
 
 function buildDevoteeCalmResolve(lang: SevenLang): string {
   const map: Record<SevenLang, string> = {
-    kn: `ನಿಜ ಪಂಡಿತರೇ! ಆತುರಪಡದೆ ತಾಳ್ಮೆ ಮತ್ತು ಸದಾಚಾರದಿಂದ ನಡೆದರೆ ಯಾವುದೇ ಅಡೆತಡೆಯನ್ನೂ ದಾಟಬಹುದು ಎಂಬ ಧೈರ್ಯ ಬಂದಿದೆ.`,
-    en: `That brings deep peace of mind, Panditji. With patience and steady timing, I am ready for every turn ahead.`,
-    hi: `आपकी बात से बड़ा संबल मिला, पंडितजी। संयम और सही समय की समझ से मैं हर परिस्थिति को संभाल लूँगा।`,
-    mr: `तुमच्या मार्गदर्शनाने मन शांत झाले, पंडितजी. संयम आणि योग्य विचाराने मी प्रत्येक टप्पा पार करेन.`,
-    te: `మీ మాటలతో ఎంతో ధైర్యం వచ్చింది పండిట్ గారూ! సహనం మరియు స్పష్టతతో ముందుకు సాగుతాను.`,
-    ta: `உங்கள் வழிகாட்டுதல் மிகுந்த மன உறுதியைத் தருகிறது, பண்டிட்ஜி! பொறுமையுடன் செயல்படுவேன்.`,
-    ml: `അങ്ങയുടെ ഉപദേശം വലിയ ആത്മവിശ്വാസം നൽകുന്നു പണ്ഡിറ്റ്ജി! ക്ഷമയോടും ശ്രദ്ധയോടും ഞാൻ മുന്നേറും.`,
+    kn: `ನಿಜ ಗುರೂಜಿ! ಆತುರಪಡದೆ ತಾಳ್ಮೆ ಮತ್ತು ಸದಾಚಾರದಿಂದ ನಡೆದರೆ ಯಾವುದೇ ಅಡೆತಡೆಯನ್ನೂ ದಾಟಬಹುದು ಎಂಬ ಧೈರ್ಯ ಬಂದಿದೆ.`,
+    en: `That brings deep peace of mind, Guruji. With patience and steady timing, I am ready for every turn ahead.`,
+    hi: `आपकी बात से बड़ा संबल मिला, गुरुजी। संयम और सही समय की समझ से मैं हर परिस्थिति को संभाल लूँगा।`,
+    mr: `तुमच्या मार्गदर्शनाने मन शांत झाले, गुरुजी. संयम आणि योग्य विचाराने मी प्रत्येक टप्पा पार करेन.`,
+    te: `మీ మాటలతో ఎంతో ధైర్యం వచ్చింది గురూజీ! సహనం మరియు స్పష్టతతో ముందుకు సాగుతాను.`,
+    ta: `உங்கள் வழிகாட்டுதல் மிகுந்த மன உறுதியைத் தருகிறது, குருஜி! பொறுமையுடன் செயல்படுவேன்.`,
+    ml: `അങ്ങയുടെ ഉപദേശം വലിയ ആത്മവിശ്വാസം നൽകുന്നു ഗുരുജി! ക്ഷമയോടും ശ്രദ്ധയോടും ഞാൻ മുന്നേറും.`,
   };
   return map[lang];
 }
@@ -1916,6 +1916,9 @@ export async function generateFreshStoryComicAsync(
           dossier,
           apiKey: activeKey,
           variationToken: book.narrativeSeed ?? Date.now(),
+          authorVoice: book.authorProfile
+            ? `${book.authorProfile.name} (${book.authorProfile.styleLabel})`
+            : undefined,
           onProgress: (pct, detail) => {
             onProgress?.({
               progress: Math.min(54, Math.max(39, Math.round(38 + (pct / 100) * 16))),
@@ -1925,7 +1928,7 @@ export async function generateFreshStoryComicAsync(
             });
           },
         }),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 26000)),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 45000)),
       ]);
       if (synthesized && book.storyboardMeta) {
         book.storyboardMeta.source = "gemini-3.5-flash-lite";

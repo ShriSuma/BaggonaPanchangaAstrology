@@ -332,6 +332,174 @@ const SUPERHERO_POOL_7L: Record<
 };
 
 // ============================================================================
+// 2B. COMBINATORIAL PURE-7L SUPERHERO EPITHETS (10 x 5 = 50+ PER ARCHETYPE)
+// ============================================================================
+
+const HERO_EPITHETS_7L: Record<SevenLang, readonly string[]> = {
+  kn: [
+    "ಅರುಣೋದಯ",
+    "ಪ್ರಭಾಕರ",
+    "ಧರ್ಮಸ್ಥಂಭ",
+    "ವಜ್ರಕವಚ",
+    "ತೇಜೋಮಯ",
+    "ಚೈತನ್ಯದೀಪ",
+    "ಸ್ವರ್ಣಕಿರಣ",
+    "ಆಕಾಶದೀಪ",
+    "ಶುಭಸಂಕಲ್ಪ",
+    "ಮೇರುಧೀರ",
+  ],
+  en: [
+    "Auric",
+    "Solaris",
+    "Vajra-Born",
+    "Prana-Shield",
+    "Dharma-Crest",
+    "Zenith",
+    "Nakshatra",
+    "Kaveri-Light",
+    "Phoenix-Dawn",
+    "Agni-Resolve",
+  ],
+  hi: [
+    "अरुणोदय",
+    "प्रभाकर",
+    "धर्मस्तंभ",
+    "वज्रकवच",
+    "तेजोमय",
+    "चैतन्यदीप",
+    "स्वर्णकिरण",
+    "नक्षत्रदीप",
+    "शुभसंकल्प",
+    "मेरुधीर",
+  ],
+  mr: [
+    "अरुणोदय",
+    "प्रभाकर",
+    "धर्मस्तंभ",
+    "वज्रकवच",
+    "तेजोमय",
+    "चैतन्यदीप",
+    "सुवर्णकिरण",
+    "नक्षत्रदीप",
+    "शुभसंकल्प",
+    "मेरुधीर",
+  ],
+  te: [
+    "అరుణోదయ",
+    "ప్రభాకర",
+    "ధర్మస్తంభ",
+    "వజ్రకవచ",
+    "తేజోమయ",
+    "చైతన్యదీప",
+    "స్వర్ణకిరణ",
+    "నక్షత్రదీప",
+    "శుభసంకల్ప",
+    "మేరుధీర",
+  ],
+  ta: [
+    "அருணோதய",
+    "பிரபாகர",
+    "தர்மஸ்தம்ப",
+    "வஜ்ரகவச",
+    "தேஜோமய",
+    "சைதன்யதீப",
+    "சொர்ணகிரண",
+    "நட்சத்திரதீப",
+    "சுபசங்கல்ப",
+    "மேருதீர",
+  ],
+  ml: [
+    "അരുണോദയ",
+    "പ്രഭാകര",
+    "ധർമ്മസ്തംഭ",
+    "വജ്രകവച",
+    "തേജോമയ",
+    "ചൈതന്യദീപ",
+    "സ്വർണ്ണകിരണ",
+    "നക്ഷത്രദീപ",
+    "ശുഭസങ്കല്പ",
+    "മേരുധീര",
+  ],
+};
+
+const recentHeroTitlesByBucket = new Map<string, string[]>();
+
+function hashHeroNameSeed(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function resolveUniqueSuperheroTitle7L(params: {
+  lang: SevenLang;
+  archetype: ComicSuperheroArchetype;
+  devoteeName: string;
+  birthDate?: string;
+  moonSignIndex: number;
+  lagnaIndex: number;
+  variationStep: number;
+  genderOffset: number;
+  seed: number;
+}): string {
+  const {
+    lang,
+    archetype,
+    devoteeName,
+    birthDate,
+    moonSignIndex,
+    lagnaIndex,
+    variationStep,
+    genderOffset,
+    seed,
+  } = params;
+  const basePool = SUPERHERO_POOL_7L[lang][archetype] || SUPERHERO_POOL_7L[lang].gents_hero;
+  const epithets = HERO_EPITHETS_7L[lang];
+  const bucketKey = `${lang}|${archetype}`;
+  const recent = recentHeroTitlesByBucket.get(bucketKey) ?? [];
+
+  let rand = 0;
+  try {
+    if (typeof globalThis.crypto !== "undefined" && globalThis.crypto.getRandomValues) {
+      const u = new Uint32Array(1);
+      globalThis.crypto.getRandomValues(u);
+      rand = u[0] ?? 0;
+    } else {
+      rand = Math.floor(Math.random() * 1_000_000);
+    }
+  } catch {
+    rand = Math.floor(Math.random() * 1_000_000);
+  }
+
+  const personMix = hashHeroNameSeed(
+    `${devoteeName.trim().toLowerCase()}|${birthDate ?? ""}|${moonSignIndex}|${lagnaIndex}`
+  );
+  const startBase =
+    (Math.abs(variationStep) + genderOffset + moonSignIndex + (personMix >>> 3) + (rand % 13)) %
+    basePool.length;
+  const startEpi =
+    (Math.abs(variationStep * 3) + lagnaIndex + (personMix >>> 7) + Math.abs(seed) + (rand % 17)) %
+    epithets.length;
+
+  let chosen = `${epithets[startEpi]!} ${basePool[startBase]!}`;
+  for (let attempt = 0; attempt < basePool.length * epithets.length; attempt++) {
+    const bIdx = (startBase + attempt) % basePool.length;
+    const eIdx = (startEpi + Math.floor(attempt / basePool.length) + attempt * 3) % epithets.length;
+    const candidate = `${epithets[eIdx]!} ${basePool[bIdx]!}`;
+    if (!recent.includes(candidate)) {
+      chosen = candidate;
+      break;
+    }
+  }
+
+  const updatedRecent = [chosen, ...recent].slice(0, 12);
+  recentHeroTitlesByBucket.set(bucketKey, updatedRecent);
+  return chosen;
+}
+
+// ============================================================================
 // 3. ALL 9 YOGAS -> PLAIN EVERYDAY MEANING (POSITIVE + MALIFIC CARE)
 // ============================================================================
 
@@ -513,12 +681,17 @@ export function buildDynamicPrologueAndAudit(params: {
     kundli.lagnaRashi.index
   );
 
-  // 2) Rotating Age x Gender Strictly Matched Superhero Name (guaranteed distinct per consecutive trigger)
-  const heroPool = SUPERHERO_POOL_7L[lang][archetype] || SUPERHERO_POOL_7L[lang].gents_hero;
-  const heroIdx =
-    (Math.abs(variationStep) + genderOffset + kundli.moonSign.index) %
-    heroPool.length;
-  const superheroName = heroPool[heroIdx]!;
+  // 2) Combinatorial Rotating Age x Gender Strictly Matched Superhero Name (never repeats across consecutive people or downloads)
+  const superheroName = resolveUniqueSuperheroTitle7L({
+    lang,
+    archetype,
+    devoteeName,
+    moonSignIndex: kundli.moonSign.index,
+    lagnaIndex: kundli.lagnaRashi.index,
+    variationStep,
+    genderOffset,
+    seed: params.seed,
+  });
 
   const categoryLabel = getCategoryDisplay7L(focusTheme, lang);
   const heroPlanet = m25Core.heroPlanetName;

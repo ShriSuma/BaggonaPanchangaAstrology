@@ -25,6 +25,7 @@ import {
   pickProceduralParableBeat,
   type ChapterDynamicContext,
 } from "./superheroParablePools7L";
+import { buildDynamicHeroArcMotto7L } from "./superheroParableBankExtra7L";
 import type {
   ComicBookSpec,
   ComicPageSpec,
@@ -272,6 +273,7 @@ export function buildMathKundliDossier(params: {
 }
 
 const lastParableOffsetByHero = new Map<string, number>();
+let globalParableTurnCursor = 0;
 
 export function applyProceduralSuperheroStoryboard(params: {
   chronicle: DeepDestinyChronicle;
@@ -287,30 +289,36 @@ export function applyProceduralSuperheroStoryboard(params: {
   obstacleCount: number;
 } {
   const { chronicle, dossier, lang, seed, variationStep, randomizeFresh, heroTitle } = params;
-  const heroKey = `${dossier.devoteeName}|${lang}`;
-  let effectiveStep = variationStep;
-  let parableSeed = seed;
-  if (randomizeFresh) {
-    const prev = lastParableOffsetByHero.get(heroKey) ?? -1;
-    // Guarantee non-colliding parity across both mod-2 and mod-3 parable pools on consecutive runs
-    effectiveStep = prev < 0 ? Math.abs(variationStep) + (Math.abs(seed) % 6) : prev + 1;
-    lastParableOffsetByHero.set(heroKey, effectiveStep);
-    // Keep parableSeed aligned so random (seed % 7) cannot cancel the +1 rotation
-    parableSeed = Math.floor(seed / 7) * 7 + (effectiveStep % 7);
+  const heroKey = `${dossier.devoteeName}|${dossier.ageYears}|${lang}`;
+  globalParableTurnCursor = (globalParableTurnCursor + 1) % 997;
+
+  let personSig = 0;
+  for (let i = 0; i < heroKey.length; i++) {
+    personSig = ((personSig * 31) ^ heroKey.charCodeAt(i)) >>> 0;
   }
 
-  const heroArcMotto = pick7(
-    {
-      kn: `ಸತ್ಯ, ಶಿಸ್ತು ಮತ್ತು ಧೈರ್ಯದ ಹಾದಿಯಲ್ಲಿ ಸಾಗಿದರೆ ಪ್ರತಿಯೊಂದು ಅಡ್ಡಿಯನ್ನು ಮುರಿದು ಮುಂದಿನ ೫ ವರ್ಷಗಳಲ್ಲಿ ${dossier.peakYear}ರ ವರೆಗೆ ವಿಜಯ ನಿನ್ನದೇ.`,
-      mr: `सत्य, संयम आणि निर्भय प्रयत्नांच्या या मार्गावर प्रत्येक अडथळा फोडून पुढील ५ वर्षांत (${dossier.peakYear}) तुमचा विजय नक्कीच पक्का आहे.`,
-      hi: `सच्चाई, धैर्य और नेक कर्म के इस सुपरहीरो पथ पर चलते हुए हर बाधा टूटेगी और अगले ५ वर्षों (${dossier.peakYear}) में विजय निश्चित आपकी होगी।`,
-      te: `సత్యం, ధైర్యం మరియు క్రమశిక్షణతో ఈ మంచి మార్గంలో సాగితే ప్రతి అడ్డంకినీ ఛేదించి వచ్చే 5 ఏళ్లలో (${dossier.peakYear}) ఘనవిజయం మీదే.`,
-      ta: `நேர்மை, துணிவு மற்றும் விடாமுயற்சி என்ற இந்த நல்வழியில் சென்றால் அனைத்துத் தடைகளையும் உடைத்து அடுத்த 5 ஆண்டுகளில் (${dossier.peakYear}) வெற்றி நிச்சயம்!`,
-      ml: `സത്യവും ധൈര്യവും ചിട്ടയായ പ്രയത്നവും കൈവിടാതെ ഈ നേർവഴിയിൽ നടന്നാൽ എല്ലാ തടസ്സങ്ങളും തകർത്ത് അടുത്ത 5 വർഷങ്ങളിൽ (${dossier.peakYear}) വിജയം നിങ്ങളുടേതാണ്!`,
-      en: `Walk forward with integrity, steady discipline, and fearless courage: smash every obstacle along your path and victory across the Next 5 Years (${dossier.peakYear}) belongs unmistakably to you.`,
-    },
-    lang
-  );
+  let effectiveStep = Math.abs(variationStep) + (personSig % 7) + globalParableTurnCursor;
+  let parableSeed = (seed ^ personSig ^ (globalParableTurnCursor * 97)) >>> 0;
+  if (randomizeFresh) {
+    const prev = lastParableOffsetByHero.get(heroKey) ?? -1;
+    effectiveStep =
+      prev < 0
+        ? Math.abs(variationStep) + (personSig % 7) + globalParableTurnCursor
+        : prev + 1 + (globalParableTurnCursor % 3);
+    lastParableOffsetByHero.set(heroKey, effectiveStep);
+    parableSeed = Math.floor(seed / 7) * 7 + (effectiveStep % 7) + (personSig % 11);
+  }
+
+  const heroArcMotto = buildDynamicHeroArcMotto7L({
+    lang,
+    name: dossier.devoteeName,
+    heroTitle,
+    yogiPlanet: dossier.yogiPlanet,
+    peakYear: dossier.peakYear,
+    lagna: dossier.lagna,
+    variationStep: effectiveStep,
+    seed: parableSeed,
+  });
 
   let obstacleCount = 0;
 
@@ -550,6 +558,115 @@ function applyGeminiChapterPatchToPages(
   return true;
 }
 
+const STORY_WORLD_ARCHETYPES = [
+  {
+    title: "Coastal Harbour & Shipwright Guild",
+    metaphorHint: "Use metaphors of harbor builders, timber joints, tidal navigation, and monsoon sails—zero clichés.",
+  },
+  {
+    title: "Misty Coffee Estate & Stream Crossings",
+    metaphorHint: "Use metaphors of hillside planters, shade trees, stepping-stone brooks, and roasting harvest aromas.",
+  },
+  {
+    title: "Classical Sangeeta Sabha & Raga Tuning",
+    metaphorHint: "Use metaphors of tanpura drones, patient rehearsal before twilight concerts, mridangam cadence, and calm listening.",
+  },
+  {
+    title: "Ancient Temple Bell Foundry & Kiln",
+    metaphorHint: "Use metaphors of proportioning bronze, steady charcoal bellows, cooling molds, and resonant morning chimes.",
+  },
+  {
+    title: "Banyan Courtyard & Village Council",
+    metaphorHint: "Use metaphors of prop roots sharing monsoon weight, impartial justice under shade, and calm diplomacy.",
+  },
+  {
+    title: "Highland Caravan & Mountain Pass",
+    metaphorHint: "Use metaphors of mules carrying spice packs at dawn, rope bridges over gorges, and campfire trust.",
+  },
+  {
+    title: "Weaver's Silk Loom & Natural Dyes",
+    metaphorHint: "Use metaphors of warp-and-weft threads, indigo vats, fixing broken silk without losing border symmetry.",
+  },
+  {
+    title: "Observatory Terrace & Shadow Sundial",
+    metaphorHint: "Use metaphors of stone gnomons tracking noon light, patient lens polishing, and mapping stars through cloud breaks.",
+  },
+  {
+    title: "Riverbank Potter & Drying Shed",
+    metaphorHint: "Use metaphors of centering wet clay with quiet palms, shade-drying slowly so glaze never cracks in the fire.",
+  },
+  {
+    title: "Terraced Rice Bunds & Monsoon Gates",
+    metaphorHint: "Use metaphors of stone water channels, summer bund repair, and shared harvest songs at dusk.",
+  },
+] as const;
+
+function buildAgeRealityDirective(ageYears: number, gender: "Male" | "Female", isMarried: boolean): string {
+  const age = Math.round(ageYears);
+  if (age < 13) {
+    return `AGE LENS (${age}yo Child ${gender}): Speak gently to curiosity, school friendships, listening to parents, playful courage against teasing, and proud small habits. Zero romance.`;
+  }
+  if (age < 18) {
+    return `AGE LENS (${age}yo Teen ${gender}): Speak to self-belief, focus amidst peer distractions, exam discipline, loyalty to real friends, and family respect. Zero marriage/romance themes.`;
+  }
+  if (age < 35) {
+    return `AGE LENS (${age}yo Young Adult ${gender}): Speak to career launching, choosing trustworthy mentors over hype, financial footing, independence, and emotional maturity.`;
+  }
+  if (age < 55) {
+    return `AGE LENS (${age}yo Mature Midlife ${gender}, ${isMarried ? "married household leader" : "independent adult anchor"}): Speak authentically to a 40s-era protagonist carrying real responsibilities—aging parents, long-term career reinvention, ${isMarried ? "partner teamwork and children's dreams, " : ""}wisdom over impulse, and turning experience into breakthrough authority.`;
+  }
+  return `AGE LENS (${age}yo Senior Patriarch/Matriarch ${gender}): Honor decades of earned endurance, family mentorship, graceful health pacing, passing courage to younger generations, and joyful inner peace.`;
+}
+
+function buildIntelligentDynamicMetaPrompt(params: {
+  dossier: MathKundliDossier;
+  batch: { startCh: number; endCh: number };
+  batchIdx: number;
+  chapterSummaries: string[];
+  variationToken: number;
+  authorVoice?: string;
+}): string {
+  const { dossier, batch, batchIdx, chapterSummaries, variationToken, authorVoice } = params;
+  const targetLangName = LANG_FULL_NAME[dossier.lang] || "English";
+  const isMinor = dossier.isMinor;
+
+  let digestHash = 0;
+  for (let i = 0; i < dossier.promptDigest.length; i++) {
+    digestHash = ((digestHash * 33) ^ dossier.promptDigest.charCodeAt(i)) >>> 0;
+  }
+  const worldIdx = (variationToken + digestHash + batchIdx * 3) % STORY_WORLD_ARCHETYPES.length;
+  const world = STORY_WORLD_ARCHETYPES[worldIdx]!;
+
+  const batchArcGoal =
+    batchIdx === 0
+      ? "ACT I — THE HIDDEN GIFT & EARLY TRIALS: Hook the reader with intriguing suspense inside their birth sky, contrast effortless natural blessings with one real vulnerability, and pose an unanswered riddle leading onward."
+      : batchIdx === 1
+        ? "ACT II — HOME, RELATIONSHIPS & THE CRUCIBLE OF WORK: Deepen emotional realism around parents, career, friendships/marriage, and quiet inner obstacles, showing how integrity reverses setbacks."
+        : `ACT III — BREAKING THE FINAL WALL & NEXT-5-YEARS TRIUMPH (${dossier.peakYear}): Escalate emotional stakes into an inspiring turning point where patient character smashes every remaining obstacle and seals undeniable victory.`;
+
+  return [
+    `Generate fresh raw JSON ONLY (no markdown fences) strictly in ${targetLangName}. Unique Seed #${variationToken}-B${batchIdx + 1}.`,
+    `Narrator Persona: ${authorVoice || "Guruji's Lead Storyteller"} inside Metaphor World "${world.title}".`,
+    world.metaphorHint,
+    buildAgeRealityDirective(dossier.ageYears, dossier.gender, dossier.isMarried),
+    batchArcGoal,
+    `ANTI-REPETITION DIRECTIVE: Do NOT copy seed text verbatim. NEVER use worn metaphors (seed under stone, eagle in storm, iron on anvil, uncut diamond, bowstring, lighthouse, lamp in palms, or flower garland). Invent completely original real-world scenes for ${dossier.devoteeName}.`,
+    `LIVE MATHEMATICAL CHART DATA (100% truth basis for ${dossier.devoteeName}):`,
+    dossier.promptDigest,
+    `STRICT LANGUAGE & SIMPLICITY RULES:`,
+    `1. Pure ${targetLangName}. If regional Indic (not English), include ZERO English words or Latin letters.`,
+    `2. Explain planetary cause in max 1-2 short everyday lines (simple words, zero degrees "°", zero "/40", zero "1/4", zero coordinates, zero House numbers, zero "SAV"/"Badhaka"/"Bhrigu Bindu"); spend 85% on warm human storytelling!`,
+    `3. Address the mentor ONLY as Guruji (${dossier.lang === "kn" ? "ಗುರೂಜಿ" : dossier.lang === "hi" || dossier.lang === "mr" ? "गुरुजी" : dossier.lang === "te" ? "గురూజీ" : dossier.lang === "ta" ? "குருஜி" : dossier.lang === "ml" ? "ഗുരുജി" : "Guruji"}), never Pandit.`,
+    `4. For each chapter (${batch.startCh}..${batch.endCh}) produce: question (80-150 chars), mathInsight (290-410 chars), exampleLead (1 teaser line), exampleBody (290-410 chars vivid fresh story matching ${world.title}), followUpQuestion (70-140 chars), guidance (290-410 chars showing how good path ensures victory by ${dossier.peakYear}), reflection, blessing (suspense page-turner hook; Ch 18 = grand triumphant blessing), takeaway.`,
+    isMinor && batch.startCh <= 8 && batch.endCh >= 8
+      ? `5. MINOR SAFETY (Ch 8): Focus 100% on school friendships, honesty, and studies — zero marriage or romance.`
+      : `5. Keep emotional tension magnetic so every chapter ends pulling the reader to turn the next page.`,
+    `CHAPTER SEEDS TO TRANSFORM COMPLETELY:`,
+    ...chapterSummaries,
+    `JSON OUTPUT SHAPE: {"heroArcMotto":${batchIdx === 0 ? `"unique emotional superhero motto in ${targetLangName}"` : "null"},"chapters":[{"chapterNumber":${batch.startCh},"introCaption":"...","question":"...","mathInsight":"...","exampleLead":"...","exampleBody":"...","followUpQuestion":"...","guidance":"...","takeaway":"...","reflection":"...","blessing":"..."}]}`,
+  ].join("\n");
+}
+
 /**
  * Synthesizes a completely fresh 18-chapter Superhero Graphic Novel Storyboard
  * from the 100% mathematical Janma Kundli dossier using 3 sequential batches
@@ -560,14 +677,14 @@ export async function synthesizeGeminiStoryboardAsync(params: {
   dossier: MathKundliDossier;
   apiKey: string;
   variationToken: number;
+  authorVoice?: string;
   onProgress?: (pct: number, detail: string) => void;
 }): Promise<boolean> {
-  const { book, dossier, apiKey, variationToken, onProgress } = params;
+  const { book, dossier, apiKey, variationToken, authorVoice, onProgress } = params;
   const activeKey = apiKey.trim();
   if (activeKey.length <= 10) return false;
 
   const lang = dossier.lang;
-  const targetLangName = LANG_FULL_NAME[lang] || "English";
   const isMinor = dossier.isMinor;
 
   const batches: Array<{ startCh: number; endCh: number; pct: number }> = [
@@ -593,44 +710,30 @@ export async function synthesizeGeminiStoryboardAsync(params: {
       );
     }
 
-    const prompt = [
-      `Write ONLY valid raw JSON (no markdown fences) in pure ${targetLangName}. Edition Token #${variationToken}.`,
-      `You are the Lead Screenwriter & Vedic Storyteller for "Baggona Panchanga".`,
-      `Create a BRAND-NEW, emotionally gripping, suspenseful SUPERHERO COMIC STORYBOARD tailored 100% to this person's mathematical birth sky:`,
-      dossier.promptDigest,
-      ``,
-      `MANDATORY STORYTELLING & SAFETY RULES:`,
-      `1. Write 100% in ${targetLangName}. If target language is regional Indic (NOT English), use ZERO English words.`,
-      `2. ZERO raw numbers like "/40", "1/4", degrees "°", coordinates, "House N", "Area N", "SAV", "Badhaka", or "Bhrigu Bindu".`,
-      `3. For EACH chapter (${batch.startCh}..${batch.endCh}):`,
-      `   - "question": sincere emotional question from ${dossier.devoteeName} (80-160 chars).`,
-      `   - "mathInsight": explain in 1-2 warm, simple lines WHY astrologically (using real planet/sign/Dasha names from above) then what it opens emotionally in life (290-410 chars).`,
-      `   - "exampleLead": 1 cinematic teaser sentence.`,
-      `   - "exampleBody": a BRAND-NEW vivid real-life parable (NEVER generic, NEVER repeated) showing how our hero breaks obstacles using integrity and courage (290-410 chars).`,
-      `   - "followUpQuestion": urgent follow-up dialogue from ${dossier.devoteeName}.`,
-      `   - "guidance": obstacle-smashing action path emphasizing that walking the good path makes Next-5-Years victory (${dossier.peakYear}) certain (290-410 chars).`,
-      `   - "reflection": hero's emotional vow.`,
-      `   - "blessing": magnetic cliffhanger/page-turner hook pulling into next chapter (for Ch 18: grand victory blessing).`,
-      `   - "takeaway": crisp 1-line superhero mission.`,
-      isMinor && batch.startCh <= 8 && batch.endCh >= 8
-        ? `4. CRITICAL FOR CHAPTER 8 (Minor Age <18): focus strictly on school Friendships, teamwork, hobbies, and confidence — NEVER romance, wedding, or marriage.`
-        : `4. Hook the reader emotionally from the opening line of every chapter to the final cliffhanger.`,
-      ``,
-      `CHAPTERS TO AUTHOR FRESHLY IN THIS BATCH:`,
-      ...chapterSummaries,
-      ``,
-      `JSON SCHEMA:`,
-      `{"heroArcMotto":${bIdx === 0 ? `"one inspiring superhero motto in ${targetLangName}"` : "null"},"chapters":[{"chapterNumber":${batch.startCh},"introCaption":"...","question":"...","mathInsight":"...","exampleLead":"...","exampleBody":"...","followUpQuestion":"...","guidance":"...","takeaway":"...","reflection":"...","blessing":"..."}]}`,
-    ].join("\n");
+    const dynamicMetaPrompt = buildIntelligentDynamicMetaPrompt({
+      dossier,
+      batch,
+      batchIdx: bIdx,
+      chapterSummaries,
+      variationToken,
+      authorVoice,
+    });
 
     try {
-      const rawReply = await askGemini(prompt, "", activeKey, lang, {
-        raw: true,
-        temperature: 0.92,
-        retries: 2,
-        retryDelay: 700,
-        timeoutMs: 12000,
-      });
+      // Pass dynamicMetaPrompt in contextData (2nd arg) since GeminiEngine uses options.raw ? contextData : ...
+      const rawReply = await askGemini(
+        `storyboard-${variationToken}-b${bIdx + 1}`,
+        dynamicMetaPrompt,
+        activeKey,
+        lang,
+        {
+          raw: true,
+          temperature: 0.96,
+          retries: 2,
+          retryDelay: 700,
+          timeoutMs: 15000,
+        }
+      );
 
       const parsed = extractFirstJsonObject(rawReply);
       if (!parsed?.chapters || !Array.isArray(parsed.chapters)) continue;

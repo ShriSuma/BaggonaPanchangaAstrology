@@ -15,8 +15,10 @@ import { pick7, type SevenLang } from "../../services/sampoornaMaster25Locale7L"
 import {
   AVATARA_ROSTER_30,
   getAgeGroupFromBracketOrYears,
+  getMatureAgeTierForYears,
   type Avatara30Entry,
   type AvataraAgeGroup,
+  type MatureAgeTier,
 } from "./avataraRoster30";
 import type {
   ComicAttireStyle,
@@ -33,6 +35,7 @@ export interface AvataraHero120Entry {
   slotNumber: number; // 1..10 within its AgeGroup x Gender bucket
   globalCode: string; // #001..#120
   ageGroup: AvataraAgeGroup;
+  matureAgeTier?: MatureAgeTier;
   gender: "Male" | "Female";
   archetype: ComicSuperheroArchetype;
   cast: ComicCastId;
@@ -352,13 +355,20 @@ function buildRoster120(): AvataraHero120Entry[] {
 
   for (const ageGroup of ageGroups) {
     for (const gender of genders) {
-      const anchors = AVATARA_ROSTER_30.filter(
+      const allAnchors = AVATARA_ROSTER_30.filter(
         (a) => a.ageGroup === ageGroup && a.gender === gender
       );
       const dnaPool = GROUP_COMICGEN_DNA[`${ageGroup}_${gender}`];
 
       for (let slot = 0; slot < 10; slot++) {
-        const anchor = anchors[slot % anchors.length]!;
+        let matureAgeTier: MatureAgeTier | undefined;
+        let anchorPool = allAnchors;
+        if (ageGroup === "adult") {
+          matureAgeTier = slot < 5 ? "young_adult" : "midlife";
+          const subAnchors = allAnchors.filter((a) => a.matureAgeTier === matureAgeTier);
+          if (subAnchors.length > 0) anchorPool = subAnchors;
+        }
+        const anchor = anchorPool[slot % anchorPool.length]!;
         const facet = TEN_HERO_FACETS[slot]!;
         const dna = dnaPool[slot % dnaPool.length]!;
         const codeStr = `#${String(globalIdx).padStart(3, "0")}`;
@@ -380,6 +390,7 @@ function buildRoster120(): AvataraHero120Entry[] {
           slotNumber: slot + 1,
           globalCode: codeStr,
           ageGroup,
+          ...(matureAgeTier ? { matureAgeTier } : {}),
           gender,
           archetype: anchor.archetype,
           cast: dna.cast,
@@ -404,9 +415,62 @@ function buildRoster120(): AvataraHero120Entry[] {
 
 export const AVATARA_ROSTER_120: readonly AvataraHero120Entry[] = buildRoster120();
 
-const AVATARA_120_BY_ID = new Map<string, AvataraHero120Entry>(
-  AVATARA_ROSTER_120.map((a) => [a.id, a])
-);
+const ADULT_SUBTIER_EXTRA_VARIANTS: AvataraHero120Entry[] = (() => {
+  const extras: AvataraHero120Entry[] = [];
+  const tiers: MatureAgeTier[] = ["young_adult", "midlife"];
+  const genders: Array<"Male" | "Female"> = ["Male", "Female"];
+  for (const tier of tiers) {
+    for (const gender of genders) {
+      const anchors = AVATARA_ROSTER_30.filter(
+        (a) => a.ageGroup === "adult" && a.gender === gender && a.matureAgeTier === tier
+      );
+      const dnaPool = GROUP_COMICGEN_DNA[`adult_${gender}`];
+      const facetOffset = tier === "young_adult" ? 5 : 0;
+      for (let i = 0; i < 5; i++) {
+        const anchor = anchors[(i + 1) % anchors.length]!;
+        const facet = TEN_HERO_FACETS[(facetOffset + i) % TEN_HERO_FACETS.length]!;
+        const dna = dnaPool[(i + 2) % dnaPool.length]!;
+        const titles7L: Record<ComicLanguage, string> = {
+          en: `${anchor.titles7L.en} — ${facet.suffix7L.en}`,
+          kn: `${anchor.titles7L.kn} — ${facet.suffix7L.kn}`,
+          hi: `${anchor.titles7L.hi} — ${facet.suffix7L.hi}`,
+          mr: `${anchor.titles7L.mr} — ${facet.suffix7L.mr}`,
+          te: `${anchor.titles7L.te} — ${facet.suffix7L.te}`,
+          ta: `${anchor.titles7L.ta} — ${facet.suffix7L.ta}`,
+          ml: `${anchor.titles7L.ml} — ${facet.suffix7L.ml}`,
+        };
+        extras.push({
+          id: `ava120_${tier}_${gender.toLowerCase()}_x${String(i + 6).padStart(2, "0")}`,
+          baseAvatara30Id: anchor.id,
+          slotNumber: i + 6,
+          globalCode: `#${tier === "young_adult" ? "Y" : "M"}${gender[0]}${i + 6}`,
+          ageGroup: "adult",
+          matureAgeTier: tier,
+          gender,
+          archetype: anchor.archetype,
+          cast: dna.cast,
+          headStyle: dna.headStyle,
+          attireStyle: dna.attireStyle,
+          shirtColor: facet.shirtColor,
+          accentColor: facet.accentColor,
+          capeColor: facet.capeColor,
+          auraColor: facet.auraColor,
+          skinColor: facet.skinColor,
+          emblemSymbol: facet.emblemSymbol,
+          visualHueDeg: facet.visualHueDeg,
+          personaLabel: titles7L.en,
+          titles7L,
+        });
+      }
+    }
+  }
+  return extras;
+})();
+
+const AVATARA_120_BY_ID = new Map<string, AvataraHero120Entry>([
+  ...AVATARA_ROSTER_120.map((a) => [a.id, a] as const),
+  ...ADULT_SUBTIER_EXTRA_VARIANTS.map((a) => [a.id, a] as const),
+]);
 
 const lastPicked120ByProfile = new Map<string, string>();
 
@@ -432,7 +496,17 @@ export function getAvatara120PoolForProfile(
   gender: "Male" | "Female"
 ): AvataraHero120Entry[] {
   const group = getAgeGroupFromBracketOrYears(ageYears);
-  return AVATARA_ROSTER_120.filter((a) => a.ageGroup === group && a.gender === gender);
+  if (group !== "adult") {
+    return AVATARA_ROSTER_120.filter((a) => a.ageGroup === group && a.gender === gender);
+  }
+  const tier = getMatureAgeTierForYears(ageYears) ?? "young_adult";
+  const base = AVATARA_ROSTER_120.filter(
+    (a) => a.ageGroup === "adult" && a.gender === gender && a.matureAgeTier === tier
+  );
+  const extras = ADULT_SUBTIER_EXTRA_VARIANTS.filter(
+    (a) => a.gender === gender && a.matureAgeTier === tier
+  );
+  return [...base, ...extras];
 }
 
 export function resolveRandomAvatara120Entry(params: {
@@ -446,6 +520,7 @@ export function resolveRandomAvatara120Entry(params: {
   randomize?: boolean;
 }): AvataraHero120Entry {
   const group = getAgeGroupFromBracketOrYears(params.ageYears);
+  const tier = group === "adult" ? getMatureAgeTierForYears(params.ageYears) : undefined;
   const fullPool = getAvatara120PoolForProfile(params.ageYears, params.gender);
 
   if (params.preferredAvatara30Id) {
@@ -453,7 +528,7 @@ export function resolveRandomAvatara120Entry(params: {
     if (byBase) return byBase;
   }
 
-  const seedStr = `${params.name.trim().toLowerCase()}|${params.birthDate}|${params.birthTime ?? ""}|${params.gender}|${group}`;
+  const seedStr = `${params.name.trim().toLowerCase()}|${params.birthDate}|${params.birthTime ?? ""}|${params.gender}|${group}|${tier ?? "std"}`;
   let h = 2166136261;
   for (let i = 0; i < seedStr.length; i++) {
     h ^= seedStr.charCodeAt(i);

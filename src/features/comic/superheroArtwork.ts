@@ -6,7 +6,7 @@
  *  - Razor-clean Manga V-jawlines, cel-shaded neck shadow, feathered layered hair locks
  *  - Articulated multi-finger hand gestures (Anjali, Pointing-Up, Thumbs-Up, Blessing)
  *  - Two-tone cel-shaded saree zari pallus, sovereign bandhgala cloaks & flowing capes
- *  - Strictly Age x Gender authentic across all 12 tiers + Vedic Acharya Shreeram Pandit
+ *  - Strictly Age x Gender authentic across all 12 tiers + Vedic Acharya Guruji
  */
 
 import type {
@@ -312,7 +312,7 @@ export function renderSuperheroSvgMarkup(params: RenderSuperheroParams): {
 }
 
 /**
- * Renders wise Manga Acharya Shreeram Pandit with soulful anime eyes,
+ * Renders wise Manga Acharya Guruji with soulful anime eyes,
  * Mysore Zari Peta turban, cel-shaded saffron silk Uttariya & Palm-leaf scroll.
  */
 export function renderMentorGuruSvg(params: {

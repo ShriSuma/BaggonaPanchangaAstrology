@@ -12,6 +12,11 @@
 
 import tracery from "tracery-grammar";
 import { pick7, type SevenLang } from "../../services/sampoornaMaster25Locale7L";
+import {
+  getExpandedChallengeParables7L,
+  getExpandedFamilyParables7L,
+  getExpandedGrowthParables7L,
+} from "./superheroParableBankExtra7L";
 
 export interface ProceduralParableBeat {
   lead: string;
@@ -154,7 +159,7 @@ function getVariantExamplesPool(ctx: ChapterDynamicContext): ProceduralParableBe
 
   // Pool A: Obstacles, Patience & Resilience (Chapters 2, 6, 10, 12, 13, 14)
   if (chapterNumber === 2 || chapterNumber === 6 || chapterNumber === 10 || chapterNumber === 12 || chapterNumber === 13 || chapterNumber === 14) {
-    return [
+    const baseChallenges: ProceduralParableBeat[] = [
       {
         lead: pick7({
           kn: `ಗದ್ದೆಯ ಕಲ್ಲಿನ ಕೆಳಗಿನಿಂದ ಚಿಗುರೊಡೆಯುವ ಬೀಜವು ಅಡ್ಡಬಂದ ಕಲ್ಲನ್ನೇ ಭೇದಿಸಿ ಸೂರ್ಯನನ್ನು ಮುಟ್ಟುತ್ತದೆ.`,
@@ -243,6 +248,7 @@ function getVariantExamplesPool(ctx: ChapterDynamicContext): ProceduralParableBe
         }, ctx.lang),
       },
     ];
+    return [...baseChallenges, ...getExpandedChallengeParables7L(ctx)];
   }
 
   // Pool B: Family, Relationships, Parents, Children, Functions (Chapters 3, 4, 8, 9, 17, 18)
@@ -278,10 +284,39 @@ function getVariantExamplesPool(ctx: ChapterDynamicContext): ProceduralParableBe
             en: `Guard your circle with quiet self-respect: cheer your friends sincerely, walk away from peer pressure calmly, and your Next 5 Years shine with study wins and proud family smiles.`,
           }, ctx.lang),
         },
+        {
+          lead: pick7({
+            kn: `ಒಂದೇ ತೋಟದ ಸಸಿಗಳು ಪರಸ್ಪರ ನೆರಳನ್ನು ಹಂಚಿಕೊಂಡು ಬೆಳೆದಾಗಲೇ ಬಿಸಿಲಲ್ಲೂ ಹಸಿರಾಗಿ ನಿಲ್ಲುತ್ತವೆ.`,
+            mr: `एका बागेतली रोपे एकमेकांना आधार देऊन वाढतात तेव्हाच उन्हातही हिरवीगार राहतात.`,
+            hi: `एक बगिया के नन्हे पौधे जब एक-दूसरे को धूप-छाँव में सहारा देते हैं, तभी पूरा उपवन लहलहाता है।`,
+            te: `ఒకే తోటలోని మొక్కలు ఒకదానికొకటి తోడుగా పెరిగినప్పుడు ఎండలోనూ పచ్చగా కళకళలాడతాయి.`,
+            ta: `ஒரே தோட்டத்து இளஞ்செடிகள் ஒன்றிற்கொன்று நிழல் தந்து வளரும்போதுதான் சோலை செழிக்கும்.`,
+            ml: `ഒരു പൂന്തോട്ടത്തിലെ തൈകൾ പരസ്പരം തണലേകി വളരുമ്പോഴാണ് മുഴുവൻ തോട്ടവും പച്ചപ്പണിയുന്നത്.`,
+            en: `Young saplings planted together shelter one another from harsh noon glare until the entire grove stands tall.`,
+          }, ctx.lang),
+          parableBody: pick7({
+            kn: `ಒಂದು ಹೃದ್ಯ ದೃಶ್ಯ ನೋಡಿ: ಒಳ್ಳೆಯ ತರಗತಿಯಲ್ಲಿ ಅಥವಾ ಆಟದ ಮೈದಾನದಲ್ಲಿ ಗೆಳೆಯರು ಒಬ್ಬರನ್ನೊಬ್ಬರು ಹೀಯಾಳಿಸದೆ ಪ್ರೋತ್ಸಾಹಿಸಿದಾಗ ಯಾರೂ ಹಿಂದೆ ಉಳಿಯುವುದಿಲ್ಲ! ${name}, ನಿನ್ನ ಬುದ್ಧಿವಂತಿಕೆಯ ಜೊತೆ ಇತರರಿಗೆ ನೆರವಾಗುವ ಸ್ನೇಹಶೀಲ ಗುಣ ಸೇರಿಕೊಂಡಾಗ ಎಲ್ಲರೂ ಪ್ರೀತಿಸುವ ನಿಜವಾದ ನಾಯಕತ್ವ ನಿನ್ನದಾಗುತ್ತದೆ.`,
+            mr: `एक गोड उदाहरण पहा: मैदानावर खेळताना सर्व मित्रांनी एकमेकांना साथ दिली तर हरलेला संघही हसत खेळतो! ${name}, अभ्यासात व खेळात इतरांना मदत करण्याची तुझी सवय तुला शाळेत व समाजात सर्वांचा लाडका मित्र बनवेल.`,
+            hi: `एक सुंदर अनुभव देखें: जब एक टीम के साथी एक-दूसरे की गलती पर हँसने के बजाय हाथ थामकर उठाते हैं, तो हर बच्चा विजेता बनता है! ${name}, दोस्ती में सच्चाई, पढ़ाई में मदद और बड़ों का सम्मान ही तुम्हें सच्चा सुपरहीरो मित्र बनाते हैं।`,
+            te: `ఒక మంచి విషయం చూడండి: ఆటలో లేదా చదువులో ఒకరికొకరు సహాయం చేసుకునే స్నేహితులు ఉన్నప్పుడు ఏ కష్టమూ పెద్దది కాదు! ${name}, తోటివారికి తోడుగా ఉండే మీ స్వభావమే మిమ్మల్ని అందరికీ ప్రియమైన నాయకుడిగా నిలబెడుతుంది.`,
+            ta: `ஒரு அழகான காட்சி பாருங்கள்: விளையாட்டிலும் படிப்பிலும் சக நண்பர்களைக் கேலி செய்யாமல் கைகொடுத்துத் தூக்கும்போது அனைவருமே வெல்கிறார்கள்! ${name}, உண்மையான நட்பு உங்களை உயர்த்தும்.`,
+            ml: `ഒരു മനോഹര കാഴ്ച കാണൂ: പഠനത്തിലും കളിയിലും പരസ്പരം കളിയാക്കാതെ കൈത്താങ്ങാകുന്ന കൂട്ടുകെട്ടുകൾ എല്ലാവരെയും ഉയർത്തുന്നു! ${name}, നല്ല സൗഹൃദങ്ങളാണ് നിങ്ങളുടെ കരുത്ത്.`,
+            en: `Notice how great school teams lift morale: instead of mocking a teammate who slips, loyal friends laugh together, steady each other's books, and step up proudly! ${name}'s warm sincerity attracts exactly that kind of encouraging circle.`,
+          }, ctx.lang),
+          heroAction: pick7({
+            kn: `ಇಂದು ತರಗತಿಯಲ್ಲಿ ಅಥವಾ ಮನೆಯಲ್ಲಿ ಒಬ್ಬ ಗೆಳೆಯನಿಗೆ ಪ್ರೀತಿಯಿಂದ ಸಹಾಯ ಮಾಡು — ಒಳ್ಳೆಯ ಗೆಳೆತನವೇ ನಿನ್ನ ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಬೆಳವಣಿಗೆಯ ಕವಚ.`,
+            mr: `आज वर्गात किंवा घरात एका मित्राची मदत कर — उत्तम मैत्री व अभ्यास तुला पुढील ५ वर्षांत शिखरावर नेईल!`,
+            hi: `आज स्कूल या खेल में किसी साथी की बिना स्वार्थ मदद करो — यही नेक स्वभाव अगले ५ वर्षों में तुम्हारी प्रतिभा को चमकाएगा!`,
+            te: `ఈ రోజు మీ స్నేహితులకు చిన్న సహాయం చేసి చూడండి — మంచి స్నేహం మరియు క్రమశిక్షణ వచ్చే 5 ఏళ్లలో గొప్ప విజయాన్నిస్తుంది!`,
+            ta: `இன்று உங்கள் நண்பர்களுக்கு அன்போடு உதவுங்கள் — இந்த நல்ல நட்பும் ஒழுக்கமும் அடுத்த 5 ஆண்டுகளில் பெரிய உயர்வு தரும்!`,
+            ml: `ഇന്ന് ഒരു സുഹൃത്തിന് നിസ്വാർത്ഥമായി സഹായം നൽകൂ — നല്ല സൗഹൃദവും പഠനവും അടുത്ത 5 വർഷങ്ങളിൽ വിജയം ഉറപ്പാക്കും!`,
+            en: `Be the friend others trust when rumors swirl—stay steady, study happily, and build unforgettable Next 5 Years memories.`,
+          }, ctx.lang),
+        },
       ];
     }
 
-    return [
+    const baseFamily: ProceduralParableBeat[] = [
       {
         lead: pick7({
           kn: `ದೊಡ್ಡ ಗಾಳಿಯಲ್ಲಿ ಬೆಂಕಿಯ ಸಣ್ಣ ಕಿಡಿ ಆರಿಹೋಗಬಹುದು; ಆದರೆ ಮನೆಯ ಪ್ರೀತಿಯ ಕವಚದೊಳಗೆ ಅದೇ ಕಿಡಿ ಜ್ಯೋತಿಯಾಗುತ್ತದೆ.`,
@@ -341,11 +376,12 @@ function getVariantExamplesPool(ctx: ChapterDynamicContext): ProceduralParableBe
         }, ctx.lang),
       },
     ];
+    return [...baseFamily, ...getExpandedFamilyParables7L(ctx)];
   }
 
   // Pool C: Birth Core, Education, Wealth, Yogas, Future 5 Years (Chapters 1, 5, 7, 11, 15, 16)
   void variantBucket;
-  return [
+  const baseGrowth: ProceduralParableBeat[] = [
     {
       lead: pick7({
         kn: `ಹೊಳೆಯುವ ವಜ್ರವು ಭೂಮಿಯ ಆಳದಲ್ಲಿ ಶತಮಾನಗಳ ಒತ್ತಡ ತಾಳಿಕೊಂಡೇ ತನ್ನ ಅಮೂಲ್ಯ ಬೆಳಕನ್ನು ಪಡೆಯುತ್ತದೆ.`,
@@ -405,6 +441,7 @@ function getVariantExamplesPool(ctx: ChapterDynamicContext): ProceduralParableBe
       }, ctx.lang),
     },
   ];
+  return [...baseGrowth, ...getExpandedGrowthParables7L(ctx)];
 }
 
 export function buildTraceryHookSentence(params: {
@@ -467,8 +504,10 @@ export function buildTraceryHookSentence(params: {
 export function pickProceduralParableBeat(ctx: ChapterDynamicContext): ProceduralParableBeat | null {
   const pool = getVariantExamplesPool(ctx);
   if (pool.length === 0) return null;
-  // Deterministic non-repeating rotation keyed to trigger step + chapter
-  const idx = (ctx.variationStep + ctx.chapterNumber + (ctx.seed % 7)) % pool.length;
+  // Combine variationStep, prime chapter stride, and seed bits so different people + runs span every expanded parable cleanly
+  const idx =
+    Math.abs(ctx.variationStep * 3 + ctx.chapterNumber * 5 + ((ctx.seed >>> 3) % pool.length)) %
+    pool.length;
   return pool[idx] ?? pool[0]!;
 }
 

@@ -211,7 +211,7 @@ export async function captureComicBookPdfWithProgress(
           pdfType: notificationMeta?.pdfType || "Baggona Personalized Comic Story Book",
           language: notificationMeta?.language || language,
           pageCount: pdf.getNumberOfPages(),
-          priestName: notificationMeta?.priestName || "Shreeram Pandit",
+          priestName: notificationMeta?.priestName || "Guruji",
         });
       } catch {
         // Non-blocking notification

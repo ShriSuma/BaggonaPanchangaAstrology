@@ -95,7 +95,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       family: { label: "ಕುಟುಂಬ & ಬಾಂಧವ್ಯ", icon: "🏡" },
       spiritual: { label: "ಮನಃಶಾಂತಿ & ದೈವಾನುಗ್ರಹ", icon: "🧘" },
     },
-    panditSpeaker: "ಶ್ರೀರಾಮ್ ಪಂಡಿತ್",
+    panditSpeaker: "ಗುರೂಜಿ",
     coverTagline: "॥ ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ವಿಶೇಷ ಚಿತ್ರಕಥಾ ಆವೃತ್ತಿ ॥",
     avatarBadgePrefix: "ನಿಮ್ಮ ವಿಶೇಷ ಅವತಾರ",
     actTitles: [
@@ -153,7 +153,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
     },
     traceryHooks: {
       openers: [
-        "ಗೋಕರ್ಣದ ಶಾಂತ ಮುಂಜಾನೆಯಲ್ಲಿ, ಶ್ರೀರಾಮ್ ಪಂಡಿತರು ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿಯ ಪುಣ್ಯ ಪುಟವನ್ನು ತೆರೆಯುತ್ತಿದ್ದಾರೆ.",
+        "ಗೋಕರ್ಣದ ಶಾಂತ ಮುಂಜಾನೆಯಲ್ಲಿ, ಗುರೂಜಿ ನಿಮ್ಮ ಜನ್ಮ ಕುಂಡಲಿಯ ಪುಣ್ಯ ಪುಟವನ್ನು ತೆರೆಯುತ್ತಿದ್ದಾರೆ.",
         "ಪವಿತ್ರ ಪಂಚಾಂಗದ ಗಣಿತದಿಂದ ನಿಮ್ಮ ಜನ್ಮ ನಕ್ಷತ್ರ ಹಾಗೂ ಬದುಕಿನ ದಿಕ್ಕು ಇಲ್ಲಿ ಸುಂದರವಾಗಿ ಅನಾವರಣಗೊಳ್ಳುತ್ತಿದೆ.",
         "ನಕ್ಷತ್ರ ಮಂಡಲದ ಶುಭ ಸಂಕೇತದೊಂದಿಗೆ ನಿಮ್ಮ ಜೀವನ ಪಯಣದ ಪ್ರಮುಖ ಅಧ್ಯಾಯವು ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ.",
       ],
@@ -193,13 +193,13 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
     prevBtn: "← Prev",
     nextBtn: "Next →",
     closeBtn: "Close",
-    focusPrompt: "Which life path should Shreeram Pandit zoom into for your Next 5 Years?",
+    focusPrompt: "Which life path should Guruji zoom into for your Next 5 Years?",
     focusChoices: {
       career: { label: "Career & Wealth", icon: "💼" },
       family: { label: "Family & Harmony", icon: "🏡" },
       spiritual: { label: "Peace & Remedies", icon: "🧘" },
     },
-    panditSpeaker: "Shreeram Pandit",
+    panditSpeaker: "Guruji",
     coverTagline: "॥ BAGGONA PANCHANGA DIRECTOR'S COMIC EDITION ॥",
     avatarBadgePrefix: "Your Unique Avatar",
     actTitles: [
@@ -259,7 +259,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       openers: [
         "High above your birthplace, a rare planetary story clicks into motion!",
         "Open the golden Panchanga scroll — your personal star story begins right here!",
-        "At dawn in Sri Kshetra Gokarna, Shreeram Pandit spots your signature alignment!",
+        "At dawn in Sri Kshetra Gokarna, Guruji spots your signature alignment!",
       ],
       transitions: [
         "Hold steady — the cosmic camera pans to your next pivotal chapter!",
@@ -303,7 +303,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       family: { label: "परिवार व सुख-शांति", icon: "🏡" },
       spiritual: { label: "मनःशांति व उपाय", icon: "🧘" },
     },
-    panditSpeaker: "श्रीराम पंडित",
+    panditSpeaker: "गुरुजी",
     coverTagline: "॥ बग्गोण पंचांग विशेष चित्रकथा संस्करण ॥",
     avatarBadgePrefix: "आपका विशेष अवतार",
     actTitles: [
@@ -363,7 +363,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       openers: [
         "नक्षत्रों के विशाल आकाश में आज आपकी अपनी जीवन कथा प्रारंभ हो रही है!",
         "प्राचीन पंचांग के स्वर्ण पृष्ठ आपकी कुंडली का रोमांचक रहस्य खोल रहे हैं!",
-        "श्री क्षेत्र गोकर्ण के प्रभात में श्रीराम पंडित आपके ग्रहों की कहानी सुना रहे हैं!",
+        "श्री क्षेत्र गोकर्ण के प्रभात में गुरुजी आपके ग्रहों की कहानी सुना रहे हैं!",
       ],
       transitions: [
         "अब समय चक्र अगले महत्वपूर्ण दृश्य की ओर मुड़ रहा है — ध्यान से देखें!",
@@ -407,7 +407,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       family: { label: "कुटुंब व सौख्य", icon: "🏡" },
       spiritual: { label: "मनःशांती व उपाय", icon: "🧘" },
     },
-    panditSpeaker: "श्रीराम पंडित",
+    panditSpeaker: "गुरुजी",
     coverTagline: "॥ बग्गोण पंचांग विशेष चित्रकथा आवृत्ती ॥",
     avatarBadgePrefix: "तुमचा खास अवतार",
     actTitles: [
@@ -467,7 +467,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       openers: [
         "नक्षत्रांच्या तेजस्वी मंडळात आज तुमची स्वतःची जीवनकथा उलगडत आहे!",
         "प्राचीन पंचांगाची सुवर्ण पाने तुमच्या कुंडलीतील खास रहस्य दाखवत आहेत!",
-        "श्री क्षेत्र गोकर्णच्या पहाटे श्रीराम पंडित तुमची ग्रहकथा सांगत आहेत!",
+        "श्री क्षेत्र गोकर्णच्या पहाटे गुरुजी तुमची ग्रहकथा सांगत आहेत!",
       ],
       transitions: [
         "आता काळचक्र पुढच्या महत्त्वाच्या वळणावर जात आहे — लक्ष द्या!",
@@ -511,7 +511,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       family: { label: "కుటుంబం & సౌఖ్యం", icon: "🏡" },
       spiritual: { label: "మనశ్శాంతి & పరిహారం", icon: "🧘" },
     },
-    panditSpeaker: "శ్రీరామ్ పండిత్",
+    panditSpeaker: "గురూజీ",
     coverTagline: "॥ బగ్గోణ పంచాంగ ప్రత్యేక చిత్రకథా సంచిక ॥",
     avatarBadgePrefix: "మీ ప్రత్యేక అవతారం",
     actTitles: [
@@ -571,7 +571,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       openers: [
         "నక్షత్ర మండలంలో ఈ రోజు మీ జీవితపు అద్భుత కథ ప్రారంభమవుతోంది!",
         "ప్రాచీన పంచాంగ గ్రంథం మీ జాతకంలోని ప్రత్యేక రహస్యాన్ని తెరుస్తోంది!",
-        "శ్రీ క్షేత్ర గోకర్ణ ప్రభాతంలో శ్రీరామ్ పండిత్ మీ గ్రహ కథను వివరిస్తున్నారు!",
+        "శ్రీ క్షేత్ర గోకర్ణ ప్రభాతంలో గురూజీ మీ గ్రహ కథను వివరిస్తున్నారు!",
       ],
       transitions: [
         "ఇప్పుడు కాలచక్రం తదుపరి కీలక అధ్యాయానికి మారుతోంది — గమనించండి!",
@@ -615,7 +615,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       family: { label: "குடும்பம் & நல்லிணக்கம்", icon: "🏡" },
       spiritual: { label: "மன அமைதி & பரிகாரம்", icon: "🧘" },
     },
-    panditSpeaker: "ஸ்ரீராம் பண்டிட்",
+    panditSpeaker: "குருஜி",
     coverTagline: "॥ பக்கோண பஞ்சாங்க சிறப்பு சித்திரக் கதை பதிப்பு ॥",
     avatarBadgePrefix: "உங்கள் தனி அவதாரம்",
     actTitles: [
@@ -675,7 +675,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       openers: [
         "வான நட்சத்திர மண்டலத்தில் இன்று உங்கள் தனிப்பட்ட வாழ்க்கைக் கதை தொடங்குகிறது!",
         "பழமையான பஞ்சாங்க ஏடு உங்கள் ஜாதகத்தின் சுவாரசிய ரகசியத்தைத் திறக்கிறது!",
-        "ஸ்ரீ க்ஷேத்திர கோகர்ணா விடியலில் ஸ்ரீராம் பண்டிட் உங்கள் கிரகக் கதையைச் சொல்கிறார்!",
+        "ஸ்ரீ க்ஷேத்திர கோகர்ணா விடியலில் குருஜி உங்கள் கிரகக் கதையைச் சொல்கிறார்!",
       ],
       transitions: [
         "இப்போது காலச் சக்கரம் அடுத்த முக்கிய கட்டத்திற்குச் சுழல்கிறது — கவனியுங்கள்!",
@@ -719,7 +719,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       family: { label: "കുടുംബവും സന്തോഷവും", icon: "🏡" },
       spiritual: { label: "മനസ്സമാധാനവും പരിഹാരവും", icon: "🧘" },
     },
-    panditSpeaker: "ശ്രീറാം പണ്ഡിറ്റ്",
+    panditSpeaker: "ഗുരുജി",
     coverTagline: "॥ ബഗ്ഗോണ പഞ്ചാംഗ പ്രത്യേക ചിത്രകഥാ പതിപ്പ് ॥",
     avatarBadgePrefix: "നിങ്ങളുടെ പ്രത്യേക അവതാർ",
     actTitles: [
@@ -779,7 +779,7 @@ export const COMIC_LOCALE_7L: Record<SevenLang, ComicLocaleStrings> = {
       openers: [
         "നക്ഷത്രമണ്ഡലത്തിൽ ഇന്ന് നിങ്ങളുടെ സ്വന്തം ജീവിതകഥ വിടരുകയാണ്!",
         "പുരാതന പഞ്ചാംഗ ഗ്രന്ഥം നിങ്ങളുടെ ജാതകത്തിലെ അത്ഭുത രഹസ്യം തുറക്കുന്നു!",
-        "ശ്രീക്ഷേത്ര ഗോകർണ്ണ പ്രഭാതത്തിൽ ശ്രീറാം പണ്ഡിറ്റ് നിങ്ങളുടെ ഗ്രഹകഥ പറയുന്നു!",
+        "ശ്രീക്ഷേത്ര ഗോകർണ്ണ പ്രഭാതത്തിൽ ഗുരുജി നിങ്ങളുടെ ഗ്രഹകഥ പറയുന്നു!",
       ],
       transitions: [
         "ഇപ്പോൾ കാലചക്രം അടുത്ത പ്രധാന അധ്യായത്തിലേക്ക് തിരിയുന്നു — ശ്രദ്ധിക്കൂ!",

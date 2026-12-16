@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Compiler } from "inkjs/full";
 import tracery from "tracery-grammar";
+import * as GeminiEngine from "../core/GeminiEngine";
 import { calculateKundli } from "../core/KundliEngine";
 import type { KundliInput } from "../core/AstroTypes";
 import { resolveDevoteeDisplayName } from "../utils/transliterator";
@@ -138,7 +139,7 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
           leadCharacter: { cast: "pandit", emotion: "smile", pose: "pointingup" },
           companionCharacter: { cast: "devi", emotion: "curious", pose: "handsfolded" },
           bubble: {
-            speaker: "ಶ್ರೀರಾಮ್ ಪಂಡಿತ್",
+            speaker: "ಗುರೂಜಿ",
             text: "ನಿಮ್ಮ ಜಾತಕದಲ್ಲಿ ಶುಭ ಯೋಗವಿದೆ.",
             type: "thought",
           },
@@ -678,7 +679,7 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     // Pure Kannada flip-book button must not leak English "(Flip Book)"
     expect(screen.queryByRole("button", { name: /Flip Book/i })).toBeNull();
 
-    // Verify clear Narrator / Shreeram Pandit / Devotee role separation + localized devotee name in Kannada panels
+    // Verify clear Narrator / Guruji / Devotee role separation + localized devotee name in Kannada panels
     const knFemaleBook = buildAstrologyComicBook({
       kundli: femaleKundli,
       input: femaleInput,
@@ -693,7 +694,7 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
       .filter((b) => b && b.speaker === expectedKnSuma);
     const panditBubbles = allKnPanels
       .map((p) => p.bubble)
-      .filter((b) => b && b.speaker === "ಶ್ರೀರಾಮ್ ಪಂಡಿತ್");
+      .filter((b) => b && b.speaker === "ಗುರೂಜಿ");
 
     expect(devoteeBubbles.length).toBeGreaterThanOrEqual(18);
     expect(panditBubbles.length).toBeGreaterThanOrEqual(36);
@@ -705,7 +706,7 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     const secondaryBubbles = allKnPanels.map((p) => p.secondaryBubble).filter(Boolean);
     expect(secondaryBubbles.length).toBe(24);
     for (const sb of secondaryBubbles) {
-      expect(sb!.speaker).toBe("ಶ್ರೀರಾಮ್ ಪಂಡಿತ್");
+      expect(sb!.speaker).toBe("ಗುರೂಜಿ");
       expect(sb!.text.trim().length).toBeGreaterThanOrEqual(30);
     }
 
@@ -1319,5 +1320,159 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
       <ComicPanel panel={book.pages[0]!.panels[0]!} language="en" panelNumber={1} animated={true} />
     );
     expect(panelWithSpeakerCg.querySelector('svg[viewBox="0 0 500 600"]')).toBeTruthy();
+  });
+
+  it("enforces Guruji mentor branding, age-authentic midlife avatars (~40yo != teen/20yo), non-repeating multi-user stories, and dynamic non-empty Gemini prompts", async () => {
+    // 1. Midlife 42yo Male & Female strictly map to mature midlife portraits (never young/teen clones)
+    for (let r = 0; r < 5; r++) {
+      const m42 = resolvePersonalizedAvatar({
+        name: `Ramesh Rao ${r}`,
+        birthDate: "1984-05-12",
+        birthTime: "07:45",
+        ageYears: 42,
+        gender: "Male",
+        rashiIndex: r % 12,
+        nakshatraIndex: (r * 3) % 27,
+        randomize: true,
+        variationSeed: 100 + r,
+      });
+      expect(["ava_21_gents_neelakantha", "ava_22_gents_vrishabha"]).toContain(m42.avatara30Id);
+
+      const f42 = resolvePersonalizedAvatar({
+        name: `Sandhya Kamath ${r}`,
+        birthDate: "1984-05-12",
+        birthTime: "07:45",
+        ageYears: 42,
+        gender: "Female",
+        rashiIndex: r % 12,
+        nakshatraIndex: (r * 3) % 27,
+        randomize: true,
+        variationSeed: 200 + r,
+      });
+      expect(["ava_25_lady_gayatri", "ava_26_lady_kaali"]).toContain(f42.avatara30Id);
+    }
+
+    // Young adult 26yo resolves to young_adult anchors; Senior 68yo resolves strictly to senior anchors
+    const m26 = resolvePersonalizedAvatar({
+      name: "Karthik Youth",
+      birthDate: "2000-02-10",
+      birthTime: "08:00",
+      ageYears: 26,
+      gender: "Male",
+      randomize: true,
+    });
+    expect(["ava_19_gents_surya", "ava_20_gents_agni"]).toContain(m26.avatara30Id);
+
+    const s68 = resolvePersonalizedAvatar({
+      name: "Vaman Rao",
+      birthDate: "1958-01-20",
+      birthTime: "06:15",
+      ageYears: 68,
+      gender: "Male",
+      randomize: true,
+    });
+    expect(["ava_27_senior_man_bhishma", "ava_28_senior_man_vasishta"]).toContain(s68.avatara30Id);
+
+    // 2. 4 distinct 40yo users receive unique hero titles, unique stories, Guruji mentor & age-matched spouse
+    const people = [
+      { name: "Aravind Bhat", dob: "1985-03-10", time: "06:30" },
+      { name: "Santosh Kulkarni", dob: "1984-07-22", time: "11:15" },
+      { name: "Prakash Hegde", dob: "1986-01-05", time: "17:45" },
+      { name: "Deepak Shenoy", dob: "1983-11-18", time: "21:20" },
+    ];
+    const heroTitles = new Set<string>();
+    const ch2Examples = new Set<string>();
+    const mottos = new Set<string>();
+
+    for (const p of people) {
+      const inp: KundliInput = {
+        name: p.name,
+        gender: "Male",
+        birthDate: p.dob,
+        birthTime: p.time,
+        latitude: 14.5479,
+        longitude: 74.3188,
+        maritalStatus: "Married",
+      };
+      const kundli = calculateKundli(inp, { ayanamsaModel: "lahiri" });
+      const book = buildAstrologyComicBook({
+        kundli,
+        input: inp,
+        language: "en",
+        randomizeFresh: true,
+        referenceDate: new Date("2026-06-15T10:00:00Z"),
+      });
+
+      expect(["ava_21_gents_neelakantha", "ava_22_gents_vrishabha"]).toContain(
+        book.avatarProfile?.avatara30Id
+      );
+      if (book.heroTitle) heroTitles.add(book.heroTitle);
+      if (book.storyboardMeta?.heroArcMotto) mottos.add(book.storyboardMeta.heroArcMotto);
+      const ch2Ex = book.pages[2]?.panels[2]?.bubble?.text || "";
+      if (ch2Ex) ch2Examples.add(ch2Ex);
+
+      // Verify Guruji speaker branding (zero Shreeram Pandit in comic)
+      const allBubbles = book.pages.flatMap((pg) =>
+        pg.panels.flatMap((pn) => [pn.bubble, pn.secondaryBubble].filter(Boolean))
+      );
+      const mentorSpeakers = allBubbles.filter((b) => b!.speaker === "Guruji");
+      expect(mentorSpeakers.length).toBeGreaterThanOrEqual(36);
+      expect(allBubbles.some((b) => /Shreeram Pandit/i.test(b?.speaker || ""))).toBe(false);
+
+      // Married 41-43yo hero gets a midlife female spouse avatar (ava_25/ava_26), never 20yo cutout
+      const ch8Married = book.pages
+        .slice(14, 16)
+        .flatMap((pg) => pg.panels)
+        .find((pn) => pn.sceneMode === "married-couple");
+      expect(["ava_25_lady_gayatri", "ava_26_lady_kaali"]).toContain(ch8Married?.partnerAvataraId);
+    }
+
+    expect(heroTitles.size).toBe(4);
+    expect(ch2Examples.size).toBeGreaterThanOrEqual(3);
+    expect(mottos.size).toBeGreaterThanOrEqual(3);
+
+    // 3. Verify synthesizeGeminiStoryboardAsync passes NON-EMPTY dynamic meta-prompts to askGemini(contextData)
+    const receivedPrompts: string[] = [];
+    const spy = vi.spyOn(GeminiEngine, "askGemini").mockImplementation(async (_q, contextData) => {
+      receivedPrompts.push(contextData);
+      return JSON.stringify({
+        heroArcMotto: "Dynamic AI superhero triumph across the Next 5 Years",
+        chapters: [],
+      });
+    });
+
+    try {
+      const inpAI: KundliInput = {
+        name: "Vikramaditya Rao",
+        gender: "Male",
+        birthDate: "1985-08-14",
+        birthTime: "09:10",
+        latitude: 12.9716,
+        longitude: 77.5946,
+        maritalStatus: "Married",
+      };
+      const kundliAI = calculateKundli(inpAI, { ayanamsaModel: "lahiri" });
+      await generateFreshStoryComicAsync({
+        kundli: kundliAI,
+        input: inpAI,
+        language: "en",
+        enableAi: true,
+        geminiApiKey: "AIzaFakeTestKey1234567890",
+        randomizeFresh: true,
+        referenceDate: new Date("2026-06-15T10:00:00Z"),
+      });
+
+      expect(receivedPrompts.length).toBe(3);
+      for (const promptStr of receivedPrompts) {
+        expect(promptStr.trim().length).toBeGreaterThan(250);
+        expect(promptStr).toContain("AGE LENS");
+        expect(promptStr).toContain("ANTI-REPETITION DIRECTIVE");
+        expect(promptStr).toContain("Guruji");
+      }
+      // Every batch dynamically changes Metaphor World / Narrative Act Focus (never static hardcoded prompt)
+      expect(new Set(receivedPrompts).size).toBe(3);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

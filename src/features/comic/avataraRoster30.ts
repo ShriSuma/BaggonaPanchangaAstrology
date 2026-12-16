@@ -23,6 +23,7 @@ import type {
 } from "./types";
 
 export type AvataraAgeGroup = "infant" | "toddler" | "kid" | "teen" | "adult" | "senior";
+export type MatureAgeTier = "young_adult" | "midlife";
 export type AvataraVfxTheme = "lightning" | "solar" | "chakra" | "lotus" | "starlight";
 
 export interface Avatara30Entry {
@@ -31,9 +32,12 @@ export interface Avatara30Entry {
   code: string;
   archetype: ComicSuperheroArchetype;
   ageGroup: AvataraAgeGroup;
+  matureAgeTier?: MatureAgeTier;
   gender: "Male" | "Female";
   cast: ComicCastId;
   hasPrebakedBackdrop: boolean;
+  /** True for newly sliced 2x2 sheets so dual Guruji scenes compose live instead of loading legacy teen dual_*.webp cutouts. */
+  useSplitDualFrame?: boolean;
   vfxTheme: AvataraVfxTheme;
   auraColor: string;
   shirtColor: string;
@@ -226,6 +230,7 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     gender: "Male",
     cast: "boy",
     hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "solar",
     auraColor: "#fbbf24",
     shirtColor: "#6d28d9",
@@ -534,16 +539,18 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     ),
   },
 
-  // ======================== ADULT MALE (4) ========================
+  // ======================== ADULT MALE (4: 2 Young Adult + 2 Midlife) ========================
   {
     id: "ava_19_gents_surya",
     index: 19,
     code: "#19",
     archetype: "gents_hero",
     ageGroup: "adult",
+    matureAgeTier: "young_adult",
     gender: "Male",
     cast: "adultMan",
     hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "solar",
     auraColor: "#fbbf24",
     shirtColor: "#5b21b6",
@@ -567,9 +574,11 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     code: "#20",
     archetype: "gents_hero",
     ageGroup: "adult",
+    matureAgeTier: "young_adult",
     gender: "Male",
     cast: "adultMan",
     hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "lightning",
     auraColor: "#f59e0b",
     shirtColor: "#92400e",
@@ -593,9 +602,11 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     code: "#21",
     archetype: "gents_hero",
     ageGroup: "adult",
+    matureAgeTier: "midlife",
     gender: "Male",
     cast: "adultMan",
     hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "chakra",
     auraColor: "#2dd4bf",
     shirtColor: "#0f766e",
@@ -619,9 +630,11 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     code: "#22",
     archetype: "gents_hero",
     ageGroup: "adult",
+    matureAgeTier: "midlife",
     gender: "Male",
     cast: "adultMan",
     hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "lotus",
     auraColor: "#4ade80",
     shirtColor: "#15803d",
@@ -640,13 +653,14 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     ),
   },
 
-  // ======================== ADULT FEMALE (4) ========================
+  // ======================== ADULT FEMALE (4: 2 Young Adult + 2 Midlife) ========================
   {
     id: "ava_23_lady_mahashakti",
     index: 23,
     code: "#23",
     archetype: "lady_hero",
     ageGroup: "adult",
+    matureAgeTier: "young_adult",
     gender: "Female",
     cast: "devi",
     hasPrebakedBackdrop: false,
@@ -673,6 +687,7 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     code: "#24",
     archetype: "lady_hero",
     ageGroup: "adult",
+    matureAgeTier: "young_adult",
     gender: "Female",
     cast: "devi",
     hasPrebakedBackdrop: false,
@@ -699,9 +714,11 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     code: "#25",
     archetype: "lady_hero",
     ageGroup: "adult",
+    matureAgeTier: "midlife",
     gender: "Female",
     cast: "adultWoman",
-    hasPrebakedBackdrop: false,
+    hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "starlight",
     auraColor: "#60a5fa",
     shirtColor: "#1d4ed8",
@@ -725,9 +742,11 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     code: "#26",
     archetype: "lady_hero",
     ageGroup: "adult",
+    matureAgeTier: "midlife",
     gender: "Female",
     cast: "adultWoman",
-    hasPrebakedBackdrop: false,
+    hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "solar",
     auraColor: "#f87171",
     shirtColor: "#991b1b",
@@ -756,6 +775,7 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     gender: "Male",
     cast: "elderMan",
     hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "solar",
     auraColor: "#f87171",
     shirtColor: "#991b1b",
@@ -782,6 +802,7 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     gender: "Male",
     cast: "elderMan",
     hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "chakra",
     auraColor: "#38bdf8",
     shirtColor: "#1e40af",
@@ -807,7 +828,8 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     ageGroup: "senior",
     gender: "Female",
     cast: "elderWoman",
-    hasPrebakedBackdrop: false,
+    hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "lotus",
     auraColor: "#fbbf24",
     shirtColor: "#881337",
@@ -833,7 +855,8 @@ export const AVATARA_ROSTER_30: readonly Avatara30Entry[] = [
     ageGroup: "senior",
     gender: "Female",
     cast: "elderWoman",
-    hasPrebakedBackdrop: false,
+    hasPrebakedBackdrop: true,
+    useSplitDualFrame: true,
     vfxTheme: "chakra",
     auraColor: "#34d399",
     shirtColor: "#047857",
@@ -885,6 +908,13 @@ export function getAgeGroupFromBracketOrYears(
   return "senior";
 }
 
+export function getMatureAgeTierForYears(ageYears: number): MatureAgeTier | undefined {
+  const age = Number.isFinite(ageYears) ? ageYears : 28;
+  if (age >= 20 && age < 35) return "young_adult";
+  if (age >= 35 && age < 55) return "midlife";
+  return undefined;
+}
+
 export function getAvatara30ById(id?: string | null): Avatara30Entry {
   if (id && AVATARA_BY_ID.has(id)) {
     return AVATARA_BY_ID.get(id)!;
@@ -930,9 +960,14 @@ export function resolveAvatara30Entry(params: {
   }
 
   const group = getAgeGroupFromBracketOrYears(params.ageYears);
-  const pool = AVATARA_ROSTER_30.filter(
+  const desiredTier = group === "adult" ? getMatureAgeTierForYears(params.ageYears) : undefined;
+  const groupGenderPool = AVATARA_ROSTER_30.filter(
     (item) => item.ageGroup === group && item.gender === params.gender
   );
+  const subTierPool = desiredTier
+    ? groupGenderPool.filter((item) => item.matureAgeTier === desiredTier)
+    : groupGenderPool;
+  const pool = subTierPool.length > 0 ? subTierPool : groupGenderPool;
   const safePool =
     pool.length > 0
       ? pool
@@ -942,7 +977,7 @@ export function resolveAvatara30Entry(params: {
   const isRandomMode = Boolean(params.randomize) || typeof params.variationSeed === "number";
 
   if (isRandomMode) {
-    const profileKey = `${params.name.trim().toLowerCase()}|${params.birthDate}|${params.gender}|${group}`;
+    const profileKey = `${params.name.trim().toLowerCase()}|${params.birthDate}|${params.gender}|${group}|${desiredTier ?? "std"}`;
     const lastId = lastPickedAvataraByProfile.get(profileKey);
     const nonRepeatingPool =
       lastId && safePool.length >= 2
@@ -1013,14 +1048,19 @@ export function mapEmotionPoseToHeroPoseFile(
   return "anjali";
 }
 
-/** Picks an age-matched opposite-gender partner Avatara ID for Chapter 8 Couple panels. */
+/** Picks an age-matched (and midlife-tier matched) opposite-gender partner Avatara ID for Chapter 8 Couple panels. */
 export function resolveSpouseAvataraFor(heroEntry: Avatara30Entry, variantSeed = 0): Avatara30Entry {
   const isSenior = heroEntry.ageGroup === "senior";
   const targetGroup: AvataraAgeGroup = isSenior ? "senior" : "adult";
   const targetGender = heroEntry.gender === "Male" ? "Female" : "Male";
-  const candidates = AVATARA_ROSTER_30.filter(
+  const groupCandidates = AVATARA_ROSTER_30.filter(
     (entry) => entry.ageGroup === targetGroup && entry.gender === targetGender
   );
+  const tierCandidates =
+    targetGroup === "adult" && heroEntry.matureAgeTier
+      ? groupCandidates.filter((entry) => entry.matureAgeTier === heroEntry.matureAgeTier)
+      : groupCandidates;
+  const candidates = tierCandidates.length > 0 ? tierCandidates : groupCandidates;
   if (candidates.length > 0) {
     return candidates[(heroEntry.index + Math.abs(variantSeed)) % candidates.length]!;
   }

@@ -177,14 +177,14 @@ export function convertStoryNarrationToComic(input: StoryToComicInput): ComicBoo
       leadCharacter,
       companionCharacter,
       bubble: {
-        speaker: isPanditLead ? "Shreeram Pandit" : input.seekerName || "Seeker",
+        speaker: isPanditLead ? "Guruji" : input.seekerName || "Seeker",
         text: dialogue,
         type: mood.scene === "karmic-storm" ? "thought" : "speech",
         tailSide: isTwoShot ? "left" : "center",
       },
       secondaryBubble: isTwoShot
         ? {
-            speaker: isPanditLead ? input.seekerName || "Seeker" : "Shreeram Pandit",
+            speaker: isPanditLead ? input.seekerName || "Seeker" : "Guruji",
             text:
               idx === 0
                 ? "🙏 Tell me what the stars reveal!"
@@ -280,7 +280,7 @@ ${rawText.slice(0, 3500)}`;
           pose: isPandit ? "explaining" : "handsfolded",
         },
         bubble: {
-          speaker: isPandit ? "Shreeram Pandit" : input.seekerName || "Seeker",
+          speaker: isPandit ? "Guruji" : input.seekerName || "Seeker",
           text: p.dialogue || p.caption || input.title,
           type: "speech",
           tailSide: "center",

@@ -595,7 +595,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
           <img
             src={comicArtUrl(`avatars/${heroEntry.id}/cover.webp`)}
             alt={heroEntry.personaLabel}
-            className={`h-full w-full object-cover object-center ${
+            className={`h-full w-full object-cover object-[50%_14%] ${
               animated ? "comic-stage-kenburns" : ""
             }`}
             {...imgProps}
@@ -799,6 +799,107 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
         );
       }
 
+      // Newly sliced 2x2 expression-sheet avatars use crisp live Split-Frame dual staging
+      // (Guruji over temple scene on left, age-authentic Hero expression on right)
+      // rather than legacy prebaked teenage dual_*.webp images.
+      if (heroEntry.useSplitDualFrame) {
+        const splitSceneUrl = isVictoryBeat
+          ? comicArtUrl("scenes/auspicious_sun.webp")
+          : isGratitudeBeat
+            ? comicArtUrl("scenes/dawn_temple.webp")
+            : comicArtUrl("scenes/golden_gurukula.webp");
+        const panditPoseSplit = isVictoryBeat || isSurpriseBeat
+          ? "teaching"
+          : isGratitudeBeat
+            ? "abhaya"
+            : "gesturing";
+        const heroPoseSplit = mapEmotionPoseToHeroPoseFile(
+          isSurpriseBeat
+            ? "surprised"
+            : isVictoryBeat
+              ? "excited"
+              : inferredMood === "good" || isGratitudeBeat
+                ? "happy"
+                : heroSlot.emotion,
+          heroSlot.pose,
+          true
+        );
+
+        return (
+          <div className={`relative flex h-full w-full overflow-hidden bg-amber-950 ${className}`}>
+            {/* Left Split Frame: Guruji Teaching/Blessing against Vedic Sanctuary */}
+            <div className="relative h-full w-[45%] overflow-hidden bg-slate-900">
+              <img
+                src={splitSceneUrl}
+                alt=""
+                aria-hidden="true"
+                className={`absolute inset-0 h-full w-full object-cover ${
+                  animated ? "comic-bg-drift" : ""
+                }`}
+                {...imgProps}
+              />
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    "linear-gradient(180deg, rgba(15,23,42,0.12) 0%, transparent 60%, rgba(15,23,42,0.4) 100%)",
+                }}
+              />
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center">
+                <img
+                  src={comicArtUrl(`pandit/${panditPoseSplit}.webp`)}
+                  alt="Guruji"
+                  className={`h-[94%] w-full object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] ${
+                    animated ? "comic-guru-breathe" : ""
+                  }`}
+                  {...imgProps}
+                />
+              </div>
+            </div>
+
+            {/* Right Split Frame: Age-Authentic Hero Expression Portrait */}
+            <div className="relative h-full w-[55%] overflow-hidden border-l-[2px] border-amber-300/85">
+              <img
+                src={comicArtUrl(`avatars/${heroEntry.id}/${heroPoseSplit}.webp`)}
+                alt={`${heroEntry.personaLabel} & Guruji`}
+                className={`h-full w-full object-cover object-[50%_14%] ${
+                  isSurpriseBeat
+                    ? animated
+                      ? "comic-surprise-pop scale-[1.06]"
+                      : "scale-[1.06]"
+                    : inferredMood === "emotional" && animated
+                      ? "comic-emotional-pulse"
+                      : inferredMood === "celebrating" && animated
+                        ? "comic-celebrate-jump"
+                        : animated
+                          ? "comic-stage-kenburns"
+                          : ""
+                }`}
+                {...imgProps}
+              />
+            </div>
+
+            {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
+            <MangaMotionVfxOverlay
+              kind={
+                isSurpriseBeat
+                  ? "surprise"
+                  : isVictoryBeat && inferredMood !== "celebrating"
+                    ? "lightning"
+                    : vfxKind
+              }
+              auraColor={auraTint}
+              animated={animated}
+            />
+            {hiddenTruthLabel && (
+              <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
+                {hiddenTruthLabel}
+              </div>
+            )}
+          </div>
+        );
+      }
+
       const dualFile = isVictoryBeat
         ? "dual_victory.webp"
         : isGratitudeBeat && !isSurpriseBeat
@@ -809,7 +910,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
         <div className={`relative h-full w-full overflow-hidden bg-amber-950 ${className}`}>
           <img
             src={comicArtUrl(`avatars/${heroEntry.id}/${dualFile}`)}
-            alt={`${heroEntry.personaLabel} & Shreeram Pandit`}
+            alt={`${heroEntry.personaLabel} & Guruji`}
             className={`h-full w-full object-cover object-top ${
               isSurpriseBeat
                 ? animated
@@ -890,7 +991,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
           <div className="flex h-full w-[58%] items-end justify-center">
             <img
               src={comicArtUrl(`pandit/${panditPoseFile}.webp`)}
-              alt="Shreeram Pandit"
+              alt="Guruji"
               className={`h-[92%] w-full object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] ${
                 animated ? "comic-guru-breathe" : ""
               }`}
@@ -922,7 +1023,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   }
 
   // ============================================================================
-  // 5. SOLO MENTOR SHREERAM PANDIT PANEL
+  // 5. SOLO MENTOR GURUJI PANEL
   // ============================================================================
   if (leadIsMentor) {
     const isBadPandit = inferredMood === "bad" || scene === "karmic-storm";
@@ -944,7 +1045,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
         <div className={`relative h-full w-full overflow-hidden bg-[#0F172A] ${className}`}>
           <img
             src={comicArtUrl("pandit/zodiac_scene.webp")}
-            alt="Acharya Shreeram Pandit"
+            alt="Guruji"
             className={`h-full w-full object-cover object-top ${
               animated ? "comic-stage-kenburns" : ""
             }`}
@@ -983,7 +1084,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1">
           <img
             src={comicArtUrl(`pandit/${panditPose}.webp`)}
-            alt="Acharya Shreeram Pandit"
+            alt="Guruji"
             className={`h-[94%] w-[94%] object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_5px_12px_rgba(0,0,0,0.52)] ${
               isSurprisePandit && animated
                 ? "comic-surprise-pop"

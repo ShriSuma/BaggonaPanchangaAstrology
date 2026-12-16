@@ -72,7 +72,7 @@ const SpeechBalloon: React.FC<{
   const isShout = bubble.type === "shout";
   const isPandit = Boolean(
     bubble.speaker &&
-      /(ಪಂಡಿತ್|पंडित|పండిట్|பண்டிட்|പണ്ഡിറ്റ്|Pandit)/i.test(bubble.speaker)
+      /(ಪಂಡಿತ್|पंडित|పండిట్|பண்டிட்|പണ്ഡിറ്റ്|Pandit|ಗುರೂಜಿ|गुरुजी|గురూజీ|குருஜி|ഗുരുജി|Guruji)/i.test(bubble.speaker)
   );
   const tailSide = bubble.tailSide ?? "left";
 
@@ -180,7 +180,7 @@ function resolveSpeakerSlotForBubble(
 ): ComicCharacterSlot {
   const isPandit = Boolean(
     bubble.speaker &&
-      /(ಪಂಡಿತ್|पंडित|పండిట్|பண்டிட்|പണ്ഡിറ്റ്|Pandit)/i.test(bubble.speaker)
+      /(ಪಂಡಿತ್|पंडित|పండిట్|பண்டிட்|പണ്ഡിറ്റ്|Pandit|ಗುರೂಜಿ|गुरुजी|గురూజీ|குருஜி|ഗുരുജി|Guruji)/i.test(bubble.speaker)
   );
   const leadIsMentor = Boolean(lead.superhero?.isMentor || lead.cast === "pandit");
   if (isPandit) {

@@ -4,7 +4,7 @@
  *  - 12 Age x Gender Noble Hero Archetype Titles
  *  - Live 1%–100% Loader Stage Labels
  *  - Pure Vedic Panchanga & Gochara Labels (Zero English leakage in regional packs)
- *  - Strict Speaker-Matched Narrative Grammar (Shreeram Pandit 2nd-person Guru voice)
+ *  - Strict Speaker-Matched Narrative Grammar (Guruji 2nd-person Guru voice)
  */
 
 import type { SevenLang } from "../../services/sampoornaMaster25Locale7L";
@@ -335,7 +335,7 @@ export const LOADER_TEXT_7L: Record<SevenLang, LoaderStagePack> = {
     modalTitle: "Baggona Graphic Novel Press",
     modalSubtitle: "Composing your bespoke illustrated chronicle & high-DPI PDF",
     astroStage: "Computing 100% live Janma Kundali, Gochara transits, Dasha-Bhukti & 6-Anga Panchanga...",
-    storyboardStage: "Writing clear Narrator captions & dialogue between Shreeram Pandit and you...",
+    storyboardStage: "Writing clear Narrator captions & dialogue between Guruji and you...",
     comicStage: "Crafting age- & gender-matched graphic novel portraits & astrological charts...",
     pdfStagePrefix: "Rendering Collector's PDF sheet",
     completeStage: "Your Illustrated Destiny Chronicle PDF Is Downloaded!",
