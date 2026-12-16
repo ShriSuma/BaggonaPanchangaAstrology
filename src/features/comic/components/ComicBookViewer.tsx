@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import HTMLFlipBook from "react-pageflip";
+import rough from "roughjs";
 import { getIndicFontFamily7L, toNativeDigits7L } from "../../../services/sampoornaMaster25Locale7L";
 import { resolveDevoteeDisplayName } from "../../../utils/transliterator";
 import {
@@ -161,6 +162,22 @@ const ComicCoverSheet: React.FC<{
   const localizedPersona = activeEntry.titles7L[book.language] || book.heroTitle || "";
   const heroBannerText = [displaySeekerName, book.heroTitle].filter(Boolean).join(" — ");
 
+  // Hand-drawn comic sketchy seal outline generated via `roughjs` (MIT)
+  const roughCoverRings = useMemo(() => {
+    try {
+      const gen = (rough as unknown as { generator: () => any }).generator();
+      const outer = gen.toPaths(
+        gen.circle(140, 140, 260, { roughness: 1.7, bowing: 2.2, strokeWidth: 2.4, stroke: "#FBBF24" })
+      );
+      const inner = gen.toPaths(
+        gen.circle(140, 140, 240, { roughness: 1.2, bowing: 1.5, strokeWidth: 1.4, stroke: "#FDE68A" })
+      );
+      return [...outer, ...inner] as Array<{ d: string; stroke?: string; strokeWidth?: number }>;
+    } catch {
+      return [];
+    }
+  }, []);
+
   return (
     <div
       className="relative flex h-full min-h-[540px] flex-col justify-between overflow-hidden rounded-md border-[4px] border-amber-500 bg-gradient-to-b from-slate-950 via-[#1E1B4B] to-[#3B0A14] p-3.5 text-slate-950 shadow-[6px_6px_0px_0px_#0f172a] sm:p-5"
@@ -238,6 +255,26 @@ const ComicCoverSheet: React.FC<{
               animated ? "comic-aura-pulse" : ""
             }`}
           />
+          {roughCoverRings.length > 0 && (
+            <svg
+              viewBox="0 0 280 280"
+              aria-hidden="true"
+              className={`pointer-events-none absolute h-60 w-60 sm:h-72 sm:w-72 ${
+                animated ? "comic-sun-spin" : ""
+              }`}
+              style={{ animationDuration: "28s", opacity: 0.72 }}
+            >
+              {roughCoverRings.map((p, idx) => (
+                <path
+                  key={idx}
+                  d={p.d}
+                  fill="none"
+                  stroke={p.stroke || "#FBBF24"}
+                  strokeWidth={p.strokeWidth || 2}
+                />
+              ))}
+            </svg>
+          )}
           <div className="relative z-10 h-52 w-52 overflow-hidden rounded-full border-[4px] border-amber-400 bg-slate-950 shadow-[0_0_38px_rgba(251,191,36,0.45)] sm:h-60 sm:w-60">
             <ComicMangaStage
               mode="cover"
@@ -285,6 +322,11 @@ const ComicCoverSheet: React.FC<{
               )}
               {book.rashiLabel && <span>• {book.rashiLabel}</span>}
               {book.nakshatraLabel && <span>• {book.nakshatraLabel}</span>}
+            </div>
+          )}
+          {book.storyboardMeta?.validationReport?.badgeLabel && (
+            <div className="mt-1.5 inline-block rounded-full border border-emerald-600/60 bg-emerald-50 px-2.5 py-0.5 text-[9.5px] font-black text-emerald-900">
+              {book.storyboardMeta.validationReport.badgeLabel}
             </div>
           )}
         </div>

@@ -33,6 +33,7 @@ import {
   resolvePersonalizedAvatar,
   resolveSuperheroArchetype,
   selectComicLayout,
+  validateAndHealComicBookWithZod,
 } from "../features/comic";
 
 describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pageflip)", () => {
@@ -1474,5 +1475,133 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("curates strictly age- & gender-authentic life chapters (children get activity, concentration, father/mother, brother/sister, festivals) and validates zero hallucination via Zod + XState", async () => {
+    // 1. 10yo Child Boy: Ch 5 Concentration, Ch 6 Activity, Ch 7 Siblings, Ch 8 Friendships, Ch 9 Festivals (ZERO adult marriage/children/real estate!)
+    const boyInput: KundliInput = {
+      name: "Aarav Shetty",
+      gender: "Male",
+      birthDate: "2016-05-10",
+      birthTime: "07:20",
+      latitude: 12.9716,
+      longitude: 77.5946,
+    };
+    const boyKundli = calculateKundli(boyInput, { ayanamsaModel: "lahiri" });
+    const progressEvents: Array<{ progress: number; stage: string; phase: string }> = [];
+
+    const boyBookEn = await generateFreshStoryComicAsync(
+      {
+        kundli: boyKundli,
+        input: boyInput,
+        language: "en",
+        enableAi: false,
+        randomizeFresh: true,
+        referenceDate: new Date("2026-06-15T10:00:00Z"),
+      },
+      (p) => progressEvents.push({ progress: p.progress, stage: p.stage, phase: p.phase })
+    );
+
+    expect(progressEvents.length).toBeGreaterThanOrEqual(4);
+    expect(boyBookEn.storyboardMeta?.openSourcePlugins).toEqual(
+      expect.arrayContaining(["xstate", "zod", "roughjs", "inkjs", "tracery-grammar"])
+    );
+    expect(boyBookEn.storyboardMeta?.validationReport?.issues).toEqual([]);
+    expect(boyBookEn.storyboardMeta?.validationReport?.passed).toBe(true);
+
+    // Verify exact minor chapter curation topics
+    const ch5Title = boyBookEn.pages[8]!.chapterTitle || "";
+    const ch6Title = boyBookEn.pages[10]!.chapterTitle || "";
+    const ch7Pages = boyBookEn.pages.slice(12, 14);
+    const ch7Combined = ch7Pages.map((p) => `${p.chapterTitle} ${p.panels.map((pn) => `${pn.bubble?.text} ${pn.caption}`).join(" ")}`).join(" ");
+    const ch9Panels = boyBookEn.pages.slice(16, 18).flatMap((p) => p.panels);
+
+    expect(ch5Title).toMatch(/Concentration/i);
+    expect(ch6Title).toMatch(/Activity/i);
+    expect(ch7Combined).toMatch(/Brothers|Sisters|Sibling/i);
+    expect(ch7Combined).not.toMatch(/cosigning|token cash|real estate/i);
+    // Child book never depicts the child as a parent or married spouse!
+    const allBoyPanels = boyBookEn.pages.flatMap((p) => p.panels);
+    expect(allBoyPanels.some((pn) => pn.sceneMode === "married-couple" || pn.sceneMode === "parent-child")).toBe(false);
+    expect(ch9Panels[0]).toBeDefined();
+
+    // Verify pure Kannada child book passes zero-Latin-leak & sibling/concentration curation
+    const boyBookKn = buildAstrologyComicBook({
+      kundli: boyKundli,
+      input: boyInput,
+      language: "kn",
+      randomizeFresh: true,
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    expect(boyBookKn.storyboardMeta?.validationReport?.passed).toBe(true);
+    expect(boyBookKn.pages[8]!.chapterTitle).toContain("ಏಕಾಗ್ರತೆ");
+    expect(boyBookKn.pages[12]!.chapterTitle).toContain("ಅಣ್ಣ-ತಮ್ಮ");
+
+    // 2. 68yo Senior Man receives Elder Wisdom + Grandchildren/Lineage chapters + Senior avatar
+    const seniorInput: KundliInput = {
+      name: "Narayana Acharya",
+      gender: "Male",
+      birthDate: "1958-04-12",
+      birthTime: "06:15",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      maritalStatus: "Married",
+    };
+    const seniorKundli = calculateKundli(seniorInput, { ayanamsaModel: "lahiri" });
+    const seniorBook = buildAstrologyComicBook({
+      kundli: seniorKundli,
+      input: seniorInput,
+      language: "en",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    expect(seniorBook.storyboardMeta?.validationReport?.passed).toBe(true);
+    expect(seniorBook.pages[8]!.chapterTitle).toMatch(/Mentoring|Wisdom/i);
+    expect(seniorBook.avatarProfile?.avatara30Id).toMatch(/senior_man/);
+
+    // 3. Zod Truth Validator detects math drift & heals overlong bubbles / leaked labels
+    const tampered = structuredClone(boyBookEn);
+    tampered.rashiLabel = "MismatchedSignHallucination";
+    tampered.pages[0]!.panels[0]!.bubble!.text = "Safe question with House 9 and 40/40 and 12°";
+    const report = validateAndHealComicBookWithZod(tampered, {
+      mathEngineCount: 6,
+      devoteeName: "Aarav Shetty",
+      heroTitle: tampered.heroTitle || "Hero",
+      lang: "en",
+      ageYears: 10,
+      gender: "Male",
+      isMinor: true,
+      isMarried: false,
+      lagna: tampered.lagnaLabel || "",
+      moon: boyBookEn.rashiLabel || "",
+      nakshatra: boyBookEn.nakshatraLabel || "",
+      dominantElement: "Fire",
+      heroPlanet: "Sun",
+      yogiPlanet: "Jupiter",
+      yogiDay: "Thursday",
+      yogiColor: "Yellow",
+      yogiDirection: "East",
+      yogiDeity: "Dakshinamurthy",
+      maha: "Sun",
+      bhukti: "Moon",
+      bhuktiEndDate: "2027-01-01",
+      shaniRashi: "Pisces",
+      guruRashi: "Gemini",
+      year0: "2026",
+      peakYear: "2028",
+      cautionYear: "2027",
+      destinyTheme: "Growth",
+      pivotalTurningPoint: "2028",
+      yogasSummary: "Gajakesari",
+      doshaSummary: "None",
+      primaryDoshaTitle: "None",
+      maandiDomain: "Taurus",
+      panchangaHeadline: "Tithi",
+      gocharaHeadline: "Guru",
+      next5YearsDigest: "2026-2031",
+      promptDigest: "Math",
+    });
+    expect(report.repairedCount).toBeGreaterThanOrEqual(1);
+    expect(report.passed).toBe(false);
+    expect(report.issues.some((iss) => /Moon Rashi drift/i.test(iss))).toBe(true);
   });
 });

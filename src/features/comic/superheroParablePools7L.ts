@@ -251,8 +251,16 @@ function getVariantExamplesPool(ctx: ChapterDynamicContext): ProceduralParableBe
     return [...baseChallenges, ...getExpandedChallengeParables7L(ctx)];
   }
 
-  // Pool B: Family, Relationships, Parents, Children, Functions (Chapters 3, 4, 8, 9, 17, 18)
-  if (chapterNumber === 3 || chapterNumber === 4 || chapterNumber === 8 || chapterNumber === 9 || chapterNumber === 17 || chapterNumber === 18) {
+  // Pool B: Family, Relationships, Siblings (minors Ch 7), Parents, Children, Functions (Chapters 3, 4, 8, 9, 17, 18)
+  if (
+    chapterNumber === 3 ||
+    chapterNumber === 4 ||
+    (ctx.isMinor && chapterNumber === 7) ||
+    chapterNumber === 8 ||
+    chapterNumber === 9 ||
+    chapterNumber === 17 ||
+    chapterNumber === 18
+  ) {
     if (ctx.isMinor && chapterNumber === 8) {
       return [
         {

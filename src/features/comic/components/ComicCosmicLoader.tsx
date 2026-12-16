@@ -225,6 +225,11 @@ export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
           <p className="min-h-[2.4rem] text-xs font-bold leading-relaxed text-amber-100">
             {isDone ? loaderPack.completeSub : state.stage}
           </p>
+          {state.detail && state.detail !== state.stage && (
+            <p className="truncate text-[10.5px] font-semibold text-amber-300/90">
+              {state.detail}
+            </p>
+          )}
         </div>
 
         {/* 5 Real Pipeline Milestone Pills */}

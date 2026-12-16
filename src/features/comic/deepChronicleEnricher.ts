@@ -47,6 +47,7 @@ import {
 } from "../../services/sampoornaMaster25Locale7L";
 import { sanitizeComicPlainAstroText } from "./comicPlainLanguage7L";
 import { buildChapterFullSheetExtension, stripExampleMetaPrefix } from "./deepChronicleExtensions";
+import { applyAgeGenderChapterCuration } from "./ageGenderChapterCurator";
 import type { ComicAgeBracket, ComicFocusTheme, ComicLanguage, ComicSceneTheme, LifeMilestoneEntry } from "./types";
 
 export interface DeepChronicleAstroFact {
@@ -2487,7 +2488,7 @@ export function buildDeepDestinyChronicle(params: {
         te: `ఒక ఉదాహరణ చూడండి: వాడిపోతున్న చెట్టు కొమ్మలకు రంగులు వేస్తే పువ్వులు పూయవు — కానీ రోజూ దాని వేర్లకు ఒక్క చెంబు స్వచ్ఛమైన నీరు పోస్తే చెట్టంతా చిగురిస్తుంది! ఖరీదైన హడావుడి కంటే మీ శుభ దినమైన ${m25Core.localizedYogiDay} నాడు ఆకలితో ఉన్నవారికి లేదా పక్షులకు ఆహారం పెట్టి, 5 నిమిషాలు ${m25Core.localizedYogiDeity}ని స్మరించడమే అసలైన సేవ.`,
         ta: `ஒரு உதாரணம் பாருங்கள்: வாடும் மரத்தின் இலைகளுக்கு வண்ணம் பூசினால் பூக்கள் பூக்காது — தினமும் அதன் வேருக்கு ஒரு செம்பு நல்ல தண்ணீர் ஊற்றினாலே மரம் துளிர்க்கும்! ஆடம்பரச் செலவுகளை விட உங்கள் சுப நாளான ${m25Core.localizedYogiDay} அன்று ஏழைகள், பறவைகள் அல்லது பசுவுக்கு உணவளித்து, 5 நிமிடம் ${m25Core.localizedYogiDeity}யை நினைப்பதே சிறந்த பரிகாரம்.`,
         ml: `ഒരു ഉദാഹരണം കാണൂ: വാടിയ മരത്തിന്റെ ഇലകൾക്ക് നിറം കൊടുത്താൽ അത് തളിർക്കില്ല — വേരിൽ അല്പം ശുദ്ധജലം ഒഴിച്ചാൽ മതി, മരം മുഴുവൻ പൂക്കും! വലിയ ചെലവുകൾക്കല്ല, നിങ്ങളുടെ ശുഭദിനമായ ${m25Core.localizedYogiDay}-ൽ പക്ഷികൾക്കോ ആവശ്യക്കാർക്കോ അന്നദാനം നടത്തി 5 മിനിറ്റ് ${m25Core.localizedYogiDeity}-യെ പ്രാർത്ഥിക്കുന്നതിലാണ് യഥാർത്ഥ ഫലം.`,
-        en: `Picture a thirsty fruit tree in summer: painting dry leaves green will never yield fruit, whereas pouring one humble pitcher of clean water at its roots makes every branch blossom! Skip pricey superstitions — on your power day ${m25Core.localizedYogiDay}, feed a bird, cow, or hungry neighbor and sit five quiet minutes remembering ${m25Core.localizedYogiDeity}. That simple water reaches every root!`,
+        en: `Painting dry leaves green brings zero blossoms — pouring fresh water daily at the roots revives the entire tree! Skip costly showy rituals: share simple food lovingly with birds, cows, or those in need on ${m25Core.localizedYogiDay} and sit five calm minutes remembering ${m25Core.localizedYogiDeity}.`,
       }, lang),
       narratorReflectionLead: pick7({
         kn: `ಸರಳ ಭಕ್ತಿ ಮತ್ತು ಮಾನವೀಯ ಸೇವೆಯೇ ನಿಜವಾದ ಪರಿಹಾರ ಎಂಬುದು ${name}ರವರ ಮನವನ್ನು ಗೆದ್ದಿತು.`,
@@ -2674,6 +2675,18 @@ export function buildDeepDestinyChronicle(params: {
     };
   });
 
+  const ageCuratedChapters = applyAgeGenderChapterCuration({
+    chapters: enrichedChapters,
+    kundli: params.kundli,
+    m25Core,
+    lang,
+    devoteeName: name,
+    ageYears,
+    gender,
+    isMinor,
+    isMarried,
+  });
+
   return {
     targetLang: lang,
     devoteeName: name,
@@ -2688,6 +2701,6 @@ export function buildDeepDestinyChronicle(params: {
     fiveYear,
     insights,
     milestones,
-    chapters: enrichedChapters,
+    chapters: ageCuratedChapters,
   };
 }

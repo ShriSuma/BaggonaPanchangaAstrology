@@ -473,6 +473,13 @@ export interface ComicBookSpec {
     openSourcePlugins?: string[];
     authorPoolSize?: number;
     avatarPoolSize?: number;
+    validationReport?: {
+      passed: boolean;
+      totalChecks: number;
+      repairedCount: number;
+      issues?: string[];
+      badgeLabel: string;
+    };
   };
   pages: ComicPageSpec[];
 }

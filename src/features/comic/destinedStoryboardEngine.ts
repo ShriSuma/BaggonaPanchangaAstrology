@@ -366,6 +366,11 @@ export function applyProceduralSuperheroStoryboard(params: {
       ch.chapterNumber === 14;
     if (hasObstacleFocus) obstacleCount += 1;
 
+    // Preserve age-curated child/teen pillars (Ch 5 Concentration, Ch 6 Play/Activity, Ch 7 Siblings)
+    const isAgeCuratedMinorPillar =
+      dossier.isMinor &&
+      (ch.chapterNumber === 5 || ch.chapterNumber === 6 || ch.chapterNumber === 7 || ch.chapterNumber === 9);
+
     // Preserve Ch 1 & Ch 6 anchor differentiators cleanly; upgrade intro opener on dynamic runs
     const updatedIntro =
       effectiveStep > 0 && ch.chapterNumber > 1 && ch.chapterNumber % 2 === effectiveStep % 2
@@ -386,10 +391,12 @@ export function applyProceduralSuperheroStoryboard(params: {
         ? ch.panditParagraph2Example
         : rawParableBody;
 
-    // Blend practical superhero obstacle-breaking action + guidance in Spread B
+    // Preserve bespoke age-curated guidance first when child/teen chapter topic was tailored (Concentration/Activity/Siblings)
     const rawGuidance = parable
       ? ensureParagraphBounds(
-          `${parable.heroAction} ${ch.panditParagraph3Guidance || ""}`.trim(),
+          isAgeCuratedMinorPillar && ch.panditParagraph3Guidance
+            ? `${ch.panditParagraph3Guidance} ${parable.heroAction}`.trim()
+            : `${parable.heroAction} ${ch.panditParagraph3Guidance || ""}`.trim(),
           ch.panditParagraph1,
           272,
           452
@@ -407,9 +414,12 @@ export function applyProceduralSuperheroStoryboard(params: {
         ? clipBoundedSpeech(`${cleanPlain(ch.panditBlessing)} ${cliffhanger}`, 360)
         : ch.panditBlessing;
 
-    const updatedTakeaway = parable
-      ? clipBoundedSpeech(parable.heroAction, 210)
-      : ch.practicalTakeaway;
+    const updatedTakeaway =
+      isAgeCuratedMinorPillar && ch.practicalTakeaway
+        ? ch.practicalTakeaway
+        : parable
+          ? clipBoundedSpeech(parable.heroAction, 210)
+          : ch.practicalTakeaway;
 
     return {
       ...ch,
@@ -495,7 +505,9 @@ function applyGeminiChapterPatchToPages(
   for (const val of candidateFields) {
     if (hasInvalidLatinLeak(val, lang)) return false;
     if (containsBannedTechnicalJargon(val)) return false;
-    if (isMinor && chNum === 8 && containsMinorUnsafeRomance(val)) return false;
+    if (isMinor && (containsMinorUnsafeRomance(val) || /\b(?:cosigning|token cash|real estate|progeny)\b/i.test(val))) {
+      return false;
+    }
   }
 
   // Spread A: Question (P0), Math Insight (P1), Fresh Example Parable (P2)
@@ -658,8 +670,8 @@ function buildIntelligentDynamicMetaPrompt(params: {
     `2. Explain planetary cause in max 1-2 short everyday lines (simple words, zero degrees "°", zero "/40", zero "1/4", zero coordinates, zero House numbers, zero "SAV"/"Badhaka"/"Bhrigu Bindu"); spend 85% on warm human storytelling!`,
     `3. Address the mentor ONLY as Guruji (${dossier.lang === "kn" ? "ಗುರೂಜಿ" : dossier.lang === "hi" || dossier.lang === "mr" ? "गुरुजी" : dossier.lang === "te" ? "గురూజీ" : dossier.lang === "ta" ? "குருஜி" : dossier.lang === "ml" ? "ഗുരുജി" : "Guruji"}), never Pandit.`,
     `4. For each chapter (${batch.startCh}..${batch.endCh}) produce: question (80-150 chars), mathInsight (290-410 chars), exampleLead (1 teaser line), exampleBody (290-410 chars vivid fresh story matching ${world.title}), followUpQuestion (70-140 chars), guidance (290-410 chars showing how good path ensures victory by ${dossier.peakYear}), reflection, blessing (suspense page-turner hook; Ch 18 = grand triumphant blessing), takeaway.`,
-    isMinor && batch.startCh <= 8 && batch.endCh >= 8
-      ? `5. MINOR SAFETY (Ch 8): Focus 100% on school friendships, honesty, and studies — zero marriage or romance.`
+    isMinor && batch.startCh <= 10 && batch.endCh >= 5
+      ? `5. STRICT CHILD/TEEN CHAPTER SAFETY (< 18y): Never mention marriage, spouse, salary, loans, real-estate buying, or having children. For Ch 5 focus ONLY on Concentration & Memory; Ch 6 on Activity, Sports & Hobbies; Ch 7 on Brothers, Sisters & Sibling Sharing; Ch 8 on School Friendships; Ch 9 on Home Festivals & Parents' Pride.`
       : `5. Keep emotional tension magnetic so every chapter ends pulling the reader to turn the next page.`,
     `CHAPTER SEEDS TO TRANSFORM COMPLETELY:`,
     ...chapterSummaries,

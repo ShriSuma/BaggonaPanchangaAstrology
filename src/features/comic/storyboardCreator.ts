@@ -16,6 +16,8 @@
 
 import { Compiler } from "inkjs/full";
 import tracery from "tracery-grammar";
+import { createComicWorkflowActor } from "./comicPipelineMachine";
+import { validateAndHealComicBookWithZod } from "./comicTruthValidator";
 import type { AyanamsaModel, KundliInput, KundliOutput } from "../../core/AstroTypes";
 import { ageDecimalYearsAt } from "../../core/birthTime";
 import { computeKundliInsights } from "../../core/KundliInsightsEngine";
@@ -1332,7 +1334,14 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
   const spouseAvatara = resolveSpouseAvataraFor(heroAvataraEntry, variationStep);
   const childAvatara = resolveChildAvataraFor(heroAvataraEntry, variationStep);
   const isMinorHero = chronicle.isMinor;
-  const isMarriedChapter8 = !isMinorHero;
+  const explicitMarital = String(params.input.maritalStatus || "").toLowerCase();
+  const isUnmarriedExplicit =
+    explicitMarital.includes("unmarried") ||
+    explicitMarital.includes("single") ||
+    explicitMarital.includes("bachelor") ||
+    explicitMarital.includes("spinster");
+  const isMarriedChapter8 =
+    !isMinorHero && !isUnmarriedExplicit && (chronicle.isMarried || chronicle.ageYears >= 26);
 
   const pages: ComicPageSpec[] = [];
   let runningPageNum = 1;
@@ -1354,7 +1363,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       chNum === 16 ||
       inkDir?.spreadAMood === "surprise";
     const isMarriedScene = chNum === 8 && isMarriedChapter8;
-    const isChildFamilyScene = chNum === 9;
+    const isChildFamilyScene =
+      chNum === 9 && !isMinorHero && (chronicle.isMarried || chronicle.ageYears >= 26);
 
     const leadEmotion: ComicCharacterSlot["emotion"] = isStormCh
       ? chNum === 12
@@ -1838,12 +1848,24 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       heroArcMotto: proceduralStoryboard.heroArcMotto,
       obstacleCount: proceduralStoryboard.obstacleCount,
       victoryYear: mathDossier.peakYear,
-      openSourcePlugins: openSourcePlan.pluginsUsed,
+      openSourcePlugins: Array.from(
+        new Set([...openSourcePlan.pluginsUsed, "xstate", "zod", "roughjs"])
+      ),
       authorPoolSize: 12,
       avatarPoolSize: 10,
     },
     pages,
   };
+  const initialValidation = validateAndHealComicBookWithZod(builtBook, mathDossier);
+  if (builtBook.storyboardMeta) {
+    builtBook.storyboardMeta.validationReport = {
+      passed: initialValidation.passed,
+      totalChecks: initialValidation.totalChecks,
+      repairedCount: initialValidation.repairedCount,
+      issues: initialValidation.issues,
+      badgeLabel: initialValidation.badgeLabel,
+    };
+  }
   BOOK_DOSSIER_CACHE.set(builtBook, mathDossier);
   return builtBook;
 }
@@ -1852,9 +1874,8 @@ const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 25));
 
 /**
  * Full Staged Async Generator Pipeline (`1%` -> `72%` pre-PDF):
- *  1) Computes 100% live Janma Kundali, Panchanga, Dasha-Bhukti & Gochara (`1%..22%`)
- *  2) Crafts a fresh non-repeating Birth-to-Next-5-Years storyboard + optional Gemini 3.5 Flash Lite polish (`23%..48%`)
- *  3) Builds age/gender comic pages & page-matched SVG diagrams (`49%..72%`)
+ * Orchestrated via XState v5 (`createComicWorkflowActor`) and verified via
+ * Zod Zero-Hallucination Validator (`validateAndHealComicBookWithZod`).
  */
 export async function generateFreshStoryComicAsync(
   params: BuildAstrologyComicInput & { geminiApiKey?: string; enableAi?: boolean },
@@ -1867,25 +1888,25 @@ export async function generateFreshStoryComicAsync(
   const nakIdx = moonPos?.nakshatra.index ?? 0;
   const nakshatraName = NAKSHATRA_7L[nakIdx]?.[safeLang] || moonPos?.nakshatra.english || "";
 
-  onProgress?.({
-    progress: 4,
-    phase: "astro",
+  const actor = createComicWorkflowActor(onProgress);
+  actor.send({
+    type: "START",
     stage: loaderPack.astroStage,
     detail: loaderPack.astroStage,
   });
   await nextFrame();
 
-  onProgress?.({
+  actor.send({
+    type: "MATH_READY",
     progress: 16,
-    phase: "astro",
     stage: loaderPack.astroStage,
     detail: `${moonName} • ${nakshatraName}`,
   });
   await nextFrame();
 
-  onProgress?.({
+  actor.send({
+    type: "CURATING_CHAPTERS",
     progress: 26,
-    phase: "storyboard",
     stage: loaderPack.storyboardStage,
     detail: loaderPack.storyboardStage,
   });
@@ -1896,9 +1917,9 @@ export async function generateFreshStoryComicAsync(
     randomizeFresh: params.randomizeFresh ?? true,
   });
 
-  onProgress?.({
+  actor.send({
+    type: "STORY_SYNTHESIS",
     progress: 38,
-    phase: "storyboard",
     stage: loaderPack.storyboardStage,
     detail: `${book.authorProfile?.name ?? ""} • ${book.heroTitle ?? book.narrativeLensLabel}`,
   });
@@ -1920,9 +1941,9 @@ export async function generateFreshStoryComicAsync(
             ? `${book.authorProfile.name} (${book.authorProfile.styleLabel})`
             : undefined,
           onProgress: (pct, detail) => {
-            onProgress?.({
+            actor.send({
+              type: "STORY_SYNTHESIS",
               progress: Math.min(54, Math.max(39, Math.round(38 + (pct / 100) * 16))),
-              phase: "storyboard",
               stage: loaderPack.storyboardStage,
               detail,
             });
@@ -1938,22 +1959,26 @@ export async function generateFreshStoryComicAsync(
     }
   }
 
-  onProgress?.({
-    progress: 56,
-    phase: "comic",
-    stage: loaderPack.comicStage,
-    detail: `${book.avatarProfile?.personaLabel ?? ""}`,
+  // Final Zero-Hallucination Zod Audit Gate before rendering & PDF export
+  const finalValidation = validateAndHealComicBookWithZod(book, dossier);
+  if (book.storyboardMeta) {
+    book.storyboardMeta.validationReport = {
+      passed: finalValidation.passed,
+      totalChecks: finalValidation.totalChecks,
+      repairedCount: finalValidation.repairedCount,
+      issues: finalValidation.issues,
+      badgeLabel: finalValidation.badgeLabel,
+    };
+  }
+
+  actor.send({
+    type: "VALIDATE_TRUTH",
+    book,
+    validation: finalValidation,
   });
   await nextFrame();
 
-  onProgress?.({
-    progress: 70,
-    phase: "comic",
-    stage: loaderPack.comicStage,
-    detail: `${toNativeDigits7L(book.pages.length, safeLang)} Acts • ${toNativeDigits7L(book.pages.flatMap((p) => p.panels).length, safeLang)} Panels`,
-  });
-  await nextFrame();
-
+  actor.stop();
   return book;
 }
 

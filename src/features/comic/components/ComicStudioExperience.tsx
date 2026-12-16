@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import confetti from "canvas-confetti";
 import type { AyanamsaModel, KundliInput, KundliOutput } from "../../../core/AstroTypes";
 import { normalizeSevenLang } from "../../../services/sampoornaMaster25Locale7L";
 import { resolveLocalizedComicDevoteeName } from "../comicPlainLanguage7L";
@@ -112,6 +113,20 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
           priestName,
         }
       );
+
+      // Celebratory gold/saffron burst on 100%-validated download completion (guarded for headless tests)
+      try {
+        if (typeof window !== "undefined" && typeof confetti === "function") {
+          confetti({
+            particleCount: 68,
+            spread: 66,
+            origin: { y: 0.62 },
+            colors: ["#f59e0b", "#fbbf24", "#dc2626", "#10b981", "#fde047"],
+          });
+        }
+      } catch {
+        // Ignore in headless environments without full canvas 2d context
+      }
     } catch (err) {
       console.error("[ComicStudioExperience] Generation/PDF failed:", err);
       setLoaderOpen(false);
