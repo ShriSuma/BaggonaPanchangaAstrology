@@ -42,6 +42,9 @@ export const ComicStoryPdfTemplate: React.FC<ComicStoryPdfTemplateProps> = ({ id
           ? {
               archetype: book.avatarProfile.archetype,
               avatara30Id: book.avatarProfile.avatara30Id,
+              avatara120Id: book.avatarProfile.avatara120Id,
+              portraitDir: book.avatarProfile.portraitDir,
+              hasPrebakedBackdropOverride: book.avatarProfile.hasPrebakedBackdropOverride,
               variantIdx: book.avatarProfile.variantIdx ?? 0,
               capeColor: book.avatarProfile.capeColor ?? "#991B1B",
               emblemSymbol: book.avatarProfile.emblemSymbol ?? "sun",
@@ -234,8 +237,7 @@ export const ComicStoryPdfTemplate: React.FC<ComicStoryPdfTemplateProps> = ({ id
             className="mt-5 rounded-full border border-amber-400 px-5 py-2 text-center text-xs font-extrabold"
             style={{ backgroundColor: "#0F172A", color: "#FDE68A" }}
           >
-            {heroPack.turnPageCta} • {book.narrativeLensLabel ? `${book.narrativeLensLabel} • ` : ""}
-            {loc.finaleNote}
+            {heroPack.turnPageCta} • {loc.finaleNote}
           </div>
         </div>
       </div>

@@ -15,13 +15,13 @@ export interface ComicNarrationPrologueProps {
 
 const PROLOGUE_UI_LABELS = {
   authorTag: {
-    kn: "ಕಥಾ ಲೇಖಕರು & ಶೈಲಿ",
-    en: "Edition Author & Voice",
-    hi: "कथा लेखक एवं शैली",
-    mr: "कथा लेखक आणि शैली",
-    te: "కథా రచయిత & శైలి",
-    ta: "கதை ஆசிரியர் & நடை",
-    ml: "കഥാ രചയിതാവും ശൈലിയും",
+    kn: "ಗುರೂಜಿ ಸಂವಾದ",
+    en: "Direct Dialogue",
+    hi: "गुरुजी संवाद",
+    mr: "गुरुजी संवाद",
+    te: "గురూజీ సంభాషణ",
+    ta: "குருஜி உரையாடல்",
+    ml: "ഗുരുജി സംഭാഷണം",
   },
   heroReasonTitle: {
     kn: "ನಿಮಗೆ ಈ ಸೂಪರ್‌ಹೀರೋ ಹೆಸರು ಏಕೆ ನೀಡಲಾಗಿದೆ?",
@@ -51,13 +51,13 @@ const PROLOGUE_UI_LABELS = {
     ml: "⏹ നിർത്തുക",
   },
   freshBtn: {
-    kn: "🎲 ಹೊಸ ಲೇಖಕ & ಬೇರೆ ಕಥೆ ರಚಿಸಿ",
-    en: "🎲 Trigger Fresh Author & Narration",
-    hi: "🎲 नए लेखक व नई कथा सुनें",
-    mr: "🎲 नवीन लेखक व कथा मिळवा",
-    te: "🎲 కొత్త రచయిత & కథ చూడండి",
-    ta: "🎲 புதிய ஆசிரியர் & கதை பெறுங்கள்",
-    ml: "🎲 പുതിയ രചയിതാവും കഥയും കാണൂ",
+    kn: "🔄 ಹೊಸ ಉದಾಹರಣೆ & ಬೇರೆ ಜೀವನ ದೃಷ್ಟಿ",
+    en: "🔄 Explore Another Perspective",
+    hi: "🔄 नए उदाहरण से फिर समझें",
+    mr: "🔄 नव्या उदाहरणासह पहा",
+    te: "🔄 కొత్త ఉదాహరణతో చూడండి",
+    ta: "🔄 புதிய உதாரணத்துடன் காண்க",
+    ml: "🔄 പുതിയ ഉദാഹരണത്തോടെ കാണൂ",
   },
   editionWord: {
     kn: "ಸಂಚಿಕೆ",
@@ -130,6 +130,9 @@ export const ComicNarrationPrologue: React.FC<ComicNarrationPrologueProps> = ({
         superhero: {
           archetype: book.avatarProfile.archetype,
           avatara30Id: book.avatarProfile.avatara30Id,
+          avatara120Id: book.avatarProfile.avatara120Id,
+          portraitDir: book.avatarProfile.portraitDir,
+          hasPrebakedBackdropOverride: book.avatarProfile.hasPrebakedBackdropOverride,
           variantIdx: book.avatarProfile.variantIdx ?? 0,
           capeColor: book.avatarProfile.capeColor ?? "#dc2626",
           emblemSymbol: book.avatarProfile.emblemSymbol ?? "star",
@@ -198,20 +201,17 @@ export const ComicNarrationPrologue: React.FC<ComicNarrationPrologueProps> = ({
       className="comic-prologue-enter space-y-4 rounded-2xl border-2 border-amber-500 bg-gradient-to-b from-slate-950 via-[#1E1B4B] to-[#3B0A14] p-4 text-white shadow-2xl sm:p-6"
       style={{ fontFamily, letterSpacing: "normal" }}
     >
-      {/* Top Curtain Header: Rotating Author Persona + Edition Number + Brand */}
+      {/* Top Header: Guruji & Seeker Direct Conversation Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-400/30 pb-3">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-amber-500/15 px-3 py-0.5 text-[11px] font-extrabold text-amber-200">
             <span>✦ {brandPack.brandName}</span>
             <span>•</span>
-            <span>
-              {PROLOGUE_UI_LABELS.editionWord[lang]} #{toNativeDigits7L(prologue.editionNumber, lang)}
-            </span>
+            <span>{loc.panditSpeaker} &amp; {displaySeekerName}</span>
           </div>
           <div className="text-xs font-bold text-amber-100">
             <span className="text-amber-300">{PROLOGUE_UI_LABELS.authorTag[lang]}: </span>
-            <span className="font-black text-white">{prologue.author.name}</span>
-            <span className="text-amber-200/90"> ({prologue.author.styleLabel})</span>
+            <span className="font-black text-white">{prologue.superheroName}</span>
           </div>
         </div>
 
@@ -308,6 +308,19 @@ export const ComicNarrationPrologue: React.FC<ComicNarrationPrologueProps> = ({
               {prologue.superheroOriginReason}
             </p>
           </div>
+
+          {book.storyboardMeta?.monitorReport && (
+            <div className="rounded-xl border border-emerald-400/55 bg-emerald-950/55 px-3 py-2 text-[11px] text-emerald-100">
+              <div className="font-black text-emerald-300">
+                {book.storyboardMeta.monitorReport.summaryHeadline}
+              </div>
+              {book.storyboardMeta.monitorReport.externalParamsMissing.length > 0 && (
+                <div className="mt-0.5 text-[10.5px] font-semibold text-amber-200/95">
+                  💡 {book.storyboardMeta.monitorReport.externalParamsMissing.join(" • ")}
+                </div>
+              )}
+            </div>
+          )}
 
           <p className="text-[11.5px] font-semibold leading-relaxed text-slate-200">
             {prologue.storyThemeOverview}

@@ -321,11 +321,14 @@ export function applyProceduralSuperheroStoryboard(params: {
   });
 
   let obstacleCount = 0;
+  const usedLeadsInBook = new Set<string>();
 
   const upgradedChapters: DeepChronicleChapter[] = chronicle.chapters.map((ch) => {
-    const isMinorCh8 = chronicle.isMinor && ch.chapterNumber === 8;
+    const topicChNum = ch.originalChapterNumber ?? ch.chapterNumber;
+    const isLastCh = ch.chapterNumber === chronicle.chapters.length;
+    const isMinorCh8 = chronicle.isMinor && topicChNum === 8;
     const ctx: ChapterDynamicContext = {
-      chapterNumber: ch.chapterNumber,
+      chapterNumber: topicChNum,
       lang,
       name: dossier.devoteeName,
       heroTitle,
@@ -348,15 +351,20 @@ export function applyProceduralSuperheroStoryboard(params: {
       seed: parableSeed,
     };
 
-    const parable = pickProceduralParableBeat(ctx);
+    const parable = pickProceduralParableBeat(ctx, usedLeadsInBook);
     const traceryHook = buildTraceryHookSentence({
       seed: seed + effectiveStep * 97,
-      chapterNumber: ch.chapterNumber,
+      chapterNumber: topicChNum,
       lang,
       name: dossier.devoteeName,
       heroTitle,
     });
-    const cliffhanger = pickCliffhangerHook(lang, ch.chapterNumber, effectiveStep, seed);
+    const cliffhanger = pickCliffhangerHook(
+      lang,
+      isLastCh ? 18 : topicChNum,
+      effectiveStep,
+      seed
+    );
 
     const hasObstacleFocus =
       ch.scene === "karmic-storm" ||

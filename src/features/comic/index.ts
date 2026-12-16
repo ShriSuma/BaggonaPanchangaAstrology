@@ -20,6 +20,8 @@ export * from "./storyVarietyAndAccuracyEngine";
 export * from "./ageGenderChapterCurator";
 export * from "./comicTruthValidator";
 export * from "./comicPipelineMachine";
+export * from "./heroPipelineMonitor";
+export * from "./livingParableCombinator7L";
 export { ComicCharacter } from "./components/ComicCharacter";
 export { ComicMangaStage } from "./components/ComicMangaStage";
 export { ComicPanel } from "./components/ComicPanel";

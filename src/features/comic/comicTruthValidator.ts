@@ -67,7 +67,7 @@ export const ComicBookTruthSchema = z.object({
       victoryYear: z.string().trim().min(1),
     })
     .optional(),
-  pages: z.array(PageZod).length(36),
+  pages: z.array(PageZod).min(20).max(36),
 });
 
 export interface ComicTruthValidationReport {
@@ -133,7 +133,7 @@ export function validateAndHealComicBookWithZod(
   const issues: string[] = [];
   const isMinor = typeof book.ageYears === "number" ? book.ageYears < 18 : Boolean(dossier?.isMinor);
 
-  // Pass 1: Defensive healing across all 36 pages & panels
+  // Pass 1: Defensive healing across all curated pages & panels (20..36 pages)
   const seenTitles = new Set<string>();
   for (const page of book.pages) {
     if (page.chapterTitle) {
@@ -237,7 +237,7 @@ export function validateAndHealComicBookWithZod(
     }
   }
 
-  // Pass 5: Minor Safety, Jargon-Free & Zero-Hallucination Sweep across all 36 pages
+  // Pass 5: Minor Safety, Jargon-Free & Zero-Hallucination Sweep across all pages
   totalChecks += 4;
   for (const page of book.pages) {
     for (const panel of page.panels) {

@@ -18,6 +18,7 @@
 
 import { resolveAvatara30Entry, type Avatara30Entry } from "./avataraRoster30";
 import {
+  getEffectivePortraitDirFor120,
   resolveBaseAvatara30From120,
   resolveRandomAvatara120Entry,
 } from "./avataraRoster120";
@@ -185,6 +186,8 @@ export function resolvePersonalizedAvatar(params: {
   rashiIndex?: number;
   nakshatraIndex?: number;
   preferredAvatara30Id?: string;
+  excludePortraitDirs?: string[];
+  excludeIds?: string[];
   variationSeed?: number;
   randomize?: boolean;
 }): ComicAvatarProfile {
@@ -201,24 +204,28 @@ export function resolvePersonalizedAvatar(params: {
     ageYears: params.ageYears,
     gender: normalizedGender,
     preferredAvatara30Id: params.preferredAvatara30Id,
+    excludePortraitDirs: params.excludePortraitDirs,
+    excludeIds: params.excludeIds,
     variationSeed: params.variationSeed,
     randomize: params.randomize,
   });
 
-  const avatara30: Avatara30Entry = isRandomMode
-    ? resolveAvatara30Entry({
-        name: params.name,
-        birthDate: params.birthDate,
-        birthTime: params.birthTime,
-        ageYears: params.ageYears,
-        gender: normalizedGender,
-        rashiIndex: params.rashiIndex,
-        nakshatraIndex: params.nakshatraIndex,
-        preferredId: params.preferredAvatara30Id,
-        variationSeed: params.variationSeed,
-        randomize: params.randomize,
-      })
-    : resolveBaseAvatara30From120(avatara120);
+  const resolvedPortraitDir = getEffectivePortraitDirFor120(avatara120);
+  const avatara30: Avatara30Entry =
+    isRandomMode && !avatara120.portraitDir
+      ? resolveAvatara30Entry({
+          name: params.name,
+          birthDate: params.birthDate,
+          birthTime: params.birthTime,
+          ageYears: params.ageYears,
+          gender: normalizedGender,
+          rashiIndex: params.rashiIndex,
+          nakshatraIndex: params.nakshatraIndex,
+          preferredId: avatara120.baseAvatara30Id,
+          variationSeed: params.variationSeed,
+          randomize: params.randomize,
+        })
+      : resolveBaseAvatara30From120(avatara120);
 
   let pool: PoolCandidate[];
   if (ageBracket === "infant" || ageBracket === "early_child" || ageBracket === "tween") {
@@ -249,6 +256,8 @@ export function resolvePersonalizedAvatar(params: {
     avatarId,
     avatara30Id: avatara30.id,
     avatara120Id: avatara120.id,
+    portraitDir: resolvedPortraitDir,
+    hasPrebakedBackdropOverride: avatara120.hasPrebakedBackdropOverride,
     visualHueDeg: isRandomMode ? avatara120.visualHueDeg : 0,
     cast: isRandomMode ? avatara120.cast : picked.cast,
     archetype,

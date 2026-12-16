@@ -907,9 +907,110 @@ section:hover {
     opacity: 0.72;
   }
   50% {
-    transform: scale(1.08);
+    transform: scale(1.12);
     opacity: 1;
   }
+}
+
+/* Expressive Movable Motion-Comic Choreography Keyframes */
+@keyframes comicMoveGlideLeft {
+  0% {
+    transform: translateX(-8px) translateY(2px) scale(1.03);
+  }
+  50% {
+    transform: translateX(7px) translateY(-4px) scale(1.07);
+  }
+  100% {
+    transform: translateX(-3px) translateY(0px) scale(1.04);
+  }
+}
+
+@keyframes comicMoveGlideRight {
+  0% {
+    transform: translateX(8px) translateY(2px) scale(1.03);
+  }
+  50% {
+    transform: translateX(-7px) translateY(-4px) scale(1.07);
+  }
+  100% {
+    transform: translateX(3px) translateY(0px) scale(1.04);
+  }
+}
+
+@keyframes comicMoveHeroDash {
+  0% {
+    transform: translateY(4px) translateX(-4px) scale(1.0);
+    filter: brightness(1.0) drop-shadow(0 4px 10px rgba(245, 158, 11, 0.35));
+  }
+  50% {
+    transform: translateY(-9px) translateX(5px) scale(1.08);
+    filter: brightness(1.14) drop-shadow(0 10px 22px rgba(251, 191, 36, 0.72));
+  }
+  100% {
+    transform: translateY(-1px) translateX(0px) scale(1.02);
+    filter: brightness(1.04) drop-shadow(0 6px 14px rgba(245, 158, 11, 0.45));
+  }
+}
+
+@keyframes comicFaceFocusZoom {
+  0% {
+    transform: scale(1.01) translateY(0px);
+  }
+  100% {
+    transform: scale(1.13) translateY(-6px);
+  }
+}
+
+@keyframes comicSlideInStage {
+  0% {
+    opacity: 0.4;
+    transform: translateX(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0px) scale(1);
+  }
+}
+
+@keyframes comicGuruTalkBob {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) scale(1.04);
+  }
+  40% {
+    transform: translateY(-5px) translateX(3px) scale(1.08);
+  }
+  70% {
+    transform: translateY(-2px) translateX(-2px) scale(1.06);
+  }
+}
+
+.comic-move-glide-left {
+  animation: comicMoveGlideLeft 4.4s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.comic-move-glide-right {
+  animation: comicMoveGlideRight 4.4s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.comic-move-dash {
+  animation: comicMoveHeroDash 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+  will-change: transform, filter;
+}
+
+.comic-face-focus {
+  animation: comicFaceFocusZoom 4.2s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.comic-slide-in-stage {
+  animation: comicSlideInStage 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.comic-guru-talk-bob {
+  animation: comicGuruTalkBob 3.2s ease-in-out infinite;
+  will-change: transform;
 }
 
 .comic-emotional-pulse {
@@ -951,6 +1052,12 @@ section:hover {
   .comic-celebrate-jump,
   .comic-prop-float,
   .comic-inner-truth-reveal,
+  .comic-move-glide-left,
+  .comic-move-glide-right,
+  .comic-move-dash,
+  .comic-face-focus,
+  .comic-slide-in-stage,
+  .comic-guru-talk-bob,
   .comic-lightning-flow,
   .comic-zodiac-rotate,
   .comic-embers-drift,

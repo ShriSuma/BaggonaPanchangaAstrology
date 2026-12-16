@@ -32,6 +32,9 @@ import type {
 export interface AvataraHero120Entry {
   id: string;
   baseAvatara30Id: string;
+  /** Optional dedicated studio-manga portrait folder (e.g. ava_mid_m3, ava_mid_f3). */
+  portraitDir?: string;
+  hasPrebakedBackdropOverride?: boolean;
   slotNumber: number; // 1..10 within its AgeGroup x Gender bucket
   globalCode: string; // #001..#120
   ageGroup: AvataraAgeGroup;
@@ -430,6 +433,21 @@ const ADULT_SUBTIER_EXTRA_VARIANTS: AvataraHero120Entry[] = (() => {
         const anchor = anchors[(i + 1) % anchors.length]!;
         const facet = TEN_HERO_FACETS[(facetOffset + i) % TEN_HERO_FACETS.length]!;
         const dna = dnaPool[(i + 2) % dnaPool.length]!;
+        const portraitDirsForBucket =
+          tier === "midlife"
+            ? gender === "Male"
+              ? ["ava_mid_m3", "ava_mid_m4", "ava_21_gents_neelakantha", "ava_22_gents_vrishabha", "ava_mid_m3"]
+              : ["ava_mid_f3", "ava_mid_f4", "ava_25_lady_gayatri", "ava_26_lady_kaali", "ava_mid_f3"]
+            : gender === "Male"
+              ? ["ava_ya_m3", "ava_19_gents_surya", "ava_20_gents_agni", "ava_ya_m3", "ava_19_gents_surya"]
+              : ["ava_ya_f3", "ava_23_lady_mahashakti", "ava_24_lady_lakshmi", "ava_ya_f3", "ava_24_lady_lakshmi"];
+        const chosenPortraitDir = portraitDirsForBucket[i % portraitDirsForBucket.length];
+        const chosenPrebaked =
+          chosenPortraitDir === "ava_ya_f3" ||
+          chosenPortraitDir === "ava_23_lady_mahashakti" ||
+          chosenPortraitDir === "ava_24_lady_lakshmi"
+            ? false
+            : true;
         const titles7L: Record<ComicLanguage, string> = {
           en: `${anchor.titles7L.en} — ${facet.suffix7L.en}`,
           kn: `${anchor.titles7L.kn} — ${facet.suffix7L.kn}`,
@@ -442,6 +460,8 @@ const ADULT_SUBTIER_EXTRA_VARIANTS: AvataraHero120Entry[] = (() => {
         extras.push({
           id: `ava120_${tier}_${gender.toLowerCase()}_x${String(i + 6).padStart(2, "0")}`,
           baseAvatara30Id: anchor.id,
+          portraitDir: chosenPortraitDir,
+          hasPrebakedBackdropOverride: chosenPrebaked,
           slotNumber: i + 6,
           globalCode: `#${tier === "young_adult" ? "Y" : "M"}${gender[0]}${i + 6}`,
           ageGroup: "adult",
@@ -473,6 +493,47 @@ const AVATARA_120_BY_ID = new Map<string, AvataraHero120Entry>([
 ]);
 
 const lastPicked120ByProfile = new Map<string, string>();
+const RECENT_GLOBAL_PORTRAITS_KEY = "baggona_comic_recent_portraits_v1";
+const recentPortraitDirHistory: string[] = [];
+
+function loadRecentPortraitHistory(): string[] {
+  if (recentPortraitDirHistory.length > 0) return recentPortraitDirHistory;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const raw = window.localStorage.getItem(RECENT_GLOBAL_PORTRAITS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed.slice(0, 12)) {
+            if (typeof item === "string" && item.trim()) recentPortraitDirHistory.push(item);
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore storage limits
+  }
+  return recentPortraitDirHistory;
+}
+
+function recordRecentPortraitDir(dir: string): void {
+  if (!dir) return;
+  const idx = recentPortraitDirHistory.indexOf(dir);
+  if (idx >= 0) recentPortraitDirHistory.splice(idx, 1);
+  recentPortraitDirHistory.unshift(dir);
+  if (recentPortraitDirHistory.length > 10) recentPortraitDirHistory.length = 10;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(RECENT_GLOBAL_PORTRAITS_KEY, JSON.stringify(recentPortraitDirHistory));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getEffectivePortraitDirFor120(entry: AvataraHero120Entry): string {
+  return entry.portraitDir || entry.baseAvatara30Id;
+}
 
 function cryptoRandUint32(): number {
   try {
@@ -516,6 +577,8 @@ export function resolveRandomAvatara120Entry(params: {
   ageYears: number;
   gender: "Male" | "Female";
   preferredAvatara30Id?: string;
+  excludePortraitDirs?: string[];
+  excludeIds?: string[];
   variationSeed?: number;
   randomize?: boolean;
 }): AvataraHero120Entry {
@@ -536,17 +599,37 @@ export function resolveRandomAvatara120Entry(params: {
   }
   const baseHash = h >>> 0;
 
+  const recentGlobal = loadRecentPortraitHistory();
+  const excludedDirs = new Set<string>([
+    ...(params.excludePortraitDirs ?? []),
+    ...recentGlobal.slice(0, 3),
+  ]);
+  const excludedIdSet = new Set<string>(params.excludeIds ?? []);
+
   if (params.randomize || typeof params.variationSeed === "number") {
     const lastId = lastPicked120ByProfile.get(seedStr);
-    const candidates = lastId && fullPool.length > 1 ? fullPool.filter((x) => x.id !== lastId) : fullPool;
+    const nonSameId = fullPool.filter((x) => x.id !== lastId && !excludedIdSet.has(x.id));
+    // First prefer entries whose effective visual portraitDir wasn't just shown to a prior user!
+    const distinctDirCandidates = nonSameId.filter(
+      (x) => !excludedDirs.has(getEffectivePortraitDirFor120(x))
+    );
+    const candidates =
+      distinctDirCandidates.length > 0
+        ? distinctDirCandidates
+        : nonSameId.length > 0
+          ? nonSameId
+          : fullPool;
     const entropy =
       (baseHash ^ ((params.variationSeed ?? 0) * 2654435761) ^ cryptoRandUint32()) >>> 0;
     const chosen = candidates[entropy % candidates.length]!;
     lastPicked120ByProfile.set(seedStr, chosen.id);
+    recordRecentPortraitDir(getEffectivePortraitDirFor120(chosen));
     return chosen;
   }
 
-  return fullPool[baseHash % fullPool.length]!;
+  const chosen = fullPool[baseHash % fullPool.length]!;
+  recordRecentPortraitDir(getEffectivePortraitDirFor120(chosen));
+  return chosen;
 }
 
 /** Ensures a clean native hero suffix label in all 7 scripts. */

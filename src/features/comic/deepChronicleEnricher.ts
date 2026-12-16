@@ -57,6 +57,7 @@ export interface DeepChronicleAstroFact {
 
 export interface DeepChronicleChapter {
   chapterNumber: number;
+  originalChapterNumber?: number;
   domainTag: string;
   title: string;
   actBadge: string;
@@ -2685,6 +2686,7 @@ export function buildDeepDestinyChronicle(params: {
     gender,
     isMinor,
     isMarried,
+    maritalStatusRaw: params.input.maritalStatus,
   });
 
   return {

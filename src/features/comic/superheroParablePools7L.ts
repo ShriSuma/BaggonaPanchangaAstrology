@@ -12,6 +12,7 @@
 
 import tracery from "tracery-grammar";
 import { pick7, type SevenLang } from "../../services/sampoornaMaster25Locale7L";
+import { pickNonRepeatingDomainIndex } from "./heroPipelineMonitor";
 import {
   getExpandedChallengeParables7L,
   getExpandedFamilyParables7L,
@@ -509,14 +510,38 @@ export function buildTraceryHookSentence(params: {
   return g.flatten("#origin#").trim();
 }
 
-export function pickProceduralParableBeat(ctx: ChapterDynamicContext): ProceduralParableBeat | null {
-  const pool = getVariantExamplesPool(ctx);
-  if (pool.length === 0) return null;
-  // Combine variationStep, prime chapter stride, and seed bits so different people + runs span every expanded parable cleanly
-  const idx =
-    Math.abs(ctx.variationStep * 3 + ctx.chapterNumber * 5 + ((ctx.seed >>> 3) % pool.length)) %
-    pool.length;
-  return pool[idx] ?? pool[0]!;
+export function pickProceduralParableBeat(
+  ctx: ChapterDynamicContext,
+  excludeLeadsInBook?: Set<string>
+): ProceduralParableBeat | null {
+  const bucketPool = getVariantExamplesPool(ctx);
+  if (bucketPool.length === 0) return null;
+
+  const otherBuckets = [
+    ...getExpandedChallengeParables7L(ctx),
+    ...getExpandedFamilyParables7L(ctx),
+    ...getExpandedGrowthParables7L(ctx),
+  ];
+  const primaryUnused = excludeLeadsInBook
+    ? bucketPool.filter((b) => !excludeLeadsInBook.has(b.lead))
+    : bucketPool;
+
+  const candidatePool =
+    primaryUnused.length > 0
+      ? primaryUnused
+      : otherBuckets.filter((b) => !excludeLeadsInBook?.has(b.lead));
+
+  const safePool = candidatePool.length > 0 ? candidatePool : bucketPool;
+
+  const domainKey = `${ctx.lang}|${ctx.isMinor ? "minor" : "adult"}|ch${ctx.chapterNumber}`;
+  const idx = pickNonRepeatingDomainIndex({
+    domainKey,
+    poolLength: safePool.length,
+    seedInput: `${ctx.name}|${ctx.seed}|${ctx.variationStep}|${ctx.chapterNumber}`,
+  });
+  const chosen = safePool[idx] ?? safePool[0]!;
+  excludeLeadsInBook?.add(chosen.lead);
+  return chosen;
 }
 
 export function pickCliffhangerHook(

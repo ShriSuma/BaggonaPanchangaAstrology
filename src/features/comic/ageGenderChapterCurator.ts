@@ -80,9 +80,47 @@ function tier7(score: number, lang: SevenLang): string {
   return pick7({ kn: "ತಾಳ್ಮೆಯಿಂದ ಬೆಳೆಯುವ", mr: "संयमाने बहरणारे", hi: "धैर्य से बढ़ने वाला", te: "ఓర్పుతో బలపడేది", ta: "பொறுமையால் வளரும்", ml: "ക്ഷമയോടെ വളരുന്നത്", en: "Grows With Gentle Practice" }, lang);
 }
 
+export function getKeptChapterNumbersForStage(params: {
+  ageYears: number;
+  isMarried: boolean;
+  maritalStatusRaw?: string;
+}): number[] {
+  const { ageYears, isMarried, maritalStatusRaw } = params;
+  const maritalStr = String(maritalStatusRaw || "").toLowerCase();
+  const isExplicitSingle =
+    maritalStr.includes("unmarried") ||
+    maritalStr.includes("single") ||
+    maritalStr.includes("bachelor") ||
+    maritalStr.includes("spinster");
+
+  if (ageYears < 13) {
+    // Childhood: Birth Sky, Early Rhythm, Father, Mother, Concentration, Play/Activity, Siblings, School Friends, Home Festivals, Rising Yogas, Calm Caution Shield, Next 5 School Years, Hero Blessing Seal
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 16, 18];
+  }
+  if (ageYears < 18) {
+    // Teenagers: Adds Teen Planetary Weather (13) & Confidence Rituals (17); skips Real Estate Buying (7->Actually ch7 curated to Siblings), Midlife Trials (10), Startup Shifts (14), Adult Exec Pivot (15)
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 16, 17, 18];
+  }
+  if (ageYears >= 55) {
+    // Seniors 55+: Earned Wisdom, Companionship, Grandchildren/Lineage, Vitality, Yogas, Caution Shield, Peace Dasha, Next 5 Graceful Years, Seva & Final Blessing (skips Ch 6 Corporate Hustle, Ch 7 Youth First House, Ch 14 Startup Gamble)
+    return [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18];
+  }
+  if (isExplicitSingle || (!isMarried && ageYears < 26)) {
+    // Unmarried Adults / Young Singles (< 26y): skip Adult Progeny/Children (Ch 9)
+    return [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+  }
+  return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+}
+
+function renumberChapterTitle(title: string, newNum: number, lang: SevenLang): string {
+  const cleaned = title.replace(/^\s*[\d\u0CE6-\u0CEF\u0966-\u096F\u0C66-\u0C6F\u0BE6-\u0BEF\u0D66-\u0D6F]+[.\-–:]?\s*/, "").trim();
+  return `${toNativeDigits7L(newNum, lang)}. ${cleaned}`;
+}
+
 /**
- * Curates chapters in-place from exact chart math (`kundli` + `m25Core`) tailored to
- * `ageYears x gender x isMarried x focusTheme`, keeping zero hallucinations.
+ * Curates chapters in-place AND selectively prunes irrelevant chapters from exact
+ * chart math (`kundli` + `m25Core`) tailored to `ageYears x gender x isMarried`,
+ * keeping zero hallucinations and sequential 1..N chapter numbering.
  */
 export function applyAgeGenderChapterCuration(params: {
   chapters: DeepChronicleChapter[];
@@ -94,9 +132,11 @@ export function applyAgeGenderChapterCuration(params: {
   gender: "Male" | "Female";
   isMinor: boolean;
   isMarried: boolean;
+  maritalStatusRaw?: string;
 }): DeepChronicleChapter[] {
-  const { chapters, kundli, m25Core, lang, devoteeName, ageYears, gender, isMinor, isMarried } = params;
+  const { chapters, kundli, m25Core, lang, devoteeName, ageYears, gender, isMinor, isMarried, maritalStatusRaw } = params;
   const stage = resolveCuratedLifeStage(ageYears, isMarried);
+  const keptSet = new Set(getKeptChapterNumbersForStage({ ageYears, isMarried, maritalStatusRaw }));
   const lagnaIdx = m25Core.lagnaRashiIdx;
   const isGirl = gender === "Female";
 
@@ -109,7 +149,9 @@ export function applyAgeGenderChapterCuration(params: {
   const sav5 = Number(m25Core.savTable[4] ?? 27);
   const n = (v: number | string) => toNativeDigits7L(v, lang);
 
-  return chapters.map((ch) => {
+  const curated: DeepChronicleChapter[] = chapters
+    .filter((ch) => keptSet.has(ch.chapterNumber))
+    .map((ch): DeepChronicleChapter => {
     const chNum = ch.chapterNumber;
 
     // =========================================================================
@@ -387,5 +429,23 @@ export function applyAgeGenderChapterCuration(params: {
     }
 
     return ch;
+  });
+
+  // Sequentially re-number kept chapters 1..N while keeping `originalChapterNumber` intact!
+  return curated.map((ch, idx) => {
+    const origNum = ch.originalChapterNumber ?? ch.chapterNumber;
+    const seqNum = idx + 1;
+    if (origNum === seqNum) {
+      return {
+        ...ch,
+        originalChapterNumber: origNum,
+      };
+    }
+    return {
+      ...ch,
+      chapterNumber: seqNum,
+      originalChapterNumber: origNum,
+      title: renumberChapterTitle(ch.title, seqNum, lang),
+    };
   });
 }

@@ -733,38 +733,38 @@ export function buildDynamicPrologueAndAudit(params: {
     lang
   );
 
-  // 4) Authentic Pre-Comic Opening Narration Greeting & Theme Overview
+  // 4) Direct Guruji -> Seeker Opening Conversation (zero narrator/style metadata!)
   const openerVariations: Record<SevenLang, string[]> = {
     kn: [
-      `ಕಥೆ ಪ್ರಾರಂಭವಾಗುವ ಮುನ್ನ ನೇರ ಚಿತ್ರಣ: ${author.name} ಅವರ ನಿರೂಪಣೆಯಲ್ಲಿ, ವಯಸ್ಸು ${n(ageInt)}ರ ${devoteeName} ಅವರಿಗಾಗಿ '${categoryLabel}' ದೃಷ್ಟಿಕೋನದಿಂದ ಈ ಹೊಸ ಅಧ್ಯಾಯವನ್ನು ರಚಿಸಲಾಗಿದೆ.`,
-      `ಸ್ವಾಗತ ${devoteeName}! ಇಂದಿನ ಸಂಚಿಕೆ #${n(editionNumber)} ಅನ್ನು ${author.name} (${author.styleLabel}) ವಿಶೇಷವಾಗಿ ನಿರೂಪಿಸುತ್ತಿದ್ದಾರೆ — ಮೊದಲು ನಿಮ್ಮ ಬದುಕಿನ ಒಳ್ಳೆಯ ಶಕ್ತಿಗಳನ್ನು, ನಂತರ ಎಚ್ಚರ ವಹಿಸಬೇಕಾದ ಅಂಶಗಳನ್ನು ಪ್ರಾಮಾಣಿಕವಾಗಿ ನೋಡೋಣ.`,
-      `${devoteeName} ಅವರಿಗಾಗಿ ವಿಶೇಷ ಪ್ರಸ್ತಾವನೆ: ${lagnaName} ಲಗ್ನದ '${superheroName}' ಕಥೆಯು ಕೇವಲ ಕಲ್ಪನೆಯಲ್ಲ — ನಿಮ್ಮ ಕುಂಡಲಿಯ ಪ್ರತಿ ಯೋಗ, ಪ್ರತಿ ದೋಷದ ಸತ್ಯದರ್ಶನ!`,
+      `ಬನ್ನಿ ${devoteeName}, ನನ್ನ ಬಳಿ ಕುಳಿತುಕೊಳ್ಳಿ! ನಿಮ್ಮ ${lagnaName} ಲಗ್ನ ಮತ್ತು ${nakshatraName} ನಕ್ಷತ್ರದ ಸಂಪೂರ್ಣ ಚಿತ್ರಣವನ್ನು ನೋಡೋಣ — ಮೊದಲು ನಿಮ್ಮ ಬದುಕಿನ ಶುಭ ಶಕ್ತಿಗಳನ್ನು, ನಂತರ ಎಚ್ಚರದಿಂದ ನೋಡಿಕೊಳ್ಳಬೇಕಾದ ಸಂಗತಿಗಳನ್ನು ಪ್ರಾಮಾಣಿಕವಾಗಿ ಹೇಳುತ್ತೇನೆ.`,
+      `ನಮಸ್ಕಾರ ${devoteeName}! ನಿಮ್ಮ ವಯಸ್ಸು ${n(ageInt)}ರ ಜೀವನ ಹಂತಕ್ಕೆ ತಕ್ಕಂತೆ ನಿಮ್ಮ ಕುಂಡಲಿಯ ಸತ್ಯವನ್ನು ಇಲ್ಲಿ ತೆರೆಯುತ್ತಿದ್ದೇನೆ — ಭಯವಿಲ್ಲ, ಅತಿಶಯವಿಲ್ಲ; ಕೇವಲ ನಿಮಗಾಗಿ ಸ್ಪಷ್ಟ ದಾರಿ.`,
+      `${devoteeName}, ನಿಮ್ಮ '${superheroName}' ಶಕ್ತಿ ಕೇವಲ ಮಾತಲ್ಲ — ನಿಮ್ಮ ಜನ್ಮ ಆಕಾಶದ ಪ್ರತಿ ಯೋಗ ಮತ್ತು ಪ್ರತಿ ಸವಾಲಿನ ನೈಜ ಕಥೆಯೇ ಇದು!`,
     ],
     en: [
-      `Before turning into your Comic Book pages, pause for ${author.name}'s live Edition #${editionNumber} story briefing — custom-built for ${devoteeName} (Age ${ageInt}, ${gender}) through a "${categoryLabel}" lens.`,
-      `Welcome ${devoteeName}! Today's Collector Issue #${editionNumber} is authored in "${author.styleLabel}" voice by ${author.name} — starting honestly with your brightest blessings first, followed openly by your real watch-out zones.`,
-      `Curtain rises for "${superheroName}": here is the exact 100%-calculated prologue behind ${devoteeName}'s chart before your animated graphic novel opens.`,
+      `Come, sit beside me, ${devoteeName} — let us read your sky clearly for age ${ageInt}. First I will show you your brightest blessings, and then honestly point out what needs your care.`,
+      `Namaskara ${devoteeName}! Everything we walk through here is drawn straight from your own birth chart — no guesswork, just clear light on your strengths and your next steps.`,
+      `${devoteeName}, behind "${superheroName}" lies your real sky at birth — watch how your gifts and cautions turn into everyday courage.`,
     ],
     hi: [
-      `चित्रकथा के पन्नों में जाने से पहले ${author.name} की विशेष प्रस्तावना सुनें — ${devoteeName} (आयु ${n(ageInt)}, श्रेणी: ${categoryLabel}) के लिए संस्करण #${n(editionNumber)} प्रस्तुत है।`,
-      `स्वागत है ${devoteeName}! आज की कथा '${author.styleLabel}' में लिखी गई है — पहले आपके जीवन के सभी सकारात्मक व शुभ योग और फिर ईमानदारी से सावधानी के बिंदु सामने रखे जा रहे हैं।`,
-      `"${superheroName}" की असली जन्मकथा अब शुरू होती है — हर योग और हर दोष १००% सटीक गणना के साथ!`,
+      `आइए ${devoteeName}, पास बैठिए — आपकी उम्र ${n(ageInt)} के अनुसार आज आपकी जन्म-कुंडली की सीधी और सच्ची बात करेंगे: पहले आपके सबसे अच्छे योग, फिर ईमानदारी से सावधानी के बिंदु।`,
+      `नमस्कार ${devoteeName}! यहाँ हर बात आपके जन्म-आकाश से निकली है — कोई बनावटी बात नहीं, बस आपके जीवन का साफ रास्ता।`,
+      `${devoteeName}, "${superheroName}" की असली ताकत आपके भीतर और आपकी पत्रिका में पहले से मौजूद है — आइए इसे साथ देखें।`,
     ],
     mr: [
-      `चित्रकथेच्या पानांमध्ये जाण्यापूर्वी ${author.name} यांची खास प्रस्तावना वाचा — ${devoteeName} (वय ${n(ageInt)}, विभाग: ${categoryLabel}) यांच्यासाठी आवृत्ती #${n(editionNumber)} सादर आहे.`,
-      `स्वागत ${devoteeName}! आजची कथा '${author.styleLabel}' मध्ये सजवली आहे — आधी तुमच्या पत्रिकेतील सर्व सकारात्मक गोष्टी आणि नंतर प्रामाणिकपणे काळजीचे मुद्दे पाहूया.`,
+      `या ${devoteeName}, जवळ बसा — वय ${n(ageInt)} च्या तुमच्या आजच्या टप्प्यासाठी आपण थेट तुमच्या पत्रिकेचे सत्य पाहू: आधी तुमची मजबूत बाजू, आणि नंतर प्रामाणिकपणे सांभाळायचे मुद्दे.`,
+      `नमस्कार ${devoteeName}! इथे प्रत्येक गोष्ट थेट तुमच्या जन्म-आकाशातून मांडली आहे — कोणताही आडपडदा न ठेवता स्पष्ट मार्गदर्शन.`,
     ],
     te: [
-      `చిత్రకథలోకి వెళ్ళే ముందు ${author.name} అందించే ప్రత్యేక కథా పరిచయం చదవండి — ${devoteeName} (${n(ageInt)} ఏళ్లు, ${categoryLabel}) కోసం సంచిక #${n(editionNumber)} రూపొందించబడింది.`,
-      `స్వాగతం ${devoteeName}! నేటి కథ '${author.styleLabel}' లో సాగుతుంది — ముందుగా మీ జాతకంలోని శుభ బలాలు, తర్వాత జాగ్రత్త పడాల్సిన అంశాలు నిజాయితీగా వివరిస్తున్నాము.`,
+      `రండి ${devoteeName}, నా దగ్గర కూర్చోండి — మీ వయస్సు ${n(ageInt)} ప్రకారం మీ జాతక సత్యాన్ని చూద్దాం: ముందు మీ శుభ బలాలు, తర్వాత జాగ్రత్త పడాల్సిన అంశాలు నిజాయితీగా చెబుతాను.`,
+      `నమస్కారం ${devoteeName}! ఇక్కడ ప్రతి మాట మీ స్వంత జన్మ నక్షత్ర గణితం నుండే వస్తోంది — స్పష్టమైన మార్గదర్శనం.`,
     ],
     ta: [
-      `சித்திரக் கதைக்குள் செல்லும் முன் ${author.name} வழங்கும் நேரலைக் கதை முன்னுரையைப் பாருங்கள் — ${devoteeName} (வயது ${n(ageInt)}, ${categoryLabel}) அவர்களுக்காகப் பதிப்பு #${n(editionNumber)} உருவாகியுள்ளது.`,
-      `நல்வரவு ${devoteeName}! இன்றைய கதை '${author.styleLabel}' நடையில் அமைந்துள்ளது — முதலில் உங்கள் நேர்மறை பலங்கள், அடுத்து கவனிக்க வேண்டிய சவால்கள் இரண்டும் வெளிப்படையாகச் சொல்லப்படுகின்றன.`,
+      `வாருங்கள் ${devoteeName}, அருகில் அமருங்கள் — உங்கள் வயது ${n(ageInt)}-க்கு ஏற்ப ஜாதக உண்மையைப் பார்ப்போம்: முதலில் உங்கள் நல்ல பலங்கள், அடுத்து கவனிக்க வேண்டிய சவால்கள்.`,
+      `வணக்கம் ${devoteeName}! இங்கே சொல்லப்படும் ஒவ்வொரு சொல்லும் உங்கள் பிறப்பு வானத்தின் நேரடி உண்மையே.`,
     ],
     ml: [
-      `ചിത്രകഥയിലേക്ക് കടക്കും മുൻപ് ${author.name} ഒരുക്കുന്ന കഥാ ആമുഖം വായിക്കൂ — ${devoteeName} (${n(ageInt)} വയസ്സ്, ${categoryLabel}) എന്നവർക്കായി പതിപ്പ് #${n(editionNumber)} ഒരുക്കിയിരിക്കുന്നു.`,
-      `സ്വാഗതം ${devoteeName}! ഇന്നത്തെ കഥ '${author.styleLabel}' ശൈലിയിലാണ് — ആദ്യം ജീവിതത്തിലെ നല്ല വശങ്ങളും പിന്നീട് ശ്രദ്ധിക്കേണ്ട കാര്യങ്ങളും തുറന്നു പറയുന്നു.`,
+      `വരൂ ${devoteeName}, അടുത്തിരിക്കൂ — ${n(ageInt)} വയസ്സിലെ നിങ്ങളുടെ ജീവിതഘട്ടത്തിന് അനുസരിച്ച് നമുക്ക് സത്യം നോക്കാം: ആദ്യം നല്ല ശക്തികളും പിന്നീട് കരുതലെടുക്കേണ്ട കാര്യങ്ങളും തുറന്നുപറയാം.`,
+      `നമസ്കാരം ${devoteeName}! ഇവിടെ പറയുന്ന ഓരോ കാര്യവും നിങ്ങളുടെ ജാതകത്തിലെ നേരിട്ടുള്ള സത്യമാണ്.`,
     ],
   };
   const langOpeners = openerVariations[lang];

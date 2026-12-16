@@ -343,7 +343,7 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
           seekerName={resolveLocalizedComicDevoteeName(input.name, safeLang)}
           language={safeLang}
           state={loaderState}
-          editionBadge={book.narrativeLensLabel}
+          editionBadge={book.heroTitle}
           onOpenReader={() => setLoaderOpen(false)}
           onCreateFresh={handleDownloadPdf}
           onClose={() => setLoaderOpen(false)}

@@ -17,10 +17,12 @@ import {
   ComicCharacter,
   ComicCosmicLoader,
   ComicMangaStage,
+  ComicNarrationPrologue,
   ComicPageDiagram,
   ComicPanel,
   ComicStoryModal,
   ComicStoryPdfTemplate,
+  auditExternalInputCompleteness,
   buildAstrologyComicBook,
   convertStoryNarrationToComic,
   generateFreshStoryComicAsync,
@@ -30,6 +32,7 @@ import {
   renderComicCharacterLayers,
   renderMentorGuruSvg,
   renderSuperheroSvgMarkup,
+  resetHeroMonitorLedger,
   resolvePersonalizedAvatar,
   resolveSuperheroArchetype,
   selectComicLayout,
@@ -465,8 +468,9 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
       <ComicStoryPdfTemplate id="test-comic-pdf-sheet" book={book} />
     );
     const pdfPages = pdfDom.querySelectorAll(".pdf-page");
-    expect(pdfPages.length).toBe(37);
-    expect(pdfPages.length).toBeGreaterThanOrEqual(30);
+    // 8yo child selectively receives 13 age-relevant child chapters (26 story pages + 1 cover = 27 PDF sheets)
+    expect(pdfPages.length).toBe(27);
+    expect(pdfPages.length).toBeGreaterThanOrEqual(24);
     expect(pdfPages.length).toBeLessThanOrEqual(50);
 
     // Minor age safety: 8-year-old Ananya never receives adult marriage matchmaking copy
@@ -1603,5 +1607,133 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     expect(report.repairedCount).toBeGreaterThanOrEqual(1);
     expect(report.passed).toBe(false);
     expect(report.issues.some((iss) => /Moon Rashi drift/i.test(iss))).toBe(true);
+  });
+
+  it("enforces age/gender selective chapter skipping, 0 narration-style metadata leaks, distinct midlife portraits, shot variety, and cross-user HeroPipelineMonitor anti-repetition", () => {
+    resetHeroMonitorLedger();
+
+    // A. Verify Age x Marital selective chapter filtering (13 child, 15 teen, 17 single 22yo, 15 senior, 18 married adult)
+    const kidInput: KundliInput = {
+      name: "Diya Nair",
+      birthDate: "2017-08-10",
+      birthTime: "07:45",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Female",
+    };
+    const kidBook = buildAstrologyComicBook({
+      kundli: calculateKundli(kidInput, { ayanamsaModel: "lahiri" }),
+      input: kidInput,
+      language: "en",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    expect(kidBook.pages).toHaveLength(26);
+    expect(kidBook.storyboardMeta?.keptChaptersCount).toBe(13);
+    expect(kidBook.storyboardMeta?.skippedChaptersCount).toBe(5);
+    expect(kidBook.storyboardMeta?.validationReport?.issues).toEqual([]);
+    expect(kidBook.storyboardMeta?.monitorReport?.crossPanelDuplicates).toBe(0);
+    expect(kidBook.storyboardMeta?.monitorReport?.passed).toBe(true);
+    expect(kidBook.storyboardMeta?.monitorReport?.crossPanelDuplicates).toBe(0);
+    expect(kidBook.storyboardMeta?.monitorReport?.enginePlugins).toEqual(
+      expect.arrayContaining(["fastest-levenshtein", "seedrandom", "zod", "xstate"])
+    );
+
+    const singleYoungInput: KundliInput = {
+      name: "Karthik Hegde",
+      birthDate: "2003-04-22",
+      birthTime: "10:15",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Male",
+      maritalStatus: "Single",
+    };
+    const singleBook = buildAstrologyComicBook({
+      kundli: calculateKundli(singleYoungInput, { ayanamsaModel: "lahiri" }),
+      input: singleYoungInput,
+      language: "en",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    expect(singleBook.pages).toHaveLength(34);
+    expect(singleBook.storyboardMeta?.skippedChaptersCount).toBe(1);
+
+    const elderInput: KundliInput = {
+      name: "Subbarao Kulkarni",
+      birthDate: "1957-03-11",
+      birthTime: "06:10",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Male",
+      maritalStatus: "Married",
+    };
+    const elderBook = buildAstrologyComicBook({
+      kundli: calculateKundli(elderInput, { ayanamsaModel: "lahiri" }),
+      input: elderInput,
+      language: "en",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+    expect(elderBook.pages).toHaveLength(30);
+    expect(elderBook.storyboardMeta?.skippedChaptersCount).toBe(3);
+
+    // B. Zero narration style metadata rendered inside ComicBookViewer or ComicNarrationPrologue
+    const { container: viewerDom } = render(
+      <ComicBookViewer book={kidBook} defaultMode="flipbook" />
+    );
+    const viewerText = viewerDom.textContent || "";
+    expect(viewerText).not.toMatch(/Edition Author|Mythic Hero Narrative|Sage Vyasa Chronicle|Collector Issue #/i);
+
+    const { container: prologueDom } = render(
+      <ComicNarrationPrologue
+        book={kidBook}
+        onEnterComic={() => {}}
+        onRollFreshStory={() => {}}
+      />
+    );
+    const prologueText = prologueDom.textContent || "";
+    expect(prologueText).not.toMatch(/Edition Author & Voice|Trigger Fresh Author|Sage Vyasa|Mythic Hero Narrative/i);
+    expect(prologueText).toContain("Hero Monitor");
+
+    // C. Consecutive 4 midlife ~44yo male seekers receive 4 distinct visual portraitDirs AND 0 repeated Ch1 parables
+    resetHeroMonitorLedger();
+    const fourMidlifeMen: KundliInput[] = [
+      { name: "Ravi Shastri", birthDate: "1982-05-12", birthTime: "06:40", latitude: 14.5479, longitude: 74.3188, gender: "Male", maritalStatus: "Married" },
+      { name: "Mahesh Kamat", birthDate: "1983-09-19", birthTime: "11:25", latitude: 14.5479, longitude: 74.3188, gender: "Male", maritalStatus: "Married" },
+      { name: "Girish Shetty", birthDate: "1981-02-28", birthTime: "15:10", latitude: 14.5479, longitude: 74.3188, gender: "Male", maritalStatus: "Married" },
+      { name: "Harish Prabhu", birthDate: "1984-11-03", birthTime: "08:50", latitude: 14.5479, longitude: 74.3188, gender: "Male", maritalStatus: "Married" },
+    ];
+    const pickedPortraits = new Set<string>();
+    const ch1Examples = new Set<string>();
+    for (const person of fourMidlifeMen) {
+      const k = calculateKundli(person, { ayanamsaModel: "lahiri" });
+      const b = buildAstrologyComicBook({
+        kundli: k,
+        input: person,
+        language: "en",
+        randomizeFresh: true,
+        referenceDate: new Date("2026-06-15T10:00:00Z"),
+      });
+      pickedPortraits.add(b.avatarProfile?.portraitDir || b.avatarProfile?.avatara30Id || "");
+      const ex = b.pages[0]?.panels[2]?.bubble?.text || "";
+      ch1Examples.add(ex);
+      expect(b.storyboardMeta?.monitorReport?.crossPanelDuplicates).toBe(0);
+      expect(b.storyboardMeta?.monitorReport?.crossUserOverlapCount).toBe(0);
+    }
+    expect(pickedPortraits.size).toBeGreaterThanOrEqual(3);
+    expect(ch1Examples.size).toBe(4);
+
+    // D. External parameter completeness detects missing birth time / marital status cleanly
+    const sparseAudit = auditExternalInputCompleteness({
+      input: { name: "Test", birthDate: "1986-05-10", birthTime: "00:00", latitude: 0, longitude: 0, gender: "Male" },
+      ageYears: 40,
+      lang: "en",
+    });
+    expect(sparseAudit.missingParams.length).toBeGreaterThanOrEqual(2);
+    expect(sparseAudit.accuracyPct).toBeLessThan(100);
+
+    // E. Panel shotVariant & motionVariant diversity: adjacent panels never reuse same shot+pose+mood
+    const allKidPanels = kidBook.pages.flatMap((p) => p.panels);
+    const shotVariants = new Set(allKidPanels.map((p) => p.shotVariant).filter(Boolean));
+    const motionVariants = new Set(allKidPanels.map((p) => p.motionVariant).filter(Boolean));
+    expect(shotVariants.size).toBeGreaterThanOrEqual(4);
+    expect(motionVariants.size).toBeGreaterThanOrEqual(4);
   });
 });

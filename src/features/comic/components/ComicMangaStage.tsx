@@ -8,9 +8,11 @@ import {
   mapPanditPoseFile,
   resolveBackdropUrlForScene,
 } from "../avataraRoster30";
+import { getAvatara120ById } from "../avataraRoster120";
 import type {
   ComicCharacterSlot,
   ComicHeldProp,
+  ComicPanelSpec,
   ComicSceneMode,
   ComicSceneTheme,
   ComicVisualMood,
@@ -31,6 +33,8 @@ export interface ComicMangaStageProps {
   sceneMode?: ComicSceneMode;
   partnerAvataraId?: string;
   childAvataraId?: string;
+  shotVariant?: ComicPanelSpec["shotVariant"];
+  motionVariant?: ComicPanelSpec["motionVariant"];
   animated?: boolean;
   isSpotlighted?: boolean;
   className?: string;
@@ -47,17 +51,83 @@ function resolveHeroEntryFromSlot(
   slot: ComicCharacterSlot,
   explicitAvataraId?: string
 ): Avatara30Entry {
-  if (explicitAvataraId) return getAvatara30ById(explicitAvataraId);
-  if (slot.superhero?.avatara30Id) return getAvatara30ById(slot.superhero.avatara30Id);
+  const base: Avatara30Entry = (() => {
+    if (explicitAvataraId) return getAvatara30ById(explicitAvataraId);
+    if (slot.superhero?.avatara30Id) return getAvatara30ById(slot.superhero.avatara30Id);
 
-  const arch = slot.superhero?.archetype;
-  if (arch) {
-    const found = AVATARA_ROSTER_30.find((a) => a.archetype === arch);
-    if (found) return found;
+    const arch = slot.superhero?.archetype;
+    if (arch) {
+      const found = AVATARA_ROSTER_30.find((a) => a.archetype === arch);
+      if (found) return found;
+    }
+    const byCast = AVATARA_ROSTER_30.find((a) => a.cast === slot.cast);
+    if (byCast) return byCast;
+    return AVATARA_ROSTER_30[18]!;
+  })();
+
+  const entry120 = slot.superhero?.avatara120Id
+    ? getAvatara120ById(slot.superhero.avatara120Id)
+    : undefined;
+  const customDir =
+    explicitAvataraId && explicitAvataraId !== slot.superhero?.avatara30Id
+      ? undefined
+      : slot.superhero?.portraitDir || entry120?.portraitDir;
+  if (customDir && customDir !== base.id) {
+    return {
+      ...base,
+      id: customDir,
+      hasPrebakedBackdrop:
+        slot.superhero?.hasPrebakedBackdropOverride ??
+        entry120?.hasPrebakedBackdropOverride ??
+        base.hasPrebakedBackdrop,
+      useSplitDualFrame: true,
+    };
   }
-  const byCast = AVATARA_ROSTER_30.find((a) => a.cast === slot.cast);
-  if (byCast) return byCast;
-  return AVATARA_ROSTER_30[18]!;
+  return base;
+}
+
+function resolveShotFrameClass(shotVariant?: ComicPanelSpec["shotVariant"]): string {
+  switch (shotVariant) {
+    case "closeup":
+      return "scale-[1.24] object-[50%_6%] origin-top";
+    case "pan-left":
+      return "scale-[1.12] object-[28%_10%] origin-left";
+    case "pan-right":
+      return "scale-[1.12] object-[72%_10%] origin-right";
+    case "hero-low":
+      return "scale-[1.18] object-[50%_18%] origin-bottom";
+    case "flip":
+      return "-scale-x-100 scale-y-[1.06] object-[50%_12%]";
+    case "wide":
+    default:
+      return "object-[50%_12%]";
+  }
+}
+
+function resolveDynamicMotionClass(
+  motionVariant: ComicPanelSpec["motionVariant"] | undefined,
+  fallbackMotionClass: string,
+  animated: boolean
+): string {
+  if (!animated) return "";
+  switch (motionVariant) {
+    case "slide-left":
+      return "comic-move-glide-left";
+    case "slide-right":
+      return "comic-move-glide-right";
+    case "hero-dash":
+      return "comic-move-dash";
+    case "zoom-in":
+      return "comic-face-focus";
+    case "shake":
+      return "comic-bad-shake";
+    case "pop":
+      return "comic-surprise-pop";
+    case "float":
+      return "comic-hero-float";
+    default:
+      return fallbackMotionClass;
+  }
 }
 
 type OverlayKind =
@@ -449,6 +519,8 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   sceneMode,
   partnerAvataraId,
   childAvataraId,
+  shotVariant,
+  motionVariant,
   animated = true,
   isSpotlighted = false,
   className = "",
@@ -500,7 +572,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
                             ? "temple"
                             : "solar";
 
-  const motionClass = !animated
+  const baseMotionClass = !animated
     ? ""
     : mode === "cover" || inferredMood === "action"
       ? "comic-hero-action"
@@ -521,10 +593,14 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
                     : inferredMood === "good" || inferredMood === "married"
                       ? "comic-good-glow"
                       : leadIsMentor && !hasCompanion
-                        ? "comic-guru-breathe"
+                        ? "comic-guru-talk-bob"
                         : "comic-hero-float";
 
   const auraTint = lead.superhero?.capeColor || heroEntry.auraColor;
+
+  const motionClass = resolveDynamicMotionClass(motionVariant, baseMotionClass, animated);
+  const shotFrameClass = resolveShotFrameClass(shotVariant);
+  const stageEntranceClass = animated ? "comic-slide-in-stage" : "";
 
   if (artEngineMode === "comicgen" && mode === "panel") {
     const bgUrl = resolveBackdropUrlForScene(
@@ -859,24 +935,16 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
 
             {/* Right Split Frame: Age-Authentic Hero Expression Portrait */}
             <div className="relative h-full w-[55%] overflow-hidden border-l-[2px] border-amber-300/85">
-              <img
-                src={comicArtUrl(`avatars/${heroEntry.id}/${heroPoseSplit}.webp`)}
-                alt={`${heroEntry.personaLabel} & Guruji`}
-                className={`h-full w-full object-cover object-[50%_14%] ${
-                  isSurpriseBeat
-                    ? animated
-                      ? "comic-surprise-pop scale-[1.06]"
-                      : "scale-[1.06]"
-                    : inferredMood === "emotional" && animated
-                      ? "comic-emotional-pulse"
-                      : inferredMood === "celebrating" && animated
-                        ? "comic-celebrate-jump"
-                        : animated
-                          ? "comic-stage-kenburns"
-                          : ""
-                }`}
-                {...imgProps}
-              />
+              <div className={`h-full w-full ${animated ? motionClass || "comic-stage-kenburns" : ""}`}>
+                <img
+                  src={comicArtUrl(`avatars/${heroEntry.id}/${heroPoseSplit}.webp`)}
+                  alt={`${heroEntry.personaLabel} & Guruji`}
+                  className={`h-full w-full object-cover ${shotFrameClass} ${
+                    isSurpriseBeat && animated ? "scale-[1.06]" : ""
+                  }`}
+                  {...imgProps}
+                />
+              </div>
             </div>
 
             {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
@@ -998,11 +1066,11 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
               {...imgProps}
             />
           </div>
-          <div className="flex h-full w-[58%] -ml-[16%] items-end justify-center">
+          <div className={`flex h-full w-[58%] -ml-[16%] items-end justify-center ${motionClass}`}>
             <img
               src={comicArtUrl(`avatars/${heroEntry.id}/${heroPoseFile}.webp`)}
               alt={heroEntry.personaLabel}
-              className={`h-[92%] w-full object-contain object-bottom scale-[1.08] origin-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.48)] ${motionClass}`}
+              className={`h-[92%] w-full object-contain object-bottom scale-[1.08] origin-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.48)] ${shotFrameClass}`}
               {...imgProps}
             />
           </div>
@@ -1038,19 +1106,19 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
       !isSurprisePandit &&
       !hasSpecialMoodOverlay &&
       !heldProp &&
-      (scene === "nakshatra-night" || (lead.pose === "explaining" && chapterNumber % 2 === 1));
+      (scene === "nakshatra-night" || (lead.pose === "explaining" && chapterNumber % 4 === 1));
 
     if (useCosmicZodiacScene) {
       return (
-        <div className={`relative h-full w-full overflow-hidden bg-[#0F172A] ${className}`}>
-          <img
-            src={comicArtUrl("pandit/zodiac_scene.webp")}
-            alt="Guruji"
-            className={`h-full w-full object-cover object-top ${
-              animated ? "comic-stage-kenburns" : ""
-            }`}
-            {...imgProps}
-          />
+        <div className={`relative h-full w-full overflow-hidden bg-[#0F172A] ${stageEntranceClass} ${className}`}>
+          <div className={`h-full w-full ${animated ? motionClass || "comic-stage-kenburns" : ""}`}>
+            <img
+              src={comicArtUrl("pandit/zodiac_scene.webp")}
+              alt="Guruji"
+              className={`h-full w-full object-cover object-top ${shotFrameClass}`}
+              {...imgProps}
+            />
+          </div>
           <MangaMotionVfxOverlay kind="zodiac" auraColor="#fbbf24" animated={animated} />
         </div>
       );
@@ -1081,17 +1149,17 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
               : "linear-gradient(180deg, rgba(120,53,15,0.08) 0%, transparent 65%, rgba(120,53,15,0.28) 100%)",
           }}
         />
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1">
+        <div className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1 ${motionClass}`}>
           <img
             src={comicArtUrl(`pandit/${panditPose}.webp`)}
             alt="Guruji"
-            className={`h-[94%] w-[94%] object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_5px_12px_rgba(0,0,0,0.52)] ${
+            className={`h-[94%] w-[94%] object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_5px_12px_rgba(0,0,0,0.52)] ${shotFrameClass} ${
               isSurprisePandit && animated
                 ? "comic-surprise-pop"
                 : hasSpecialMoodOverlay
-                  ? motionClass
+                  ? ""
                   : animated
-                    ? "comic-guru-breathe"
+                    ? "comic-guru-talk-bob"
                     : ""
             }`}
             {...imgProps}
@@ -1144,18 +1212,27 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
 
   if (heroEntry.hasPrebakedBackdrop) {
     return (
-      <div className={`relative h-full w-full overflow-hidden bg-slate-900 ${className}`}>
-        <img
-          src={comicArtUrl(`avatars/${heroEntry.id}/${poseFile}.webp`)}
-          alt={heroEntry.personaLabel}
-          className={`h-full w-full object-cover object-[50%_10%] ${
-            inferredMood === "surprise"
-              ? animated
-                ? "comic-surprise-pop scale-[1.07]"
-                : "scale-[1.07]"
-              : motionClass || (animated ? "comic-stage-kenburns" : "")
-          }`}
-          {...imgProps}
+      <div className={`relative h-full w-full overflow-hidden bg-slate-900 ${stageEntranceClass} ${className}`}>
+        <div className={`h-full w-full ${motionClass || (animated ? "comic-stage-kenburns" : "")}`}>
+          <img
+            src={comicArtUrl(`avatars/${heroEntry.id}/${poseFile}.webp`)}
+            alt={heroEntry.personaLabel}
+            className={`h-full w-full object-cover ${shotFrameClass} ${
+              inferredMood === "surprise" && animated ? "scale-[1.07]" : ""
+            }`}
+            {...imgProps}
+          />
+        </div>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              inferredMood === "bad" || scene === "karmic-storm"
+                ? "linear-gradient(180deg, rgba(15,23,42,0.44) 0%, rgba(15,23,42,0.08) 50%, rgba(15,23,42,0.42) 100%)"
+                : scene === "nakshatra-night"
+                  ? "radial-gradient(circle at 50% 35%, rgba(99,102,241,0.16) 0%, rgba(15,23,42,0.34) 100%)"
+                  : `radial-gradient(circle at 50% 40%, ${auraTint}20 0%, rgba(120,53,15,0.14) 100%)`,
+          }}
         />
         {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
         <MangaMotionVfxOverlay kind={vfxKind} auraColor={auraTint} animated={animated} />
@@ -1193,13 +1270,13 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
               : `radial-gradient(circle at 50% 42%, ${heroEntry.auraColor}30 0%, rgba(15,23,42,0.28) 100%)`,
         }}
       />
-      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1">
+      <div className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1 ${motionClass}`}>
         <img
           src={comicArtUrl(`avatars/${heroEntry.id}/${poseFile}.webp`)}
           alt={heroEntry.personaLabel}
-          className={`h-[94%] w-[94%] object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.52)] ${
-            inferredMood === "surprise" ? "scale-[1.1] origin-center " : ""
-          }${motionClass}`}
+          className={`h-[94%] w-[94%] object-contain object-bottom scale-[1.06] origin-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.52)] ${shotFrameClass} ${
+            inferredMood === "surprise" ? "scale-[1.1] origin-center" : ""
+          }`}
           {...imgProps}
         />
       </div>

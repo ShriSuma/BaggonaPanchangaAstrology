@@ -173,7 +173,7 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
         seekerName={resolveLocalizedComicDevoteeName(input.name, safeLang)}
         language={safeLang}
         state={loaderState}
-        editionBadge={latestBook?.narrativeLensLabel}
+        editionBadge={latestBook?.heroTitle}
         onOpenReader={() => {
           setLoaderOpen(false);
           setModalOpen(true);

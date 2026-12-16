@@ -17,6 +17,11 @@
 import { Compiler } from "inkjs/full";
 import tracery from "tracery-grammar";
 import { createComicWorkflowActor } from "./comicPipelineMachine";
+import {
+  getRecentPortraitExclusionsForProfile,
+  recordChosenPortraitInLedger,
+  runHeroPipelineMonitorAudit,
+} from "./heroPipelineMonitor";
 import { validateAndHealComicBookWithZod } from "./comicTruthValidator";
 import type { AyanamsaModel, KundliInput, KundliOutput } from "../../core/AstroTypes";
 import { ageDecimalYearsAt } from "../../core/birthTime";
@@ -54,7 +59,7 @@ import {
   resolveLocalizedComicDevoteeName,
   type TransitStatusKey,
 } from "./comicPlainLanguage7L";
-import { resolvePersonalizedAvatar } from "./avatarFactory";
+import { normalizeComicGender, resolvePersonalizedAvatar } from "./avatarFactory";
 import {
   getAvatara30ById,
   resolveChildAvataraFor,
@@ -628,8 +633,7 @@ function buildDynamicStorylines(params: {
   const pickByIdx = (arr: string[], offset: number) =>
     arr[(params.seed + params.variationStep + offset) % arr.length] ?? arr[0] ?? "";
 
-  const lensName = pickByIdx(grammarPack.lenses, 0);
-  const editionBadge = `${lensName} • #${toNativeDigits7L(Math.max(1, (params.variationStep % 999) || 1), params.lang)}`;
+  const editionBadge = `${params.heroTitle} • #${toNativeDigits7L(Math.max(1, (params.variationStep % 999) || 1), params.lang)}`;
 
   const birthOpener = formatStoryTemplate(g.flatten("#birth#"), vars);
   const childhoodBridge = formatStoryTemplate(g.flatten("#bridge#"), vars);
@@ -927,6 +931,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
 
   const insights = computeKundliInsights(params.kundli);
   const bhuktiInfo = findBhuktiAtAge(params.kundli, ageYears);
+  const normGender = normalizeComicGender(params.input.gender);
+  const excludePortraitDirs = getRecentPortraitExclusionsForProfile(ageYears, normGender);
   const avatarProfile = resolvePersonalizedAvatar({
     name: seedIdentityName,
     birthDate,
@@ -935,8 +941,16 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     gender: params.input.gender,
     rashiIndex: params.kundli.moonSign.index,
     nakshatraIndex: params.kundli.moonSign.index * 2 + (params.kundli.moonPada ?? 1),
+    excludePortraitDirs,
     variationSeed: params.randomizeFresh || typeof params.freshSeed === "number" ? seed : undefined,
     randomize: Boolean(params.randomizeFresh),
+  });
+  recordChosenPortraitInLedger({
+    seekerKey: `${seedIdentityName.toLowerCase()}|${birthDate}|${normGender}`,
+    ageYears,
+    gender: avatarProfile.gender,
+    portraitDir: avatarProfile.portraitDir || avatarProfile.avatara30Id || "ava_19_gents_surya",
+    avatara120Id: avatarProfile.avatara120Id,
   });
 
   const isFemale = avatarProfile.gender === "Female";
@@ -1023,6 +1037,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       archetype: avatarProfile.archetype,
       avatara30Id: avatarProfile.avatara30Id,
       avatara120Id: avatarProfile.avatara120Id,
+      portraitDir: avatarProfile.portraitDir,
+      hasPrebakedBackdropOverride: avatarProfile.hasPrebakedBackdropOverride,
       visualHueDeg: avatarProfile.visualHueDeg,
       variantIdx: avatarProfile.variantIdx,
       capeColor: avatarProfile.capeColor,
@@ -1350,24 +1366,26 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     const spreadAPageNum = runningPageNum++;
     const spreadBPageNum = runningPageNum++;
     const chNum = ch.chapterNumber;
-    const inkDir = openSourcePlan.chapterDirections.get(chNum);
+    const origChNum = ch.originalChapterNumber ?? ch.chapterNumber;
+    const isLastChapter = chNum === chronicle.chapters.length;
+    const inkDir = openSourcePlan.chapterDirections.get(origChNum);
 
     // Distinct emotional choreography per chapter backed by inkjs + comicgen state machine
-    const isStormCh = chNum === 10 || chNum === 12 || chNum === 14 || ch.scene === "karmic-storm";
-    const isCautionCh = chNum === 6 || chNum === 7 || isStormCh;
+    const isStormCh = origChNum === 10 || origChNum === 12 || origChNum === 14 || ch.scene === "karmic-storm";
+    const isCautionCh = (!isMinorHero && (origChNum === 6 || origChNum === 7)) || isStormCh;
     const isSurpriseCh =
-      chNum === 1 ||
-      chNum === 5 ||
-      chNum === 11 ||
-      chNum === 13 ||
-      chNum === 16 ||
+      origChNum === 1 ||
+      origChNum === 5 ||
+      origChNum === 11 ||
+      origChNum === 13 ||
+      origChNum === 16 ||
       inkDir?.spreadAMood === "surprise";
-    const isMarriedScene = chNum === 8 && isMarriedChapter8;
+    const isMarriedScene = origChNum === 8 && isMarriedChapter8;
     const isChildFamilyScene =
-      chNum === 9 && !isMinorHero && (chronicle.isMarried || chronicle.ageYears >= 26);
+      origChNum === 9 && !isMinorHero && (chronicle.isMarried || chronicle.ageYears >= 26);
 
     const leadEmotion: ComicCharacterSlot["emotion"] = isStormCh
-      ? chNum === 12
+      ? origChNum === 12
         ? "shocked"
         : "worried"
       : inkDir?.spreadAEmotion
@@ -1376,7 +1394,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
           ? "surprised"
           : isCautionCh
             ? "worried"
-            : chNum === 3 || chNum === 4 || chNum === 8 || chNum === 9 || chNum === 17 || chNum === 18
+            : origChNum === 3 || origChNum === 4 || origChNum === 8 || origChNum === 9 || origChNum === 17 || origChNum === 18 || isLastChapter
               ? "happy"
               : altEmotion
                 ? "curious"
@@ -1390,15 +1408,15 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
           ? "married"
           : isChildFamilyScene
             ? "child"
-            : inkDir?.spreadAMood ?? (chNum === 2 ? "wisdom" : "good");
+            : inkDir?.spreadAMood ?? (origChNum === 2 ? "wisdom" : "good");
 
     const p2Mood: ComicVisualMood = isStormCh
       ? "bad"
       : isSurpriseCh
         ? "surprise"
-        : inkDir?.heldProp && (chNum === 2 || chNum === 6 || chNum === 14 || chNum === 17)
+        : inkDir?.heldProp && (origChNum === 2 || origChNum === 6 || origChNum === 14 || origChNum === 17)
           ? "holding"
-          : chNum === 2 || chNum === 5 || chNum === 6
+          : origChNum === 2 || origChNum === 5 || origChNum === 6
             ? "wisdom"
             : "good";
 
@@ -1412,7 +1430,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
               inkDir?.spreadBMood === "emotional" ||
               inkDir?.spreadBMood === "holding"
             ? inkDir.spreadBMood
-            : isSurpriseCh || chNum === 7
+            : isSurpriseCh || origChNum === 7
               ? "surprise"
               : "good";
 
@@ -1426,7 +1444,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       ? "married"
       : isChildFamilyScene
         ? "child"
-        : isStormCh || chNum === 6
+        : isStormCh || origChNum === 6
           ? "bad"
           : inkDir?.spreadBMood ?? (isSurpriseCh ? "surprise" : "wisdom");
 
@@ -1439,22 +1457,18 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     const chapterDiagram = ch.diagramKind ? diagramByKind[ch.diagramKind] : undefined;
 
     const introCaption =
-      chNum === 1
-        ? `${prologue.author.name} (${prologue.author.styleLabel}) • ${prologue.prologueGreeting} — ${ch.narratorIntro}`
-        : chNum === 13
-        ? `${hooks.climax || hooks.transition} — ${ch.narratorIntro}`
-        : variationStep > 0 && chNum % 3 === variationStep % 3
-        ? `${hooks.transition} ${ch.narratorIntro}`
+      chNum === 1 || origChNum === 13 || (variationStep > 0 && chNum % 3 === variationStep % 3)
+        ? ch.narratorIntro
         : ch.narratorIntro;
 
     const focusAppendix =
-      chNum === 6 && inkBeats.focusLine
+      origChNum === 6 && inkBeats.focusLine
         ? ` ${inkBeats.focusLine}`
         : "";
 
     // Strictly keep every chapter inside its own topic (zero cross-chapter Prologue/Dosha dump into Ch 1!)
     let p1BodyText = boundComicSpeech(`${ch.panditParagraph1}${focusAppendix}`, 465);
-    if (chNum === 11) {
+    if (origChNum === 11) {
       const compactYogasText =
         prologue.specificYogas.length > 0
           ? prologue.specificYogas
@@ -1463,7 +1477,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
               .join(" • ")
           : prologue.noMajorYogaFallbackNote || "";
       p1BodyText = boundComicSpeech(`${compactYogasText ? `${compactYogasText}: ` : ""}${ch.panditParagraph1}`, 465);
-    } else if (chNum === 12) {
+    } else if (origChNum === 12) {
       const compactDoshasText =
         prologue.specificDoshas.length > 0
           ? prologue.specificDoshas
@@ -1474,15 +1488,14 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       p1BodyText = boundComicSpeech(`${ch.panditParagraph1} ${compactDoshasText}.`, 465);
     }
 
-    const finaleBadge = chNum === 18 ? shubhamBadgeMap[safeLang] : ch.sfxBadgeSpreadB;
-    const finaleReactionCaption =
-      chNum === 18
-        ? `${ch.narratorReflectionLead} — ${hooks.blessing}`
-        : ch.narratorReflectionLead;
+    const finaleBadge = isLastChapter ? shubhamBadgeMap[safeLang] : ch.sfxBadgeSpreadB;
+    const finaleReactionCaption = isLastChapter
+      ? `${ch.narratorReflectionLead} — ${hooks.blessing}`
+      : ch.narratorReflectionLead;
 
     const leadOpeningPose: ComicCharacterSlot["pose"] =
       p1Mood === "good"
-        ? chNum === 18
+        ? isLastChapter
           ? "super"
           : "handsfolded"
         : p1Mood === "surprise"
@@ -1504,6 +1517,27 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         ? "explaining"
         : "holdingbook";
 
+    const shotBank: Array<NonNullable<ComicPanelSpec["shotVariant"]>> = [
+      "pan-left",
+      "closeup",
+      "pan-right",
+      "hero-low",
+      "wide",
+      "flip",
+    ];
+    const motionBank: Array<NonNullable<ComicPanelSpec["motionVariant"]>> = [
+      "slide-left",
+      "zoom-in",
+      "hero-dash",
+      "pop",
+      "float",
+      "slide-right",
+    ];
+    const shotAt = (slotIdx: number) =>
+      shotBank[(chNum * 2 + slotIdx + variationStep) % shotBank.length]!;
+    const motionAt = (slotIdx: number) =>
+      motionBank[(chNum + slotIdx + variationStep) % motionBank.length]!;
+
     // Spread A (3 Wide Full-Height Panels): Opening Question -> Deep Chart Breakdown -> Chapter Scene/Example
     const spreadAPanels: ComicPanelSpec[] = [
       {
@@ -1517,6 +1551,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         heldProp: p1Mood === "holding" ? inkDir?.heldProp : undefined,
         hiddenTruthLabel: p1Mood === "hidden-truth" ? inkDir?.hiddenTruthLabel : undefined,
         sceneMode: "solo-hero",
+        shotVariant: shotAt(0),
+        motionVariant: motionAt(0),
         leadCharacter: seekerSlot(leadEmotion, inkDir?.spreadAPose ?? leadOpeningPose),
         bubble: {
           speaker: devoteeName,
@@ -1534,6 +1570,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         visualMood: p2Mood,
         heldProp: p2Mood === "holding" ? inkDir?.heldProp : undefined,
         sceneMode: "solo-pandit",
+        shotVariant: shotAt(1),
+        motionVariant: motionAt(1),
         leadCharacter: panditSlot(panditChartEmotion, panditChartPose),
         bubble: {
           speaker: loc.panditSpeaker,
@@ -1553,6 +1591,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         heldProp: p3Mood === "holding" ? inkDir?.heldProp : undefined,
         hiddenTruthLabel: p3Mood === "hidden-truth" ? inkDir?.hiddenTruthLabel : undefined,
         sceneMode: p3SceneMode,
+        shotVariant: shotAt(2),
+        motionVariant: motionAt(2),
         partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
         childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
         leadCharacter:
@@ -1599,17 +1639,17 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         ? "married"
         : isChildFamilyScene
           ? "child"
-          : chNum === 5 || chNum === 11 || chNum === 15 || chNum === 17 || chNum === 18
+          : origChNum === 5 || origChNum === 11 || origChNum === 15 || origChNum === 17 || isLastChapter
             ? "celebrating"
-            : chNum === 16
+            : origChNum === 16
               ? "action"
               : inkDir?.spreadBMood ?? "good";
     const finaleEmotion: ComicCharacterSlot["emotion"] =
-      chNum === 18 || chNum === 11 || chNum === 15 || chNum === 16 || chNum === 17
+      isLastChapter || origChNum === 11 || origChNum === 15 || origChNum === 16 || origChNum === 17
         ? "excited"
         : inkDir?.spreadBEmotion ?? "happy";
     const finalePose: ComicCharacterSlot["pose"] =
-      chNum === 18 || chNum === 11 || chNum === 16
+      isLastChapter || origChNum === 11 || origChNum === 16
         ? "super"
         : isMarriedScene || isChildFamilyScene
           ? "handsfolded"
@@ -1632,6 +1672,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             heldProp: inkDir?.heldProp,
             hiddenTruthLabel: inkDir?.hiddenTruthLabel,
             sceneMode: p4SceneMode,
+            shotVariant: shotAt(3),
+            motionVariant: motionAt(3),
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
             leadCharacter: seekerSlot(p4LeadEmotion, spreadBFollowPose),
@@ -1656,7 +1698,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             id: `ch${chNum}-p5`,
             layoutVariant: "wide",
             domainTag: ch.domainTag,
-            sfxBadge: chNum === 18 ? shubhamBadgeMap[safeLang] : undefined,
+            sfxBadge: isLastChapter ? shubhamBadgeMap[safeLang] : undefined,
             caption: finaleReactionCaption,
             scene: ch.scene === "karmic-storm" ? "dawn-temple" : ch.scene,
             visualMood: finaleMood,
@@ -1667,6 +1709,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
               : isChildFamilyScene
                 ? "parent-child"
                 : "dual-pandit",
+            shotVariant: shotAt(4),
+            motionVariant: motionAt(4),
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
             leadCharacter: seekerSlot(finaleEmotion, finalePose),
@@ -1704,6 +1748,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
               : isChildFamilyScene
                 ? "parent-child"
                 : "solo-hero",
+            shotVariant: shotAt(3),
+            motionVariant: motionAt(3),
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
             leadCharacter: seekerSlot(p4LeadEmotion, spreadBFollowPose),
@@ -1722,6 +1768,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             scene: ch.scene,
             visualMood: isCautionCh ? "bad" : isSurpriseCh ? "surprise" : "wisdom",
             sceneMode: "dual-pandit",
+            shotVariant: shotAt(4),
+            motionVariant: motionAt(4),
             leadCharacter: panditSlot(isCautionCh ? "thinking" : "smile", isCautionCh ? "holdingbook" : "explaining"),
             companionCharacter: seekerSlot(
               isCautionCh ? "worried" : isSurpriseCh ? "surprised" : "happy",
@@ -1739,7 +1787,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
             id: `ch${chNum}-p6`,
             layoutVariant: "wide",
             domainTag: ch.domainTag,
-            sfxBadge: chNum === 18 ? shubhamBadgeMap[safeLang] : undefined,
+            sfxBadge: isLastChapter ? shubhamBadgeMap[safeLang] : undefined,
             caption: finaleReactionCaption,
             scene: ch.scene === "karmic-storm" ? "dawn-temple" : ch.scene,
             visualMood: finaleMood,
@@ -1750,6 +1798,8 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
               : isChildFamilyScene
                 ? "parent-child"
                 : "dual-pandit",
+            shotVariant: shotAt(5),
+            motionVariant: motionAt(5),
             partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
             childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
             leadCharacter: seekerSlot(finaleEmotion, finalePose),
@@ -1810,10 +1860,13 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     heroTitle,
   });
 
+  const keptChaptersCount = chronicle.chapters.length;
+  const skippedChaptersCount = Math.max(0, 18 - keptChaptersCount);
+
   const builtBook: ComicBookSpec = {
     id: `comic-destiny-${avatarProfile.avatarId}-${seed}`,
     title: `${devoteeName} — ${heroTitle}`,
-    subtitle: `${stageTitle} • ${prologue.author.name}`,
+    subtitle: stageTitle,
     brandName: brandPack.brandName,
     heroTitle,
     heroOriginReason: prologue.superheroOriginReason,
@@ -1824,7 +1877,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     ownershipTitle: brandPack.exclusiveTitle,
     ownershipMessage,
     headerBannerTitle: brandPack.headerJourneyBanner,
-    narrativeLensLabel: `${dynLines.editionBadge} • ${prologue.author.name}`,
+    narrativeLensLabel: dynLines.editionBadge,
     narrativeSeed: seed,
     seekerName: devoteeName,
     ageYears: Math.round(ageYears),
@@ -1849,10 +1902,12 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       obstacleCount: proceduralStoryboard.obstacleCount,
       victoryYear: mathDossier.peakYear,
       openSourcePlugins: Array.from(
-        new Set([...openSourcePlan.pluginsUsed, "xstate", "zod", "roughjs"])
+        new Set([...openSourcePlan.pluginsUsed, "fastest-levenshtein", "seedrandom", "xstate", "zod", "roughjs"])
       ),
       authorPoolSize: 12,
       avatarPoolSize: 10,
+      keptChaptersCount,
+      skippedChaptersCount,
     },
     pages,
   };
@@ -1865,6 +1920,14 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
       issues: initialValidation.issues,
       badgeLabel: initialValidation.badgeLabel,
     };
+    builtBook.storyboardMeta.monitorReport = runHeroPipelineMonitorAudit({
+      book: builtBook,
+      input: params.input,
+      ageYears,
+      lang: safeLang,
+      keptChaptersCount,
+      skippedChaptersCount,
+    });
   }
   BOOK_DOSSIER_CACHE.set(builtBook, mathDossier);
   return builtBook;
@@ -1921,7 +1984,7 @@ export async function generateFreshStoryComicAsync(
     type: "STORY_SYNTHESIS",
     progress: 38,
     stage: loaderPack.storyboardStage,
-    detail: `${book.authorProfile?.name ?? ""} • ${book.heroTitle ?? book.narrativeLensLabel}`,
+    detail: `${book.seekerName ?? ""} • ${book.heroTitle ?? ""}`,
   });
 
   const activeKey =
@@ -1959,7 +2022,7 @@ export async function generateFreshStoryComicAsync(
     }
   }
 
-  // Final Zero-Hallucination Zod Audit Gate before rendering & PDF export
+  // Final Zero-Hallucination Zod Audit Gate + Hero Pipeline Monitor Gate before rendering & PDF export
   const finalValidation = validateAndHealComicBookWithZod(book, dossier);
   if (book.storyboardMeta) {
     book.storyboardMeta.validationReport = {
@@ -1969,6 +2032,15 @@ export async function generateFreshStoryComicAsync(
       issues: finalValidation.issues,
       badgeLabel: finalValidation.badgeLabel,
     };
+    const keptCount = Math.ceil(book.pages.length / 2);
+    book.storyboardMeta.monitorReport = runHeroPipelineMonitorAudit({
+      book,
+      input: params.input,
+      ageYears: dossier.ageYears,
+      lang: safeLang,
+      keptChaptersCount: keptCount,
+      skippedChaptersCount: Math.max(0, 18 - keptCount),
+    });
   }
 
   actor.send({

@@ -93,6 +93,9 @@ export interface ComicAvatarProfile {
   avatara30Id?: string;
   /** Expanded 120-character ID (>= 10 per AgeGroup x Gender with unique comicgen DNA & styling). */
   avatara120Id?: string;
+  /** Explicit portrait directory override when mapped to extra age/costume studio-manga sheets. */
+  portraitDir?: string;
+  hasPrebakedBackdropOverride?: boolean;
   /** Subtle costume/aura accent hue rotation (-24..+24 deg) keeping natural skin tones intact. */
   visualHueDeg?: number;
   cast: ComicCastId;
@@ -174,6 +177,8 @@ export interface ComicCharacterSlot {
     archetype: ComicSuperheroArchetype;
     avatara30Id?: string;
     avatara120Id?: string;
+    portraitDir?: string;
+    hasPrebakedBackdropOverride?: boolean;
     visualHueDeg?: number;
     variantIdx?: number;
     capeColor?: string;
@@ -265,6 +270,10 @@ export interface ComicPanelSpec {
   partnerAvataraId?: string;
   /** Explicit Avatara30 ID for transparent child sprite in Parent+Child panels. */
   childAvataraId?: string;
+  /** Camera framing & crop variant so consecutive panels never look like the same repeated pose. */
+  shotVariant?: "wide" | "closeup" | "pan-left" | "pan-right" | "flip" | "hero-low";
+  /** Dynamic stage entrance & continuous motion style. */
+  motionVariant?: "slide-left" | "slide-right" | "zoom-in" | "hero-dash" | "float" | "shake" | "pop";
 }
 
 export interface PanchangaAngaSummary {
@@ -436,6 +445,20 @@ export interface ComicPreNarrationPrologue {
   enterComicCta: string;
 }
 
+export interface ComicHeroMonitorReport {
+  passed: boolean;
+  accuracyPct: number;
+  goodPoints: string[];
+  cautionsChecked: string[];
+  externalParamsMissing: string[];
+  crossPanelDuplicates: number;
+  crossUserOverlapCount: number;
+  skippedChaptersCount: number;
+  keptChaptersCount: number;
+  enginePlugins: string[];
+  summaryHeadline: string;
+}
+
 export interface ComicBookSpec {
   id: string;
   title: string;
@@ -473,6 +496,9 @@ export interface ComicBookSpec {
     openSourcePlugins?: string[];
     authorPoolSize?: number;
     avatarPoolSize?: number;
+    skippedChaptersCount?: number;
+    keptChaptersCount?: number;
+    monitorReport?: ComicHeroMonitorReport;
     validationReport?: {
       passed: boolean;
       totalChecks: number;

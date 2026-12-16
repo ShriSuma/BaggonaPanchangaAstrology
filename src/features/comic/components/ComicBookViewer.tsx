@@ -136,6 +136,18 @@ const ComicCoverSheet: React.FC<{
         superhero: {
           archetype: activeEntry.archetype,
           avatara30Id: activeEntry.id,
+          avatara120Id:
+            activeEntry.id === book.avatarProfile.avatara30Id
+              ? book.avatarProfile.avatara120Id
+              : undefined,
+          portraitDir:
+            activeEntry.id === book.avatarProfile.avatara30Id
+              ? book.avatarProfile.portraitDir
+              : undefined,
+          hasPrebakedBackdropOverride:
+            activeEntry.id === book.avatarProfile.avatara30Id
+              ? book.avatarProfile.hasPrebakedBackdropOverride
+              : undefined,
           variantIdx: book.avatarProfile.variantIdx ?? 0,
           capeColor: activeEntry.capeColor,
           emblemSymbol: activeEntry.emblemSymbol,
@@ -309,11 +321,6 @@ const ComicCoverSheet: React.FC<{
               {book.ownershipMessage}
             </p>
           )}
-          {book.authorProfile && (
-            <div className="mt-1 text-[10px] font-extrabold text-amber-900">
-              ✍️ {book.authorProfile.name} • {book.authorProfile.styleLabel}
-            </div>
-          )}
           {(displaySeekerName || book.rashiLabel || book.nakshatraLabel) && (
             <div className="mt-2 inline-flex flex-wrap justify-center gap-1.5 rounded border border-amber-400 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-slate-900">
               {displaySeekerName && <span>{displaySeekerName}</span>}
@@ -337,7 +344,7 @@ const ComicCoverSheet: React.FC<{
         >
           <span>{heroPack.turnPageCta}</span>
           <span>
-            {toNativeDigits7L(book.pages.length, book.language)} • {book.narrativeLensLabel || loc.modalHeaderSub}
+            {toNativeDigits7L(book.pages.length, book.language)} • {loc.modalHeaderSub}
           </span>
         </div>
       </div>
