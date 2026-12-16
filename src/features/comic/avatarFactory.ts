@@ -16,6 +16,7 @@
  * - Every distinct user receives a distinct, relatable superhero identity
  */
 
+import { resolveAvatara30Entry } from "./avataraRoster30";
 import type {
   ComicAgeBracket,
   ComicAttireStyle,
@@ -27,28 +28,6 @@ import type {
 } from "./types";
 
 const SKIN_TONES = ["#f0cfb8", "#e6b89c", "#dca483", "#ce906b", "#eeddc5"] as const;
-
-const SUPERHERO_PALETTES = [
-  { id: "superman-royal", shirt: "#1d4ed8", accent: "#facc15", cape: "#dc2626" },
-  { id: "shaktimaan-gold", shirt: "#991b1b", accent: "#fbbf24", cape: "#b91c1c" },
-  { id: "spider-crimson", shirt: "#dc2626", accent: "#1e293b", cape: "#1d4ed8" },
-  { id: "bheem-saffron", shirt: "#ea580c", accent: "#facc15", cape: "#b45309" },
-  { id: "chintu-emerald", shirt: "#047857", accent: "#fde047", cape: "#f59e0b" },
-  { id: "shakti-magenta", shirt: "#be185d", accent: "#fde047", cape: "#7e22ce" },
-  { id: "nakshatra-violet", shirt: "#6d28d9", accent: "#fbbf24", cape: "#db2777" },
-  { id: "peacock-teal", shirt: "#0f766e", accent: "#f59e0b", cape: "#15803d" },
-  { id: "agni-ruby", shirt: "#b91c1c", accent: "#fde047", cape: "#ea580c" },
-  { id: "cosmic-indigo", shirt: "#312e81", accent: "#38bdf8", cape: "#e11d48" },
-] as const;
-
-const EMBLEMS: readonly ComicEmblemSymbol[] = [
-  "sun",
-  "star",
-  "chakra",
-  "lightning",
-  "lotus",
-  "crown",
-] as const;
 
 /** Bulletproof normalization covering English & Indic script gender inputs. */
 export function normalizeComicGender(rawGender?: string | null): "Male" | "Female" {
@@ -201,11 +180,22 @@ export function resolvePersonalizedAvatar(params: {
   gender?: string;
   rashiIndex?: number;
   nakshatraIndex?: number;
+  preferredAvatara30Id?: string;
 }): ComicAvatarProfile {
   const normalizedGender = normalizeComicGender(params.gender);
   const isFemale = normalizedGender === "Female";
   const ageBracket = resolveAgeBracket(params.ageYears);
   const archetype = resolveSuperheroArchetype(params.ageYears, normalizedGender);
+  const avatara30 = resolveAvatara30Entry({
+    name: params.name,
+    birthDate: params.birthDate,
+    birthTime: params.birthTime,
+    ageYears: params.ageYears,
+    gender: normalizedGender,
+    rashiIndex: params.rashiIndex,
+    nakshatraIndex: params.nakshatraIndex,
+    preferredId: params.preferredAvatara30Id,
+  });
 
   let pool: PoolCandidate[];
   if (ageBracket === "infant" || ageBracket === "early_child" || ageBracket === "tween") {
@@ -222,27 +212,26 @@ export function resolvePersonalizedAvatar(params: {
   const hash = hashSeed(seedStr);
 
   const picked = pool[hash % pool.length]!;
-  const palette = SUPERHERO_PALETTES[((hash >>> 4) + (params.rashiIndex ?? 0)) % SUPERHERO_PALETTES.length]!;
   const skinColor = SKIN_TONES[(hash >>> 9) % SKIN_TONES.length]!;
-  const emblemSymbol = EMBLEMS[((params.nakshatraIndex ?? 0) + (hash >>> 13)) % EMBLEMS.length]!;
   const variantIdx = (hash >>> 3) % 4;
 
-  const avatarId = `${archetype}_v${variantIdx}_${palette.id}_${skinColor.slice(1, 4)}`;
+  const avatarId = `${archetype}_v${variantIdx}_${avatara30.id}_${skinColor.slice(1, 4)}`;
 
   return {
     avatarId,
+    avatara30Id: avatara30.id,
     cast: picked.cast,
     archetype,
     variantIdx,
-    capeColor: palette.cape,
-    emblemSymbol,
+    capeColor: avatara30.capeColor,
+    emblemSymbol: avatara30.emblemSymbol,
     headStyle: picked.headStyle,
     attireStyle: picked.attireStyle,
-    shirtColor: palette.shirt,
-    accentColor: palette.accent,
+    shirtColor: avatara30.shirtColor,
+    accentColor: avatara30.accentColor,
     skinColor,
     ageBracket,
     gender: normalizedGender,
-    personaLabel: picked.label,
+    personaLabel: avatara30.personaLabel || picked.label,
   };
 }

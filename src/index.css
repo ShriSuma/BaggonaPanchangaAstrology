@@ -546,4 +546,258 @@ section:hover {
   animation: comicPrologueEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes comicStageKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.055) translate3d(-1.5%, -1.5%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(1.5%, 0.5%, 0);
+  }
+}
+
+@keyframes comicBgSpinPulse {
+  0% {
+    transform: scale(1.12) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.18) rotate(180deg);
+  }
+  100% {
+    transform: scale(1.12) rotate(360deg);
+  }
+}
+
+@keyframes comicBgDrift {
+  0%, 100% {
+    transform: scale(1.06) translateX(-1.5%);
+  }
+  50% {
+    transform: scale(1.09) translateX(1.5%);
+  }
+}
+
+@keyframes comicHeroAction {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    filter: drop-shadow(0 6px 14px rgba(251, 191, 36, 0.35));
+  }
+  50% {
+    transform: translateY(-7px) scale(1.035);
+    filter: drop-shadow(0 12px 22px rgba(251, 191, 36, 0.65));
+  }
+}
+
+@keyframes comicHeroWorried {
+  0%, 100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  20% {
+    transform: translateX(-1.8px) translateY(-1px);
+  }
+  40% {
+    transform: translateX(1.8px) translateY(0.5px);
+  }
+  60% {
+    transform: translateX(-1.2px) translateY(0px);
+  }
+  80% {
+    transform: translateX(1.2px) translateY(-0.5px);
+  }
+}
+
+@keyframes comicLightningFlow {
+  0% {
+    stroke-dasharray: 28 16;
+    stroke-dashoffset: 0;
+    opacity: 0.45;
+  }
+  35% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.35;
+  }
+  100% {
+    stroke-dasharray: 28 16;
+    stroke-dashoffset: -88;
+    opacity: 0.95;
+  }
+}
+
+@keyframes comicZodiacRotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes comicEmbersDrift {
+  0%, 100% {
+    transform: translateY(4px) scale(0.95);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-12px) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes comicSpeedlinesPulse {
+  0%, 100% {
+    opacity: 0.14;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.34;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes comicShimmerSweep {
+  0% {
+    background: linear-gradient(125deg, transparent 30%, rgba(254, 240, 138, 0.16) 50%, transparent 70%);
+    transform: translateX(-120%);
+  }
+  55%, 100% {
+    background: linear-gradient(125deg, transparent 30%, rgba(254, 240, 138, 0.16) 50%, transparent 70%);
+    transform: translateX(120%);
+  }
+}
+
+@keyframes comicPanelCascade {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+@keyframes comicBubblePop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+@keyframes comicSpotlightGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.55), 0 8px 24px rgba(245, 158, 11, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.9), 0 12px 34px rgba(245, 158, 11, 0.62);
+  }
+}
+
+.comic-stage-kenburns {
+  animation: comicStageKenBurns 11s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.comic-bg-spin-pulse {
+  animation: comicBgSpinPulse 26s linear infinite;
+  will-change: transform;
+}
+
+.comic-bg-drift {
+  animation: comicBgDrift 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.comic-hero-action {
+  animation: comicHeroAction 2.6s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+.comic-hero-worried {
+  animation: comicHeroWorried 2.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.comic-lightning-flow {
+  animation: comicLightningFlow 1.2s linear infinite;
+}
+
+.comic-zodiac-rotate {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: comicZodiacRotate 32s linear infinite;
+}
+
+.comic-embers-drift {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: comicEmbersDrift 4.2s ease-in-out infinite;
+}
+
+.comic-speedlines-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: comicSpeedlinesPulse 2.1s ease-in-out infinite;
+}
+
+.comic-shimmer-sweep {
+  animation: comicShimmerSweep 5.5s ease-in-out infinite;
+}
+
+.comic-panel-stagger-0 {
+  animation: comicPanelCascade 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.03s both;
+}
+
+.comic-panel-stagger-1 {
+  animation: comicPanelCascade 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.comic-panel-stagger-2 {
+  animation: comicPanelCascade 0.50s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+}
+
+.comic-bubble-pop-1 {
+  animation: comicBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.comic-bubble-pop-2 {
+  animation: comicBubblePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+}
+
+.comic-spotlight-glow {
+  animation: comicSpotlightGlow 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comic-stage-kenburns,
+  .comic-bg-spin-pulse,
+  .comic-bg-drift,
+  .comic-hero-action,
+  .comic-hero-worried,
+  .comic-lightning-flow,
+  .comic-zodiac-rotate,
+  .comic-embers-drift,
+  .comic-speedlines-pulse,
+  .comic-shimmer-sweep,
+  .comic-panel-stagger-0,
+  .comic-panel-stagger-1,
+  .comic-panel-stagger-2,
+  .comic-bubble-pop-1,
+  .comic-bubble-pop-2,
+  .comic-hero-float,
+  .comic-cape-wave,
+  .comic-aura-pulse,
+  .comic-sun-spin,
+  .comic-guru-breathe {
+    animation: none !important;
+  }
+}
+
 

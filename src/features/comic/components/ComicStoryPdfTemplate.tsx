@@ -5,7 +5,7 @@ import { COMIC_LAYOUTS } from "../comicLayouts";
 import { getComicLocale } from "../comicLocale7L";
 import { getBrandPack7L, getHeroCoverPack7L, getPanchangaLabels7L } from "../comicNarrativePacks7L";
 import type { ComicBookSpec, ComicCharacterSlot } from "../types";
-import { ComicCharacter } from "./ComicCharacter";
+import { ComicMangaStage } from "./ComicMangaStage";
 import { ComicPageDiagram } from "./ComicPageDiagram";
 import { ComicPanel } from "./ComicPanel";
 
@@ -41,6 +41,7 @@ export const ComicStoryPdfTemplate: React.FC<ComicStoryPdfTemplateProps> = ({ id
         superhero: book.avatarProfile.archetype
           ? {
               archetype: book.avatarProfile.archetype,
+              avatara30Id: book.avatarProfile.avatara30Id,
               variantIdx: book.avatarProfile.variantIdx ?? 0,
               capeColor: book.avatarProfile.capeColor ?? "#991B1B",
               emblemSymbol: book.avatarProfile.emblemSymbol ?? "sun",
@@ -169,16 +170,19 @@ export const ComicStoryPdfTemplate: React.FC<ComicStoryPdfTemplateProps> = ({ id
             </span>
           </div>
 
-          {/* Single Centered Dignified Graphic-Novel Portrait */}
+          {/* Full-Bleed Circular Studio-Manga Hero Medallion (matches BaggonaMangaDestinyKNVidyashri.pdf) */}
           <div className="my-6 flex items-center justify-center">
             <div
-              className="flex h-[440px] w-[440px] items-center justify-center rounded-full border-2 border-amber-400/70"
-              style={{ backgroundColor: "rgba(253, 230, 138, 0.12)" }}
+              className="flex h-[450px] w-[450px] items-center justify-center overflow-hidden rounded-full border-[4px] border-amber-400 shadow-[0_0_32px_rgba(251,191,36,0.38)]"
+              style={{ backgroundColor: "#0F172A" }}
             >
-              <ComicCharacter
-                slot={seekerHeroSlot}
+              <ComicMangaStage
+                mode="cover"
+                lead={seekerHeroSlot}
+                scene="auspicious-sun"
+                avatara30Id={book.avatarProfile?.avatara30Id}
                 animated={false}
-                className="h-[400px] w-[350px]"
+                className="h-full w-full"
               />
             </div>
           </div>
@@ -301,7 +305,7 @@ export const ComicStoryPdfTemplate: React.FC<ComicStoryPdfTemplateProps> = ({ id
                   {page.astroFacts.map((fact, fIdx) => (
                     <div
                       key={fIdx}
-                      className="rounded border border-amber-500 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-900"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-amber-500 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-900"
                       style={{ fontFamily, letterSpacing: "normal" }}
                     >
                       <span className="text-amber-900">{fact.label}:</span>{" "}
@@ -318,13 +322,15 @@ export const ComicStoryPdfTemplate: React.FC<ComicStoryPdfTemplateProps> = ({ id
               )}
             </div>
 
-            <div className={layout.pdfGridClassName}>
+            <div className={layout.pdfGridClassName} style={{ overflow: "visible" }}>
               {page.panels.map((panel, idx) => (
                 <ComicPanel
                   key={panel.id}
                   panel={panel}
                   language={book.language}
                   panelNumber={startNum + idx}
+                  chapterNumber={page.chronicleChapterNumber}
+                  avatara30Id={book.avatarProfile?.avatara30Id}
                   animated={false}
                   className={layout.pdfSlotClasses[idx] ?? "flex-1 min-h-[260px]"}
                 />

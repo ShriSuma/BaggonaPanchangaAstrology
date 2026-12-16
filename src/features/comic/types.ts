@@ -89,6 +89,8 @@ export type ComicEmblemSymbol = "chakra" | "star" | "sun" | "lotus" | "lightning
 /** Deterministic personalized avatar descriptor (yields 200+ strict age/gender superhero avatars). */
 export interface ComicAvatarProfile {
   avatarId: string;
+  /** Deterministic ID from the 30 Studio-Manga Avatara roster (ava_01..ava_30). */
+  avatara30Id?: string;
   cast: ComicCastId;
   archetype: ComicSuperheroArchetype;
   variantIdx: number;
@@ -166,6 +168,7 @@ export interface ComicCharacterSlot {
   /** Explicit Superhero Archetype rendering mode (strict Age x Gender comic-ink art). */
   superhero?: {
     archetype: ComicSuperheroArchetype;
+    avatara30Id?: string;
     variantIdx?: number;
     capeColor?: string;
     emblemSymbol?: ComicEmblemSymbol;

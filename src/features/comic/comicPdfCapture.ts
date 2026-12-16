@@ -100,6 +100,27 @@ export async function captureComicBookPdfWithProgress(
     document.body.appendChild(pageBox);
 
     try {
+      // Ensure every Studio Manga sprite/scene <img> finishes loading & decoding before snapshot
+      const imgEls = Array.from(clone.querySelectorAll("img")) as HTMLImageElement[];
+      if (imgEls.length > 0) {
+        await Promise.race([
+          Promise.all(
+            imgEls.map((img) => {
+              if (img.complete && img.naturalWidth > 0) {
+                return typeof img.decode === "function"
+                  ? img.decode().catch(() => undefined)
+                  : Promise.resolve();
+              }
+              return new Promise<void>((res) => {
+                img.onload = () => res();
+                img.onerror = () => res();
+              });
+            })
+          ),
+          new Promise<void>((res) => setTimeout(res, 2200)),
+        ]);
+      }
+
       await new Promise((r) => setTimeout(r, settleDelayMs));
       const measuredHeight = Math.max(
         1220,

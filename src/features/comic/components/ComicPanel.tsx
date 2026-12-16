@@ -6,7 +6,7 @@ import type {
   ComicSceneTheme,
   ComicSpeechBubble,
 } from "../types";
-import { ComicCharacter } from "./ComicCharacter";
+import { ComicMangaStage } from "./ComicMangaStage";
 
 interface SceneVisualStyle {
   backdropGradient: string;
@@ -17,8 +17,8 @@ interface SceneVisualStyle {
 }
 
 /**
- * Refined Heritage Graphic-Novel paper palettes with light, breathable luminosity
- * so all obsidian ink typography and character linework stand out crisply.
+ * Refined Heritage Graphic-Novel paper palettes matching BaggonaMangaDestinyKNVidyashri.pdf
+ * so obsidian ink typography and crisp gold-bordered panels pop with clarity.
  */
 const SCENE_STYLES: Record<ComicSceneTheme, SceneVisualStyle> = {
   "dawn-temple": {
@@ -63,7 +63,8 @@ const SpeechBalloon: React.FC<{
   fontFamily: string;
   compact?: boolean;
   wide?: boolean;
-}> = ({ bubble, fontFamily, compact = false, wide = false }) => {
+  animClass?: string;
+}> = ({ bubble, fontFamily, compact = false, wide = false, animClass = "" }) => {
   const isThought = bubble.type === "thought";
   const isShout = bubble.type === "shout";
   const isPandit = Boolean(
@@ -99,7 +100,7 @@ const SpeechBalloon: React.FC<{
           : wide
             ? "text-[12.5px] sm:text-[13.2px] leading-[1.72]"
             : "text-xs sm:text-[13px] leading-[1.65]"
-      }`}
+      } ${animClass}`}
       style={{ fontFamily, letterSpacing: "normal" }}
     >
       {bubble.speaker && (
@@ -136,46 +137,69 @@ const SpeechBalloon: React.FC<{
   );
 };
 
+const MiniMandalaSealSvg: React.FC = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+    <circle cx="12" cy="12" r="9" fill="none" stroke="#B45309" strokeWidth="1.8" />
+    <polygon points="12,4 14.4,9.6 20,12 14.4,14.4 12,20 9.6,14.4 4,12 9.6,9.6" fill="#D97706" />
+  </svg>
+);
+
 export interface ComicPanelProps {
   panel: ComicPanelSpec;
   language: ComicLanguage;
   className?: string;
   panelNumber?: number;
+  chapterNumber?: number;
+  avatara30Id?: string;
+  staggerIdx?: number;
   /** Highlight this panel during interactive Director Story Spotlight playback. */
   isSpotlighted?: boolean;
-  /** Enable interactive comic hover & entrance motion (disable inside static PDF capture). */
+  /** Enable interactive comic hover, VFX & motion-comic animations (disable inside static PDF capture). */
   animated?: boolean;
 }
 
 /**
- * Heritage Graphic-Novel Comic Panel:
- * - Zero text clipping (`overflow-visible` text column sitting cleanly above the SVG portrait stage)
- * - Unambiguous Narrator Caption Plate vs Shreeram Pandit Dialogue vs Devotee Dialogue
- * - High-contrast obsidian-on-ivory typography safe for all 7 Indic scripts
+ * Heritage Graphic-Novel Comic Panel matching `BaggonaMangaDestinyKNVidyashri.pdf`:
+ * - Full-bleed framed Studio Manga Artwork stage on the left (`ComicMangaStage`)
+ * - Crisp top Numeral + SFX strip & bottom Domain plaque (zero overlap/clipping on faces)
+ * - Unclipped breathable dialogue column & staggered motion-comic choreography when animated
  */
 export const ComicPanel: React.FC<ComicPanelProps> = ({
   panel,
   language,
   className = "",
   panelNumber,
+  chapterNumber,
+  avatara30Id,
+  staggerIdx = 0,
   isSpotlighted = false,
   animated = true,
 }) => {
   const scene = SCENE_STYLES[panel.scene] ?? SCENE_STYLES["dawn-temple"];
   const fontFamily = getIndicFontFamily7L(language);
-  const hasCompanion = Boolean(panel.companionCharacter);
   const captionPos = panel.captionPosition ?? "top";
   const isWide = panel.layoutVariant === "wide";
+  const staggerClass = animated
+    ? staggerIdx % 3 === 1
+      ? "comic-panel-stagger-1"
+      : staggerIdx % 3 === 2
+        ? "comic-panel-stagger-2"
+        : "comic-panel-stagger-0"
+    : "";
 
   if (isWide) {
     return (
       <article
         className={`relative flex ${
-          animated ? "flex-col sm:flex-row comic-prologue-enter" : "flex-row"
-        } items-stretch justify-between overflow-hidden rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${
-          animated ? "transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#92400e]" : ""
+          animated ? "flex-col sm:flex-row" : "flex-row"
+        } items-stretch justify-between overflow-visible rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${staggerClass} ${
+          animated
+            ? "transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#92400e]"
+            : ""
         } ${
-          isSpotlighted ? "ring-4 ring-amber-400 scale-[1.008] z-20" : ""
+          isSpotlighted
+            ? "ring-4 ring-amber-400 scale-[1.012] z-20 comic-spotlight-glow shadow-[0_0_32px_rgba(251,191,36,0.45)]"
+            : ""
         } ${className}`}
         style={{ background: scene.backdropGradient, fontFamily, letterSpacing: "normal" }}
       >
@@ -195,7 +219,6 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
               <circle cx="560" cy="34" r="2" />
               <circle cx="690" cy="46" r="2.2" />
             </g>
-            {/* Manga radial speedlines focusing gently from stage left toward dialogue */}
             <g opacity="0.11" stroke={scene.celestialAccent} strokeWidth="1.2">
               <line x1="95" y1="175" x2="8" y2="30" />
               <line x1="95" y1="175" x2="10" y2="115" />
@@ -203,7 +226,6 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
               <line x1="95" y1="175" x2="185" y2="16" />
               <line x1="95" y1="175" x2="188" y2="306" />
             </g>
-            {/* Corner Manga halftone dots */}
             <g fill={scene.groundColor} opacity="0.14">
               <circle cx="766" cy="284" r="2.2" />
               <circle cx="778" cy="284" r="2.2" />
@@ -238,12 +260,12 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           </svg>
         </div>
 
-        {/* Left Zone: Framed Manga Studio Character Stage with Crisp Ink Framing */}
+        {/* Left Zone: Full-Bleed Studio Manga Artwork Frame with Clean Header & Footer Plaques */}
         <div
-          className={`relative z-10 flex shrink-0 flex-col items-center justify-between border-slate-900 bg-gradient-to-b from-white/75 via-amber-50/45 to-amber-100/60 px-2 py-2 ${
+          className={`relative z-10 flex shrink-0 flex-col justify-between gap-1.5 border-slate-900 bg-[#FFF9EB] p-2 ${
             animated
-              ? "w-full border-b-2 sm:w-[202px] sm:border-b-0 sm:border-r-[3px]"
-              : "w-[192px] border-r-[3px]"
+              ? "w-full border-b-2 sm:w-[218px] sm:border-b-0 sm:border-r-[3px]"
+              : "w-[212px] border-r-[3px]"
           }`}
         >
           <div className="flex w-full items-center justify-between gap-1.5">
@@ -264,49 +286,42 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
             )}
           </div>
 
-          <div className="my-auto flex w-full items-end justify-center pt-2">
-            {hasCompanion ? (
-              <div className="flex w-full items-end justify-around gap-1">
-                <ComicCharacter
-                  slot={panel.leadCharacter}
-                  animated={animated}
-                  className="h-36 w-[49%] sm:h-40"
-                />
-                {panel.companionCharacter && (
-                  <ComicCharacter
-                    slot={{
-                      ...panel.companionCharacter,
-                      mirror: panel.companionCharacter.mirror ?? true,
-                    }}
-                    animated={animated}
-                    className="h-36 w-[49%] sm:h-40"
-                  />
-                )}
-              </div>
-            ) : (
-              <ComicCharacter
-                slot={panel.leadCharacter}
-                animated={animated}
-                className="h-40 w-40 sm:h-44 sm:w-44"
-              />
-            )}
+          <div
+            className={`relative w-full overflow-hidden rounded-[4px] border-[1.8px] border-slate-900 bg-slate-950 shadow-inner ${
+              animated ? "h-[240px] sm:h-[268px]" : "min-h-[258px] flex-1"
+            }`}
+          >
+            <ComicMangaStage
+              mode="panel"
+              lead={panel.leadCharacter}
+              companion={panel.companionCharacter}
+              scene={panel.scene}
+              avatara30Id={avatara30Id}
+              chapterNumber={chapterNumber}
+              animated={animated}
+              isSpotlighted={isSpotlighted}
+              className="h-full w-full"
+            />
           </div>
 
           {panel.domainTag && (
             <div
-              className="mt-1.5 w-full rounded border border-amber-700/60 bg-amber-100/90 px-2 py-0.5 text-center text-[10px] font-extrabold text-amber-950"
+              className="flex w-full items-center justify-center gap-1 rounded border border-amber-700/60 bg-amber-100/90 px-2 py-0.5 text-center text-[10px] font-extrabold text-amber-950"
               style={{ fontFamily, letterSpacing: "normal" }}
             >
-              {panel.domainTag}
+              <MiniMandalaSealSvg />
+              <span className="truncate">{panel.domainTag}</span>
             </div>
           )}
         </div>
 
         {/* Right Zone: Breathable Full-Width Multi-Paragraph Narration & Speech */}
-        <div className="relative z-10 flex flex-1 flex-col justify-center gap-2 px-3.5 py-2.5">
+        <div className="relative z-10 flex flex-1 flex-col justify-center gap-2 px-3.5 py-3">
           {panel.caption && captionPos === "top" && (
             <div
-              className="rounded border border-amber-700/70 border-l-4 border-l-amber-800 bg-[#FEF3C7] px-3 py-1.5 text-[11.5px] sm:text-[12px] font-bold leading-[1.58] text-slate-950"
+              className={`rounded border border-amber-700/70 border-l-4 border-l-amber-800 bg-[#FEF3C7] px-3 py-1.5 text-[11.5px] sm:text-[12px] font-bold leading-[1.6] text-slate-950 ${
+                animated ? "comic-bubble-pop-1" : ""
+              }`}
               style={{ fontFamily, letterSpacing: "normal" }}
             >
               {panel.caption}
@@ -314,12 +329,13 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           )}
 
           {(panel.bubble || panel.secondaryBubble) && (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5 pb-1">
               {panel.bubble && (
                 <SpeechBalloon
                   bubble={panel.bubble}
                   fontFamily={fontFamily}
                   wide={true}
+                  animClass={animated ? "comic-bubble-pop-1" : ""}
                 />
               )}
               {panel.secondaryBubble && (
@@ -328,6 +344,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
                   fontFamily={fontFamily}
                   compact={panel.secondaryBubble.text.length < 180}
                   wide={true}
+                  animClass={animated ? "comic-bubble-pop-2" : ""}
                 />
               )}
             </div>
@@ -348,14 +365,14 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
 
   return (
     <article
-      className={`relative flex flex-col justify-between rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${
+      className={`relative flex flex-col justify-between rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${staggerClass} ${
         animated ? "transition-all duration-300 hover:-translate-y-0.5" : ""
       } ${
-        isSpotlighted ? "ring-4 ring-amber-400 scale-[1.01] z-20" : ""
+        isSpotlighted ? "ring-4 ring-amber-400 scale-[1.01] z-20 comic-spotlight-glow" : ""
       } ${className}`}
       style={{ background: scene.backdropGradient, fontFamily, letterSpacing: "normal" }}
     >
-      {/* Background Celestial Horizon Scenery (explicit width/height for SVG-to-Canvas fidelity) */}
+      {/* Background Celestial Horizon Scenery */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[4px]" aria-hidden="true">
         <svg
           width="100%"
@@ -372,16 +389,12 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
             <circle cx="318" cy="44" r="2.1" />
             <circle cx="364" cy="26" r="1.5" />
           </g>
-
-          {/* Subtle Manga focus speedlines toward the character stage */}
           <g opacity="0.1" stroke={scene.celestialAccent} strokeWidth="1.1">
             <line x1="200" y1="196" x2="18" y2="24" />
             <line x1="200" y1="196" x2="12" y2="120" />
             <line x1="200" y1="196" x2="382" y2="24" />
             <line x1="200" y1="196" x2="388" y2="120" />
           </g>
-
-          {/* Corner Manga halftone screentone dots */}
           <g fill={scene.groundColor} opacity="0.13">
             <circle cx="364" cy="226" r="2" />
             <circle cx="376" cy="226" r="2" />
@@ -390,7 +403,6 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
             <circle cx="382" cy="238" r="2.4" />
             <circle cx="376" cy="250" r="2.8" />
           </g>
-
           {scene.sunOrMoon === "sun" && (
             <g opacity="0.32" className={animated ? "comic-sun-spin" : ""}>
               <circle cx="332" cy="48" r="24" fill="#F59E0B" />
@@ -409,8 +421,6 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
               <ellipse cx="338" cy="52" rx="24" ry="11" />
             </g>
           )}
-
-          {/* Dignified Temple Horizon */}
           <path
             d="M0 228 Q120 212 240 226 T400 220 L400 260 L0 260 Z"
             fill={scene.groundColor}
@@ -419,14 +429,17 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
         </svg>
       </div>
 
-      {/* Top Zone: Panel Numeral, Editorial Narrator Bar & Speech Balloons (NEVER clipped) */}
+      {/* Top Zone */}
       <div className="relative z-10 flex flex-col gap-2 p-2.5 sm:p-3">
         <div className="flex items-center justify-between gap-2">
-          {typeof panelNumber === "number" && (
-            <span className="inline-flex h-5 min-w-[22px] items-center justify-center rounded border border-slate-900 bg-amber-200 px-1.5 text-[11px] font-black text-slate-950">
-              {toNativeDigits7L(panelNumber, language)}
-            </span>
-          )}
+          <div className="flex items-center gap-1.5">
+            {typeof panelNumber === "number" && (
+              <span className="inline-flex h-5 min-w-[22px] items-center justify-center rounded border border-slate-900 bg-amber-200 px-1.5 text-[11px] font-black text-slate-950">
+                {toNativeDigits7L(panelNumber, language)}
+              </span>
+            )}
+            <MiniMandalaSealSvg />
+          </div>
           {panel.sfxBadge && (
             <span
               className={`ml-auto inline-block rounded border border-amber-700 bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-950 ${
@@ -439,7 +452,6 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           )}
         </div>
 
-        {/* Narrator Chronicle Box */}
         {panel.caption && captionPos === "top" && (
           <div
             className="rounded border border-amber-700/70 border-l-4 border-l-amber-800 bg-[#FEF3C7] px-2.5 py-1.5 text-[11px] font-bold leading-[1.55] text-slate-950"
@@ -449,7 +461,6 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           </div>
         )}
 
-        {/* Dialogue Balloons (stacked vertically if both present so Kannada never crushes into narrow columns) */}
         {(panel.bubble || panel.secondaryBubble) && (
           <div className="mt-0.5 flex flex-col gap-2">
             {panel.bubble && (
@@ -457,6 +468,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
                 bubble={panel.bubble}
                 fontFamily={fontFamily}
                 compact={Boolean(panel.secondaryBubble)}
+                animClass={animated ? "comic-bubble-pop-1" : ""}
               />
             )}
             {panel.secondaryBubble && (
@@ -464,39 +476,26 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
                 bubble={panel.secondaryBubble}
                 fontFamily={fontFamily}
                 compact
+                animClass={animated ? "comic-bubble-pop-2" : ""}
               />
             )}
           </div>
         )}
       </div>
 
-      {/* Bottom Dedicated Manga Character Illustration Stage */}
-      <div className="relative z-10 mt-auto mx-2 mb-1.5 flex items-end justify-center rounded-lg border border-slate-900/15 bg-gradient-to-t from-amber-100/55 via-white/35 to-transparent px-2 pt-2 pb-1">
-        {hasCompanion ? (
-          <div className="flex w-full items-end justify-around gap-1">
-            <ComicCharacter
-              slot={panel.leadCharacter}
-              animated={animated}
-              className="h-36 w-[48%] sm:h-40"
-            />
-            {panel.companionCharacter && (
-              <ComicCharacter
-                slot={{
-                  ...panel.companionCharacter,
-                  mirror: panel.companionCharacter.mirror ?? true,
-                }}
-                animated={animated}
-                className="h-36 w-[48%] sm:h-40"
-              />
-            )}
-          </div>
-        ) : (
-          <ComicCharacter
-            slot={panel.leadCharacter}
-            animated={animated}
-            className="h-36 w-40 sm:h-40 sm:w-44"
-          />
-        )}
+      {/* Bottom Dedicated Studio Manga Stage */}
+      <div className="relative z-10 mt-auto mx-2 mb-2 h-44 overflow-hidden rounded-lg border-[1.8px] border-slate-900 bg-slate-950 shadow-inner">
+        <ComicMangaStage
+          mode="panel"
+          lead={panel.leadCharacter}
+          companion={panel.companionCharacter}
+          scene={panel.scene}
+          avatara30Id={avatara30Id}
+          chapterNumber={chapterNumber}
+          animated={animated}
+          isSpotlighted={isSpotlighted}
+          className="h-full w-full"
+        />
       </div>
 
       {panel.caption && captionPos === "bottom" && (

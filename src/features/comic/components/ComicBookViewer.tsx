@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import HTMLFlipBook from "react-pageflip";
 import { getIndicFontFamily7L, toNativeDigits7L } from "../../../services/sampoornaMaster25Locale7L";
 import { resolveDevoteeDisplayName } from "../../../utils/transliterator";
+import {
+  AVATARA_ROSTER_30,
+  comicArtUrl,
+  getAvatara30ById,
+} from "../avataraRoster30";
 import { COMIC_LAYOUTS } from "../comicLayouts";
 import { getComicLocale } from "../comicLocale7L";
 import { getBrandPack7L, getHeroCoverPack7L, getPanchangaLabels7L } from "../comicNarrativePacks7L";
@@ -12,7 +17,7 @@ import type {
   ComicLanguage,
   ComicPageSpec,
 } from "../types";
-import { ComicCharacter } from "./ComicCharacter";
+import { ComicMangaStage } from "./ComicMangaStage";
 import { ComicPageDiagram } from "./ComicPageDiagram";
 import { ComicPanel } from "./ComicPanel";
 
@@ -24,6 +29,55 @@ interface FlipBookController {
     getCurrentPageIndex?: () => number;
   };
 }
+
+const SPEECH_LANG_MAP: Record<ComicLanguage, string> = {
+  kn: "kn-IN",
+  en: "en-IN",
+  hi: "hi-IN",
+  mr: "mr-IN",
+  te: "te-IN",
+  ta: "ta-IN",
+  ml: "ml-IN",
+};
+
+const VIEWER_MOTION_LABELS = {
+  motionOn: {
+    kn: "✨ ಆನಿಮೇಷನ್: ON",
+    en: "✨ Motion FX: ON",
+    hi: "✨ एनीमेशन: ON",
+    mr: "✨ अ‍ॅनिमेशन: ON",
+    te: "✨ యానిమేషన్: ON",
+    ta: "✨ அனிமேஷன்: ON",
+    ml: "✨ ആനിമേഷൻ: ON",
+  },
+  motionOff: {
+    kn: "⏸ ಆನಿಮೇಷನ್: OFF",
+    en: "⏸ Motion FX: OFF",
+    hi: "⏸ एनीमेशन: OFF",
+    mr: "⏸ अ‍ॅनिमेशन: OFF",
+    te: "⏸ యానిమేషన్: OFF",
+    ta: "⏸ அனிமேஷன்: OFF",
+    ml: "⏸ ആനിമേഷൻ: OFF",
+  },
+  voiceOn: {
+    kn: "🔊 ಧ್ವನಿ ನಿರೂಪಣೆ",
+    en: "🔊 Voice Read",
+    hi: "🔊 आवाज़ कथा",
+    mr: "🔊 आवाज कथन",
+    te: "🔊 వాయిస్ కథ",
+    ta: "🔊 குரல் கதை",
+    ml: "🔊 ശബ്ദ കഥ",
+  },
+  avataraBtn: {
+    kn: "🎭 ೩೦ ಅವತಾರಗಳು",
+    en: "🎭 30 Avatara",
+    hi: "🎭 30 अवतार",
+    mr: "🎭 ३० अवतार",
+    te: "🎭 30 అవతారాలు",
+    ta: "🎭 30 அவதாரம்",
+    ml: "🎭 30 അവതാരം",
+  },
+} as const;
 
 const FlipSheet = React.forwardRef<
   HTMLDivElement,
@@ -38,47 +92,54 @@ const FlipSheet = React.forwardRef<
 ));
 FlipSheet.displayName = "FlipSheet";
 
-const ComicCoverSheet: React.FC<{ book: ComicBookSpec }> = ({ book }) => {
+const ComicCoverSheet: React.FC<{
+  book: ComicBookSpec;
+  avatara30Id?: string;
+  animated?: boolean;
+}> = ({ book, avatara30Id, animated = true }) => {
   const fontFamily = getIndicFontFamily7L(book.language);
   const loc = getComicLocale(book.language);
   const brandPack = getBrandPack7L(book.language);
   const heroPack = getHeroCoverPack7L(book.language);
+  const activeEntry = getAvatara30ById(avatara30Id || book.avatarProfile?.avatara30Id);
+
   const seekerHeroSlot: ComicCharacterSlot = book.avatarProfile
     ? {
-        cast: book.avatarProfile.cast,
+        cast: activeEntry.cast || book.avatarProfile.cast,
         headStyle: book.avatarProfile.headStyle,
         attireStyle: book.avatarProfile.attireStyle,
-        shirtColor: book.avatarProfile.shirtColor,
-        accentColor: book.avatarProfile.accentColor,
+        shirtColor: activeEntry.shirtColor,
+        accentColor: activeEntry.accentColor,
         skinColor: book.avatarProfile.skinColor,
         emotion: "excited",
         pose: "super",
-        superhero: book.avatarProfile.archetype
-          ? {
-              archetype: book.avatarProfile.archetype,
-              variantIdx: book.avatarProfile.variantIdx ?? 0,
-              capeColor: book.avatarProfile.capeColor ?? "#dc2626",
-              emblemSymbol: book.avatarProfile.emblemSymbol ?? "sun",
-              animated: true,
-            }
-          : undefined,
+        superhero: {
+          archetype: activeEntry.archetype,
+          avatara30Id: activeEntry.id,
+          variantIdx: book.avatarProfile.variantIdx ?? 0,
+          capeColor: activeEntry.capeColor,
+          emblemSymbol: activeEntry.emblemSymbol,
+          animated,
+        },
       }
     : {
-        cast: "devi",
+        cast: activeEntry.cast,
         emotion: "excited",
         pose: "super",
         superhero: {
-          archetype: "lady_hero",
+          archetype: activeEntry.archetype,
+          avatara30Id: activeEntry.id,
           variantIdx: 0,
-          capeColor: "#dc2626",
-          emblemSymbol: "lotus",
-          animated: true,
+          capeColor: activeEntry.capeColor,
+          emblemSymbol: activeEntry.emblemSymbol,
+          animated,
         },
       };
 
   const displaySeekerName = book.seekerName
     ? resolveDevoteeDisplayName(book.seekerName, book.language)
     : "";
+  const localizedPersona = activeEntry.titles7L[book.language] || book.heroTitle || "";
   const heroBannerText = [displaySeekerName, book.heroTitle].filter(Boolean).join(" — ");
 
   return (
@@ -86,19 +147,28 @@ const ComicCoverSheet: React.FC<{ book: ComicBookSpec }> = ({ book }) => {
       className="relative flex h-full min-h-[540px] flex-col justify-between overflow-hidden rounded-md border-[4px] border-amber-500 bg-gradient-to-b from-slate-950 via-[#1E1B4B] to-[#3B0A14] p-3.5 text-slate-950 shadow-[6px_6px_0px_0px_#0f172a] sm:p-5"
       style={{ fontFamily, letterSpacing: "normal" }}
     >
-      {/* Subtle Sacred Mandala Rays Behind Hero Portrait */}
+      {/* Rotating Mandala Rays Behind Cover Medallion */}
       <svg
         width="100%"
         height="100%"
         viewBox="0 0 400 400"
         preserveAspectRatio="none"
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-20"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-22"
       >
-        <circle cx="200" cy="210" r="140" fill="none" stroke="#FBBF24" strokeWidth="1.4" strokeDasharray="6 6" className="comic-aura-pulse" />
-        <circle cx="200" cy="210" r="110" fill="none" stroke="#FDE68A" strokeWidth="1.2" />
+        <circle
+          cx="200"
+          cy="210"
+          r="146"
+          fill="none"
+          stroke="#FBBF24"
+          strokeWidth="1.6"
+          strokeDasharray="6 6"
+          className={animated ? "comic-aura-pulse" : ""}
+        />
+        <circle cx="200" cy="210" r="118" fill="none" stroke="#FDE68A" strokeWidth="1.2" />
         <g transform="translate(200,210)">
-          <g className="comic-sun-spin">
+          <g className={animated ? "comic-sun-spin" : ""}>
             {Array.from({ length: 16 }).map((_, i) => {
               const a1 = ((i * 22.5) * Math.PI) / 180;
               const a2 = (((i * 22.5 + 8)) * Math.PI) / 180;
@@ -122,11 +192,9 @@ const ComicCoverSheet: React.FC<{ book: ComicBookSpec }> = ({ book }) => {
           <div className="text-[11px] font-black leading-snug text-rose-900">
             {book.comicIssueNumber || "#001"}
           </div>
-          {book.avatarProfile?.personaLabel && (
-            <div className="mt-1 max-w-[100px] truncate border-t border-amber-300 pt-0.5 text-[9.5px] font-bold text-slate-900">
-              {book.avatarProfile.personaLabel}
-            </div>
-          )}
+          <div className="mt-1 max-w-[118px] truncate border-t border-amber-300 pt-0.5 text-[9.5px] font-bold text-slate-900">
+            {activeEntry.code} • {localizedPersona}
+          </div>
         </div>
 
         <div className="flex-1 rounded-md border-2 border-amber-500 bg-[#FFFBEB] px-3 py-2 text-center shadow-sm">
@@ -139,19 +207,28 @@ const ComicCoverSheet: React.FC<{ book: ComicBookSpec }> = ({ book }) => {
         </div>
       </div>
 
-      {/* Single Centerpiece Illustrated Protagonist Inside Golden Temple Aureole */}
-      <div className="relative z-10 my-2 flex flex-1 flex-col items-center justify-center">
+      {/* Full-Bleed Circular Studio-Manga Protagonist Medallion */}
+      <div className="relative z-10 my-2.5 flex flex-1 flex-col items-center justify-center gap-2">
         <div className="self-end rounded-full border border-amber-400 bg-[#FFFBEB] px-3 py-0.5 text-[10px] font-black text-amber-950 shadow">
           ✦ {heroPack.collectorStamp}
         </div>
 
         <div className="relative flex items-center justify-center">
-          <div className="comic-aura-pulse absolute h-48 w-48 rounded-full border-2 border-amber-400/70 bg-amber-300/15 sm:h-56 sm:w-56" />
-          <ComicCharacter
-            slot={seekerHeroSlot}
-            animated={true}
-            className="comic-hero-float relative z-10 h-56 w-48 sm:h-64 sm:w-56"
+          <div
+            className={`absolute h-56 w-56 rounded-full border-2 border-amber-400/75 bg-amber-400/15 sm:h-64 sm:w-64 ${
+              animated ? "comic-aura-pulse" : ""
+            }`}
           />
+          <div className="relative z-10 h-52 w-52 overflow-hidden rounded-full border-[4px] border-amber-400 bg-slate-950 shadow-[0_0_38px_rgba(251,191,36,0.45)] sm:h-60 sm:w-60">
+            <ComicMangaStage
+              mode="cover"
+              lead={seekerHeroSlot}
+              scene="auspicious-sun"
+              avatara30Id={activeEntry.id}
+              animated={animated}
+              className="h-full w-full"
+            />
+          </div>
         </div>
       </div>
 
@@ -213,7 +290,19 @@ const ComicStorySheet: React.FC<{
   language: ComicLanguage;
   startPanelNumber: number;
   spotlightPanelId?: string | null;
-}> = ({ page, book, language, startPanelNumber, spotlightPanelId }) => {
+  avatara30Id?: string;
+  animated?: boolean;
+  pageAnimationKey?: number;
+}> = ({
+  page,
+  book,
+  language,
+  startPanelNumber,
+  spotlightPanelId,
+  avatara30Id,
+  animated = true,
+  pageAnimationKey = 0,
+}) => {
   const fontFamily = getIndicFontFamily7L(language);
   const pLabels = getPanchangaLabels7L(language);
   const layout = COMIC_LAYOUTS[page.layout] ?? COMIC_LAYOUTS["grid-2x2"];
@@ -224,7 +313,6 @@ const ComicStorySheet: React.FC<{
       className="flex h-full min-h-[480px] flex-col justify-between gap-2.5 rounded-md border-4 border-stone-900 bg-white p-3 sm:p-4"
       style={{ fontFamily }}
     >
-      {/* Dedicated Cosmic Header + 6-Anga Panchanga Bar on Story Page 1 */}
       {page.pageNumber === 1 && book?.headerBannerTitle && (
         <div className="rounded-xl border-2 border-stone-900 bg-gradient-to-r from-amber-100 via-yellow-50 to-orange-100 px-3 py-2 text-center shadow-[2px_2px_0_#1c1917]">
           <div className="text-xs font-black text-stone-950">{book.headerBannerTitle}</div>
@@ -264,7 +352,7 @@ const ComicStorySheet: React.FC<{
           {page.astroFacts.map((fact, idx) => (
             <div
               key={idx}
-              className="rounded border border-amber-400 bg-amber-50/90 px-2 py-0.5 text-[10.5px] font-bold text-stone-900"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-amber-400 bg-amber-50/90 px-2 py-0.5 text-[10.5px] font-bold text-stone-900"
               style={{ fontFamily, letterSpacing: "normal" }}
             >
               <span className="text-amber-900">{fact.label}:</span>{" "}
@@ -281,11 +369,14 @@ const ComicStorySheet: React.FC<{
       <div className={`flex-1 ${layout.gridClassName}`}>
         {page.panels.map((panel, idx) => (
           <ComicPanel
-            key={panel.id}
+            key={`${panel.id}-${pageAnimationKey}`}
             panel={panel}
             language={language}
             panelNumber={startPanelNumber + idx}
-            animated={true}
+            chapterNumber={page.chronicleChapterNumber}
+            avatara30Id={avatara30Id}
+            staggerIdx={idx}
+            animated={animated}
             isSpotlighted={spotlightPanelId === panel.id}
             className={layout.slotClasses[idx] ?? "min-h-[200px]"}
           />
@@ -316,11 +407,10 @@ export interface ComicBookViewerProps {
 }
 
 /**
- * Interactive comic book reader powered by `react-pageflip` (MIT) with:
- * - Page-matched astronomical SVG diagrams per chapter
- * - Interactive `inkjs` life-focus branch buttons
- * - Play/Pause Director Spotlight panel animation
- * - Printable/scrollable Comic Pages mode
+ * Interactive Studio-Manga Motion-Comic Reader:
+ * - Full-bleed Studio Manga artwork & 30 Age x Gender Avatara Showcase
+ * - Cinema-grade Motion FX (lightning, zodiac orbit, temple embers, staggered reveals)
+ * - Auto-Play Director Cinema Mode with automatic page flips & optional voice narration
  */
 export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
   book,
@@ -336,29 +426,99 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
   const [currentPage, setCurrentPage] = useState(0);
   const [isPlayingSpotlight, setIsPlayingSpotlight] = useState(false);
   const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [motionFxEnabled, setMotionFxEnabled] = useState(true);
+  const [voiceSyncEnabled, setVoiceSyncEnabled] = useState(false);
+  const [showAvataraDrawer, setShowAvataraDrawer] = useState(false);
+  const [selectedAvataraId, setSelectedAvataraId] = useState<string | undefined>(
+    book.avatarProfile?.avatara30Id
+  );
+
   const flipBookRef = useRef<FlipBookController | null>(null);
   const fontFamily = getIndicFontFamily7L(book.language);
   const loc = getComicLocale(book.language);
   const brandPack = getBrandPack7L(book.language);
 
-  const allPanelIds = useMemo(
-    () => book.pages.flatMap((page) => page.panels.map((p) => p.id)),
-    [book.pages]
-  );
+  const activeAvataraId = selectedAvataraId || book.avatarProfile?.avatara30Id;
+  const activeAvataraEntry = getAvatara30ById(activeAvataraId);
+
+  const flatPanels = useMemo(() => {
+    const list: Array<{ panelId: string; flipIndex: number; pageId: string; speakText: string }> = [];
+    book.pages.forEach((page, pIdx) => {
+      page.panels.forEach((p) => {
+        const speakText = [
+          p.caption || "",
+          p.bubble?.speaker ? `${p.bubble.speaker}: ${p.bubble.text}` : p.bubble?.text || "",
+          p.secondaryBubble?.text || "",
+        ]
+          .filter(Boolean)
+          .join(". ");
+        list.push({
+          panelId: p.id,
+          flipIndex: pIdx + 1,
+          pageId: page.id,
+          speakText,
+        });
+      });
+    });
+    return list;
+  }, [book.pages]);
 
   useEffect(() => {
     setCurrentPage(0);
-  }, [book.seekerName, book.avatarProfile?.avatarId, book.language, book.narrativeSeed]);
+    setSelectedAvataraId(book.avatarProfile?.avatara30Id);
+  }, [book.seekerName, book.avatarProfile?.avatarId, book.avatarProfile?.avatara30Id, book.language, book.narrativeSeed]);
+
+  // Director Cinema Auto-Play loop (works seamlessly in BOTH FlipBook & Strip views!)
+  useEffect(() => {
+    if (!isPlayingSpotlight || flatPanels.length === 0) return;
+    const stepMs = voiceSyncEnabled ? 5200 : 2800;
+    const timer = window.setInterval(() => {
+      setSpotlightIndex((prev) => (prev + 1) % flatPanels.length);
+    }, stepMs);
+    return () => window.clearInterval(timer);
+  }, [isPlayingSpotlight, flatPanels.length, voiceSyncEnabled]);
+
+  // Sync FlipBook page turn / Strip scroll + optional Voice read-aloud when spotlight advances
+  useEffect(() => {
+    if (!isPlayingSpotlight || flatPanels.length === 0) return;
+    const target = flatPanels[spotlightIndex];
+    if (!target) return;
+
+    if (viewMode === "flipbook") {
+      try {
+        const curIdx = flipBookRef.current?.pageFlip?.()?.getCurrentPageIndex?.();
+        if (typeof curIdx !== "number" || curIdx !== target.flipIndex) {
+          flipBookRef.current?.pageFlip?.()?.flip?.(target.flipIndex);
+        }
+      } catch {
+        // Ignore FlipBook not yet mounted
+      }
+    }
+
+    if (voiceSyncEnabled && typeof window !== "undefined" && "speechSynthesis" in window && target.speakText) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(target.speakText.slice(0, 320));
+        utter.lang = SPEECH_LANG_MAP[book.language] || "en-IN";
+        utter.rate = 0.98;
+        window.speechSynthesis.speak(utter);
+      } catch {
+        // Ignore speech fallback errors
+      }
+    }
+  }, [isPlayingSpotlight, spotlightIndex, flatPanels, viewMode, voiceSyncEnabled, book.language]);
 
   useEffect(() => {
-    if (!isPlayingSpotlight || allPanelIds.length === 0) return;
-    const timer = window.setInterval(() => {
-      setSpotlightIndex((prev) => (prev + 1) % allPanelIds.length);
-    }, 2600);
-    return () => window.clearInterval(timer);
-  }, [isPlayingSpotlight, allPanelIds.length]);
+    if (!isPlayingSpotlight && typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore
+      }
+    }
+  }, [isPlayingSpotlight]);
 
-  const activeSpotlightId = isPlayingSpotlight ? allPanelIds[spotlightIndex] ?? null : null;
+  const activeSpotlightId = isPlayingSpotlight ? flatPanels[spotlightIndex]?.panelId ?? null : null;
 
   const panelStartNumbers = useMemo(() => {
     const starts: number[] = [];
@@ -400,6 +560,9 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-black text-stone-900 sm:text-lg">{book.title}</h3>
+            <span className="rounded-full border border-amber-500 bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-950">
+              {activeAvataraEntry.code} • {activeAvataraEntry.personaLabel}
+            </span>
             {isAiPolished && (
               <span className="rounded-full border border-emerald-500 bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-900">
                 {loc.aiPolishedBadge}
@@ -411,11 +574,16 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {viewMode === "strip" && allPanelIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {flatPanels.length > 0 && (
             <button
               type="button"
-              onClick={() => setIsPlayingSpotlight((v) => !v)}
+              onClick={() => {
+                if (!isPlayingSpotlight && currentPage === 0) {
+                  setSpotlightIndex(0);
+                }
+                setIsPlayingSpotlight((v) => !v);
+              }}
               className={`rounded-lg border-2 border-stone-900 px-2.5 py-1 text-xs font-extrabold shadow-[2px_2px_0_#1c1917] transition ${
                 isPlayingSpotlight
                   ? "bg-rose-200 text-rose-950"
@@ -425,6 +593,44 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
               {isPlayingSpotlight ? loc.pauseDirectorBtn : loc.playDirectorBtn}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMotionFxEnabled((v) => !v)}
+            className={`rounded-lg border-2 border-stone-900 px-2.5 py-1 text-xs font-extrabold shadow-[2px_2px_0_#1c1917] transition ${
+              motionFxEnabled
+                ? "bg-amber-200 text-stone-950 hover:bg-amber-300"
+                : "bg-slate-200 text-slate-800 hover:bg-slate-300"
+            }`}
+          >
+            {motionFxEnabled
+              ? VIEWER_MOTION_LABELS.motionOn[book.language]
+              : VIEWER_MOTION_LABELS.motionOff[book.language]}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setVoiceSyncEnabled((v) => !v)}
+            className={`rounded-lg border-2 border-stone-900 px-2.5 py-1 text-xs font-extrabold shadow-[2px_2px_0_#1c1917] transition ${
+              voiceSyncEnabled
+                ? "bg-sky-200 text-sky-950"
+                : "bg-white text-slate-800 hover:bg-sky-50"
+            }`}
+          >
+            {VIEWER_MOTION_LABELS.voiceOn[book.language]}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAvataraDrawer((v) => !v)}
+            className={`rounded-lg border-2 border-stone-900 px-2.5 py-1 text-xs font-extrabold shadow-[2px_2px_0_#1c1917] transition ${
+              showAvataraDrawer
+                ? "bg-purple-200 text-purple-950"
+                : "bg-white text-stone-900 hover:bg-purple-50"
+            }`}
+          >
+            {VIEWER_MOTION_LABELS.avataraBtn[book.language]}
+          </button>
 
           {onFreshStory && (
             <button
@@ -474,7 +680,48 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
         </div>
       </div>
 
-      {/* Chapter Quick-Jump Navigator for multi-chapter 36-page graphic novel */}
+      {/* Collapsible 30-Avatara Age x Gender Studio Manga Roster Switcher */}
+      {showAvataraDrawer && (
+        <div className="mb-3 rounded-xl border-2 border-purple-400/70 bg-slate-950/95 p-3 text-white shadow-lg">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black text-amber-300">
+              ✦ 30 Studio-Manga Avatara (15 Male / 15 Female across Infant • Toddler • Kid • Teen • Adult • Senior)
+            </span>
+            <span className="text-[10px] font-bold text-slate-300">
+              {activeAvataraEntry.code} {activeAvataraEntry.personaLabel} ({activeAvataraEntry.gender} • {activeAvataraEntry.ageGroup})
+            </span>
+          </div>
+          <div className="grid max-h-44 grid-cols-5 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-10">
+            {AVATARA_ROSTER_30.map((ava) => {
+              const isSelected = ava.id === activeAvataraEntry.id;
+              return (
+                <button
+                  key={ava.id}
+                  type="button"
+                  onClick={() => setSelectedAvataraId(ava.id)}
+                  title={`${ava.code} ${ava.personaLabel} (${ava.gender}, ${ava.ageGroup})`}
+                  className={`flex flex-col items-center rounded-lg border p-1 transition ${
+                    isSelected
+                      ? "border-amber-400 bg-amber-500/25 ring-2 ring-amber-300"
+                      : "border-slate-700 bg-slate-900 hover:border-amber-500/60"
+                  }`}
+                >
+                  <img
+                    src={comicArtUrl(`avatars/${ava.id}/anjali.webp`)}
+                    alt={ava.personaLabel}
+                    className="h-10 w-10 rounded object-cover object-top"
+                  />
+                  <span className="mt-0.5 w-full truncate text-center text-[9px] font-bold text-amber-100">
+                    {ava.code} {ava.gender === "Female" ? "♀" : "♂"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Chapter Quick-Jump Navigator */}
       {chapterNavEntries.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5 rounded-lg border border-amber-300 bg-white/85 p-2 shadow-sm">
           {chapterNavEntries.map((entry) => (
@@ -532,7 +779,7 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
         <div className="flex flex-col items-center gap-3">
           <div className="flex w-full justify-center overflow-hidden">
             <HTMLFlipBook
-              key={`${book.avatarProfile?.avatarId ?? "hero"}-${book.language}-${book.narrativeSeed ?? "seed"}`}
+              key={`${activeAvataraId ?? "hero"}-${book.language}-${book.narrativeSeed ?? "seed"}`}
               ref={flipBookRef}
               width={480}
               height={680}
@@ -564,7 +811,11 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
               }}
             >
               <FlipSheet>
-                <ComicCoverSheet book={book} />
+                <ComicCoverSheet
+                  book={book}
+                  avatara30Id={activeAvataraId}
+                  animated={motionFxEnabled}
+                />
               </FlipSheet>
               {book.pages.map((page, idx) => (
                 <FlipSheet key={page.id}>
@@ -574,6 +825,9 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
                     language={book.language}
                     startPanelNumber={panelStartNumbers[idx] ?? 1}
                     spotlightPanelId={activeSpotlightId}
+                    avatara30Id={activeAvataraId}
+                    animated={motionFxEnabled}
+                    pageAnimationKey={currentPage === idx + 1 ? currentPage : 0}
                   />
                 </FlipSheet>
               ))}
@@ -603,7 +857,11 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
         </div>
       ) : (
         <div className="flex flex-col gap-5">
-          <ComicCoverSheet book={book} />
+          <ComicCoverSheet
+            book={book}
+            avatara30Id={activeAvataraId}
+            animated={motionFxEnabled}
+          />
           {book.pages.map((page, idx) => (
             <ComicStorySheet
               key={page.id}
@@ -612,6 +870,8 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
               language={book.language}
               startPanelNumber={panelStartNumbers[idx] ?? 1}
               spotlightPanelId={activeSpotlightId}
+              avatara30Id={activeAvataraId}
+              animated={motionFxEnabled}
             />
           ))}
         </div>

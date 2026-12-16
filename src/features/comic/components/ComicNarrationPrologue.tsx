@@ -4,7 +4,7 @@ import { getComicLocale } from "../comicLocale7L";
 import { resolveLocalizedComicDevoteeName } from "../comicPlainLanguage7L";
 import { getBrandPack7L } from "../comicNarrativePacks7L";
 import type { ComicBookSpec, ComicCharacterSlot, ComicFocusTheme } from "../types";
-import { ComicCharacter } from "./ComicCharacter";
+import { ComicMangaStage } from "./ComicMangaStage";
 
 export interface ComicNarrationPrologueProps {
   book: ComicBookSpec;
@@ -129,6 +129,7 @@ export const ComicNarrationPrologue: React.FC<ComicNarrationPrologueProps> = ({
         pose: "super",
         superhero: {
           archetype: book.avatarProfile.archetype,
+          avatara30Id: book.avatarProfile.avatara30Id,
           variantIdx: book.avatarProfile.variantIdx ?? 0,
           capeColor: book.avatarProfile.capeColor ?? "#dc2626",
           emblemSymbol: book.avatarProfile.emblemSymbol ?? "star",
@@ -258,13 +259,30 @@ export const ComicNarrationPrologue: React.FC<ComicNarrationPrologueProps> = ({
         </div>
       )}
 
-      {/* Animated Center Stage: Superhero Hero Portrait + Origin Reason + Guru Blessing */}
+      {/* Animated Center Stage: Studio-Manga Hero Medallion + Origin Reason + Guru Zodiac */}
       <div className="grid grid-cols-1 items-center gap-4 rounded-2xl border-2 border-amber-400/70 bg-gradient-to-br from-slate-900/90 via-indigo-950/90 to-rose-950/85 p-4 lg:grid-cols-12">
-        <div className="relative flex items-center justify-center gap-2 lg:col-span-5">
-          <div className="comic-aura-pulse absolute h-40 w-40 rounded-full border-2 border-amber-400/60 bg-amber-300/15" />
-          <div className="relative z-10 flex items-end justify-center gap-1">
-            <ComicCharacter slot={heroSlot} animated={true} className="h-44 w-36 sm:h-48 sm:w-40" />
-            <ComicCharacter slot={guruSlot} animated={true} className="h-40 w-32 sm:h-44 sm:w-36" />
+        <div className="relative flex items-center justify-center gap-3 lg:col-span-5">
+          <div className="comic-aura-pulse absolute h-48 w-48 rounded-full border-2 border-amber-400/60 bg-amber-300/15" />
+          <div className="relative z-10 flex items-center justify-center gap-3">
+            <div className="h-44 w-44 overflow-hidden rounded-full border-[3px] border-amber-400 bg-slate-950 shadow-[0_0_28px_rgba(251,191,36,0.45)] sm:h-48 sm:w-48">
+              <ComicMangaStage
+                mode="cover"
+                lead={heroSlot}
+                scene="auspicious-sun"
+                avatara30Id={book.avatarProfile?.avatara30Id}
+                animated={true}
+                className="h-full w-full"
+              />
+            </div>
+            <div className="h-44 w-28 overflow-hidden rounded-xl border-2 border-amber-400/80 bg-slate-950 shadow-xl sm:h-48 sm:w-32">
+              <ComicMangaStage
+                mode="panel"
+                lead={guruSlot}
+                scene="nakshatra-night"
+                animated={true}
+                className="h-full w-full"
+              />
+            </div>
           </div>
         </div>
 

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -7,10 +9,12 @@ import { calculateKundli } from "../core/KundliEngine";
 import type { KundliInput } from "../core/AstroTypes";
 import { resolveDevoteeDisplayName } from "../utils/transliterator";
 import {
+  AVATARA_ROSTER_30,
   COMIC_LAYOUTS,
   ComicBookViewer,
   ComicCharacter,
   ComicCosmicLoader,
+  ComicMangaStage,
   ComicPageDiagram,
   ComicPanel,
   ComicStoryModal,
@@ -715,5 +719,141 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
       expect(container.textContent).not.toContain("VEDIC JYOTISHA MANDALA");
       unmount();
     }
+  });
+
+  it("provides 30 balanced Age x Gender Studio-Manga Avatara with real WebP assets on disk and cinema motion-comic VFX", () => {
+    expect(AVATARA_ROSTER_30).toHaveLength(30);
+    const males = AVATARA_ROSTER_30.filter((a) => a.gender === "Male");
+    const females = AVATARA_ROSTER_30.filter((a) => a.gender === "Female");
+    expect(males).toHaveLength(15);
+    expect(females).toHaveLength(15);
+
+    const ageGroups = new Set(AVATARA_ROSTER_30.map((a) => a.ageGroup));
+    expect(Array.from(ageGroups).sort()).toEqual([
+      "adult",
+      "infant",
+      "kid",
+      "senior",
+      "teen",
+      "toddler",
+    ]);
+
+    const comicArtRoot = path.resolve(process.cwd(), "public/comic_art");
+    for (const sceneFile of [
+      "dawn_temple.webp",
+      "golden_gurukula.webp",
+      "karmic_storm.webp",
+      "auspicious_sun.webp",
+      "cover_action.webp",
+    ]) {
+      expect(fs.existsSync(path.join(comicArtRoot, "scenes", sceneFile))).toBe(true);
+    }
+    for (const panditFile of [
+      "abhaya.webp",
+      "teaching.webp",
+      "gesturing.webp",
+      "reading.webp",
+      "zodiac_scene.webp",
+    ]) {
+      expect(fs.existsSync(path.join(comicArtRoot, "pandit", panditFile))).toBe(true);
+    }
+    for (const av of AVATARA_ROSTER_30) {
+      for (const poseFile of ["super.webp", "anjali.webp", "thinking.webp", "worried.webp"]) {
+        expect(fs.existsSync(path.join(comicArtRoot, "avatars", av.id, poseFile))).toBe(true);
+      }
+    }
+
+    // Female & Male adult / child resolution routes strictly to matching Avatara30 IDs
+    const female29 = resolvePersonalizedAvatar({
+      name: "K N Vidyashri",
+      birthDate: "1997-04-14",
+      birthTime: "08:30",
+      ageYears: 29,
+      gender: "Female",
+      rashiIndex: 3,
+      nakshatraIndex: 8,
+    });
+    const male29 = resolvePersonalizedAvatar({
+      name: "Karthik",
+      birthDate: "1997-04-14",
+      birthTime: "08:30",
+      ageYears: 29,
+      gender: "Male",
+      rashiIndex: 3,
+      nakshatraIndex: 8,
+    });
+    expect(female29.avatara30Id).toBeTruthy();
+    expect(female29.avatara30Id).toMatch(/lady_/);
+    expect(male29.avatara30Id).toMatch(/gents_/);
+
+    // Motion-comic VFX & animations render only when animated={true}
+    const { container: animContainer } = render(
+      <ComicMangaStage
+        mode="cover"
+        lead={{
+          cast: "devi",
+          emotion: "excited",
+          pose: "super",
+          superhero: {
+            archetype: "lady_hero",
+            avatara30Id: female29.avatara30Id,
+          },
+        }}
+        scene="auspicious-sun"
+        avatara30Id={female29.avatara30Id}
+        animated={true}
+      />
+    );
+    expect(animContainer.querySelector(".comic-lightning-flow")).toBeTruthy();
+    expect(animContainer.querySelector(".comic-hero-action")).toBeTruthy();
+
+    const { container: staticContainer } = render(
+      <ComicMangaStage
+        mode="cover"
+        lead={{
+          cast: "devi",
+          emotion: "excited",
+          pose: "super",
+          superhero: {
+            archetype: "lady_hero",
+            avatara30Id: female29.avatara30Id,
+          },
+        }}
+        scene="auspicious-sun"
+        avatara30Id={female29.avatara30Id}
+        animated={false}
+      />
+    );
+    expect(staticContainer.querySelector(".comic-lightning-flow")).toBeNull();
+    expect(staticContainer.querySelector(".comic-hero-action")).toBeNull();
+
+    // Interactive ComicBookViewer exposes Motion FX toggle + 30 Avatara Switcher
+    const vidyaBook = buildAstrologyComicBook({
+      kundli: calculateKundli(
+        {
+          name: "Vidyashri",
+          birthDate: "1997-04-14",
+          birthTime: "08:30",
+          latitude: 14.5479,
+          longitude: 74.3188,
+          gender: "Female",
+        },
+        { ayanamsaModel: "lahiri" }
+      ),
+      input: {
+        name: "Vidyashri",
+        birthDate: "1997-04-14",
+        birthTime: "08:30",
+        latitude: 14.5479,
+        longitude: 74.3188,
+        gender: "Female",
+      },
+      language: "en",
+    });
+    render(<ComicBookViewer book={vidyaBook} defaultMode="flipbook" />);
+    expect(screen.getByRole("button", { name: /Motion FX: ON/i })).toBeTruthy();
+    const avataraBtn = screen.getByRole("button", { name: /30 Avatara/i });
+    fireEvent.click(avataraBtn);
+    expect(screen.getByText(/30 Studio-Manga Avatara/i)).toBeTruthy();
   });
 });

@@ -987,6 +987,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     cast: avatarProfile.cast,
     superhero: {
       archetype: avatarProfile.archetype,
+      avatara30Id: avatarProfile.avatara30Id,
       variantIdx: avatarProfile.variantIdx,
       capeColor: avatarProfile.capeColor,
       emblemSymbol: avatarProfile.emblemSymbol,
