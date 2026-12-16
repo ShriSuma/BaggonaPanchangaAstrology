@@ -631,10 +631,7 @@ function buildDynamicStorylines(params: {
 
   const liveTransitLine = params.gochara
     .slice(0, 3)
-    .map(
-      (tr) =>
-        `${tr.planet} → ${pLabels.housePrefix} ${toNativeDigits7L(tr.houseFromMoon, params.lang)} (${tr.rashiLabel})`
-    )
+    .map((tr) => `${tr.planet} (${tr.rashiLabel})`)
     .join(" • ");
 
   return {
@@ -963,7 +960,7 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
   const liveGochara = computeLiveGochara(params.kundli, now, lat, lng, ayanamsaModel, safeLang);
   const eraChain = milestones
     .map((m) => `${m.dashaLord} (${m.ageRange})`)
-    .join(" → ");
+    .join(" • ");
 
   const currentYearNum = now.getFullYear();
   const bhuktiEndYr = bhuktiInfo
@@ -1392,19 +1389,19 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         prologue.specificYogas.length > 0
           ? prologue.specificYogas
               .slice(0, 2)
-              .map((y) => `✦ ${y.name} (${y.planetsSummary})`)
+              .map((y) => `${y.name}`)
               .join(" • ")
           : prologue.noMajorYogaFallbackNote || "";
-      p1BodyText = boundComicSpeech(`${compactYogasText ? `${compactYogasText}. ` : ""}${ch.panditParagraph1}`, 465);
+      p1BodyText = boundComicSpeech(`${compactYogasText ? `${compactYogasText}: ` : ""}${ch.panditParagraph1}`, 465);
     } else if (chNum === 12) {
       const compactDoshasText =
         prologue.specificDoshas.length > 0
           ? prologue.specificDoshas
-              .slice(0, 2)
-              .map((d) => `⚡ ${d.name} [${d.severityLabel}] → ${d.practicalRemedy}`)
+              .slice(0, 1)
+              .map((d) => `${d.name} (${d.practicalRemedy})`)
               .join(" • ")
           : prologue.clearedDoshasSummary;
-      p1BodyText = boundComicSpeech(`${compactDoshasText}. ${ch.panditParagraph1}`, 465);
+      p1BodyText = boundComicSpeech(`${ch.panditParagraph1} ${compactDoshasText}.`, 465);
     }
 
     const finaleBadge = chNum === 18 ? shubhamBadgeMap[safeLang] : ch.sfxBadgeSpreadB;
@@ -1774,12 +1771,16 @@ export async function generateFreshStoryComicAsync(
 ): Promise<ComicBookSpec> {
   const safeLang = normalizeSevenLang(params.language);
   const loaderPack = getLoaderPack7L(safeLang);
+  const moonName = RASHI_7L[params.kundli.moonSign.index]?.[safeLang] || params.kundli.moonSign.english;
+  const moonPos = params.kundli.planets.find((p) => p.name === "Moon");
+  const nakIdx = moonPos?.nakshatra.index ?? 0;
+  const nakshatraName = NAKSHATRA_7L[nakIdx]?.[safeLang] || moonPos?.nakshatra.english || "";
 
   onProgress?.({
     progress: 4,
     phase: "astro",
     stage: loaderPack.astroStage,
-    detail: "1/4",
+    detail: loaderPack.astroStage,
   });
   await nextFrame();
 
@@ -1787,7 +1788,7 @@ export async function generateFreshStoryComicAsync(
     progress: 16,
     phase: "astro",
     stage: loaderPack.astroStage,
-    detail: "Janma Kundali • Panchanga • Gochara",
+    detail: `${moonName} • ${nakshatraName}`,
   });
   await nextFrame();
 
@@ -1795,7 +1796,7 @@ export async function generateFreshStoryComicAsync(
     progress: 26,
     phase: "storyboard",
     stage: loaderPack.storyboardStage,
-    detail: "InkJS + Tracery Storyboard",
+    detail: loaderPack.storyboardStage,
   });
   await nextFrame();
 

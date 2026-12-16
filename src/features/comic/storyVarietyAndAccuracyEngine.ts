@@ -17,7 +17,7 @@ import {
   toNativeDigits7L,
   type SevenLang,
 } from "../../services/sampoornaMaster25Locale7L";
-import { getHousePlainLabel7L } from "./comicPlainLanguage7L";
+import { getHousePlainLabel7L, sanitizeComicPlainAstroText } from "./comicPlainLanguage7L";
 import type {
   ComicAuthorPersona,
   ComicDoshaDetail,
@@ -302,19 +302,18 @@ const YOGA_PLAIN_MEANING_7L: Record<YogaId, Record<SevenLang, string>> = {
 };
 
 function describeYogaFormula7L(yogaId: YogaId, kundli: KundliOutput, lang: SevenLang): string {
-  const n = (v: number) => toNativeDigits7L(v, lang);
   const pHouse = (name: PlanetName) => {
     const p = kundli.planets.find((x) => x.name === name);
     if (!p) return "";
     const gName = GRAHA_7L[name]?.[lang] || name;
     const rName = RASHI_7L[p.rashi.index]?.[lang] || p.rashi.english;
-    return `${gName} (${rName}, ${pick7({ kn: "ಮನೆ", en: "Area", hi: "भाव", mr: "भाव", te: "స్థానం", ta: "வீடு", ml: "ഭാവം" }, lang)} ${n(p.house)})`;
+    return `${gName} (${rName})`;
   };
   switch (yogaId) {
     case "gajakesari":
-      return `${pHouse("Jupiter" as PlanetName)} ↔ ${pHouse("Moon" as PlanetName)}`;
+      return `${pHouse("Jupiter" as PlanetName)} • ${pHouse("Moon" as PlanetName)}`;
     case "budhaditya":
-      return `${pHouse("Sun" as PlanetName)} + ${pHouse("Mercury" as PlanetName)}`;
+      return `${pHouse("Sun" as PlanetName)} • ${pHouse("Mercury" as PlanetName)}`;
     case "ruchaka":
       return pHouse("Mars" as PlanetName);
     case "bhadra":
@@ -326,7 +325,7 @@ function describeYogaFormula7L(yogaId: YogaId, kundli: KundliOutput, lang: Seven
     case "sasha":
       return pHouse("Saturn" as PlanetName);
     case "chandra_mangala":
-      return `${pHouse("Moon" as PlanetName)} + ${pHouse("Mars" as PlanetName)}`;
+      return `${pHouse("Moon" as PlanetName)} • ${pHouse("Mars" as PlanetName)}`;
     case "kemadruma":
       return pHouse("Moon" as PlanetName);
   }
@@ -508,20 +507,26 @@ export function buildDynamicPrologueAndAudit(params: {
 
   const specificDoshas: ComicDoshaDetail[] = rawDetectedDoshas.map((d) => {
     const prof = profileById.get(d.id);
-    const name =
+    const name = sanitizeComicPlainAstroText(
       lang === "ml"
         ? DOSHA_NAMES_ML[d.id] || prof?.title || d.name
-        : prof?.title || d.name;
+        : prof?.title || d.name
+    );
     const severityLabel =
       lang === "ml"
         ? d.severity === "critical" || d.severity === "high"
           ? "പ്രധാന ശ്രദ്ധ വേണ്ടത്"
           : "മിതമായ കരുതൽ"
         : prof?.severityLabel || d.severityBadge;
-    const technicalReason =
-      prof?.affectingArea || d.statusText || `${m25Core.maandiRashiName}`;
-    const lifeImpact = prof?.doingNow || d.manifestationIn5Years || d.statusText;
-    const practicalRemedy = prof?.exactAction || d.pariharaGokarna || d.mantra || m25Core.localizedYogiDeity;
+    const technicalReason = sanitizeComicPlainAstroText(
+      prof?.affectingArea || d.statusText || `${m25Core.maandiRashiName}`
+    );
+    const lifeImpact = sanitizeComicPlainAstroText(
+      prof?.doingNow || d.manifestationIn5Years || d.statusText
+    );
+    const practicalRemedy = sanitizeComicPlainAstroText(
+      prof?.exactAction || d.pariharaGokarna || d.mantra || m25Core.localizedYogiDeity
+    );
 
     return {
       id: d.id,
@@ -538,11 +543,11 @@ export function buildDynamicPrologueAndAudit(params: {
     if (!specificDoshas.some((sd) => sd.id === prof.id)) {
       specificDoshas.push({
         id: prof.id,
-        name: lang === "ml" ? DOSHA_NAMES_ML[prof.id] || prof.title : prof.title,
+        name: sanitizeComicPlainAstroText(lang === "ml" ? DOSHA_NAMES_ML[prof.id] || prof.title : prof.title),
         severityLabel: prof.severityLabel,
-        technicalReason: prof.affectingArea,
-        lifeImpact: prof.doingNow,
-        practicalRemedy: prof.exactAction,
+        technicalReason: sanitizeComicPlainAstroText(prof.affectingArea),
+        lifeImpact: sanitizeComicPlainAstroText(prof.doingNow),
+        practicalRemedy: sanitizeComicPlainAstroText(prof.exactAction),
       });
     }
   }
@@ -621,7 +626,7 @@ export function buildDynamicPrologueAndAudit(params: {
 
   if (topSavEntries.length > 0) {
     const topStr = topSavEntries
-      .map((e) => `${getHousePlainLabel7L(e.houseNum, lang, "")} (${n(e.score)}/${n(40)})`)
+      .map((e) => `${getHousePlainLabel7L(e.houseNum, lang, "")}`)
       .join(" • ");
     positivePoints.push(
       pick7(
@@ -660,13 +665,13 @@ export function buildDynamicPrologueAndAudit(params: {
     positivePoints.push(
       pick7(
         {
-          kn: `ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಅತ್ಯುತ್ತಮ ಶಿಖರ ವರ್ಷ: ${n(bestYr.gregorianRange)} (${n(bestYr.vitalityScore)}% ಶುಭ ವೇಗ) — ಪ್ರಮುಖ ಗುರಿಗಳಿಗೆ ಅತ್ಯುತ್ತಮ ಕಾಲ.`,
-          en: `Brightest Peak Year Ahead: ${bestYr.gregorianRange} (${bestYr.vitalityScore}% positive momentum) — ideal window for bold milestones.`,
-          hi: `आगामी ५ वर्षों का सर्वोच्च शिखर: ${n(bestYr.gregorianRange)} (${n(bestYr.vitalityScore)}% शुभ गति) — बड़े लक्ष्यों के लिए उत्तम समय।`,
-          mr: `पुढील ५ वर्षांतील सर्वोत्तम सुवर्ण काळ: ${n(bestYr.gregorianRange)} (${n(bestYr.vitalityScore)}% शुभ वेग).`,
-          te: `వచ్చే 5 ఏళ్లలో అగ్రగామి సంవత్సరం: ${n(bestYr.gregorianRange)} (${n(bestYr.vitalityScore)}% శుభ బలం).`,
-          ta: `அடுத்த 5 ஆண்டுகளில் சிறந்த உச்ச காலம்: ${n(bestYr.gregorianRange)} (${n(bestYr.vitalityScore)}% வளர்ச்சி வேகம்).`,
-          ml: `അടുത്ത 5 വർഷത്തെ ഏറ്റവും മികച്ച കാലം: ${n(bestYr.gregorianRange)} (${n(bestYr.vitalityScore)}% ശുഭബലം).`,
+          kn: `ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಅತ್ಯಂತ ಶುಭ ಕಾಲ: ${n(bestYr.gregorianRange)} — ಪ್ರಮುಖ ಕನಸುಗಳಿಗೆ ಹೃದಯದ ಬಲದೊಂದಿಗೆ ಮುನ್ನಡೆಯುವ ಸುಂದರ ಸಮಯ.`,
+          en: `Brightest Peak Year Ahead: ${bestYr.gregorianRange} — a warm, uplifting window for your biggest life goals.`,
+          hi: `आगामी ५ वर्षों का सबसे शुभ समय: ${n(bestYr.gregorianRange)} — बड़े सपनों को साकार करने का सुनहरा अवसर।`,
+          mr: `पुढील ५ वर्षांतील सर्वोत्तम सुवर्ण काळ: ${n(bestYr.gregorianRange)} — मोठ्या स्वप्नांसाठी खूप अनुकूल वेळ.`,
+          te: `వచ్చే 5 ఏళ్లలో అత్యంత శుభ సమయం: ${n(bestYr.gregorianRange)} — పెద్ద లక్ష్యాలకు అనుకూల కాలం.`,
+          ta: `அடுத்த 5 ஆண்டுகளில் சிறந்த பொற்காலம்: ${n(bestYr.gregorianRange)} — பெரிய கனவுகளை நனவாக்கும் நேரம்.`,
+          ml: `അടുത്ത 5 വർഷത്തെ ഏറ്റവും ശുഭകാലം: ${n(bestYr.gregorianRange)} — വലിയ ലക്ഷ്യങ്ങൾക്ക് അനുകൂല സമയം.`,
         },
         lang
       )
@@ -682,13 +687,13 @@ export function buildDynamicPrologueAndAudit(params: {
     negativePoints.push(
       pick7(
         {
-          kn: `ಸಕ್ರಿಯ ದೋಷ ಎಚ್ಚರಿಕೆ (${n(specificDoshas.length)}): ${specificDoshas.map((d) => `${d.name} (${d.severityLabel}) — ${d.lifeImpact}`).join(" | ")}`,
-          en: `Active Chart Doshas (${specificDoshas.length}): ${specificDoshas.map((d) => `${d.name} [${d.severityLabel}] — ${d.lifeImpact}`).join(" | ")}`,
-          hi: `सक्रिय दोष चेतावनी (${n(specificDoshas.length)}): ${specificDoshas.map((d) => `${d.name} (${d.severityLabel}) — ${d.lifeImpact}`).join(" | ")}`,
-          mr: `सक्रिय दोष दक्षता (${n(specificDoshas.length)}): ${specificDoshas.map((d) => `${d.name} (${d.severityLabel}) — ${d.lifeImpact}`).join(" | ")}`,
-          te: `గుర్తించిన దోషాలు (${n(specificDoshas.length)}): ${specificDoshas.map((d) => `${d.name} (${d.severityLabel}) — ${d.lifeImpact}`).join(" | ")}`,
-          ta: `கண்டறியப்பட்ட தோஷங்கள் (${n(specificDoshas.length)}): ${specificDoshas.map((d) => `${d.name} (${d.severityLabel}) — ${d.lifeImpact}`).join(" | ")}`,
-          ml: `കണ്ടെത്തിയ ദോഷങ്ങൾ (${n(specificDoshas.length)}): ${specificDoshas.map((d) => `${d.name} (${d.severityLabel}) — ${d.lifeImpact}`).join(" | ")}`,
+          kn: `ಮನಸ್ಸಿಗೆ ಹಗುರವಾದ ಎಚ್ಚರಿಕೆಗಳು: ${specificDoshas.map((d) => `${d.name} — ${d.lifeImpact}`).join(" • ")}`,
+          en: `Gentle Life Reminders: ${specificDoshas.map((d) => `${d.name} — ${d.lifeImpact}`).join(" • ")}`,
+          hi: `सौम्य सावधानियाँ: ${specificDoshas.map((d) => `${d.name} — ${d.lifeImpact}`).join(" • ")}`,
+          mr: `संयमाची नाजूक सूचना: ${specificDoshas.map((d) => `${d.name} — ${d.lifeImpact}`).join(" • ")}`,
+          te: `చిన్న జాగ్రత్త సూచనలు: ${specificDoshas.map((d) => `${d.name} — ${d.lifeImpact}`).join(" • ")}`,
+          ta: `மென்மையான கவனக் குறிப்பு: ${specificDoshas.map((d) => `${d.name} — ${d.lifeImpact}`).join(" • ")}`,
+          ml: `സ്നേഹപൂർവ്വമായ കരുതലുകൾ: ${specificDoshas.map((d) => `${d.name} — ${d.lifeImpact}`).join(" • ")}`,
         },
         lang
       )
@@ -697,13 +702,13 @@ export function buildDynamicPrologueAndAudit(params: {
     negativePoints.push(
       pick7(
         {
-          kn: `ದೊಡ್ಡ ದೋಷವಿಲ್ಲದಿದ್ದರೂ ಸಣ್ಣ ಎಚ್ಚರಿಕೆ: ${n(m25Core.maandiHouse)}ನೇ ಕ್ಷೇತ್ರದ ಮಾಂದಿ (${m25Core.storyCtx.maandiDomainAffected}) ಹಾಗೂ ${n(m25Core.extendedPrecision.badhakaHouse)}ನೇ ತಾಳ್ಮೆ ಕ್ಷೇತ್ರದಲ್ಲಿ ಕೆಲವೊಮ್ಮೆ ಆತುರದಿಂದ ವಿಳಂಬವಾಗಬಹುದು.`,
-          en: `No severe curse-level Dosha detected, yet your chart has a real friction point: '${m25Core.storyCtx.maandiDomainAffected}' (Area ${m25Core.maandiHouse}) and Patience Zone Area ${m25Core.extendedPrecision.badhakaHouse} slow down if you rush decisions.`,
-          hi: `कोई भारी महादोष न होते हुए भी वास्तविक सावधानी बिंदु: '${m25Core.storyCtx.maandiDomainAffected}' (क्षेत्र ${n(m25Core.maandiHouse)}) में जल्दबाज़ी करने से काम अटक सकता है।`,
-          mr: `मोठा महादोष नसला तरी प्रत्यक्ष काळजीचा बिंदू: '${m25Core.storyCtx.maandiDomainAffected}' (क्षेत्र ${n(m25Core.maandiHouse)}) येथे घाई केल्यास विलंब जाणवतो.`,
-          te: `పెద్ద దోషం లేకపోయినా నిజమైన జాగ్రత్త: '${m25Core.storyCtx.maandiDomainAffected}' (${n(m25Core.maandiHouse)}వ స్థానం) విషయంలో తొందరపడితే ఆలస్యం రావచ్చు.`,
-          ta: `பெரிய தோஷம் இல்லாவிட்டாலும் கவனிக்க வேண்டிய இடம்: '${m25Core.storyCtx.maandiDomainAffected}' (${n(m25Core.maandiHouse)}-ம் பகுதி) விஷயத்தில் அவசரம் தவிர்க்கவும்.`,
-          ml: `കടുത്ത ദോഷങ്ങളില്ലെങ്കിലും ശ്രദ്ധിക്കേണ്ടത്: '${m25Core.storyCtx.maandiDomainAffected}' (${n(m25Core.maandiHouse)}-ാം മേഖല) കാര്യങ്ങളിൽ തിടുക്കം ഒഴിവാക്കണം.`,
+          kn: `ದೊಡ್ಡ ದೋಷವಿಲ್ಲದಿದ್ದರೂ ಮನಸ್ಸಿಗೆ ಸಣ್ಣ ಎಚ್ಚರಿಕೆ: '${m25Core.storyCtx.maandiDomainAffected}' ವಿಚಾರದಲ್ಲಿ ಆತುರದಿಂದ ಹೆಜ್ಜೆ ಇಡದೆ, ಸ್ವಲ್ಪ ಶಾಂತವಾಗಿ ಯೋಚಿಸಿ ಮುಂದುವರಿದರೆ ಮನಃಶಾಂತಿ ಉಳಿಯುತ್ತದೆ.`,
+          en: `No heavy Dosha burdens your chart — just stay gentle and unhurried around '${m25Core.storyCtx.maandiDomainAffected}' so impatience never clouds your peace.`,
+          hi: `कोई बड़ा दोष नहीं है — बस '${m25Core.storyCtx.maandiDomainAffected}' से जुड़े फैसलों में जल्दबाज़ी न करें; शांत मन से सोचने पर हर बात आसान रहेगी।`,
+          mr: `मोठा दोष नाही — फक्त '${m25Core.storyCtx.maandiDomainAffected}' संदर्भात घाईचे निर्णय न घेता शांतपणे पाऊल उचला.`,
+          te: `పెద్ద దోషం లేదు — కేవలం '${m25Core.storyCtx.maandiDomainAffected}' విషయంలో తొందరపడకుండా ప్రశాంతంగా నిర్ణయం తీసుకుంటే చాలు.`,
+          ta: `பெரிய தோஷம் இல்லை — '${m25Core.storyCtx.maandiDomainAffected}' விஷயத்தில் மட்டும் அவசரப்படாமல் அமைதியாகச் செயல்பட்டால் போதும்.`,
+          ml: `വലിയ ദോഷങ്ങളൊന്നുമില്ല — '${m25Core.storyCtx.maandiDomainAffected}' കാര്യങ്ങളിൽ തിടുക്കമില്ലാതെ ശാന്തമായി തീരുമാനമെടുത്താൽ മതി.`,
         },
         lang
       )
@@ -735,13 +740,13 @@ export function buildDynamicPrologueAndAudit(params: {
     negativePoints.push(
       pick7(
         {
-          kn: `ತಾಳ್ಮೆ ಪರೀಕ್ಷೆಯ ವರ್ಷ: ${n(cautionYr.gregorianRange)} (${n(cautionYr.vitalityScore)}%) — ಆತುರದ ದೊಡ್ಡ ಸಾಲ ಅಥವಾ ಕೋಪದ ನಿರ್ಧಾರ ತೆಗೆದುಕೊಳ್ಳದೆ ಶಾಂತ ಯೋಜನೆ ಮಾಡಿ.`,
-          en: `Careful Planning Window: ${cautionYr.gregorianRange} (${cautionYr.vitalityScore}% pace) asks for disciplined budgeting, sleep rest, and zero impulsive risks.`,
-          hi: `धैर्य-परीक्षा समय: ${n(cautionYr.gregorianRange)} (${n(cautionYr.vitalityScore)}%) — इस दौरान बड़े कर्ज या जल्दबाज़ी के फैसले टालें।`,
-          mr: `संयम चाचणी काळ: ${n(cautionYr.gregorianRange)} (${n(cautionYr.vitalityScore)}%) — मोठे कर्ज किंवा घाईचे निर्णय टाळा.`,
-          te: `ఓర్పు పరీక్షించే సమయం: ${n(cautionYr.gregorianRange)} (${n(cautionYr.vitalityScore)}%) — పెద్ద రిస్క్‌లు లేదా తొందరపాటు నిర్ణయాలు వద్దు.`,
-          ta: `பொறுமை காக்க வேண்டிய காலம்: ${n(cautionYr.gregorianRange)} (${n(cautionYr.vitalityScore)}%) — அவசரக் கடன் அல்லது ரிஸ்க் வேண்டாம்.`,
-          ml: `ക്ഷമ പരീക്ഷിക്കുന്ന സമയം: ${n(cautionYr.gregorianRange)} (${n(cautionYr.vitalityScore)}%) — വലിയ കടങ്ങളോ തിടുക്കത്തിലുള്ള തീരുമാനങ്ങളോ ഒഴിവാക്കുക.`,
+          kn: `ತಾಳ್ಮೆ ಬೇಕಾದ ವರ್ಷ: ${n(cautionYr.gregorianRange)} — ಈ ಸಮಯದಲ್ಲಿ ಆತುರದ ದೊಡ್ಡ ಸಾಲ ಅಥವಾ ಕೋಪದ ನಿರ್ಧಾರ ಬಿಟ್ಟು, ಶಾಂತವಾಗಿ ಆರೋಗ್ಯ ಮತ್ತು ಮನೆಯ ನೆಮ್ಮದಿ ಕಾಪಾಡಿಕೊಳ್ಳಿ.`,
+          en: `Calm Planning Year: ${cautionYr.gregorianRange} invites steady budgeting, restful sleep, and zero rushed risks so your heart stays peaceful.`,
+          hi: `धैर्य रखने का समय: ${n(cautionYr.gregorianRange)} — इस दौरान बड़े जोखिम या जल्दबाज़ी के फैसले टालकर सुकून और सेहत पर ध्यान दें।`,
+          mr: `संयम ठेवण्याचा काळ: ${n(cautionYr.gregorianRange)} — या वर्षात घाईचे निर्णय व मोठे कर्ज टाळून शांत नियोजन करा.`,
+          te: `ఓర్పు అవసరమైన సమయం: ${n(cautionYr.gregorianRange)} — పెద్ద రిస్క్‌లు లేదా తొందరపాటు నిర్ణయాలు వద్దని సూచన.`,
+          ta: `பொறுமை காக்க வேண்டிய காலம்: ${n(cautionYr.gregorianRange)} — அவசர முடிவுகளைத் தவிர்த்து அமைதியாகச் செயல்படுங்கள்.`,
+          ml: `ക്ഷമ പാലിക്കേണ്ട സമയം: ${n(cautionYr.gregorianRange)} — തിടുക്കത്തിലുള്ള തീരുമാനങ്ങളും വലിയ കടങ്ങളും ഒഴിവാക്കുക.`,
         },
         lang
       )

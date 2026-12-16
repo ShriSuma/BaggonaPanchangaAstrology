@@ -319,20 +319,26 @@ const HOUSE_AREA_7L: Record<number, Record<SevenLang, string>> = {
   12: { kn: "ನಿದ್ದೆ, ಖರ್ಚು & ವಿಶ್ರಾಂತಿ", en: "Rest & Spending Care", hi: "नींद, खर्च व शांति", mr: "झोप, खर्च व विश्रांती", te: "నిద్ర, ఖర్చు & ప్రశాంతత", ta: "தூக்கம், செலவு & அமைதி", ml: "ഉറക്കവും ചെലവും" },
 };
 
-export function getHousePlainLabel7L(houseNum: number, lang: SevenLang, rashiName: string): string {
+export function getHousePlainLabel7L(houseNum: number, lang: SevenLang, rashiName = ""): string {
   const safeHouse = ((Math.round(houseNum) - 1 + 120) % 12) + 1;
   const area = HOUSE_AREA_7L[safeHouse]?.[lang] || HOUSE_AREA_7L[1]![lang];
-  const areaNum = toNativeDigits7L(safeHouse, lang);
-  const wordByLang: Record<SevenLang, string> = {
-    kn: `${area} (${areaNum}ನೇ ಕ್ಷೇತ್ರ • ${rashiName})`,
-    en: `${area} (${rashiName})`,
-    hi: `${area} (${areaNum}वां क्षेत्र • ${rashiName})`,
-    mr: `${area} (${areaNum}वे क्षेत्र • ${rashiName})`,
-    te: `${area} (${areaNum}వ స్థానం • ${rashiName})`,
-    ta: `${area} (${areaNum}-ம் பகுதி • ${rashiName})`,
-    ml: `${area} (${areaNum}-ാം മേഖല • ${rashiName})`,
-  };
-  return wordByLang[lang];
+  const cleanRashi = (rashiName || "").trim();
+  return cleanRashi ? `${area} (${cleanRashi})` : area;
+}
+
+/**
+ * Strips raw technical house citations, degree strings, and slash fractions
+ * when shared report data enters the plain-language comic storytelling layer.
+ */
+export function sanitizeComicPlainAstroText(raw: string): string {
+  return (raw || "")
+    .replace(/\s*[—–-]\s*(?:House|Area|Bhava)\s+\d+/gi, "")
+    .replace(/\s*\(\s*(?:1[0-2]|[1-9])(?:st|nd|rd|th)\s+Jupiter\s+from\s+Moon\s*\)/gi, "")
+    .replace(/\s*\(\s*(?:House|Area|Bhava|ಮನೆ|ಭಾವ|भाव|स्थान|స్థానం|வீடு|ഭാവം)\s*\d+\s*\)/gi, "")
+    .replace(/\bHouse\s+\d+\b/gi, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 const GOCHARA_MEANING_TABLE: Record<string, Record<TransitStatusKey, Record<SevenLang, string>>> = {

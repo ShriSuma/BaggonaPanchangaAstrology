@@ -452,7 +452,7 @@ export const PANCHANGA_LABELS_7L: Record<SevenLang, PanchangaHeaderPack> = {
     birthLabel: "ಜನ್ಮ",
     todayLabel: "ಇಂದು",
     horizonLabel: "+೫ ವರ್ಷ",
-    gocharaTitle: "ಇಂದಿನ ಗ್ರಹ ಗೋಚಾರ (ಚಂದ್ರನಿಂದ ಭಾವ)",
+    gocharaTitle: "ಇಂದಿನ ಗ್ರಹಗಳ ಶುಭ ಬೆಂಬಲ",
     favorable: "ಶುಭ",
     neutral: "ಸಮ",
     caution: "ಎಚ್ಚರ",
@@ -474,7 +474,7 @@ export const PANCHANGA_LABELS_7L: Record<SevenLang, PanchangaHeaderPack> = {
     birthLabel: "Birth",
     todayLabel: "Today",
     horizonLabel: "+5 Yrs",
-    gocharaTitle: "Today's Planetary Transits (House from Natal Moon)",
+    gocharaTitle: "Today's Living Sky Support",
     favorable: "Strong",
     neutral: "Balanced",
     caution: "Watchful",
@@ -496,7 +496,7 @@ export const PANCHANGA_LABELS_7L: Record<SevenLang, PanchangaHeaderPack> = {
     birthLabel: "जन्म",
     todayLabel: "आज",
     horizonLabel: "+५ वर्ष",
-    gocharaTitle: "आज का ग्रह गोचर (चंद्र से भाव)",
+    gocharaTitle: "आज का शुभ ग्रह सहयोग",
     favorable: "शुभ",
     neutral: "सम",
     caution: "सजग",
@@ -518,7 +518,7 @@ export const PANCHANGA_LABELS_7L: Record<SevenLang, PanchangaHeaderPack> = {
     birthLabel: "जन्म",
     todayLabel: "आज",
     horizonLabel: "+५ वर्षे",
-    gocharaTitle: "आजचे ग्रह गोचर (चंद्रापासून भाव)",
+    gocharaTitle: "आजचे शुभ ग्रह पाठबळ",
     favorable: "शुभ",
     neutral: "सम",
     caution: "दक्षता",
@@ -540,7 +540,7 @@ export const PANCHANGA_LABELS_7L: Record<SevenLang, PanchangaHeaderPack> = {
     birthLabel: "జన్మ",
     todayLabel: "నేడు",
     horizonLabel: "+5 సం.",
-    gocharaTitle: "నేటి గ్రహ గోచారం (చంద్రుని నుండి భావం)",
+    gocharaTitle: "నేటి శుభ గ్రహ సహకారం",
     favorable: "శుభం",
     neutral: "సమం",
     caution: "జాగ్రత్త",
@@ -562,7 +562,7 @@ export const PANCHANGA_LABELS_7L: Record<SevenLang, PanchangaHeaderPack> = {
     birthLabel: "பிறப்பு",
     todayLabel: "இன்று",
     horizonLabel: "+5 ஆ.",
-    gocharaTitle: "இன்றைய கிரக கோச்சாரம் (சந்திரனிலிருந்து பாவம்)",
+    gocharaTitle: "இன்றைய சுப கிரக துணை",
     favorable: "நன்று",
     neutral: "சமம்",
     caution: "கவனம்",
@@ -584,7 +584,7 @@ export const PANCHANGA_LABELS_7L: Record<SevenLang, PanchangaHeaderPack> = {
     birthLabel: "ജനനം",
     todayLabel: "ഇന്ന്",
     horizonLabel: "+5 വർ.",
-    gocharaTitle: "ഇന്നത്തെ ഗ്രഹ ഗോചരം (ചന്ദ്രനിൽ നിന്ന് ഭാവം)",
+    gocharaTitle: "ഇന്നത്തെ ശുഭ ഗ്രഹ പിന്തുണ",
     favorable: "ശുഭം",
     neutral: "സമം",
     caution: "ജാഗ്രത",
@@ -615,8 +615,8 @@ export const STORY_GRAMMAR_7L: Record<SevenLang, CombinatorialStoryPack> = {
       "{name} ಅವರೇ, ನಿಮ್ಮ ೦ ವಯಸ್ಸಿನಿಂದ ಇಂದಿನ {age}ನೇ ವಯಸ್ಸಿನವರೆಗೆ {eraChain} ದಶಾ ಕಾಲಗಳು ನಿಮ್ಮಲ್ಲಿ ಅನುಭವ, ಧೈರ್ಯ ಮತ್ತು ಪರಿಪಕ್ವತೆಯನ್ನು ಬೆಳೆಸಿವೆ.",
     ],
     gocharaFrames: [
-      "ಇಂದಿನ ಗೋಚಾರದಂತೆ, ಗುರು ಗ್ರಹವು ನಿಮ್ಮ ಚಂದ್ರನಿಂದ {guruHouse}ನೇ ಭಾವದಲ್ಲಿದ್ದು ಶುಭ ಮಾರ್ಗದರ್ಶನ ನೀಡುತ್ತಿದ್ದರೆ, ಶನಿಯು {shaniHouse}ನೇ ಭಾವದಿಂದ ಸ್ಥಿರತೆಯನ್ನು ತರುತ್ತಿದ್ದಾನೆ.",
-      "ಪ್ರಸ್ತುತ ಆಕಾಶ ಸ್ಥಿತಿಯಲ್ಲಿ ಚಂದ್ರನಿಂದ {guruHouse}ನೇ ಮನೆಯಲ್ಲಿರುವ ಗುರು ಮತ್ತು {shaniHouse}ನೇ ಮನೆಯಲ್ಲಿರುವ ಶನಿಯು ನಿಮ್ಮ ಇಂದಿನ ನಿರ್ಧಾರಗಳಿಗೆ ದಿಕ್ಸೂಚಿಯಾಗಿದ್ದಾರೆ.",
+      "ಇಂದಿನ ಆಕಾಶ ಸ್ಥಿತಿಯಲ್ಲಿ ಗುರು ಗ್ರಹವು ಒಳ್ಳೆಯ ಮಾರ್ಗದರ್ಶನ ಹಾಗೂ ಭರವಸೆಯನ್ನು ನೀಡುತ್ತಿದ್ದರೆ, ಶನಿಯು ನಿಮ್ಮ ಕೆಲಸದಲ್ಲಿ ತಾಳ್ಮೆ ಮತ್ತು ಸ್ಥಿರತೆಯನ್ನು ತರುತ್ತಿದ್ದಾನೆ.",
+      "ಪ್ರಸ್ತುತ ಆಕಾಶದಲ್ಲಿ ಗುರುವಿನ ಕೃಪೆ ಹೊಸ ಅವಕಾಶಗಳನ್ನು ತೆರೆಯುತ್ತಿದ್ದರೆ, ಶನಿಯ ಶಿಸ್ತು ನಿಮ್ಮ ನಿರ್ಧಾರಗಳಿಗೆ ಬಲವಾದ ಅಡಿಪಾಯ ನೀಡುತ್ತಿದೆ.",
     ],
     dashaFrames: [
       "{name} ಅವರೇ, ಈಗ ನಿಮ್ಮ ಜೀವನ ಚಕ್ರದಲ್ಲಿ {maha} ಮಹಾದಶೆ ಹಾಗೂ {bhukti} ಭುಕ್ತಿ ({pratyantara} ಪ್ರತ್ಯಂತರ) ನಡೆಯುತ್ತಿದ್ದು, {until} ರವರೆಗೆ ಫಲಗಳನ್ನು ರೂಪಿಸುತ್ತಿವೆ.",
@@ -653,8 +653,8 @@ export const STORY_GRAMMAR_7L: Record<SevenLang, CombinatorialStoryPack> = {
       "{name}, tracing your path from birth to age {age}, each Dasha chapter — {eraChain} — has quietly tempered your wisdom and resilience.",
     ],
     gocharaFrames: [
-      "In today's live sky, Guru transits House {guruHouse} from your natal Moon offering wisdom, while Shani in House {shaniHouse} builds lasting discipline.",
-      "Look at the Gochara alignment today: Jupiter graces Bhava {guruHouse} and Saturn anchors Bhava {shaniHouse} relative to your {moon} Moon.",
+      "In today's live sky, generous Jupiter gently lights wisdom and hopeful doors for your {moon} Moon, while steady Saturn strengthens patience and long-term grounding.",
+      "Under today's sky weather, warm Jupiter offers supportive guidance while steady Saturn reminds you to pace every important choice calmly.",
     ],
     dashaFrames: [
       "At this stage, {name}, {maha} Mahadasha and {bhukti} Bhukti (with {pratyantara}) guide your daily efforts cleanly through {until}.",
@@ -690,8 +690,8 @@ export const STORY_GRAMMAR_7L: Record<SevenLang, CombinatorialStoryPack> = {
       "{name} जी, जन्म से आज {age} वर्ष की आयु तक {eraChain} महादशाओं ने आपके जीवन अनुभव और धैर्य को निखारा है।",
     ],
     gocharaFrames: [
-      "आज के गोचर में देवगुरु बृहस्पति आपकी चंद्र राशि से भाव {guruHouse} में अनुग्रह कर रहे हैं और शनि देव भाव {shaniHouse} में स्थिरता प्रदान कर रहे हैं।",
-      "वर्तमान आकाश स्थिति में चंद्र से {guruHouse}वें भाव के गुरु और {shaniHouse}वें भाव के शनि आपके आज के निर्णयों को सही दिशा दे रहे हैं।",
+      "आज देवगुरु बृहस्पति जीवन में समझ, शुभ मार्गदर्शन और आस्था जगा रहे हैं, वहीं शनि देव आपके परिश्रम को शांत स्थिरता दे रहे हैं।",
+      "वर्तमान आकाश-मौसम में गुरु सही सहयोगी भेजते हैं और शनि आपको बिना जल्दबाजी के ठोस निर्णय लेना सिखाते हैं।",
     ],
     dashaFrames: [
       "{name} जी, वर्तमान समय में {maha} महादशा और {bhukti} भुक्ति ({pratyantara}) {until} तक आपके दैनिक कार्यों व लक्ष्यों का संचालन कर रही हैं।",
@@ -727,8 +727,8 @@ export const STORY_GRAMMAR_7L: Record<SevenLang, CombinatorialStoryPack> = {
       "{name}, जन्मापासून आजच्या {age}व्या वर्षापर्यंत {eraChain} या महादशांनी तुमचा अनुभव आणि धैर्य घडवले आहे.",
     ],
     gocharaFrames: [
-      "आजच्या गोचराप्रमाणे गुरू तुमच्या चंद्र राशीपासून {guruHouse}व्या भावात शुभ मार्गदर्शन करत असून शनी {shaniHouse}व्या भावातून स्थैर्य देत आहे.",
-      "सद्यस्थितीत चंद्रापासून {guruHouse}व्या भावातील गुरू आणि {shaniHouse}व्या भावातील शनी तुमच्या निर्णयांना अचूक दिशा देत आहेत.",
+      "आजच्या ग्रहस्थितीत गुरू तुमच्या जीवनात योग्य मार्गदर्शन आणि नवी आशा देत आहेत, तर शनी संयम व मेहनतीचे फळ मजबूत करत आहेत.",
+      "सध्याच्या आकाशात गुरूची कृपा नवे दरवाजे उघडते आणि शनीचा संयम तुमच्या प्रत्येक पावलाला स्थैर्य देतो.",
     ],
     dashaFrames: [
       "{name}, सध्या तुमच्या जीवनचक्रात {maha} महादशा व {bhukti} भुक्ती ({pratyantara}) सुरू असून {until} पर्यंत घडामोडींना आकार देत आहेत.",
@@ -764,8 +764,8 @@ export const STORY_GRAMMAR_7L: Record<SevenLang, CombinatorialStoryPack> = {
       "{name} గారూ, జన్మ నుండి నేటి {age} ఏళ్ల వరకు {eraChain} మహాదశలు మీకు అనుభవం మరియు ధైర్యాన్ని అందించాయి.",
     ],
     gocharaFrames: [
-      "నేటి గోచారం ప్రకారం గురువు మీ జన్మ చంద్రుని నుండి {guruHouse}వ భావంలో శుభ దృష్టిని ఇస్తుండగా, శని {shaniHouse}వ భావంలో స్థిరత్వాన్ని కలిగిస్తున్నాడు.",
-      "ప్రస్తుత ఆకాశ స్థితిలో చంద్రుని నుండి {guruHouse}వ భావ గురువు మరియు {shaniHouse}వ భావ శని మీ నేటి నిర్ణయాలకు దిశానిర్దేశం చేస్తున్నారు.",
+      "నేటి ఆకాశంలో గురువు మీ జీవితానికి మంచి మార్గదర్శన మరియు శుభ దృష్టిని ఇస్తుండగా, శని మీ ప్రయత్నాలకు స్థిరత్వాన్ని కలిగిస్తున్నాడు.",
+      "ప్రస్తుత గ్రహ వాతావరణంలో గురు అనుగ్రహం ఆత్మవిశ్వాసాన్ని పెంచుతుంటే, శని ఓపికతో అడుగు వేసేలా సహకరిస్తున్నాడు.",
     ],
     dashaFrames: [
       "{name} గారూ, ప్రస్తుతం మీ జాతకంలో {maha} మహాదశ మరియు {bhukti} భుక్తి ({pratyantara}) నడుస్తూ {until} వరకు ఫలితాలను అందిస్తున్నాయి.",
@@ -801,8 +801,8 @@ export const STORY_GRAMMAR_7L: Record<SevenLang, CombinatorialStoryPack> = {
       "{name}, பிறப்பு முதல் இன்றைய {age} வயது வரை {eraChain} தசைகள் உங்கள் அனுபவத்தையும் மன உறுதியையும் வளர்த்துள்ளன.",
     ],
     gocharaFrames: [
-      "இன்றைய கோச்சாரத்தில் குரு பகவான் உங்கள் சந்திரனிலிருந்து {guruHouse}-ம் பாவத்தில் அருள் பாலிக்க, சனி பகவான் {shaniHouse}-ம் பாவத்தில் நிலைத்தன்மையைத் தருகிறார்.",
-      "தற்போதைய கிரக நிலையில் சந்திரனிலிருந்து {guruHouse}-ம் பாவ குருவும் {shaniHouse}-ம் பாவ சனியும் உங்கள் இன்றைய முயற்சிகளுக்கு வழிகாட்டுகிறார்கள்.",
+      "இன்றைய வான் நிலையில் குரு பகவான் உங்கள் வாழ்வில் நல்ல வழிகாட்டலையும் நம்பிக்கையையும் தர, சனி பகவான் உங்கள் முயற்சிகளுக்கு நிலைத்தன்மையைத் தருகிறார்.",
+      "தற்போதைய கோசாரத்தில் குருவின் அருள் புதிய வாய்ப்புகளைத் திறக்கும் அதேவேளையில், சனி பொறுமையுடன் செயல்படத் துணை நிற்கிறார்.",
     ],
     dashaFrames: [
       "{name} அவர்களே, தற்போது உங்கள் வாழ்வில் {maha} மகாதசை மற்றும் {bhukti} புக்தி ({pratyantara}) {until} வரை பலன்களை உருவாக்குகின்றன.",
@@ -838,8 +838,8 @@ export const STORY_GRAMMAR_7L: Record<SevenLang, CombinatorialStoryPack> = {
       "{name}, ജനനം മുതൽ ഇന്നത്തെ {age} വയസ്സുവരെ {eraChain} ദശാകാലങ്ങൾ നിങ്ങളിൽ അനുഭവസമ്പത്തും ആത്മധൈര്യവും വളർത്തി.",
     ],
     gocharaFrames: [
-      "ഇന്നത്തെ ഗോചരമനുസരിച്ച് വ്യാഴം നിങ്ങളുടെ ചന്ദ്രനിൽ നിന്ന് {guruHouse}-ാം ഭാവത്തിൽ അനുഗ്രഹം ചൊരിയുമ്പോൾ ശനി {shaniHouse}-ാം ഭാവത്തിൽ സ്ഥിരത നൽകുന്നു.",
-      "നിലവിലെ ഗ്രഹനിലയിൽ ചന്ദ്രനിൽ നിന്ന് {guruHouse}-ാം ഭാവത്തിലെ വ്യാഴവും {shaniHouse}-ാം ഭാവത്തിലെ ശനിയും നിങ്ങളുടെ ഇന്നത്തെ തീരുമാനങ്ങൾക്ക് വഴികാട്ടുന്നു.",
+      "ഇന്നത്തെ ആകാശനിലയിൽ വ്യാഴം നിങ്ങൾക്ക് ശരിയായ വഴികാട്ടലും പ്രതീക്ഷയും നൽകുമ്പോൾ, ശനി പ്രയത്നങ്ങൾക്ക് ഉറച്ച സ്ഥിരത സമ്മാനിക്കുന്നു.",
+      "നിലവിലെ ഗ്രഹചലനത്തിൽ വ്യാഴത്തിന്റെ കൃപ നല്ല വാതിലുകൾ തുറക്കുകയും ശനി ക്ഷമയോടെ തീരുമാനമെടുക്കാൻ സഹായിക്കുകയും ചെയ്യുന്നു.",
     ],
     dashaFrames: [
       "{name}, ഇപ്പോൾ നിങ്ങളുടെ ജീവിതത്തിൽ {maha} മഹാദശയും {bhukti} ഭുക്തിയും ({pratyantara}) പ്രവർത്തിക്കുന്നു; {until} വരെ ഇവ ഫലങ്ങൾ നൽകും.",

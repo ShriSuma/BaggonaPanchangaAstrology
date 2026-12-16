@@ -843,7 +843,7 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
               {loc.prevBtn}
             </button>
             <span className="text-xs font-bold text-stone-700">
-              {toNativeDigits7L(currentPage + 1, book.language)} /{" "}
+              {toNativeDigits7L(currentPage + 1, book.language)} •{" "}
               {toNativeDigits7L(totalFlipSheets, book.language)}
             </span>
             <button

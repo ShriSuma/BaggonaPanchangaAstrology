@@ -295,7 +295,7 @@ export const ComicStoryPdfTemplate: React.FC<ComicStoryPdfTemplateProps> = ({ id
                     </span>
                   )}
                   <span className="rounded border border-slate-900 bg-amber-200 px-3 py-0.5 text-xs font-black text-slate-950">
-                    {toNativeDigits7L(page.pageNumber + 1, book.language)} / {toNativeDigits7L(book.pages.length + 1, book.language)}
+                    {toNativeDigits7L(page.pageNumber + 1, book.language)} • {toNativeDigits7L(book.pages.length + 1, book.language)}
                   </span>
                 </div>
               </div>

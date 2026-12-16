@@ -983,4 +983,60 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     );
     expect(childDom.querySelector(".comic-child-bounce")).toBeTruthy();
   });
+
+  it("keeps all 36 comic pages plain-language, emotional, and free of slashes, degrees, house numbers, or jargon", () => {
+    const baseInput: KundliInput = {
+      name: "Pramod",
+      gender: "Male",
+      birthDate: "1992-05-14",
+      birthTime: "08:30",
+      latitude: 12.9716,
+      longitude: 77.5946,
+      maritalStatus: "Married",
+    };
+    const kundli = calculateKundli(baseInput, { ayanamsaModel: "lahiri" });
+
+    for (const lang of ["en", "kn"] as const) {
+      const book = buildAstrologyComicBook({
+        input: baseInput,
+        kundli,
+        language: lang,
+        referenceDate: new Date("2026-06-15T10:00:00Z"),
+      });
+
+      expect(book.pages).toHaveLength(36);
+
+      const uiTexts: string[] = [
+        ...(book.narrationPrologue?.positivePoints ?? []),
+        ...(book.narrationPrologue?.negativePoints ?? []),
+        book.narrationPrologue?.storyThemeOverview ?? "",
+        book.narrationPrologue?.superheroOriginReason ?? "",
+      ];
+
+      for (const page of book.pages) {
+        if (page.chapterTitle) uiTexts.push(page.chapterTitle);
+        if (page.practicalTakeaway) uiTexts.push(page.practicalTakeaway);
+        for (const fact of page.astroFacts ?? []) {
+          uiTexts.push(fact.label, fact.value);
+        }
+        for (const pn of page.panels) {
+          if (pn.caption) uiTexts.push(pn.caption);
+          if (pn.bubble?.text) uiTexts.push(pn.bubble.text);
+          if (pn.secondaryBubble?.text) uiTexts.push(pn.secondaryBubble.text);
+        }
+      }
+
+      const combined = uiTexts.join("\n");
+      expect(combined).not.toMatch(/\/40|\/೪೦|\/४०/);
+      expect(combined).not.toMatch(/\b\d{1,2}\s*\/\s*\d{1,2}\b/);
+      expect(combined).not.toContain("°");
+      expect(combined).not.toContain("()");
+      expect(combined).not.toContain("12th Jupiter");
+      expect(combined).not.toMatch(/\b(?:SAV|Badhaka|Bhrigu Bindu|Latitude|Longitude|House\s+\d+|Area\s+\d+)\b/i);
+      expect(combined).not.toMatch(/\b\d+(?:st|nd|rd|th)[- ]House\b/i);
+      if (lang === "kn") {
+        expect(combined).not.toMatch(/[A-Za-z]{2,}/);
+      }
+    }
+  });
 });

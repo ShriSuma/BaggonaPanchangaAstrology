@@ -40,8 +40,8 @@ export async function captureComicBookPdfWithProgress(
   onProgress?.({
     progress: 73,
     phase: "pdf",
-    stage: `${loaderPack.pdfStagePrefix} (${toNativeDigits7L(1, language)}/${toNativeDigits7L(pageDivs.length, language)})...`,
-    detail: `1/${pageDivs.length}`,
+    stage: `${loaderPack.pdfStagePrefix} (${toNativeDigits7L(1, language)} • ${toNativeDigits7L(pageDivs.length, language)})...`,
+    detail: `${toNativeDigits7L(1, language)} • ${toNativeDigits7L(pageDivs.length, language)}`,
   });
 
   if (typeof document !== "undefined" && document.fonts?.ready) {
@@ -65,8 +65,8 @@ export async function captureComicBookPdfWithProgress(
     onProgress?.({
       progress: pagePct,
       phase: "pdf",
-      stage: `${loaderPack.pdfStagePrefix} (${toNativeDigits7L(i + 1, language)}/${toNativeDigits7L(totalPages, language)})...`,
-      detail: `${i + 1}/${totalPages}`,
+      stage: `${loaderPack.pdfStagePrefix} (${toNativeDigits7L(i + 1, language)} • ${toNativeDigits7L(totalPages, language)})...`,
+      detail: `${toNativeDigits7L(i + 1, language)} • ${toNativeDigits7L(totalPages, language)}`,
     });
 
     const pageBox = document.createElement("div");
