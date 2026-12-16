@@ -856,4 +856,131 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     fireEvent.click(avataraBtn);
     expect(screen.getByText(/30 Studio-Manga Avatara/i)).toBeTruthy();
   });
+
+  it("prevents Page 1 text overflow/duplication and renders distinct Good, Bad, Surprise, Married, and Parent-Child scenes", () => {
+    const adultMaleInput: KundliInput = {
+      name: "Karthik",
+      birthDate: "1996-05-14",
+      birthTime: "08:30",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Male",
+      maritalStatus: "Married",
+    };
+    const maleKundli = calculateKundli(adultMaleInput, { ayanamsaModel: "lahiri" });
+    const maleBook = buildAstrologyComicBook({
+      kundli: maleKundli,
+      input: adultMaleInput,
+      language: "kn",
+      referenceDate: new Date("2026-06-15T10:00:00Z"),
+    });
+
+    // Zero duplicate page chapter headings across all 36 story pages
+    const pageChapterTitles = maleBook.pages.map((p) => p.chapterTitle);
+    expect(new Set(pageChapterTitles).size).toBe(36);
+
+    // Every single bubble stays bounded so Page 1 (ch1-p2) never overflows across Panel 3
+    for (const page of maleBook.pages) {
+      for (const panel of page.panels) {
+        if (panel.bubble) {
+          expect(panel.bubble.text.length).toBeLessThanOrEqual(500);
+        }
+        if (panel.secondaryBubble) {
+          expect(panel.secondaryBubble.text.length).toBeLessThanOrEqual(500);
+        }
+      }
+    }
+
+    // Chapter 1 Panel 2 stays dedicated to Birth Sky / Lagna & does not dump Dosha list
+    const ch1Panel2Text = maleBook.pages[0]!.panels[1]!.bubble?.text || "";
+    expect(ch1Panel2Text).not.toContain("ಸಕ್ರಿಯ ದೋಷ ಎಚ್ಚರಿಕೆ");
+
+    // All requested distinct moods & special compositions appear across chapters
+    const allPanels = maleBook.pages.flatMap((p) => p.panels);
+    const visualMoods = new Set(allPanels.map((p) => p.visualMood).filter(Boolean));
+    expect(visualMoods.has("good")).toBe(true);
+    expect(visualMoods.has("bad")).toBe(true);
+    expect(visualMoods.has("surprise")).toBe(true);
+    expect(visualMoods.has("married")).toBe(true);
+    expect(visualMoods.has("child")).toBe(true);
+
+    // Adult Chapter 8 includes married-couple scene; Chapter 9 includes parent-child scene
+    const ch8Panels = maleBook.pages.slice(14, 16).flatMap((p) => p.panels);
+    const marriedPanel = ch8Panels.find((p) => p.sceneMode === "married-couple");
+    expect(marriedPanel?.partnerAvataraId).toBeTruthy();
+
+    const ch9Panels = maleBook.pages.slice(16, 18).flatMap((p) => p.panels);
+    const childPanel = ch9Panels.find((p) => p.sceneMode === "parent-child");
+    expect(childPanel?.childAvataraId).toBeTruthy();
+
+    // ComicPanel uses overflow-hidden to guarantee zero inter-panel text collision
+    cleanup();
+    const { container: panelDom } = render(
+      <ComicPanel
+        panel={maleBook.pages[0]!.panels[1]!}
+        language="kn"
+        panelNumber={2}
+        animated={true}
+      />
+    );
+    const articleEl = panelDom.querySelector("article");
+    expect(articleEl?.className).toContain("overflow-hidden");
+    expect(articleEl?.className).not.toContain("overflow-visible");
+
+    // Animated stage expressions apply dedicated surprise, bad, married, and child classes
+    const { container: surpriseDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={maleBook.pages[0]!.panels[0]!.leadCharacter}
+        scene="dawn-temple"
+        avatara30Id="ava_19_gents_surya"
+        visualMood="surprise"
+        animated={true}
+      />
+    );
+    expect(surpriseDom.querySelector(".comic-surprise-pop")).toBeTruthy();
+
+    const badPanel = allPanels.find((p) => p.visualMood === "bad" && p.companionCharacter);
+    expect(badPanel).toBeTruthy();
+    const { container: badDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={badPanel!.leadCharacter}
+        companion={badPanel!.companionCharacter}
+        scene="karmic-storm"
+        avatara30Id="ava_19_gents_surya"
+        visualMood="bad"
+        animated={true}
+      />
+    );
+    expect(badDom.querySelector(".comic-bad-shake")).toBeTruthy();
+
+    const { container: coupleDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={marriedPanel!.leadCharacter}
+        scene="auspicious-sun"
+        avatara30Id="ava_19_gents_surya"
+        visualMood="married"
+        sceneMode="married-couple"
+        partnerAvataraId={marriedPanel!.partnerAvataraId}
+        animated={true}
+      />
+    );
+    expect(coupleDom.querySelectorAll("img").length).toBeGreaterThanOrEqual(2);
+
+    const { container: childDom } = render(
+      <ComicMangaStage
+        mode="panel"
+        lead={childPanel!.leadCharacter}
+        scene="golden-gurukula"
+        avatara30Id="ava_19_gents_surya"
+        visualMood="child"
+        sceneMode="parent-child"
+        childAvataraId={childPanel!.childAvataraId}
+        animated={true}
+      />
+    );
+    expect(childDom.querySelector(".comic-child-bounce")).toBeTruthy();
+  });
 });

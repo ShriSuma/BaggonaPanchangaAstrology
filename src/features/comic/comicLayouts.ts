@@ -29,8 +29,8 @@ export const COMIC_LAYOUTS: Record<ComicLayoutId, ComicLayoutDefinition> = {
     panelCount: 2,
     gridClassName: "grid grid-cols-1 gap-4",
     slotClasses: ["min-h-[300px]", "min-h-[300px]"],
-    pdfGridClassName: "flex-1 flex flex-col justify-between gap-3.5",
-    pdfSlotClasses: ["flex-1 min-h-[365px]", "flex-1 min-h-[365px]"],
+    pdfGridClassName: "flex flex-col gap-3.5",
+    pdfSlotClasses: ["min-h-[330px]", "min-h-[330px]"],
   },
   "spread-3": {
     id: "spread-3",
@@ -38,8 +38,8 @@ export const COMIC_LAYOUTS: Record<ComicLayoutId, ComicLayoutDefinition> = {
     panelCount: 3,
     gridClassName: "grid grid-cols-1 gap-3.5",
     slotClasses: ["min-h-[260px]", "min-h-[260px]", "min-h-[260px]"],
-    pdfGridClassName: "flex-1 flex flex-col justify-between gap-3",
-    pdfSlotClasses: ["flex-1 min-h-[290px]", "flex-1 min-h-[290px]", "flex-1 min-h-[290px]"],
+    pdfGridClassName: "flex flex-col gap-3",
+    pdfSlotClasses: ["min-h-[275px]", "min-h-[275px]", "min-h-[275px]"],
   },
   "grid-2x2": {
     id: "grid-2x2",

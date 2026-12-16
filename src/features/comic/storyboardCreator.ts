@@ -54,6 +54,11 @@ import {
   type TransitStatusKey,
 } from "./comicPlainLanguage7L";
 import { resolvePersonalizedAvatar } from "./avatarFactory";
+import {
+  getAvatara30ById,
+  resolveChildAvataraFor,
+  resolveSpouseAvataraFor,
+} from "./avataraRoster30";
 import { buildDeepDestinyChronicle } from "./deepChronicleEnricher";
 import { buildDynamicPrologueAndAudit } from "./storyVarietyAndAccuracyEngine";
 import { getComicLocale } from "./comicLocale7L";
@@ -75,10 +80,30 @@ import type {
   ComicPageDiagramSpec,
   ComicPageSpec,
   ComicPanelSpec,
+  ComicSceneMode,
+  ComicVisualMood,
   GocharaTransitEntry,
   LifeMilestoneEntry,
   PanchangaAngaSummary,
 } from "./types";
+
+function boundComicSpeech(text: string | undefined, maxLen = 465): string {
+  const clean = (text || "").replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen);
+  const lastPunct = Math.max(
+    slice.lastIndexOf("."),
+    slice.lastIndexOf("।"),
+    slice.lastIndexOf("!"),
+    slice.lastIndexOf("?")
+  );
+  if (lastPunct > maxLen * 0.55) {
+    return slice.slice(0, lastPunct + 1).trim();
+  }
+  const lastSpace = slice.lastIndexOf(" ");
+  return (lastSpace > 40 ? slice.slice(0, lastSpace) : slice).trim();
+}
 
 export interface BuildAstrologyComicInput {
   kundli: KundliOutput;
@@ -1257,104 +1282,188 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
 
   // --- Stage 2: Compile every Chapter into 2 Facing Full-Sheet Graphic Novel Pages (36 Story Pages + Cover = 37 PDF Sheets, 102 Panels) ---
   const altEmotion = variationStep % 2 === 1;
+  const heroAvataraEntry = getAvatara30ById(avatarProfile.avatara30Id);
+  const spouseAvatara = resolveSpouseAvataraFor(heroAvataraEntry);
+  const childAvatara = resolveChildAvataraFor(heroAvataraEntry, variationStep);
+  const isMinorHero = chronicle.isMinor;
+  const isMarriedChapter8 = !isMinorHero;
+
   const pages: ComicPageSpec[] = [];
   let runningPageNum = 1;
 
   for (const ch of chronicle.chapters) {
     const spreadAPageNum = runningPageNum++;
     const spreadBPageNum = runningPageNum++;
-    const leadEmotion: ComicCharacterSlot["emotion"] =
-      ch.chapterNumber === 12 || ch.chapterNumber === 14 || ch.scene === "karmic-storm"
-        ? altEmotion
-          ? "thinking"
-          : "worried"
-        : ch.chapterNumber === 18 || ch.chapterNumber === 11
-        ? "excited"
-        : ch.chapterNumber % 2 === 0
-        ? "thinking"
-        : "curious";
+    const chNum = ch.chapterNumber;
+
+    // Distinct emotional choreography per chapter so every page carries fresh, authentic facial expressions
+    const isStormCh = chNum === 10 || chNum === 12 || chNum === 14 || ch.scene === "karmic-storm";
+    const isCautionCh = chNum === 6 || chNum === 7 || isStormCh;
+    const isSurpriseCh = chNum === 1 || chNum === 5 || chNum === 11 || chNum === 13 || chNum === 16;
+    const isMarriedScene = chNum === 8 && isMarriedChapter8;
+    const isChildFamilyScene = chNum === 9;
+
+    const leadEmotion: ComicCharacterSlot["emotion"] = isStormCh
+      ? chNum === 12
+        ? "shocked"
+        : "worried"
+      : isSurpriseCh
+        ? "surprised"
+        : isCautionCh
+          ? "worried"
+          : chNum === 3 || chNum === 4 || chNum === 8 || chNum === 9 || chNum === 17 || chNum === 18
+            ? "happy"
+            : altEmotion
+              ? "curious"
+              : "thinking";
+
+    const p1Mood: ComicVisualMood = isCautionCh
+      ? "bad"
+      : isSurpriseCh
+        ? "surprise"
+        : chNum === 8 && isMarriedChapter8
+          ? "married"
+          : chNum === 9
+            ? "child"
+            : chNum === 2
+              ? "wisdom"
+              : "good";
+
+    const p2Mood: ComicVisualMood = isStormCh
+      ? "bad"
+      : isSurpriseCh
+        ? "surprise"
+        : chNum === 2 || chNum === 5 || chNum === 6
+          ? "wisdom"
+          : "good";
+
+    const p3Mood: ComicVisualMood = isMarriedScene
+      ? "married"
+      : isChildFamilyScene
+        ? "child"
+        : isCautionCh
+          ? "bad"
+          : isSurpriseCh || chNum === 7
+            ? "surprise"
+            : "good";
+
+    const p3SceneMode: ComicSceneMode = isMarriedScene
+      ? "married-couple"
+      : isChildFamilyScene
+        ? "parent-child"
+        : "dual-pandit";
+
+    const p4Mood: ComicVisualMood = isMarriedScene
+      ? "married"
+      : isChildFamilyScene
+        ? "child"
+        : isStormCh || chNum === 6
+          ? "bad"
+          : isSurpriseCh
+            ? "surprise"
+            : "wisdom";
+
+    const p4SceneMode: ComicSceneMode = isMarriedScene
+      ? "married-couple"
+      : isChildFamilyScene
+        ? "parent-child"
+        : "dual-pandit";
+
     const chapterDiagram = ch.diagramKind ? diagramByKind[ch.diagramKind] : undefined;
 
     const introCaption =
-      ch.chapterNumber === 1
+      chNum === 1
         ? `${prologue.author.name} (${prologue.author.styleLabel}) • ${prologue.prologueGreeting} — ${ch.narratorIntro}`
-        : ch.chapterNumber === 13
+        : chNum === 13
         ? `${hooks.climax || hooks.transition} — ${ch.narratorIntro}`
-        : variationStep > 0 && ch.chapterNumber % 3 === variationStep % 3
+        : variationStep > 0 && chNum % 3 === variationStep % 3
         ? `${hooks.transition} ${ch.narratorIntro}`
         : ch.narratorIntro;
 
     const focusAppendix =
-      ch.chapterNumber === 6 && inkBeats.focusLine
+      chNum === 6 && inkBeats.focusLine
         ? ` ${inkBeats.focusLine}`
         : "";
 
-    let p1BodyText = `${ch.panditParagraph1}${focusAppendix}`;
-    if (ch.chapterNumber === 1) {
-      p1BodyText = `${prologue.superheroOriginReason} ${prologue.positiveLeadHeading}: ${prologue.positivePoints.slice(0, 2).join(" ")} ${prologue.negativeLeadHeading}: ${prologue.negativePoints[0] || ""} ${p1BodyText}`;
-    } else if (ch.chapterNumber === 11) {
-      const exactYogasText =
+    // Strictly keep every chapter inside its own topic (zero cross-chapter Prologue/Dosha dump into Ch 1!)
+    let p1BodyText = boundComicSpeech(`${ch.panditParagraph1}${focusAppendix}`, 465);
+    if (chNum === 11) {
+      const compactYogasText =
         prologue.specificYogas.length > 0
           ? prologue.specificYogas
-              .map((y) => `✦ ${y.name} (${y.planetsSummary}) — ${y.lifeMeaning}`)
-              .join(" ")
+              .slice(0, 2)
+              .map((y) => `✦ ${y.name} (${y.planetsSummary})`)
+              .join(" • ")
           : prologue.noMajorYogaFallbackNote || "";
-      p1BodyText = `${exactYogasText} ${p1BodyText}`;
-    } else if (ch.chapterNumber === 12) {
-      const exactDoshasText =
+      p1BodyText = boundComicSpeech(`${compactYogasText ? `${compactYogasText}. ` : ""}${ch.panditParagraph1}`, 465);
+    } else if (chNum === 12) {
+      const compactDoshasText =
         prologue.specificDoshas.length > 0
           ? prologue.specificDoshas
-              .map(
-                (d) =>
-                  `⚡ ${d.name} [${d.severityLabel}]: ${d.technicalReason} — ${d.lifeImpact} → ${d.practicalRemedy}`
-              )
-              .join(" ")
+              .slice(0, 2)
+              .map((d) => `⚡ ${d.name} [${d.severityLabel}] → ${d.practicalRemedy}`)
+              .join(" • ")
           : prologue.clearedDoshasSummary;
-      p1BodyText = `${exactDoshasText} (${prologue.clearedDoshasSummary}) ${p1BodyText}`;
+      p1BodyText = boundComicSpeech(`${compactDoshasText}. ${ch.panditParagraph1}`, 465);
     }
 
-    const finaleBadge = ch.chapterNumber === 18 ? shubhamBadgeMap[safeLang] : ch.sfxBadgeSpreadB;
+    const finaleBadge = chNum === 18 ? shubhamBadgeMap[safeLang] : ch.sfxBadgeSpreadB;
     const finaleReactionCaption =
-      ch.chapterNumber === 18
+      chNum === 18
         ? `${ch.narratorReflectionLead} — ${hooks.blessing}`
         : ch.narratorReflectionLead;
 
-    // Vary pose slightly per variationStep so visual staging feels dynamic across re-triggers
     const leadOpeningPose: ComicCharacterSlot["pose"] =
-      variationStep % 3 === 1 ? "pointingup" : variationStep % 3 === 2 ? "thinking" : "handsfolded";
+      p1Mood === "good"
+        ? chNum === 18
+          ? "super"
+          : "handsfolded"
+        : p1Mood === "surprise"
+          ? "pointingup"
+          : variationStep % 2 === 1
+            ? "thinking"
+            : "handsfolded";
 
-    const panditChartEmotion: ComicCharacterSlot["emotion"] =
-      ch.chapterNumber === 12 || ch.chapterNumber === 14 || ch.scene === "karmic-storm"
-        ? "thinking"
-        : ch.chapterNumber % 2 === 0
-        ? "smile"
-        : "happy";
-    const panditChartPose: ComicCharacterSlot["pose"] =
-      ch.chapterNumber % 2 === 0 ? "explaining" : "holdingbook";
+    const panditChartEmotion: ComicCharacterSlot["emotion"] = isStormCh
+      ? "thinking"
+      : isSurpriseCh
+        ? "excited"
+        : chNum % 2 === 0
+          ? "smile"
+          : "happy";
+    const panditChartPose: ComicCharacterSlot["pose"] = isSurpriseCh
+      ? "pointingup"
+      : chNum % 2 === 0
+        ? "explaining"
+        : "holdingbook";
 
-    // Spread A (3 Wide Full-Height Panels): Opening Question -> Deep Chart Breakdown -> Immediate Real-Life Example
+    // Spread A (3 Wide Full-Height Panels): Opening Question -> Deep Chart Breakdown -> Chapter Scene/Example
     const spreadAPanels: ComicPanelSpec[] = [
       {
-        id: `ch${ch.chapterNumber}-p1`,
+        id: `ch${chNum}-p1`,
         layoutVariant: "wide",
         domainTag: ch.domainTag,
         sfxBadge: ch.sfxBadgeSpreadA,
         caption: introCaption,
         scene: ch.scene,
-        leadCharacter: seekerSlot(altEmotion && leadEmotion === "curious" ? "thinking" : leadEmotion, leadOpeningPose),
+        visualMood: p1Mood,
+        sceneMode: "solo-hero",
+        leadCharacter: seekerSlot(leadEmotion, leadOpeningPose),
         bubble: {
           speaker: devoteeName,
-          text: ch.devoteeQuestion,
+          text: boundComicSpeech(ch.devoteeQuestion, 420),
           type: "speech",
           tailSide: "left",
         },
       },
       {
-        id: `ch${ch.chapterNumber}-p2`,
+        id: `ch${chNum}-p2`,
         layoutVariant: "wide",
         domainTag: ch.domainTag,
         caption: ch.narratorChartLead,
         scene: ch.scene,
+        visualMood: p2Mood,
+        sceneMode: "solo-pandit",
         leadCharacter: panditSlot(panditChartEmotion, panditChartPose),
         bubble: {
           speaker: loc.panditSpeaker,
@@ -1364,71 +1473,134 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         },
       },
       {
-        id: `ch${ch.chapterNumber}-p3`,
+        id: `ch${chNum}-p3`,
         layoutVariant: "wide",
         domainTag: ch.domainTag,
         sfxBadge: ch.sfxBadgeSpreadB,
         caption: ch.narratorExampleLead,
-        scene: ch.scene,
-        leadCharacter: panditSlot(ch.chapterNumber % 3 === 0 ? "excited" : "smile", "pointingright"),
-        companionCharacter: seekerSlot(ch.chapterNumber === 11 ? "surprised" : "curious", "thinking", true),
+        scene: isMarriedScene || isChildFamilyScene ? "auspicious-sun" : ch.scene,
+        visualMood: p3Mood,
+        sceneMode: p3SceneMode,
+        partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
+        childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
+        leadCharacter:
+          isMarriedScene || isChildFamilyScene
+            ? seekerSlot("happy", "handsfolded")
+            : panditSlot(isCautionCh ? "thinking" : isSurpriseCh ? "excited" : "smile", "pointingright"),
+        companionCharacter:
+          isMarriedScene || isChildFamilyScene
+            ? undefined
+            : seekerSlot(
+                isCautionCh ? "worried" : isSurpriseCh ? "surprised" : "curious",
+                isCautionCh ? "thinking" : "handsfolded",
+                true
+              ),
         bubble: {
           speaker: loc.panditSpeaker,
-          text: ch.panditParagraph2Example,
+          text: boundComicSpeech(ch.panditParagraph2Example, 465),
           type: "speech",
           tailSide: "left",
         },
       },
     ];
 
-    // Spread B: Diagram pages use 2 Tall Rich Panels + Diagram; Non-diagram pages use 3 Full-Height Panels!
+    // Spread B: Diagram pages use 2 Tall Panels + Diagram; Non-diagram pages use 3 Panels!
     const spreadBFollowPose: ComicCharacterSlot["pose"] =
-      variationStep % 2 === 1 ? "handsfolded" : "pointingup";
+      p4Mood === "married" || p4Mood === "child"
+        ? "handsfolded"
+        : variationStep % 2 === 1
+          ? "handsfolded"
+          : "pointingup";
+    const p4LeadEmotion: ComicCharacterSlot["emotion"] =
+      p4Mood === "married" || p4Mood === "child"
+        ? "happy"
+        : p4Mood === "bad"
+          ? "worried"
+          : p4Mood === "surprise"
+            ? "surprised"
+            : chNum % 2 === 0
+              ? "curious"
+              : "thinking";
+
+    const finaleMood: ComicVisualMood =
+      isMarriedScene
+        ? "married"
+        : isChildFamilyScene
+          ? "child"
+          : chNum === 11 || chNum === 16 || chNum === 18
+            ? "action"
+            : "good";
+    const finaleEmotion: ComicCharacterSlot["emotion"] =
+      chNum === 18 || chNum === 11 || chNum === 16 ? "excited" : "happy";
+    const finalePose: ComicCharacterSlot["pose"] =
+      chNum === 18 || chNum === 11 || chNum === 16
+        ? "super"
+        : isMarriedScene || isChildFamilyScene
+          ? "handsfolded"
+          : variationStep % 2 === 1
+            ? "thumbsup"
+            : "handsfolded";
+
     const spreadBPanels: ComicPanelSpec[] = chapterDiagram
       ? [
           {
-            id: `ch${ch.chapterNumber}-p4`,
+            id: `ch${chNum}-p4`,
             layoutVariant: "wide",
             domainTag: ch.domainTag,
             sfxBadge: finaleBadge,
             caption: ch.followUpSceneLead || ch.actionSignalLead,
-            scene: ch.scene,
-            leadCharacter: seekerSlot(ch.chapterNumber % 2 === 0 ? "curious" : "thinking", spreadBFollowPose),
-            companionCharacter: panditSlot("smile", "explaining", true),
+            scene: isMarriedScene || isChildFamilyScene ? "golden-gurukula" : ch.scene,
+            visualMood: p4Mood,
+            sceneMode: p4SceneMode,
+            partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
+            childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
+            leadCharacter: seekerSlot(p4LeadEmotion, spreadBFollowPose),
+            companionCharacter:
+              isMarriedScene || isChildFamilyScene
+                ? undefined
+                : panditSlot(p4Mood === "bad" ? "thinking" : "smile", "explaining", true),
             bubble: {
               speaker: devoteeName,
-              text: ch.followUpQuestion || ch.devoteeQuestion,
+              text: boundComicSpeech(ch.followUpQuestion || ch.devoteeQuestion, 400),
               type: "speech",
               tailSide: "left",
             },
             secondaryBubble: {
               speaker: loc.panditSpeaker,
-              text: ch.panditParagraph3Guidance || ch.panditParagraph2Example,
+              text: boundComicSpeech(ch.panditParagraph3Guidance || ch.panditParagraph2Example, 465),
               type: "speech",
               tailSide: "right",
             },
           },
           {
-            id: `ch${ch.chapterNumber}-p5`,
+            id: `ch${chNum}-p5`,
             layoutVariant: "wide",
             domainTag: ch.domainTag,
-            sfxBadge: ch.chapterNumber === 18 ? shubhamBadgeMap[safeLang] : undefined,
+            sfxBadge: chNum === 18 ? shubhamBadgeMap[safeLang] : undefined,
             caption: finaleReactionCaption,
             scene: ch.scene === "karmic-storm" ? "dawn-temple" : ch.scene,
-            leadCharacter: seekerSlot(
-              ch.chapterNumber === 18 || ch.chapterNumber === 11 ? "excited" : "happy",
-              ch.chapterNumber === 18 || variationStep % 2 === 1 ? "super" : "thumbsup"
-            ),
-            companionCharacter: panditSlot("happy", "handsfolded", true),
+            visualMood: finaleMood,
+            sceneMode: isMarriedScene
+              ? "married-couple"
+              : isChildFamilyScene
+                ? "parent-child"
+                : "dual-pandit",
+            partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
+            childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
+            leadCharacter: seekerSlot(finaleEmotion, finalePose),
+            companionCharacter:
+              isMarriedScene || isChildFamilyScene
+                ? undefined
+                : panditSlot("happy", "handsfolded", true),
             bubble: {
               speaker: devoteeName,
-              text: ch.devoteeReflection,
+              text: boundComicSpeech(ch.devoteeReflection, 380),
               type: "speech",
               tailSide: "left",
             },
             secondaryBubble: {
               speaker: loc.panditSpeaker,
-              text: ch.panditBlessing,
+              text: boundComicSpeech(ch.panditBlessing, 380),
               type: "shout",
               tailSide: "right",
             },
@@ -1436,68 +1608,95 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
         ]
       : [
           {
-            id: `ch${ch.chapterNumber}-p4`,
+            id: `ch${chNum}-p4`,
             layoutVariant: "wide",
             domainTag: ch.domainTag,
             sfxBadge: finaleBadge,
             caption: ch.followUpSceneLead,
-            scene: ch.scene,
-            leadCharacter: seekerSlot(ch.chapterNumber % 2 === 0 ? "curious" : "thinking", spreadBFollowPose),
+            scene: isMarriedScene || isChildFamilyScene ? "golden-gurukula" : ch.scene,
+            visualMood: p4Mood,
+            sceneMode: isMarriedScene
+              ? "married-couple"
+              : isChildFamilyScene
+                ? "parent-child"
+                : "solo-hero",
+            partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
+            childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
+            leadCharacter: seekerSlot(p4LeadEmotion, spreadBFollowPose),
             bubble: {
               speaker: devoteeName,
-              text: ch.followUpQuestion || ch.devoteeQuestion,
+              text: boundComicSpeech(ch.followUpQuestion || ch.devoteeQuestion, 400),
               type: "speech",
               tailSide: "left",
             },
           },
           {
-            id: `ch${ch.chapterNumber}-p5`,
+            id: `ch${chNum}-p5`,
             layoutVariant: "wide",
             domainTag: ch.domainTag,
             caption: ch.actionSignalLead,
             scene: ch.scene,
-            leadCharacter: panditSlot("smile", "explaining"),
-            companionCharacter: seekerSlot("curious", "handsfolded", true),
+            visualMood: isCautionCh ? "bad" : isSurpriseCh ? "surprise" : "wisdom",
+            sceneMode: "dual-pandit",
+            leadCharacter: panditSlot(isCautionCh ? "thinking" : "smile", isCautionCh ? "holdingbook" : "explaining"),
+            companionCharacter: seekerSlot(
+              isCautionCh ? "worried" : isSurpriseCh ? "surprised" : "happy",
+              "handsfolded",
+              true
+            ),
             bubble: {
               speaker: loc.panditSpeaker,
-              text: ch.panditParagraph3Guidance || ch.panditParagraph2Example,
+              text: boundComicSpeech(ch.panditParagraph3Guidance || ch.panditParagraph2Example, 465),
               type: "speech",
               tailSide: "left",
             },
           },
           {
-            id: `ch${ch.chapterNumber}-p6`,
+            id: `ch${chNum}-p6`,
             layoutVariant: "wide",
             domainTag: ch.domainTag,
-            sfxBadge: ch.chapterNumber === 18 ? shubhamBadgeMap[safeLang] : undefined,
+            sfxBadge: chNum === 18 ? shubhamBadgeMap[safeLang] : undefined,
             caption: finaleReactionCaption,
             scene: ch.scene === "karmic-storm" ? "dawn-temple" : ch.scene,
-            leadCharacter: seekerSlot(
-              ch.chapterNumber === 18 || variationStep % 2 === 1 ? "excited" : "happy",
-              ch.chapterNumber === 18 ? "super" : "thumbsup"
-            ),
-            companionCharacter: panditSlot("happy", "handsfolded", true),
+            visualMood: finaleMood,
+            sceneMode: isMarriedScene
+              ? "married-couple"
+              : isChildFamilyScene
+                ? "parent-child"
+                : "dual-pandit",
+            partnerAvataraId: isMarriedScene ? spouseAvatara.id : undefined,
+            childAvataraId: isChildFamilyScene ? childAvatara.id : undefined,
+            leadCharacter: seekerSlot(finaleEmotion, finalePose),
+            companionCharacter:
+              isMarriedScene || isChildFamilyScene
+                ? undefined
+                : panditSlot("happy", "handsfolded", true),
             bubble: {
               speaker: devoteeName,
-              text: ch.devoteeReflection,
+              text: boundComicSpeech(ch.devoteeReflection, 380),
               type: "speech",
               tailSide: "left",
             },
             secondaryBubble: {
               speaker: loc.panditSpeaker,
-              text: ch.panditBlessing,
+              text: boundComicSpeech(ch.panditBlessing, 380),
               type: "shout",
               tailSide: "right",
             },
           },
         ];
 
+    const spreadBTitleSuffix =
+      ch.followUpSceneLead && ch.followUpSceneLead.trim().length > 0
+        ? ch.followUpSceneLead.trim()
+        : partBLabel;
+
     pages.push({
       id: `story-page-${spreadAPageNum}`,
       pageNumber: spreadAPageNum,
       chapterTitle: ch.title,
       actBadge: `${ch.actBadge} • ${partALabel}`,
-      chronicleChapterNumber: ch.chapterNumber,
+      chronicleChapterNumber: chNum,
       totalChapters: chronicle.chapters.length,
       layout: "spread-3",
       astroFacts: ch.astroFacts,
@@ -1508,9 +1707,9 @@ export function buildAstrologyComicBook(params: BuildAstrologyComicInput): Comic
     pages.push({
       id: `story-page-${spreadBPageNum}`,
       pageNumber: spreadBPageNum,
-      chapterTitle: ch.title,
+      chapterTitle: `${ch.title} — ${spreadBTitleSuffix}`,
       actBadge: `${ch.actBadge} • ${partBLabel}`,
-      chronicleChapterNumber: ch.chapterNumber,
+      chronicleChapterNumber: chNum,
       totalChapters: chronicle.chapters.length,
       layout: chapterDiagram ? "spread-2" : "spread-3",
       astroFacts: ch.astroFacts,

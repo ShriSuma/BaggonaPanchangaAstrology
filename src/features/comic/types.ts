@@ -199,6 +199,22 @@ export interface ComicSpeechBubble {
   tailSide?: "left" | "right" | "center";
 }
 
+export type ComicVisualMood =
+  | "good"
+  | "bad"
+  | "surprise"
+  | "married"
+  | "child"
+  | "wisdom"
+  | "action";
+
+export type ComicSceneMode =
+  | "solo-hero"
+  | "solo-pandit"
+  | "dual-pandit"
+  | "married-couple"
+  | "parent-child";
+
 export interface ComicPanelSpec {
   id: string;
   /** Narration caption displayed at top or bottom of panel. */
@@ -220,6 +236,14 @@ export interface ComicPanelSpec {
   layoutVariant?: "classic" | "wide";
   /** Optional chapter domain pill (e.g. "Father & Pitru", "Yogas", "Asthi"). */
   domainTag?: string;
+  /** Expressive visual mood driving distinct facial expressions, color atmosphere & animation. */
+  visualMood?: ComicVisualMood;
+  /** Special chapter composition mode (e.g. Married Couple in Ch 8, Parent+Child in Ch 9). */
+  sceneMode?: ComicSceneMode;
+  /** Explicit Avatara30 ID for companion spouse in Married Couple panels. */
+  partnerAvataraId?: string;
+  /** Explicit Avatara30 ID for transparent child sprite in Parent+Child panels. */
+  childAvataraId?: string;
 }
 
 export interface PanchangaAngaSummary {

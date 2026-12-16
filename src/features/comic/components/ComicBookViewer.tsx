@@ -310,7 +310,7 @@ const ComicStorySheet: React.FC<{
   return (
     <div
       id={`comic-sheet-${page.id}`}
-      className="flex h-full min-h-[480px] flex-col justify-between gap-2.5 rounded-md border-4 border-stone-900 bg-white p-3 sm:p-4"
+      className="flex min-h-full flex-col justify-between gap-2.5 rounded-md border-4 border-stone-900 bg-white p-3 sm:p-4"
       style={{ fontFamily }}
     >
       {page.pageNumber === 1 && book?.headerBannerTitle && (
@@ -366,7 +366,7 @@ const ComicStorySheet: React.FC<{
         <ComicPageDiagram diagram={page.diagram} language={language} />
       )}
 
-      <div className={`flex-1 ${layout.gridClassName}`}>
+      <div className={layout.gridClassName}>
         {page.panels.map((panel, idx) => (
           <ComicPanel
             key={`${panel.id}-${pageAnimationKey}`}
@@ -781,13 +781,13 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
             <HTMLFlipBook
               key={`${activeAvataraId ?? "hero"}-${book.language}-${book.narrativeSeed ?? "seed"}`}
               ref={flipBookRef}
-              width={480}
-              height={680}
+              width={540}
+              height={760}
               size="stretch"
-              minWidth={280}
-              maxWidth={680}
-              minHeight={420}
-              maxHeight={880}
+              minWidth={300}
+              maxWidth={760}
+              minHeight={480}
+              maxHeight={960}
               startPage={0}
               drawShadow={true}
               flippingTime={650}

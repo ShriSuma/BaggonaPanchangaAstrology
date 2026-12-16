@@ -469,17 +469,17 @@ export function buildDeepDestinyChronicle(params: {
         ml: `പണ്ഡിറ്റ് ജാതകത്തിലെ തിഥി, നക്ഷത്രം (${m25Core.nakshatraName}, പാദം ${n(m25Core.nakshatraPada)}), യോഗം (${m25Core.yogaName}), കരണം, ജന്മഹോര (${m25Core.janmaHora}) എന്നിവ പരിശോധിച്ചു.`,
         en: `Pandit examines the exact 6-Anga foundation: ${m25Core.tithiName}, ${m25Core.nakshatraName} (Pada ${n(m25Core.nakshatraPada)}), ${m25Core.yogaName} Yoga, ${m25Core.karanaName} Karana, and ${m25Core.janmaHora} Janma Hora.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
-          kn: `${name}, ನಿಮ್ಮ ಜನ್ಮ ಚಕ್ರದ ಬಾಗಿಲನ್ನು ತೆರೆಯುವ ಕೀಲಿಕೈ ${m25Core.lagnaNameLocalized} ಲಗ್ನದ ಅಧಿಪತಿ ${m25Core.lagnaLord} ಹಾಗೂ ಮನಸ್ಸಿನ ಅಧಿಪತಿ ${m25Core.moonLord}. ನಿಮ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ '${m25Core.heroPlanetName}' ಗ್ರಹವು ${n(m25Core.heroPlanetHouse)}ನೇ ಮನೆಯಲ್ಲಿ (${m25Core.heroPlanetRashi}) ಬಲವಾಗಿ ನೆಲೆಸಿ, ನಿಮಗೆ '${m25Core.dominantElement}' ಸ್ವಭಾವದ ವಿಶಿಷ್ಟ ನಾಯಕತ್ವ ನೀಡಿದೆ.`,
-          mr: `${name}, तुमच्या कुंडलीची मूळ चावी ${m25Core.lagnaNameLocalized} लग्नाचे स्वामी ${m25Core.lagnaLord} आणि चंद्र स्वामी ${m25Core.moonLord} यांच्याकडे आहे. तुमच्या चार्टमध्ये '${m25Core.heroPlanetName}' हा ग्रह ${n(m25Core.heroPlanetHouse)}व्या भावात (${m25Core.heroPlanetRashi}) स्थित राहून तुमच्या व्यक्तिमत्त्वाला '${m25Core.dominantElement}' तत्त्वाची स्पष्ट ओळख देतो.`,
-          hi: `${name}, आपकी जीवन-कथा की मुख्य कुंजी ${m25Core.lagnaNameLocalized} लग्न के स्वामी ${m25Core.lagnaLord} तथा चन्द्र स्वामी ${m25Core.moonLord} के पास है। आपके जन्मांग में '${m25Core.heroPlanetName}' ${n(m25Core.heroPlanetHouse)}वें भाव (${m25Core.heroPlanetRashi}) में प्रमुख शक्ति बनकर '${m25Core.dominantElement}' तत्त्व के साथ आपका चरित्र गढ़ रहे हैं।`,
-          te: `${name}, మీ జాతక ప్రధాన తాళంచెవి ${m25Core.lagnaNameLocalized} లగ్నాధిపతి ${m25Core.lagnaLord} మరియు చంద్రాధిపతి ${m25Core.moonLord} చేతిలో ఉంది. '${m25Core.heroPlanetName}' ${n(m25Core.heroPlanetHouse)}వ స్థానంలో (${m25Core.heroPlanetRashi}) ఉండి మీకు '${m25Core.dominantElement}' ప్రధాన శక్తిని ఇస్తోంది.`,
+          kn: `${name}, ನಿಮ್ಮ ಜನ್ಮ ಚಕ್ರದ ಬಾಗಿಲನ್ನು ತೆರೆಯುವ ಕೀಲಿಕೈ ${m25Core.lagnaNameLocalized} ಲಗ್ನದ ಅಧಿಪತಿ ${m25Core.lagnaLord} ಹಾಗೂ ಮನಸ್ಸಿನ ಅಧಿಪತಿ ${m25Core.moonLord}. ನಿಮ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ '${m25Core.heroPlanetName}' ಗ್ರಹವು ${n(m25Core.heroPlanetHouse)}ನೇ ಮನೆಯಲ್ಲಿ (${m25Core.heroPlanetRashi}) ಬಲವಾಗಿ ನೆಲೆಸಿ, ನಿಮಗೆ '${m25Core.dominantElement}' ಸ್ವಭಾವದ ವಿಶಿಷ್ಟ ನಾಯಕತ್ವ, ಆಳವಾದ ಚಿಂತನೆ ಹಾಗೂ ಸಮಯೋಚಿತ ನಿರ್ಧಾರ ಶಕ್ತಿಯನ್ನು ನೀಡಿದೆ.`,
+          mr: `${name}, तुमच्या कुंडलीची मूळ चावी ${m25Core.lagnaNameLocalized} लग्नाचे स्वामी ${m25Core.lagnaLord} आणि चंद्र स्वामी ${m25Core.moonLord} यांच्याकडे आहे. तुमच्या चार्टमध्ये '${m25Core.heroPlanetName}' हा ग्रह ${n(m25Core.heroPlanetHouse)}व्या भावात (${m25Core.heroPlanetRashi}) स्थित राहून तुमच्या व्यक्तिमत्त्वाला '${m25Core.dominantElement}' तत्त्वाची स्पष्ट ओळख व शांत नेतृत्वाचे वरदान देतो.`,
+          hi: `${name}, आपकी जीवन-कथा की मुख्य कुंजी ${m25Core.lagnaNameLocalized} लग्न के स्वामी ${m25Core.lagnaLord} तथा चन्द्र स्वामी ${m25Core.moonLord} के पास है। आपके जन्मांग में '${m25Core.heroPlanetName}' ${n(m25Core.heroPlanetHouse)}वें भाव (${m25Core.heroPlanetRashi}) में प्रमुख शक्ति बनकर '${m25Core.dominantElement}' तत्त्व के साथ आपका शांत व तेजस्वी चरित्र गढ़ रहे हैं।`,
+          te: `${name}, మీ జాతక ప్రధాన తాళంచెవి ${m25Core.lagnaNameLocalized} లగ్నాధిపతి ${m25Core.lagnaLord} మరియు చంద్రాధిపతి ${m25Core.moonLord} చేతిలో ఉంది. '${m25Core.heroPlanetName}' ${n(m25Core.heroPlanetHouse)}వ స్థానంలో (${m25Core.heroPlanetRashi}) ఉండి మీకు '${m25Core.dominantElement}' ప్రధాన శక్తిని, సహజమైన నాయకత్వ ప్రతిభను ఇస్తోంది.`,
           ta: `${name}, உங்கள் ஜாதகத்தின் திறவுகோல் ${m25Core.lagnaNameLocalized} லக்னாதிபதி ${m25Core.lagnaLord} மற்றும் ராசி அதிபதி ${m25Core.moonLord} ஆகியோரிடம் உள்ளது. உங்கள் கட்டத்தில் '${m25Core.heroPlanetName}' ${n(m25Core.heroPlanetHouse)}-ம் வீட்டில் (${m25Core.heroPlanetRashi}) அமர்ந்து '${m25Core.dominantElement}' தன்மையுடன் உங்கள் ஆளுமையை வழிநடத்துகிறது.`,
           ml: `${name}, നിങ്ങളുടെ ജാതകത്തിന്റെ ആണിക്കല്ല് ${m25Core.lagnaNameLocalized} ലഗ്നാധിപനായ ${m25Core.lagnaLord}-ഉം ചന്ദ്രാധിപനായ ${m25Core.moonLord}-ഉം ആണ്. ജാതകത്തിൽ '${m25Core.heroPlanetName}' ${n(m25Core.heroPlanetHouse)}-ാം ഭാവത്തിൽ (${m25Core.heroPlanetRashi}) ഉറച്ചുനിന്ന് '${m25Core.dominantElement}' പ്രഭാവത്തോടെ നിങ്ങളുടെ വ്യക്തിത്വം നയിക്കുന്നു.`,
-          en: `${name}, the master key to your entire chart rests with your ${m25Core.lagnaNameLocalized} Lagna lord ${m25Core.lagnaLord} and your Moon lord ${m25Core.moonLord}. Inside your natal mandala, ${m25Core.heroPlanetName} anchors House ${n(m25Core.heroPlanetHouse)} (${m25Core.heroPlanetRashi}) alongside your ${m25Core.dominantElement} temperament.`,
+          en: `${name}, the master key to your natal chart rests with ${m25Core.lagnaNameLocalized} Lagna lord ${m25Core.lagnaLord} and Moon lord ${m25Core.moonLord}. With ${m25Core.heroPlanetName} anchoring House ${n(m25Core.heroPlanetHouse)} (${m25Core.heroPlanetRashi}), your ${m25Core.dominantElement} temperament shapes quiet observation, sharp intuition, and steady inner resolve.`,
         }, lang),
-        chapText(1, 310)
+        440
       ),
       narratorExampleLead: pick7({
         kn: `ಪ್ರತಿದಿನದ ಬದುಕಿನಲ್ಲಿ ಈ ಜನ್ಮ ಪಂಚಾಂಗ ಹೇಗೆ ಕಾಣಿಸುತ್ತದೆ ಎಂಬುದನ್ನು ಪಂಡಿತರು ಒಂದು ಜೀವಂತ ಉದಾಹರಣೆಯೊಂದಿಗೆ ವಿವರಿಸುತ್ತಾರೆ.`,
@@ -490,9 +490,9 @@ export function buildDeepDestinyChronicle(params: {
         ml: `നിത്യജീവിതത്തിൽ ഈ ജന്മപഞ്ചാംഗം എങ്ങനെ പ്രവർത്തിക്കുന്നുവെന്ന് പണ്ഡിറ്റ് ഒരു ഉദാഹരണത്തിലൂടെ വ്യക്തമാക്കുന്നു.`,
         en: `Pandit translates this celestial blueprint into a living everyday scene so you can immediately recognize yourself.`,
       }, lang),
-      panditParagraph2Example: joinCleanParas(
+      panditParagraph2Example: clipCleanSentence(
         pick7({
-          kn: `ಒಂದು ಸರಳ ಉದಾಹರಣೆ ನೋಡಿ: ಒಂದೇ ಕುಟುಂಬದಲ್ಲಿ ಒಬ್ಬರು ತಕ್ಷಣ ಭಾವನೆಯಿಂದ ಪ್ರತಿಕ್ರಿಯಿಸಿದರೆ, ಇನ್ನೊಬ್ಬರು ಮೌನವಾಗಿ ಪರಿಸ್ಥಿತಿ ಗಮನಿಸಿ ನಂತರ ದೃಢ ನಿರ್ಧಾರ ತೆಗೆದುಕೊಳ್ಳುತ್ತಾರೆ. ನಿಮ್ಮ ${m25Core.nakshatraName} ನಕ್ಷತ್ರ ಮತ್ತು ${m25Core.janmaHora} ಜನ್ಮ ಹೋರಾ ನಿಮಗೆ ಹೊರಗೆ ಶಾಂತವಾಗಿ ಕಂಡರೂ ಒಳಗೆ ಚುರುಕಾದ ಲೆಕ್ಕಾಚಾರದ ಬುದ್ಧಿ ನೀಡಿವೆ — ಜೀವನದಲ್ಲಿ ಗದ್ದಲದ ನಡುವೆಯೂ ನೀವು ಸರಿಯಾದ ಸಮಯಕ್ಕೆ ಸರಿಯಾದ ಹೆಜ್ಜೆ ಇಡುವ ಗುಣ ಹೊಂದಿದ್ದೀರಿ.`,
+          kn: `ಒಂದು ಸರಳ ಉದಾಹರಣೆ ನೋಡಿ: ಒಂದೇ ಕುಟುಂಬದಲ್ಲಿ ಒಬ್ಬರು ತಕ್ಷಣ ಭಾವನೆಯಿಂದ ಪ್ರತಿಕ್ರಿಯಿಸಿದರೆ, ಇನ್ನೊಬ್ಬರು ಮೌನವಾಗಿ ಪರಿಸ್ಥಿತಿ ಗಮನಿಸಿ ನಂತರ ದೃಢ ನಿರ್ಧಾರ ತೆಗೆದುಕೊಳ್ಳುತ್ತಾರೆ. ನಿಮ್ಮ ${m25Core.nakshatraName} ನಕ್ಷತ್ರ ಮತ್ತು ${m25Core.janmaHora} ಜನ್ಮ ಹೋರಾ ನಿಮಗೆ ಹೊರಗೆ ಶಾಂತವಾಗಿ ಕಂಡರೂ ಒಳಗೆ ಚುರುಕಾದ ಲೆಕ್ಕಾಚಾರದ ಬುದ್ಧಿ ನೀಡಿವೆ — ಗದ್ದಲದ ನಡುವೆಯೂ ನೀವು ಸರಿಯಾದ ಸಮಯಕ್ಕೆ ಸರಿಯಾದ ಹೆಜ್ಜೆ ಇಡುವ ಗುಣ ಹೊಂದಿದ್ದೀರಿ.`,
           mr: `एक साधे उदाहरण पहा: एखाद्या कठीण प्रसंगी काही लोक लगेच गोंधळून जातात, तर काही शांतपणे संपूर्ण चित्र पाहून मग ठोस पाऊल उचलतात. तुमचे ${m25Core.nakshatraName} नक्षत्र व ${m25Core.janmaHora} होरा तुम्हाला बाहेरून संयम आणि आतून अचूक परिस्थिती पारखण्याची दृष्टी देतात — योग्य वेळेची वाट पाहून अचूक काम साधणे ही तुमची खरी नैसर्गिक ताकद आहे.`,
           hi: `एक व्यावहारिक उदाहरण लें: किसी भीड़ भरे निर्णय के समय कुछ लोग तुरंत हड़बड़ा जाते हैं, जबकि कुछ चुपचाप पूरा माहौल पढ़कर सटीक कदम उठाते हैं। आपका ${m25Core.nakshatraName} नक्षत्र और ${m25Core.janmaHora} जन्म होरा आपको बाहर से शांत पर भीतर से गहरी सूझबूझ देते हैं — बिना शोर किए सही क्षण पर काम सिद्ध करना ही आपकी सबसे बड़ी जन्मजात शक्ति है।`,
           te: `ఒక చిన్న ఉదాహరణ చూడండి: ఏదైనా కొత్త సమస్య వచ్చినప్పుడు కొందరు వెంటనే ఆవేశపడతారు, మరికొందరు ప్రశాంతంగా పరిస్థితిని గమనించి సరైన అడుగు వేస్తారు. మీ ${m25Core.nakshatraName} నక్షత్రం మరియు ${m25Core.janmaHora} హోర మీకు బయటకు సౌమ్యతను, లోపల పదునైన విచక్షణను ఇచ్చాయి — సరైన సమయాన్ని పసిగట్టి విజయం సాధించడమే మీ అసలైన శక్తి.`,
@@ -500,7 +500,7 @@ export function buildDeepDestinyChronicle(params: {
           ml: `ഒരു ലളിതമായ ഉദാഹരണം നോക്കൂ: തിരക്കേറിയ ഒരു തീരുമാനവേളയിൽ ചിലർ ഉടൻ പരിഭ്രമിക്കുമ്പോൾ, മറ്റുചിലർ നിശ്ശബ്ദമായി സാഹചര്യം വിലയിരുത്തി കൃത്യസമയത്ത് ശരിയായ ചുവട് വെക്കും. നിങ്ങളുടെ ${m25Core.nakshatraName} നക്ഷത്രവും ${m25Core.janmaHora} ഹോരയും പുറമേ ശാന്തതയും ഉള്ളിൽ കൃത്യമായ ദീർഘവീക്ഷണവും നൽകിയിരിക്കുന്നു.`,
           en: `Consider an everyday example: when unexpected pressure hits a household or team, some people react blindly while others quietly scan every detail before making the decisive move. With ${m25Core.nakshatraName} shaping your mind and ${m25Core.janmaHora} governing your birth hour, your quiet intuition spots patterns others miss — never doubt that calm inner compass.`,
         }, lang),
-        chapText(5, 220)
+        450
       ),
       narratorReflectionLead: pick7({
         kn: `${name} ತಮ್ಮದೇ ಸ್ವಭಾವದ ರಹಸ್ಯವನ್ನು ಕನ್ನಡಿಯಂತೆ ಕಂಡುಕೊಂಡರು.`,
@@ -583,7 +583,7 @@ export function buildDeepDestinyChronicle(params: {
         ml: `കടന്നുവന്ന ദശാക്രമം: ${pastMilestonesLine}. ഭൃഗു ബിന്ദുവും (${m25Core.bhriguBinduRashiName}) ഇപ്പോഴത്തെ ${m25Core.currentMahadasha} ദശയും പഴയകാലത്തെ ഇന്നലെയുമായി ബന്ധിപ്പിക്കുന്നു.`,
         en: `Timeline arc logged across life epochs: ${pastMilestonesLine}, linking your ${m25Core.bhriguBinduRashiName} Bhrigu Bindu directly into active ${m25Core.currentMahadasha} Mahadasha.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
           kn: `ನೀವು ಹುಟ್ಟಿದ ಕ್ಷಣವೇ ${m25Core.janmaDashaBalance} ದಶಾ ಶೇಷದೊಂದಿಗೆ ನಿಮ್ಮ ಮೊದಲ ಬಾಗಿಲು ತೆರೆಯಿತು. ಬಾಲ್ಯದಿಂದ ಇಂದಿನವರೆಗೆ ನೀವು ${pastMilestonesLine} ಎಂಬ ಮಹಾ ಹಂತಗಳನ್ನು ದಾಟಿ ಬಂದಿದ್ದೀರಿ. ಪ್ರತಿಯೊಂದು ದಶೆ ಬದಲಾದಾಗಲೂ ನಿಮ್ಮ ಆಸಕ್ತಿ, ಸ್ನೇಹವಲಯ ಹಾಗೂ ಜವಾಬ್ದಾರಿಗಳು ತಾನಾಗಿಯೇ ಬದಲಾಗುತ್ತಾ ಇಂದಿನ ${m25Core.currentMahadasha} ಮಹಾದಶೆಯ ತನಕ ತಂದು ನಿಲ್ಲಿಸಿವೆ.`,
           mr: `तुमच्या जन्माच्या वेळीच ${m25Core.janmaDashaBalance} या प्रारंभिक दशा शिल्लकसोबत तुमच्या प्रवासाची दिशा ठरली होती. त्यानंतर तुम्ही ${pastMilestonesLine} या मुख्य कालखंडांतून मार्गक्रमण केले आहे. प्रत्येक दशा बदलताना तुमच्या सभोवतालच्या जबाबदाऱ्या व प्राधान्यक्रम आपोआप बदलत आजच्या ${m25Core.currentMahadasha} महादशेपर्यंत पोहोचले आहेत.`,
@@ -593,7 +593,7 @@ export function buildDeepDestinyChronicle(params: {
           ml: `നിങ്ങൾ ജനിച്ച നിമിഷം തന്നെ ${m25Core.janmaDashaBalance} ദശാശിഷ്ടത്തോടെ ജീവിതത്തിന്റെ ഒന്നാം ഘട്ടം കുറിക്കപ്പെട്ടു. അതിനുശേഷം ${pastMilestonesLine} എന്നീ പ്രധാന കാലഘട്ടങ്ങളിലൂടെ നിങ്ങൾ കടന്നുവന്നു. ഓരോ ദശ മാറുമ്പോഴും നിങ്ങളുടെ ചിന്തകളും ചുറ്റുപാടുകളും ലക്ഷ്യങ്ങളും സ്വാഭാവികമായി പുതുക്കപ്പെട്ടിട്ടുണ്ട്.`,
           en: `From the very hour of your birth with ${m25Core.janmaDashaBalance} remaining on your starting clock, you progressed faithfully across ${pastMilestonesLine}. Whenever one Dasha yielded to the next, your inner priorities, circle, and responsibilities naturally rotated like gears inside a precision timepiece.`,
         }, lang),
-        chapText(3, 250)
+        450
       ),
       narratorExampleLead: pick7({
         kn: `ಹಳೆಯ ಕಷ್ಟಗಳು ವ್ಯರ್ಥವಾಗಲಿಲ್ಲ ಎಂಬುದನ್ನು ಪಂಡಿತರು ರೈಲು ಪ್ರಯಾಣದ ಉದಾಹರಣೆಯಿಂದ ತೋರಿಸುತ್ತಾರೆ.`,
@@ -1034,7 +1034,7 @@ export function buildDeepDestinyChronicle(params: {
         ml: `തൊഴിൽ മേഖല ${h10.rashiName}; അധിപൻ ${h10.lordName} ${n(h10.lordHouse)}-ാം ഭാവത്തിലും ശനി ${n(satPl.house)}-ാം ഭാവത്തിലും (40-ൽ ${savCareer} ബലം) നിൽക്കുന്നു.`,
         en: `Your Career & Recognition sector lies in ${h10.rashiName}, led by ${h10.lordName}, carrying a solid ${savCareer}/${n(40)} Career Support Score alongside Saturn.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
           kn: `${name}, ನಿಮ್ಮ ೧೦ನೇ ಭಾವದ ಅಧಿಪತಿ ${h10.lordName} ${n(h10.lordHouse)}ನೇ ಮನೆಯಲ್ಲಿ (${h10.lordRashi}) ಇರುವುದು ಮತ್ತು ಕರ್ಮಕಾರಕ ಶನಿ ${n(satPl.house)}ನೇ ಮನೆಯಲ್ಲಿ (${satPl.rashi}) ನೆಲೆಸಿರುವುದು ನೀವು ಸುಲಭ ದಾರಿ ಹುಡುಕುವವರಲ್ಲ, ಬದಲಾಗಿ ಶಾಶ್ವತ ಗುಣಮಟ್ಟ ಕಟ್ಟುವ 'ಕರ್ಮಶಿಲ್ಪಿ' ಎಂಬುದನ್ನು ಸಾರುತ್ತದೆ. ನಿಮ್ಮ ವೃತ್ತಿ ಕ್ಷೇತ್ರದಲ್ಲಿ ೪೦ರಲ್ಲಿ ${savCareer} ಬಿಂದುಗಳ ಬಲ ಇರುವುದರಿಂದ ನೀವು ಒಮ್ಮೆ ಜವಾಬ್ದಾರಿ ಹೊತ್ತರೆ ಜನರು ನಿಮ್ಮ ನಂಬಿಕಸ್ಥತೆಯನ್ನು ಗೌರವಿಸುತ್ತಾರೆ.`,
           mr: `${name}, तुमच्या दशमेशाचे (${h10.lordName}) ${n(h10.lordHouse)} व्या भावातील स्थान आणि शनीची ${n(satPl.house)} व्या भावातील दृष्टी हे दाखवते की तुम्ही शॉर्टकटच्या मागे न धावता टिकाऊ कर्तृत्व घडवणारे आहात. ४० पैकी ${savCareer} गुणांच्या बळावर तुम्ही ज्या क्षेत्रात निष्ठेने उतराल, तिथे लोक तुमच्या शब्दावर आणि कामाच्या गुणवत्तेवर विश्वास ठेवतील.`,
@@ -1044,7 +1044,7 @@ export function buildDeepDestinyChronicle(params: {
           ml: `${name}, പത്താം അധിപൻ ${h10.lordName} ${n(h10.lordHouse)}-ാം ഭാവത്തിലും ശനി ${n(satPl.house)}-ാം ഭാവത്തിലും (${satPl.rashi}) നിൽക്കുന്നത്, എളുപ്പവഴികളേക്കാൾ ഉറപ്പുള്ള നേട്ടങ്ങൾ പടുത്തുയർത്തുന്ന വ്യക്തിത്വമാണ് നിങ്ങളുടേതെന്ന് തെളിയിക്കുന്നു. ${savCareer}/40 ബലം നിങ്ങളുടെ വിശ്വാസ്യതയ്ക്ക് സമൂഹത്തിൽ വലിയ വില നൽകും.`,
           en: `${name}, with your Career planet ${h10.lordName} strongly rooted in ${h10.lordRashi}, patient Saturn supporting steady discipline, and ${savCareer}/${n(40)} support points backing your public reputation, you were never meant for hollow shortcuts — you build enduring trust and craftsmanship. People rely on your word once you commit.`,
         }, lang),
-        chapText(12, 240)
+        450
       ),
       narratorExampleLead: pick7({
         kn: `ವೃತ್ತಿಯ ತಾಳ್ಮೆ ಮತ್ತು ನಿಜವಾದ ಯಶಸ್ಸಿನ ರಹಸ್ಯವನ್ನು ಪಂಡಿತರು ಶಿಲ್ಪಿಯ ಉದಾಹರಣೆಯಿಂದ ವಿವರಿಸುತ್ತಾರೆ.`,
@@ -1144,17 +1144,17 @@ export function buildDeepDestinyChronicle(params: {
         ml: `സമ്പാദ്യ അധിപൻ ${h2.lordName}, വരുമാന അധിപൻ ${h11.lordName}, ചൊവ്വ ${n(marsPl.house)}-ൽ (${marsPl.rashi}) നിൽക്കുന്നു (ബലം ${savWealth2}/${savGains11}).`,
         en: `Your Savings ruler (${h2.lordName}), Income ruler (${h11.lordName}), and Property planet Mars (${marsPl.rashi}) align with strong scores (${savWealth2}/${n(40)} & ${savGains11}/${n(40)}).`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
-          kn: `${name}, ನಿಮ್ಮ ಧನಸ್ಥಾನದ ಅಧಿಪತಿ ${h2.lordName} ಮತ್ತು ಲಾಭಾಧಿಪತಿ ${h11.lordName} ಕ್ರಮವಾಗಿ ${n(h2.lordHouse)} ಮತ್ತು ${n(h11.lordHouse)}ನೇ ಭಾವಗಳಲ್ಲಿದ್ದು, ಭೂಮಿ-ಆಸ್ತಿ ಕಾರಕ ಕುಜನು ${n(marsPl.house)}ನೇ ಮನೆಯಲ್ಲಿ (${marsPl.rashi}) ಇರುವುದರಿಂದ ನಿಮಗೆ ಬರೀ ಕೈಯಲ್ಲಿ ನಗದು ಇರುವುದಕ್ಕಿಂತ 'ಸ್ಥಿರ ಆಸ್ತಿ — ಭೂಮಿ, ಬಂಗಾರ, ಮನೆ ಅಥವಾ ದೀರ್ಘಕಾಲೀನ ನಿಧಿ' ರೂಪದಲ್ಲಿ ಸಂಪತ್ತು ಹೆಚ್ಚು ಸುರಕ್ಷಿತವಾಗಿ ಬೆಳೆಯುತ್ತದೆ. ೧೧ನೇ ಮನೆಯ ${savGains11} ಬಲವು ಹಣ ಬರುವ ದಾರಿಯನ್ನು ತೆರೆದಿಟ್ಟರೂ, ೪ನೇ ಮನೆ ಮತ್ತು ಕುಜನ ಬಲವು ದಾಖಲೆಗಳನ್ನು ಸರಿಯಾಗಿ ಪರಿಶೀಲಿಸಿ ಹೂಡಿಕೆ ಮಾಡಿದಾಗ ಅದ್ಭುತ ಆಸ್ತಿ ಯೋಗ ನೀಡುತ್ತದೆ.`,
-          mr: `${name}, तुमचे धनेश ${h2.lordName} (${n(h2.lordHouse)} मध्ये) आणि लाभेश ${h11.lordName} (${n(h11.lordHouse)} मध्ये) असून भूमिकारक मंगळ ${n(marsPl.house)} व्या भावात (${marsPl.rashi}) आहे. याचा स्पष्ट अर्थ असा की रोकड रकमेपेक्षा जमीन, घर, सोने किंवा दीर्घकालीन बचत ('आस्ती') स्वरूपात तुमची संपत्ती जास्त सुरक्षित राहते आणि वाढते. ११ व्या भावाचे ${savGains11} बिंदू उत्पन्नाचा स्रोत जिवंत ठेवतात; कागदपत्रांची पूर्ण खात्री करून केलेली मालमत्ता गुंतवणूक खूप लाभदायी ठरेल.`,
-          hi: `${name}, आपके धनेश ${h2.lordName} (${n(h2.lordHouse)} में), लाभेश ${h11.lordName} (${n(h11.lordHouse)} में) और भूमिकारक मंगल का ${n(marsPl.house)}वें भाव (${marsPl.rashi}) में होना यह दर्शाता है कि आपकी समृद्धि खुले नकद से अधिक जमीन, मकान, स्वर्ण या दीर्घकालिक संपत्ति ('आस्ति') में सुरक्षित बढ़ती है। एकादश भाव के ${savGains11} बिंदु आय के साधन बनाए रखते हैं — बिना जल्दबाजी, पूर्ण कागजी जांच के बाद संपत्ति खरीदना अत्यंत शुभ फल देगा।`,
-          te: `${name}, మీ ధనాధిపతి ${h2.lordName} (${n(h2.lordHouse)}లో), లాభాధిపతి ${h11.lordName} (${n(h11.lordHouse)}లో) మరియు భూమికారకుడు కుజుడు ${n(marsPl.house)}వ ఇంట్లో (${marsPl.rashi}) ఉండటం వల్ల నగదు రూపంలో కంటే భూమి, గృహం లేదా దీర్ఘకాలిక స్థిరాస్తి ('ఆస్తి') రూపంలో మీ సంపద రెట్టింపు అవుతుంది. ${savGains11} అష్టకవర్గ బలం వల్ల ఆదాయ మార్గాలు బాగుంటాయి; పత్రాలు సరిగ్గా పరిశీలించి ఆస్తిలో పెట్టుబడి పెడితే అద్భుత లాభం వస్తుంది.`,
-          ta: `${name}, உங்கள் தனாதிபதி ${h2.lordName} (${n(h2.lordHouse)}), லாபாதிபதி ${h11.lordName} (${n(h11.lordHouse)}), மற்றும் பூமிகாரகன் செவ்வாய் ${n(marsPl.house)}-ம் வீட்டில் (${marsPl.rashi}) இருப்பதால் பணமாக கையில் வைத்திருப்பதை விட நிலம், வீடு, தங்கம் போன்ற அசையாச் சொத்தாக ('ஆஸ்தி') மாற்றும்போது உங்கள் செல்வம் பல்கிப் பெருகும். ஆவணங்களை முழுமையாகச் சரிபார்த்து எடுக்கும் சொத்து முடிவுகள் பெரும் வளம் தரும்.`,
-          ml: `${name}, ധനാധിപൻ ${h2.lordName} (${n(h2.lordHouse)}-ൽ), ലാഭാധിപൻ ${h11.lordName} (${n(h11.lordHouse)}-ൽ), ഭൂമികാരകൻ ചൊവ്വ ${n(marsPl.house)}-ാം ഭാവത്തിൽ (${marsPl.rashi}) നിൽക്കുന്നതിനാൽ കൈയിൽ പണമായി സൂക്ഷിക്കുന്നതിനേക്കാൾ ഭൂമി, ഭവനം, സ്വർണ്ണം എന്നീ സ്ഥിര 'ആസ്തി'കളിലാണ് നിങ്ങളുടെ സമ്പത്ത് വളരുക. രേഖകൾ വ്യക്തമായി പരിശോധിച്ച ശേഷം നടത്തുന്ന നിക്ഷേപങ്ങൾ വലിയ നേട്ടമാകും.`,
+          kn: `${name}, ನಿಮ್ಮ ಧನಸ್ಥಾನದ ಅಧಿಪತಿ ${h2.lordName} ಮತ್ತು ಲಾಭಾಧಿಪತಿ ${h11.lordName} ಕ್ರಮವಾಗಿ ${n(h2.lordHouse)} ಮತ್ತು ${n(h11.lordHouse)}ನೇ ಭಾವಗಳಲ್ಲಿದ್ದು, ಭೂಮಿ-ಆಸ್ತಿ ಕಾರಕ ಕುಜನು ${n(marsPl.house)}ನೇ ಮನೆಯಲ್ಲಿ (${marsPl.rashi}) ಇರುವುದರಿಂದ ನಿಮಗೆ ಬರೀ ಕೈಯಲ್ಲಿ ನಗದು ಇರುವುದಕ್ಕಿಂತ 'ಸ್ಥಿರ ಆಸ್ತಿ — ಭೂಮಿ, ಬಂಗಾರ, ಮನೆ ಅಥವಾ ದೀರ್ಘಕಾಲೀನ ನಿಧಿ' ರೂಪದಲ್ಲಿ ಸಂಪತ್ತು ಹೆಚ್ಚು ಸುರಕ್ಷಿತವಾಗಿ ಬೆಳೆಯುತ್ತದೆ. ೧೧ನೇ ಮನೆಯ ${savGains11} ಬಲವು ಹಣ ಬರುವ ದಾರಿಯನ್ನು ತೆರೆದಿಟ್ಟರೂ, ೪ನೇ ಮನೆ ಮತ್ತು ಕುಜನ ಬಲವು ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಹೂಡಿಕೆ ಮಾಡಿದಾಗ ಅದ್ಭುತ ಆಸ್ತಿ ಯೋಗ ನೀಡುತ್ತದೆ.`,
+          mr: `${name}, तुमचे धनेश ${h2.lordName} (${n(h2.lordHouse)} मध्ये) आणि लाभेश ${h11.lordName} (${n(h11.lordHouse)} मध्ये) असून भूमिकारक मंगळ ${n(marsPl.house)} व्या भावात (${marsPl.rashi}) आहे. याचा स्पष्ट अर्थ असा की रोकड रकमेपेक्षा जमीन, घर, सोने किंवा दीर्घकालीन बचत ('आस्ती') स्वरूपात तुमची संपत्ती जास्त सुरक्षित राहते आणि वाढते. ११ व्या भावाचे ${savGains11} बिंदू उत्पन्नाचा स्रोत जिवंत ठेवतात.`,
+          hi: `${name}, आपके धनेश ${h2.lordName} (${n(h2.lordHouse)} में), लाभेश ${h11.lordName} (${n(h11.lordHouse)} में) और भूमिकारक मंगल का ${n(marsPl.house)}वें भाव (${marsPl.rashi}) में होना यह दर्शाता है कि आपकी समृद्धि खुले नकद से अधिक जमीन, मकान, स्वर्ण या दीर्घकालिक संपत्ति ('आस्ति') में सुरक्षित बढ़ती है। एकादश भाव के ${savGains11} बिंदु आय के साधन बनाए रखते हैं।`,
+          te: `${name}, మీ ధనాధిపతి ${h2.lordName} (${n(h2.lordHouse)}లో), లాభాధిపతి ${h11.lordName} (${n(h11.lordHouse)}లో) మరియు భూమికారకుడు కుజుడు ${n(marsPl.house)}వ ఇంట్లో (${marsPl.rashi}) ఉండటం వల్ల నగదు రూపంలో కంటే భూమి, గృహం లేదా దీర్ఘకాలిక స్థిరాస్తి ('ఆస్తి') రూపంలో మీ సంపద రెట్టింపు అవుతుంది. ${savGains11} అష్టకవర్గ బలం వల్ల ఆదాయ మార్గాలు బాగుంటాయి.`,
+          ta: `${name}, உங்கள் தனாதிபதி ${h2.lordName} (${n(h2.lordHouse)}), லாபாதிபதி ${h11.lordName} (${n(h11.lordHouse)}), மற்றும் பூமிகாரகன் செவ்வாய் ${n(marsPl.house)}-ம் வீட்டில் (${marsPl.rashi}) இருப்பதால் பணமாக கையில் வைத்திருப்பதை விட நிலம், வீடு, தங்கம் போன்ற அசையாச் சொத்தாக ('ஆஸ்தி') மாற்றும்போது உங்கள் செல்வம் பல்கிப் பெருகும்.`,
+          ml: `${name}, ധനാധിപൻ ${h2.lordName} (${n(h2.lordHouse)}-ൽ), ലാഭാധിപൻ ${h11.lordName} (${n(h11.lordHouse)}-ൽ), ഭൂമികാരകൻ ചൊവ്വ ${n(marsPl.house)}-ാം ഭാവത്തിൽ (${marsPl.rashi}) നിൽക്കുന്നതിനാൽ കൈയിൽ പണമായി സൂക്ഷിക്കുന്നതിനേക്കാൾ ഭൂമി, ഭവനം, സ്വർണ്ണം എന്നീ സ്ഥിര 'ആസ്തി'കളിലാണ് നിങ്ങളുടെ സമ്പത്ത് വളരുക.`,
           en: `${name}, with 2nd lord ${h2.lordName} in House ${n(h2.lordHouse)}, 11th lord ${h11.lordName} in House ${n(h11.lordHouse)}, and Bhumi-karaka Mars placed in House ${n(marsPl.house)} (${marsPl.rashi}), your chart grows wealth best not as idle cash that slips out to sudden favors, but anchored in tangible assets — land, home equity, gold reserves, and disciplined compounding.`,
         }, lang),
-        chapText(13, 210)
+        455
       ),
       narratorExampleLead: pick7({
         kn: `ಹಣ ಉಳಿತಾಯ ಮತ್ತು ಆಸ್ತಿ ಕಟ್ಟುವ ಕಲೆಯನ್ನು ಪಂಡಿತರು ಕೆರೆ ಮತ್ತು ಕಾಲುವೆಯ ಉದಾಹರಣೆಯಿಂದ ಹೇಳುತ್ತಾರೆ.`,
@@ -1310,31 +1310,31 @@ export function buildDeepDestinyChronicle(params: {
         ml: `പങ്കാളിത്ത മേഖല ${h7.rashiName}; അധിപൻ ${h7.lordName} ${n(h7.lordHouse)}-ൽ, ശുക്രൻ ${n(venPl.house)}-ൽ (${venPl.rashi}) നിൽക്കുന്നു (ഐക്യബലം ${savPartner7}/${n(40)}).`,
         en: `Your Partnership sign is ${h7.rashiName} (led by ${h7.lordName}), paired with Venus in ${venPl.rashi} and a ${savPartner7}/${n(40)} Harmony Strength score.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
           kn: isMinor
             ? `${name}, ನಿಮ್ಮ ೭ನೇ ಭಾವದ ಅಧಿಪತಿ ${h7.lordName} ${n(h7.lordHouse)}ನೇ ಭಾವದಲ್ಲಿ ಮತ್ತು ಶುಕ್ರ ${n(venPl.house)}ನೇ ಭಾವದಲ್ಲಿರುವುದರಿಂದ ನೀವು ಹೆಚ್ಚು ಸ್ನೇಹಿತರ ಗುಂಪಿನ ಬದಲು ನಂಬಿಕಸ್ತ, ಬುದ್ಧಿವಂತ ಒಂದೆರಡು ಸ್ನೇಹಿತರನ್ನು ಆರಿಸಿಕೊಳ್ಳುತ್ತೀರಿ. ಸೌಜನ್ಯ ಮತ್ತು ಇತರರ ಮಾತನ್ನು ಗೌರವದಿಂದ ಕೇಳುವ ಗುಣ ನಿಮ್ಮನ್ನು ತರಗತಿ ಮತ್ತು ಸ್ನೇಹವಲಯದಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಪ್ರಿಯರನ್ನಾಗಿ ಮಾಡುತ್ತದೆ.`
-            : `${name}, ನಿಮ್ಮ ೭ನೇ ಭಾವದ ಅಧಿಪತಿ ${h7.lordName} ${n(h7.lordHouse)}ನೇ ಮನೆಯಲ್ಲಿ (${h7.lordRashi}) ಮತ್ತು ಶುಕ್ರ ${n(venPl.house)}ನೇ ಮನೆಯಲ್ಲಿ (${venPl.rashi}) ಕುಳಿತಿರುವುದರಿಂದ ನಿಮ್ಮ ದಾಂಪತ್ಯ ಅಥವಾ ಸಂಗಾತಿ ಬಂಧವು ಗೌರವ, ಪ್ರಾಯೋಗಿಕ ಜವಾಬ್ದಾರಿ ಮತ್ತು ಬುದ್ಧಿವಂತಿಕೆಯ ಆಧಾರದ ಮೇಲೆ ನಿಲ್ಲುತ್ತದೆ. ${isMarried ? "ಸಂಗಾತಿಯು ನಿಮ್ಮ ವೃತ್ತಿ-ಕುಟುಂಬ ಎರಡಕ್ಕೂ ಸಮತೋಲನದ ಶಕ್ತಿಯಾಗಿರುತ್ತಾರೆ" : "ಮುಂದೆ ಬರುವ ಸಂಗಾತಿಯು ಸ್ವತಂತ್ರ ಆಲೋಚನೆಯ, ಜವಾಬ್ದಾರಿಯುತ ವ್ಯಕ್ತಿತ್ವದವರಾಗಿರುತ್ತಾರೆ"}. ವಿನಯದ ಸಂವಾದದಿಂದ ೭ನೇ ಮನೆ ದೀರ್ಘಕಾಲ ಸುಖ ನೀಡುತ್ತದೆ.`,
+            : `${name}, ನಿಮ್ಮ ೭ನೇ ಭಾವದ ಅಧಿಪತಿ ${h7.lordName} ${n(h7.lordHouse)}ನೇ ಮನೆಯಲ್ಲಿ (${h7.lordRashi}) ಮತ್ತು ಶುಕ್ರ ${n(venPl.house)}ನೇ ಮನೆಯಲ್ಲಿ (${venPl.rashi}) ಕುಳಿತಿರುವುದರಿಂದ ನಿಮ್ಮ ದಾಂಪತ್ಯ ಅಥವಾ ಸಂಗಾತಿ ಬಂಧವು ಗೌರವ, ಪ್ರಾಯೋಗಿಕ ಜವಾಬ್ದಾರಿ ಮತ್ತು ಬುದ್ಧಿವಂತಿಕೆಯ ಆಧಾರದ ಮೇಲೆ ನಿಲ್ಲುತ್ತದೆ. ${isMarried ? "ಸಂಗಾತಿಯು ನಿಮ್ಮ ವೃತ್ತಿ-ಕುಟುಂಬ ಎರಡಕ್ಕೂ ಸಮತೋಲನದ ಶಕ್ತಿಯಾಗಿರುತ್ತಾರೆ." : "ಮುಂದೆ ಬರುವ ಸಂಗಾತಿಯು ಸ್ವತಂತ್ರ ಆಲೋಚನೆಯ, ಜವಾಬ್ದಾರಿಯುತ ವ್ಯಕ್ತಿತ್ವದವರಾಗಿರುತ್ತಾರೆ."}`,
           mr: isMinor
             ? `${name}, सप्तमेश ${h7.lordName} ${n(h7.lordHouse)} व्या भावात व शुक्र ${n(venPl.house)} मध्ये असल्याने तुमच्याकडे मोठ्या गर्दीपेक्षा प्रामाणिक व निवडक मित्रांचे वर्तुळ राहते.`
-            : `${name}, सप्तमेश ${h7.lordName} ${n(h7.lordHouse)} व्या भावात (${h7.lordRashi}) आणि शुक्र ${n(venPl.house)} व्या भावात (${venPl.rashi}) असल्यामुळे तुमचा सहजीवनाचा पाया समजूतदारपणा आणि परस्पर सन्मानावर उभा आहे. तुमच्यापेक्षा शांत किंवा थोड्या वेगळ्या दृष्टिकोनाचा जोडीदार तुमच्या जीवनात अद्भुत समतोल आणतो; अहंकारापेक्षा संवाद जपल्यास नाते खूपच घट्ट होते.`,
+            : `${name}, सप्तमेश ${h7.lordName} ${n(h7.lordHouse)} व्या भावात (${h7.lordRashi}) आणि शुक्र ${n(venPl.house)} व्या भावात (${venPl.rashi}) असल्यामुळे तुमचा सहजीवनाचा पाया समजूतदारपणा आणि परस्पर सन्मानावर उभा आहे. अहंकारापेक्षा संवाद जपल्यास नाते खूपच घट्ट होते.`,
           hi: isMinor
             ? `${name}, सप्तमेश ${h7.lordName} और शुक्र (${n(venPl.house)} भाव) आपको भीड़ के बजाय सच्चे, गुणी और विश्वसनीय मित्र चुनने की समझ देते हैं।`
-            : `${name}, आपके सप्तमेश ${h7.lordName} का ${n(h7.lordHouse)}वें भाव (${h7.lordRashi}) में और शुक्र का ${n(venPl.house)}वें भाव (${venPl.rashi}) में होना बताता है कि आपका वैवाहिक व साझेदारी जीवन आपसी सम्मान और व्यावहारिक समझ पर टिका है। जोड़ीदार आपके ही स्वभाव की नकल नहीं बल्कि आपकी कमी पूरी करने वाले पूरक होते हैं — धैर्य और मधुर संवाद से घर स्वर्ग जैसा खिलता है।`,
+            : `${name}, आपके सप्तमेश ${h7.lordName} का ${n(h7.lordHouse)}वें भाव (${h7.lordRashi}) में और शुक्र का ${n(venPl.house)}वें भाव (${venPl.rashi}) में होना बताता है कि आपका वैवाहिक व साझेदारी जीवन आपसी सम्मान और व्यावहारिक समझ पर टिका है।`,
           te: isMinor
             ? `${name}, 7వ అధిపతి ${h7.lordName} మరియు శుక్రుడు మీకు గుంపుల కంటే నమ్మకమైన, బుద్ధిమంతులైన మంచి స్నేహితులను ఇస్తారు.`
-            : `${name}, మీ 7వ స్థానాధిపతి ${h7.lordName} ${n(h7.lordHouse)}వ ఇంట్లో (${h7.lordRashi}) మరియు శుక్రుడు ${n(venPl.house)}వ స్థానంలో (${venPl.rashi}) ఉండటం వల్ల మీ భాగస్వామ్య బంధం పరస్పర గౌరవం, అవగాహనపై నిలుస్తుంది. ఇద్దరి ఆలోచనల్లో భిన్నత్వం ఉన్నా ఒకరికొకరు తోడుగా నిలుస్తారు; స్పష్టమైన సంభాషణ బంధాన్ని మరింత మధురంగా మారుస్తుంది.`,
+            : `${name}, మీ 7వ స్థానాధిపతి ${h7.lordName} ${n(h7.lordHouse)}వ ఇంట్లో (${h7.lordRashi}) మరియు శుక్రుడు ${n(venPl.house)}వ స్థానంలో (${venPl.rashi}) ఉండటం వల్ల మీ భాగస్వామ్య బంధం పరస్పర గౌరవం, అవగాహనపై నిలుస్తుంది.`,
           ta: isMinor
             ? `${name}, 7-ம் அதிபதி ${h7.lordName} மற்றும் சுக்கிரன் உங்களுக்கு கூட்டத்தை விட உண்மையான, நல்லொழுக்கமுள்ள நண்பர்களைத் தருகிறார்கள்.`
-            : `${name}, உங்கள் 7-ம் அதிபதி ${h7.lordName} ${n(h7.lordHouse)}-ம் இடத்திலும் (${h7.lordRashi}), சுக்கிரன் ${n(venPl.house)}-ம் வீட்டிலும் (${venPl.rashi}) இருப்பதால் உங்கள் இல்லறம் மரியாதை மற்றும் புரிதலை அடிப்படையாகக் கொண்டது. இருவரின் குணமும் ஒருவரையொருவர் நிறைவு செய்யும் விதத்தில் அமையும்; அன்பான உரையாடல் எப்போதும் பிணைப்பை வலுப்படுத்தும்.`,
+            : `${name}, உங்கள் 7-ம் அதிபதி ${h7.lordName} ${n(h7.lordHouse)}-ம் இடத்திலும் (${h7.lordRashi}), சுக்கிரன் ${n(venPl.house)}-ம் வீட்டிலும் (${venPl.rashi}) இருப்பதால் உங்கள் இல்லறம் மரியாதை மற்றும் புரிதலை அடிப்படையாகக் கொண்டது.`,
           ml: isMinor
             ? `${name}, 7-ാം അധിപൻ ${h7.lordName}-ഉം ശുക്രനും നിങ്ങൾക്ക് ആൾക്കൂട്ടത്തേക്കാൾ വിശ്വസ്തരായ നല്ല സുഹൃത്തുക്കളെ സമ്മാനിക്കുന്നു.`
-            : `${name}, ഏഴാം അധിപൻ ${h7.lordName} ${n(h7.lordHouse)}-ാം ഭാവത്തിലും (${h7.lordRashi}) ശുക്രൻ ${n(venPl.house)}-ാം ഭാവത്തിലും (${venPl.rashi}) നിൽക്കുന്നതിനാൽ പരസ്പര ബഹുമാനവും ഉത്തരവാദിത്തവുമാണ് നിങ്ങളുടെ ദാമ്പത്യത്തിന്റെ അടിത്തറ. രണ്ടു വ്യത്യസ്ത സ്വഭാവങ്ങൾ പരസ്പരം പൂരകമായി മാറുന്നു.`,
+            : `${name}, ഏഴാം അധിപൻ ${h7.lordName} ${n(h7.lordHouse)}-ാം ഭാവത്തിലും (${h7.lordRashi}) ശുക്രൻ ${n(venPl.house)}-ാം ഭാവത്തിലും (${venPl.rashi}) നിൽക്കുന്നതിനാൽ പരസ്പര ബഹുമാനവും ഉത്തരവാദിത്തവുമാണ് നിങ്ങളുടെ ദാമ്പത്യത്തിന്റെ അടിത്തറ.`,
           en: isMinor
-            ? `${name}, 7th lord ${h7.lordName} (House ${n(h7.lordHouse)}) and Venus in House ${n(venPl.house)} mean you value two loyal, genuine friends over a noisy crowd — kindness and fair play win deep trust.`
-            : `${name}, with 7th lord ${h7.lordName} in House ${n(h7.lordHouse)} (${h7.lordRashi}) and Venus in House ${n(venPl.house)} (${venPl.rashi}), lasting partnership thrives on mutual respect and complementary strengths rather than identical habits. ${isMarried ? "Shared practical goals strengthen affection." : "Favor character maturity and calm alignment when evaluating future match windows."}`,
+            ? `${name}, 7th lord ${h7.lordName} (House ${n(h7.lordHouse)}) and Venus in House ${n(venPl.house)} mean you value two loyal, genuine friends over a noisy crowd — kindness, calm honesty, and fair play build deep trust with peers who stand with you through school and life.`
+            : `${name}, with 7th lord ${h7.lordName} in House ${n(h7.lordHouse)} (${h7.lordRashi}) and Venus in House ${n(venPl.house)} (${venPl.rashi}), lasting partnership thrives on mutual respect and complementary strengths rather than identical habits. ${isMarried ? "Shared practical goals keep affection radiant and harmonious." : "Favor character maturity and calm alignment when evaluating future match windows."}`,
         }, lang),
-        isMinor ? "" : chapText(14, 210)
+        455
       ),
       narratorExampleLead: pick7({
         kn: `ಎರಡು ಬೇರೆ ಬೇರೆ ಸ್ವಭಾವಗಳು ಹೇಗೆ ಒಂದೇ ಸುಂದರ ಸಂಗೀತ ರಚಿಸುತ್ತವೆ ಎಂಬುದನ್ನು ಪಂಡಿತರು ವೀಣೆ ಮತ್ತು ತಬಲದ ಉದಾಹರಣೆಯಿಂದ ತೋರಿಸುತ್ತಾರೆ.`,
@@ -1472,31 +1472,31 @@ export function buildDeepDestinyChronicle(params: {
         ml: `5-ാം ഭാവം ${h5.rashiName} (അധിപൻ ${h5.lordName} ${n(h5.lordHouse)}-ൽ) കുടുംബ ഐക്യത്തിനും ശുഭകർമ്മങ്ങൾക്കും അനുകൂലമാണ്.`,
         en: `5th House (${h5.rashiName}, lord ${h5.lordName} in House ${n(h5.lordHouse)}) interlocks with House 2 to bless family milestones and upcoming celebrations.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
           kn: isMinor
-            ? `${name}, ನಿಮ್ಮ ೫ನೇ ಮನೆ ${h5.rashiName} ಮತ್ತು ೨ನೇ ಕುಟುಂಬ ಭಾವ ನಿಮ್ಮನ್ನು ಇಡೀ ಕುಟುಂಬದ ಆನಂದದ ಕೇಂದ್ರವನ್ನಾಗಿ ಮಾಡಿದೆ. ನಿಮ್ಮ ಜಾತಕದ ಶುಭ ಕಂಪನದಿಂದ ತಂದೆ-ತಾಯಿ, ಸಹೋದರ-ಸಹೋದರಿಯರ ನಡುವೆ ಹಬ್ಬ-ಹರಿದಿನ, ಪುಣ್ಯಪೂಜೆ ಹಾಗೂ ಮನಸ್ಸಿಗೆ ಮುದ ನೀಡುವ ಕುಟುಂಬ ಸಮಾರಂಭಗಳು ಮೇಲಿಂದ ಮೇಲೆ ಜರುಗುತ್ತವೆ.`
-            : `${name}, ನಿಮ್ಮ ಸಂತಾನ ಮತ್ತು ಪೂರ್ವಪುಣ್ಯ ಸ್ಥಾನವಾದ ೫ನೇ ಮನೆಯ ಅಧಿಪತಿ ${h5.lordName} ${n(h5.lordHouse)}ನೇ ಭಾವದಲ್ಲಿರುವುದು ಹಾಗೂ ಜ್ಞಾನಕಾರಕ ಗುರು ${n(jupPl.house)}ನೇ ಮನೆಯಲ್ಲಿರುವುದು ನಿಮಗೆ ಮಕ್ಕಳಲ್ಲಿ ಬುದ್ಧಿವಂತಿಕೆ, ಸಂಸ್ಕಾರ ಮತ್ತು ಕುಟುಂಬದ ಗೌರವ ಬೆಳೆಯುತ್ತದೆ ಎಂದು ತೋರಿಸುತ್ತದೆ. ಕುಟುಂಬದ ಹಿರಿಯರು, ಮಕ್ಕಳು ಮತ್ತು ಬಂಧುಗಳ ನಡುವಿನ ಬಾಂಧವ್ಯವು ಬರುವ ಗುರು ಗೋಚಾರದ ಜೊತೆಗೂಡಿ ಮನೆಯಲ್ಲಿ ಹಬ್ಬ-ಹರಿದಿನ, ನಾಮಕರಣ, ಉಪನಯನ, ಗೃಹಪ್ರವೇಶ ಅಥವಾ ವಾರ್ಷಿಕ ಪೂಜೆಯಂತಹ ಮಂಗಳ ಸಮಾರಂಭಗಳನ್ನು ತರುತ್ತಿದೆ.`,
+            ? `${name}, ನಿಮ್ಮ ೫ನೇ ಮನೆ ${h5.rashiName} ಮತ್ತು ೨ನೇ ಕುಟುಂಬ ಭಾವ ನಿಮ್ಮನ್ನು ಇಡೀ ಕುಟುಂಬದ ಆನಂದದ ಕೇಂದ್ರವನ್ನಾಗಿ ಮಾಡಿದೆ. ತಂದೆ-ತಾಯಿ, ಸಹೋದರ-ಸಹೋದರಿಯರ ನಡುವೆ ಹಬ್ಬ-ಹರಿದಿನ, ಪುಣ್ಯಪೂಜೆ ಹಾಗೂ ಕುಟುಂಬ ಸಮಾರಂಭಗಳು ಮೇಲಿಂದ ಮೇಲೆ ಸಂತೋಷ ತರುತ್ತವೆ.`
+            : `${name}, ನಿಮ್ಮ ಸಂತಾನ ಮತ್ತು ಪೂರ್ವಪುಣ್ಯ ಸ್ಥಾನವಾದ ೫ನೇ ಮನೆಯ ಅಧಿಪತಿ ${h5.lordName} ${n(h5.lordHouse)}ನೇ ಭಾವದಲ್ಲಿರುವುದು ಹಾಗೂ ಗುರು ${n(jupPl.house)}ನೇ ಮನೆಯಲ್ಲಿರುವುದು ನಿಮಗೆ ಮಕ್ಕಳಲ್ಲಿ ಬುದ್ಧಿವಂತಿಕೆ, ಸಂಸ್ಕಾರ ಮತ್ತು ಕುಟುಂಬದ ಗೌರವ ಬೆಳೆಯುತ್ತದೆ ಎಂದು ತೋರಿಸುತ್ತದೆ. ಮನೆಯಲ್ಲಿ ಹಬ್ಬ-ಹರಿದಿನ, ನಾಮಕರಣ, ಗೃಹಪ್ರವೇಶ ಅಥವಾ ಮಂಗಳ ಸಮಾರಂಭಗಳು ಸಂಭ್ರಮದಿಂದ ಜರುಗುತ್ತವೆ.`,
           mr: isMinor
             ? `${name}, तुमचे ५ वे स्थान (${h5.rashiName}) तुम्हाला घरातील आनंदाचे केंद्र बनवते; कुटुंबात सण-समारंभ व सांस्कृतिक कार्यक्रमांचा उत्साह राहील.`
-            : `${name}, पंचमेश ${h5.lordName} ${n(h5.lordHouse)} व्या भावात व गुरू ${n(jupPl.house)} व्या भावात असल्यामुळे तुमच्या मुलांमध्ये (संतती) संस्कार, चातुर्य व प्रगतीची चमक दिसेल. आई-वडील, जोडीदार व संपूर्ण परिवाराच्या कुंडलीतील परस्पर संरक्षणामुळे घरात सण-समारंभ, पूजा, वास्तू किंवा शुभ कार्याचे मंगल वातावरण नक्कीच जुळून येईल.`,
+            : `${name}, पंचमेश ${h5.lordName} ${n(h5.lordHouse)} व्या भावात व गुरू ${n(jupPl.house)} व्या भावात असल्यामुळे तुमच्या मुलांमध्ये (संतती) संस्कार, चातुर्य व प्रगतीची चमक दिसेल. घरात सण-समारंभ, पूजा, वास्तू किंवा शुभ कार्याचे मंगल वातावरण नक्कीच जुळून येईल.`,
           hi: isMinor
             ? `${name}, आपका पंचम भाव (${h5.rashiName}) परिवार में खुशी और आपकी रचनात्मक प्रतिभा को निखारता है; घर में मांगलिक उत्सव बनते रहेंगे।`
-            : `${name}, पंचमेश ${h5.lordName} के ${n(h5.lordHouse)}वें भाव में होने और गुरु के ${n(jupPl.house)}वें भाव में बैठने से आपकी संतान में विवेक, अच्छे संस्कार और स्वावलंबन विकसित होते हैं। माता-पिता से लेकर बच्चों तक पूरे परिवार की कुंडलियाँ एक-दूसरे का कवच बनती हैं — घर में पूजा, हवन, गृहप्रवेश या हर्षोल्लास के पारिवारिक समारोहों (Functions) के सुंदर योग बन रहे हैं।`,
+            : `${name}, पंचमेश ${h5.lordName} के ${n(h5.lordHouse)}वें भाव में होने और गुरु के ${n(jupPl.house)}वें भाव में बैठने से आपकी संतान में विवेक, अच्छे संस्कार और स्वावलंबन विकसित होते हैं। घर में पूजा, हवन व पारिवारिक समारोहों के सुंदर योग बन रहे हैं।`,
           te: isMinor
             ? `${name}, మీ 5వ స్థానం (${h5.rashiName}) మిమ్మల్ని కుటుంబ సంతోషానికి కేంద్రంగా ఉంచుతుంది; ఇంట్లో శుభ వేడుకలు కలుగుతాయి.`
-            : `${name}, పంచమాధిపతి ${h5.lordName} ${n(h5.lordHouse)}వ ఇంట్లో ఉండటం, గురుడు ${n(jupPl.house)}వ స్థానంలో ఉండటం వలన మీ పిల్లలలో చురుకుదనం, మంచి సంస్కారం మరియు చదువులో ప్రతిభ ఉంటాయి. తల్లిదండ్రులు, భాగస్వామి, పిల్లల మధ్య పరస్పర శుభదృష్టి వల్ల ఇంట్లో శుభకార్యాలు, వ్రతాలు, గృహప్రవేశం లేదా ఆత్మీయుల వేడుకలు ఆనందంగా జరుగుతాయి.`,
+            : `${name}, పంచమాధిపతి ${h5.lordName} ${n(h5.lordHouse)}వ ఇంట్లో ఉండటం, గురుడు ${n(jupPl.house)}వ స్థానంలో ఉండటం వలన మీ పిల్లలలో చురుకుదనం, మంచి సంస్కారం ఉంటాయి. ఇంట్లో శుభకార్యాలు, వ్రతాలు ఆనందంగా జరుగుతాయి.`,
           ta: isMinor
             ? `${name}, உங்கள் 5-ம் இடம் (${h5.rashiName}) உங்களை குடும்ப மகிழ்ச்சியின் மையமாக ஆக்குகிறது; இல்லத்தில் விழாக்கள் சிறப்பாக நடக்கும்.`
-            : `${name}, 5-ம் அதிபதி ${h5.lordName} ${n(h5.lordHouse)}-ம் வீட்டிலும் குரு ${n(jupPl.house)}-ம் வீட்டிலும் இருப்பதால் உங்கள் பிள்ளைகளிடம் நல்ல அறிவாற்றலும் பண்பும் வளரும். பெற்றோர், துணை, குழந்தைகள் என முழு குடும்பத்திற்கும் இடையே உள்ள சுப இணைப்பு வீட்டில் சுப விழாக்கள், பூஜைகள் மற்றும் மங்கள நிகழ்வுகளைக் கொண்டு வரும்.`,
+            : `${name}, 5-ம் அதிபதி ${h5.lordName} ${n(h5.lordHouse)}-ம் வீட்டிலும் குரு ${n(jupPl.house)}-ம் வீட்டிலும் இருப்பதால் உங்கள் பிள்ளைகளிடம் நல்ல அறிவாற்றலும் பண்பும் வளரும்; இல்லத்தில் சுப விழாக்கள் சிறப்பாக நடக்கும்.`,
           ml: isMinor
             ? `${name}, നിങ്ങളുടെ അഞ്ചാം ഭാവം (${h5.rashiName}) വീട്ടിൽ സന്തോഷവും ആഘോഷങ്ങളും കൊണ്ടുവരുന്നു.`
-            : `${name}, അഞ്ചാം അധിപൻ ${h5.lordName} ${n(h5.lordHouse)}-ാം ഭാവത്തിലും വ്യാഴം ${n(jupPl.house)}-ാം ഭാവത്തിലും നിൽക്കുന്നതിനാൽ മക്കളിൽ നല്ല ബുദ്ധിയും സംസ്കാരവും വളരും. മാതാപിതാക്കളും പങ്കാളിയും മക്കളും ഉൾപ്പെടുന്ന കുടുംബത്തിൽ ഗൃഹപ്രവേശം, പൂജകൾ, ശുഭകാര്യങ്ങൾ എന്നിവയ്ക്ക് ശുഭയോഗം തെളിയുന്നു.`,
+            : `${name}, അഞ്ചാം അധിപൻ ${h5.lordName} ${n(h5.lordHouse)}-ാം ഭാവത്തിലും വ്യാഴം ${n(jupPl.house)}-ാം ഭാവത്തിലും നിൽക്കുന്നതിനാൽ മക്കളിൽ നല്ല ബുദ്ധിയും സംസ്കാരവും വളരും; വീട്ടിൽ മംഗളകർമ്മങ്ങൾ നടക്കും.`,
           en: isMinor
-            ? `${name}, your 5th House (${h5.rashiName}) makes you the creative spark of your home, drawing family festivals, talent milestones, and warm gatherings.`
-            : `${name}, with 5th lord ${h5.lordName} placed in House ${n(h5.lordHouse)} and Jupiter in House ${n(jupPl.house)}, children and creative legacy flourish with integrity and smart intuition. Across your entire family unit — parents, spouse, and younger generation — supportive planetary interlocking opens auspicious windows for domestic functions, pujas, milestone ceremonies, and shared joyous gatherings.`,
+            ? `${name}, your 5th House (${h5.rashiName}) makes you the creative spark of your home, drawing family festivals, talent milestones, and warm gatherings across every season.`
+            : `${name}, with 5th lord ${h5.lordName} placed in House ${n(h5.lordHouse)} and Jupiter in House ${n(jupPl.house)}, children and creative legacy flourish with integrity and smart intuition. Supportive planetary interlocking across parents and family opens bright windows for domestic functions, pujas, and joyous milestone gatherings.`,
         }, lang),
-        chapText(15, 200)
+        455
       ),
       narratorExampleLead: pick7({
         kn: `ಕುಟುಂಬದ ಸಂತೋಷ ಮತ್ತು ಸಮಾರಂಭಗಳ ಒಗ್ಗಟ್ಟನ್ನು ಪಂಡಿತರು ಆಲದ ಬೇರು ಮತ್ತು ದೀಪಗಳ ತೋರಣದ ಉದಾಹರಣೆಯಿಂದ ಹೇಳುತ್ತಾರೆ.`,
@@ -1596,17 +1596,17 @@ export function buildDeepDestinyChronicle(params: {
         ml: `ലഗ്നം ${m25Core.lagnaNameLocalized} (40-ൽ ${savHealth1} ബലം), 6-ാം അധിപൻ ${h6.lordName}, 8-ാം അധിപൻ ${h8.lordName} പ്രവർത്തിക്കുന്നു.`,
         en: `Your natural physical constitution (${m25Core.lagnaNameLocalized}, ${savHealth1}/${n(40)} stamina score) combines ${h6.lordName} recovery rhythm and ${m25Core.dominantElement} energy balance.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
-          kn: `${name}, ನಿಮ್ಮ ದೇಹ ಪ್ರಕೃತಿಯು ಮುಖ್ಯವಾಗಿ '${m25Core.dominantElement}' ತತ್ವದ ಮೇಲೆ ನಿಂತಿದ್ದು, ಲಗ್ನದ ೪೦ರಲ್ಲಿ ${savHealth1} ಬಿಂದುಗಳು ನಿಮ್ಮಲ್ಲಿ ಸಹಜ ರೋಗನಿರೋಧಕ ಶಕ್ತಿ (Recovery Power) ಇದೆ ಎಂಬುದನ್ನು ತೋರಿಸುತ್ತವೆ. ಆದರೆ ೬ನೇ ಅಧಿಪತಿ ${h6.lordName} ${n(h6.lordHouse)}ರಲ್ಲಿ ಇರುವುದರಿಂದ ನಿಮಗೆ ಬರುವ ಸಣ್ಣ ಆರೋಗ್ಯ ತೊಂದರೆಗಳು ಹೆಚ್ಚಾಗಿ ಆಹಾರ-ನಿದ್ರೆಯ ಸಮಯ ತಪ್ಪಿದಾಗ ಅಥವಾ ಒಳಗೆ ಮಾನಸಿಕ ಒತ್ತಡವನ್ನು ಮುಚ್ಚಿಟ್ಟಾಗ ಮಾತ್ರ ಕಾಣಿಸುತ್ತವೆ — ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ಊಟ, ನೀರು ಮತ್ತು ವಿಶ್ರಾಂತಿ ನೀಡಿದರೆ ನಿಮ್ಮ ದೇಹ ಬೇಗ ಚೇತರಿಸಿಕೊಳ್ಳುತ್ತದೆ.`,
-          mr: `${name}, तुमची प्रकृती प्रामुख्याने '${m25Core.dominantElement}' तत्त्वाची असून लग्नाचे ${savHealth1} बिंदू नैसर्गिक प्रतिकारशक्ती चांगली असल्याचे दर्शवतात. मात्र ६ वे स्वामी ${h6.lordName} ${n(h6.lordHouse)} व्या भावात असल्याने अनियमित जेवण, अपुरी झोप किंवा मनावर घेतलेला अनावश्यक ताण यामुळे पचन वा थकवा जाणवू शकतो. वेळेचे बंधन पाळताच शरीर झपाट्याने सावरते.`,
-          hi: `${name}, आपकी देह-प्रकृति मुख्यतः '${m25Core.dominantElement}' तत्त्व पर आधारित है और लग्न के ${savHealth1} बिंदु आपकी प्राकृतिक रोग-प्रतिरोधक शक्ति को मजबूत दर्शाते हैं। षष्ठेश ${h6.lordName} के ${n(h6.lordHouse)}वें भाव में होने से शरीर तब ही संकेत देता है जब भोजन-नींद की लय बिगड़े या आप चिंता को भीतर दबाए रखें — नियमित दिनचर्या आते ही शरीर शीघ्र संभल जाता है।`,
-          te: `${name}, మీ శరీర తత్వం '${m25Core.dominantElement}' ఆధారితంగా ఉండి లగ్నంలో ${savHealth1} అష్టకవర్గ బలం ఉండటం వల్ల సహజమైన కోలుకునే శక్తి బాగుంది. 6వ అధిపతి ${h6.lordName} ${n(h6.lordHouse)}వ ఇంట్లో ఉండటం వల్ల సమయానికి భోజనం చేయకపోయినా, నిద్ర తగ్గినా లేదా మానసిక ఒత్తిడి పెరిగినా చిన్న అలసట కనిపిస్తుంది — నియమబద్ధమైన జీవనశైలి మిమ్మల్ని కాపాడుతుంది.`,
-          ta: `${name}, உங்கள் உடல் இயல்பு '${m25Core.dominantElement}' தத்துவத்தைச் சார்ந்து லக்னத்தில் ${savHealth1} பலம் கொண்டுள்ளதால் இயற்கையான குணமாகும் சக்தி நன்றாக உள்ளது. 6-ம் அதிபதி ${h6.lordName} ${n(h6.lordHouse)}-ம் இடத்தில் இருப்பதால் நேரந்தவறிய உணவு, தூக்கமின்மை அல்லது மன அழுத்தம் தவிர்த்தால் உடல் வலிமை எப்போதும் காக்கப்படும்.`,
-          ml: `${name}, നിങ്ങളുടെ ശരീരപ്രകൃതി '${m25Core.dominantElement}' തത്വത്തിൽ അധിഷ്ഠിതമാണ്; ലഗ്നത്തിലെ ${savHealth1} ബലം നല്ല പ്രതിരോധശേഷി നൽകുന്നു. എന്നാൽ ആറാം അധിപൻ ${h6.lordName} ${n(h6.lordHouse)}-ൽ നിൽക്കുന്നതിനാൽ സമയനിഷ്ഠയില്ലാത്ത ഭക്ഷണവും ഉറക്കക്കുറവും മാനസിക സമ്മർദ്ദവും ഒഴിവാക്കേണ്ടത് പ്രധാനമാണ്.`,
+          kn: `${name}, ನಿಮ್ಮ ದೇಹ ಪ್ರಕೃತಿಯು ಮುಖ್ಯವಾಗಿ '${m25Core.dominantElement}' ತತ್ವದ ಮೇಲೆ ನಿಂತಿದ್ದು, ಲಗ್ನದ ೪೦ರಲ್ಲಿ ${savHealth1} ಬಿಂದುಗಳು ನಿಮ್ಮಲ್ಲಿ ಸಹಜ ರೋಗನಿರೋಧಕ ಶಕ್ತಿ (Recovery Power) ಇದೆ ಎಂಬುದನ್ನು ತೋರಿಸುತ್ತವೆ. ೬ನೇ ಅಧಿಪತಿ ${h6.lordName} ${n(h6.lordHouse)}ರಲ್ಲಿ ಇರುವುದರಿಂದ ಆಹಾರ-ನಿದ್ರೆಯ ಸಮಯ ಪಾಲಿಸಿದರೆ ಮತ್ತು ಒತ್ತಡ ಕಡಿಮೆ ಮಾಡಿದರೆ ನಿಮ್ಮ ದೇಹ ಬೇಗ ಚೇತರಿಸಿಕೊಳ್ಳುತ್ತದೆ.`,
+          mr: `${name}, तुमची प्रकृती प्रामुख्याने '${m25Core.dominantElement}' तत्त्वाची असून लग्नाचे ${savHealth1} बिंदू नैसर्गिक प्रतिकारशक्ती चांगली असल्याचे दर्शवतात. ६ वे स्वामी ${h6.lordName} ${n(h6.lordHouse)} व्या भावात असल्याने वेळेचे बंधन पाळताच शरीर झपाट्याने सावरते.`,
+          hi: `${name}, आपकी देह-प्रकृति मुख्यतः '${m25Core.dominantElement}' तत्त्व पर आधारित है और लग्न के ${savHealth1} बिंदु आपकी प्राकृतिक रोग-प्रतिरोधक शक्ति को मजबूत दर्शाते हैं। नियमित दिनचर्या आते ही शरीर शीघ्र संभल जाता है।`,
+          te: `${name}, మీ శరీర తత్వం '${m25Core.dominantElement}' ఆధారితంగా ఉండి లగ్నంలో ${savHealth1} అష్టకవర్గ బలం ఉండటం వల్ల సహజమైన కోలుకునే శక్తి బాగుంది. నియమబద్ధమైన జీవనశైలి మిమ్మల్ని కాపాడుతుంది.`,
+          ta: `${name}, உங்கள் உடல் இயல்பு '${m25Core.dominantElement}' தத்துவத்தைச் சார்ந்து லக்னத்தில் ${savHealth1} பலம் கொண்டுள்ளதால் இயற்கையான குணமாகும் சக்தி நன்றாக உள்ளது. நேரந்தவறாத உணவு மற்றும் தூக்கம் உங்கள் ஆரோக்கியத்தைக் காக்கும்.`,
+          ml: `${name}, നിങ്ങളുടെ ശരീരപ്രകൃതി '${m25Core.dominantElement}' തത്വത്തിൽ അധിഷ്ഠിതമാണ്; ലഗ്നത്തിലെ ${savHealth1} ബലം നല്ല പ്രതിരോധശേഷി നൽകുന്നു. സമയനിഷ്ഠയുള്ള ദിനചര്യ ആരോഗ്യം കാക്കും.`,
           en: `${name}, anchored by ${m25Core.dominantElement} energy and a ${savHealth1}/${n(40)} baseline stamina score, your body carries solid natural recovery power. Minor sluggishness or tension shows up mostly when meal times drift, sleep gets cut short, or worry goes unspoken — restore simple daily rhythm and your stamina bounces straight back.`,
         }, lang),
-        chapText(16, 200)
+        455
       ),
       narratorExampleLead: pick7({
         kn: `ಆರೋಗ್ಯದ ಮುನ್ನೆಚ್ಚರಿಕೆ ಹೇಗಿರಬೇಕು ಎಂಬುದನ್ನು ಪಂಡಿತರು ವಾಹನದ ಸರ್ವೀಸ್ ಉದಾಹರಣೆಯಿಂದ ವಿವರಿಸುತ್ತಾರೆ.`,
@@ -1706,17 +1706,17 @@ export function buildDeepDestinyChronicle(params: {
         ml: `കൃത്യമായ ഗണിതത്തിൽ തെളിഞ്ഞ പ്രധാന യോഗങ്ങൾ: ${yogaNamesList}. നായക ഗ്രഹം ${m25Core.heroPlanetName} (${n(m25Core.heroPlanetHouse)}) ഇതിന് കരുത്തേകുന്നു.`,
         en: `Computed natal Yoga signature: ${yogaNamesList}, energized by chart leader ${m25Core.heroPlanetName} (House ${n(m25Core.heroPlanetHouse)}) and ally ${m25Core.nearestColleagueName}.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
-          kn: `${name}, ನಿಮ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ '${yogaNamesList}' ಪ್ರಭಾವ ಹಾಗೂ '${m25Core.heroPlanetName}' (ಮನೆ ${n(m25Core.heroPlanetHouse)}) ಮತ್ತು '${m25Core.nearestColleagueName}' (ಮನೆ ${n(m25Core.nearestColleagueHouse)}) ಗ್ರಹಗಳ ಸ್ನೇಹ ಬಲ ಜೀವಂತವಾಗಿದೆ. ಇದರ ಅರ್ಥ ನೀವು ಸಭೆಯಲ್ಲಿ ಕೇವಲ ಒಬ್ಬರಾಗಿ ನಿಲ್ಲುವವರಲ್ಲ — ವಿಷಯ ಗಂಭೀರವಾದಾಗ ಜನರು ಸ್ವಯಂಪ್ರೇರಿತವಾಗಿ ನಿಮ್ಮ ಮಾತಿಗೆ ಬೆಲೆ ಕೊಡುತ್ತಾರೆ. ಗ್ರಹ ಯೋಗಗಳು ನಿಮಗೆ ಕಷ್ಟದ ಸಮಯದಲ್ಲೂ ಸರಿಯಾದ ಮಾರ್ಗದರ್ಶಕರು, ಆತ್ಮಗೌರವ ಹಾಗೂ ಸಮಯೋಚಿತ ಉಪಾಯಗಳನ್ನು ತರುತ್ತವೆ.`,
+          kn: `${name}, ನಿಮ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ '${yogaNamesList}' ಪ್ರಭಾವ ಹಾಗೂ '${m25Core.heroPlanetName}' (ಮನೆ ${n(m25Core.heroPlanetHouse)}) ಮತ್ತು '${m25Core.nearestColleagueName}' (ಮನೆ ${n(m25Core.nearestColleagueHouse)}) ಗ್ರಹಗಳ ಸ್ನೇಹ ಬಲ ಜೀವಂತವಾಗಿದೆ. ಇದರ ಅರ್ಥ ನೀವು ಸಭೆಯಲ್ಲಿ ಕೇವಲ ಒಬ್ಬರಾಗಿ ನಿಲ್ಲುವವರಲ್ಲ — ವಿಷಯ ಗಂಭೀರವಾದಾಗ ಜನರು ಸ್ವಯಂಪ್ರೇರಿತವಾಗಿ ನಿಮ್ಮ ಮಾತಿಗೆ ಬೆಲೆ ಕೊಡುತ್ತಾರೆ; ಗ್ರಹ ಯೋಗಗಳು ನಿಮಗೆ ಕಷ್ಟದ ಸಮಯದಲ್ಲೂ ಸರಿಯಾದ ಮಾರ್ಗದರ್ಶಕರು ಹಾಗೂ ಸಮಯೋಚಿತ ಉಪಾಯ ತರುತ್ತವೆ.`,
           mr: `${name}, तुमच्या कुंडलीत '${yogaNamesList}' चा प्रभाव तसेच '${m25Core.heroPlanetName}' (${n(m25Core.heroPlanetHouse)} भाव) व '${m25Core.nearestColleagueName}' (${n(m25Core.nearestColleagueHouse)} भाव) यांचे मैत्रीपूर्ण सहकार्य दिसते. याचा अर्थ संकटाच्या प्रसंगीही तुम्हाला कुठून तरी अचूक मार्ग आणि सन्मानाची जागा आपोआप प्राप्त होते. ही योगशक्ती तुम्हाला गर्दीतून वेगळे आणि विश्वासार्ह बनवते.`,
           hi: `${name}, आपकी कुंडली में '${yogaNamesList}' का शुभ स्पंदन तथा '${m25Core.heroPlanetName}' (${n(m25Core.heroPlanetHouse)}वाँ भाव) और '${m25Core.nearestColleagueName}' (${n(m25Core.nearestColleagueHouse)}वाँ भाव) का मित्रवत सहयोग सक्रिय है। इसका अर्थ है कि कठिन परिस्थिति में भी आप अपनी सूझ और विनम्रता से रास्ता निकाल लेते हैं — लोग आपकी सलाह और चरित्र का दिल से आदर करते हैं।`,
-          te: `${name}, మీ జాతకంలో '${yogaNamesList}' ప్రభావం మరియు '${m25Core.heroPlanetName}' (${n(m25Core.heroPlanetHouse)}వ ఇల్లు), '${m25Core.nearestColleagueName}' (${n(m25Core.nearestColleagueHouse)}వ ఇల్లు) గ్రహాల సహకారం బలంగా ఉంది. దీనివల్ల సమస్యాత్మక పరిస్థితుల్లో కూడా మీకు సరైన మార్గం, గౌరవం మరియు సమయస్ఫూర్తి లభిస్తాయి. కష్ట సమయంలోనూ మీ ప్రతిభ మిమ్మల్ని ప్రత్యేకంగా నిలబెడుతుంది.`,
+          te: `${name}, మీ జాతకంలో '${yogaNamesList}' ప్రభావం మరియు '${m25Core.heroPlanetName}' (${n(m25Core.heroPlanetHouse)}వ ఇల్లు), '${m25Core.nearestColleagueName}' (${n(m25Core.nearestColleagueHouse)}వ ఇల్లు) గ్రహాల సహకారం బలంగా ఉంది. దీనివల్ల సమస్యాత్మక పరిస్థితుల్లో కూడా మీకు సరైన మార్గం, గౌరవం మరియు సమయస్ఫూర్తి లభిస్తాయి.`,
           ta: `${name}, உங்கள் ஜாதகத்தில் '${yogaNamesList}' தாக்கமும் '${m25Core.heroPlanetName}' (${n(m25Core.heroPlanetHouse)}-ம் இடம்) மற்றும் '${m25Core.nearestColleagueName}' (${n(m25Core.nearestColleagueHouse)}-ம் இடம்) இணைப்பும் செயல்படுகின்றன. இதனால் நெருக்கடியான நேரத்திலும் சரியான தீர்வும் மற்றவர்களின் மரியாதையும் உங்களைத் தேடி வரும்.`,
           ml: `${name}, നിങ്ങളുടെ ജാതകത്തിൽ '${yogaNamesList}' എന്നീ ശുഭപ്രഭാവങ്ങളും '${m25Core.heroPlanetName}', '${m25Core.nearestColleagueName}' എന്നീ ഗ്രഹങ്ങളുടെ സൗഹൃദവും സജീവമാണ്. ഇത് പ്രതിസന്ധി ഘട്ടങ്ങളിലും ശരിയായ വഴി കണ്ടെത്താനും സമൂഹത്തിൽ ആദരവ് നേടാനും നിങ്ങളെ സഹായിക്കുന്നു.`,
           en: `${name}, your chart weaves ${yogaNamesList} together with chart hero ${m25Core.heroPlanetName} (House ${n(m25Core.heroPlanetHouse)}) and close ally ${m25Core.nearestColleagueName} (House ${n(m25Core.nearestColleagueHouse)}). Rather than empty drama, these Yogas give you quiet crisis-authority: people instinctively trust your steadiness, integrity, and clarity when tough choices arise.`,
         }, lang),
-        chapText(6, 220)
+        455
       ),
       narratorExampleLead: pick7({
         kn: `ಒಂದು ಶುಭ ಯೋಗವು ನಿಜ ಜೀವನದಲ್ಲಿ ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ ಎಂಬುದನ್ನು ಪಂಡಿತರು ಪ್ರಾಯೋಗಿಕ ಉದಾಹರಣೆಯಿಂದ ತೋರಿಸುತ್ತಾರೆ.`,
@@ -1817,14 +1817,14 @@ export function buildDeepDestinyChronicle(params: {
         ml: `പരിശോധന: ${doshaSummaryList}. ${n(m25Core.maandiHouse)}-ാം മേഖലയിലും (${m25Core.storyCtx.maandiDomainAffected}) കരുതൽ മേഖലയിലും ${m25Core.extendedPrecision.badhakaInfo.lordName} സ്ഥിതി ചെയ്യുന്നു.`,
         en: `Checkup summary: ${doshaSummaryList}. A small patience checkpoint (${m25Core.storyCtx.maandiDomainAffected}) simply invites calm planning with guide planet ${m25Core.extendedPrecision.badhakaInfo.lordName}.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         primaryDosha
           ? pick7({
-              kn: `${name}, ಮೊದಲು ನಿರಾಳರಾಗಿ — ನಿಮ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ '${primaryDosha.title}' (${primaryDosha.severityLabel}) ಕಂಡುಬಂದಿದ್ದರೂ, ಇದು ನಿಮ್ಮನ್ನು ತಡೆಯುವ ಶಾಪವಲ್ಲ. ನಿಜವಾಗಿ ಇದು ಮಾಡುತ್ತಿರುವುದೇನೆಂದರೆ: ${primaryDosha.doingNow}. ಜೊತೆಗೆ ${n(m25Core.maandiHouse)}ನೇ ಮನೆಯ (${m25Core.maandiRashiName}) ಮಾಂದಿಯು '${m25Core.storyCtx.maandiDomainAffected}' ವಿಚಾರದಲ್ಲಿ ಕೆಲವೊಮ್ಮೆ ಸಣ್ಣ ವಿಳಂಬ ಅಥವಾ ಅನಗತ್ಯ ಸಂದೇಹ ತರುತ್ತದೆ — ಕಾರಣ ಮತ್ತು ಪರಿಣಾಮ ಗೊತ್ತಾದರೆ ಈ ಎರಡೂ ಪೂರ್ಣ ನಿಯಂತ್ರಣಕ್ಕೆ ಬರುತ್ತವೆ.`,
-              mr: `${name}, आधी निर्धास्त व्हा — तुमच्या कुंडलीत '${primaryDosha.title}' (${primaryDosha.severityLabel}) असला तरी तो कोणतीही अडचण नसून फक्त एक सावधानता आहे: ${primaryDosha.doingNow}. तसेच ${n(m25Core.maandiHouse)} व्या भावातील मांदी '${m25Core.storyCtx.maandiDomainAffected}' बाबतीत कधीतरी लहान विलंब किंवा मनात शंका निर्माण करते; कारण समजल्यावर त्यावर पूर्ण ताबा मिळवता येतो.`,
-              hi: `${name}, सबसे पहले निश्चिंत हो जाएँ — आपकी कुंडली में '${primaryDosha.title}' (${primaryDosha.severityLabel}) दिख रहा है, पर यह कोई अभिशाप नहीं बल्कि एक कर्म-चेतावनी है: ${primaryDosha.doingNow}। साथ ही ${n(m25Core.maandiHouse)}वें भाव की मांदी '${m25Core.storyCtx.maandiDomainAffected}' से जुड़े निर्णयों में कभी-कभी हल्का विलंब या उलझन लाती है — जागरूक होते ही इसका असर घट जाता है।`,
-              te: `${name}, ముందుగా నిశ్చింతగా ఉండండి — మీ జాతకంలో '${primaryDosha.title}' (${primaryDosha.severityLabel}) ఉన్నా అది శాపం కాదు: ${primaryDosha.doingNow}. అలాగే ${n(m25Core.maandiHouse)}వ ఇంటి మాంది '${m25Core.storyCtx.maandiDomainAffected}' విషయంలో అప్పుడప్పుడు చిన్న ఆలస్యం లేదా సందేహం కలిగిస్తుంది — విషయం అర్థమైతే భయం ఉండదు.`,
-              ta: `${name}, முதலில் பயத்தை விடுங்கள் — உங்கள் ஜாதகத்தில் '${primaryDosha.title}' (${primaryDosha.severityLabel}) இருந்தாலும் இது தடையல்ல: ${primaryDosha.doingNow}. மேலும் ${n(m25Core.maandiHouse)}-ம் வீட்டு மாந்தி '${m25Core.storyCtx.maandiDomainAffected}' பகுதியில் சில சமயம் சிறு தாமதத்தைத் தரலாம் — காரணம் தெரிந்தால் எளிதில் வெல்லலாம்.`,
+              kn: `${name}, ಮೊದಲು ನಿರಾಳರಾಗಿ — ನಿಮ್ಮ ಕುಂಡಲಿಯಲ್ಲಿ '${primaryDosha.title}' (${primaryDosha.severityLabel}) ಕಂಡುಬಂದಿದ್ದರೂ, ಇದು ನಿಮ್ಮನ್ನು ತಡೆಯುವ ಶಾಪವಲ್ಲ: ${primaryDosha.doingNow}. ಜೊತೆಗೆ ${n(m25Core.maandiHouse)}ನೇ ಮನೆಯ (${m25Core.maandiRashiName}) ಮಾಂದಿಯು '${m25Core.storyCtx.maandiDomainAffected}' ವಿಚಾರದಲ್ಲಿ ಕೆಲವೊಮ್ಮೆ ಸಣ್ಣ ವಿಳಂಬ ತರುತ್ತದೆ — ಕಾರಣ ಗೊತ್ತಾದರೆ ಪೂರ್ಣ ನಿಯಂತ್ರಣಕ್ಕೆ ಬರುತ್ತದೆ.`,
+              mr: `${name}, आधी निर्धास्त व्हा — तुमच्या कुंडलीत '${primaryDosha.title}' (${primaryDosha.severityLabel}) असला तरी तो कोणतीही अडचण नसून फक्त एक सावधानता आहे: ${primaryDosha.doingNow}. तसेच ${n(m25Core.maandiHouse)} व्या भावातील मांदी '${m25Core.storyCtx.maandiDomainAffected}' बाबतीत कधीतरी लहान विलंब निर्माण करते; कारण समजल्यावर त्यावर ताबा मिळवता येतो.`,
+              hi: `${name}, सबसे पहले निश्चिंत हो जाएँ — आपकी कुंडली में '${primaryDosha.title}' (${primaryDosha.severityLabel}) दिख रहा है, पर यह कोई अभिशाप नहीं बल्कि एक कर्म-चेतावनी है: ${primaryDosha.doingNow}। साथ ही ${n(m25Core.maandiHouse)}वें भाव की मांदी '${m25Core.storyCtx.maandiDomainAffected}' से जुड़े निर्णयों में हल्का विलंब लाती है — जागरूक होते ही इसका असर घट जाता है।`,
+              te: `${name}, ముందుగా నిశ్చింతగా ఉండండి — మీ జాతకంలో '${primaryDosha.title}' (${primaryDosha.severityLabel}) ఉన్నా అది శాపం కాదు: ${primaryDosha.doingNow}. అలాగే ${n(m25Core.maandiHouse)}వ ఇంటి మాంది '${m25Core.storyCtx.maandiDomainAffected}' విషయంలో అప్పుడప్పుడు చిన్న ఆలస్యం కలిగిస్తుంది — విషయం అర్థమైతే భయం ఉండదు.`,
+              ta: `${name}, முதலில் பயத்தை விடுங்கள் — உங்கள் ஜாதகத்தில் '${primaryDosha.title}' (${primaryDosha.severityLabel}) இருந்தாலும் இது தடையல்ல: ${primaryDosha.doingNow}. மேலும் ${n(m25Core.maandiHouse)}-ம் வீட்டு மாந்தி '${m25Core.storyCtx.maandiDomainAffected}' பகுதியில் சிறு தாமதத்தைத் தரலாம் — காரணம் தெரிந்தால் எளிதில் வெல்லலாம்.`,
               ml: `${name}, ആദ്യം പേടി മാറ്റൂ — ജാതകത്തിൽ '${primaryDosha.title}' (${primaryDosha.severityLabel}) ഉണ്ടെങ്കിലും അത് ശാപമല്ല: ${primaryDosha.doingNow}. കൂടാതെ ${n(m25Core.maandiHouse)}-ാം ഭാവത്തിലെ മാന്ദി '${m25Core.storyCtx.maandiDomainAffected}' കാര്യങ്ങളിൽ ഇടയ്ക്ക് ചെറിയ കാലതാമസം ഉണ്ടാക്കാം — അറിഞ്ഞാൽ എളുപ്പം മറികടക്കാം.`,
               en: `${name}, first take a deep breath: while '${primaryDosha.title}' (${primaryDosha.severityLabel}) appears in your calculation, it is NOT a curse blocking destiny — practically, here is what it causes: ${primaryDosha.doingNow}. Meanwhile, Maandi in House ${n(m25Core.maandiHouse)} (${m25Core.maandiRashiName}) asks for extra patience around '${m25Core.storyCtx.maandiDomainAffected}' so minor delays never rattle you.`,
             }, lang)
@@ -1837,7 +1837,7 @@ export function buildDeepDestinyChronicle(params: {
               ml: `${name}, നിങ്ങളുടെ ജാതകത്തിൽ കടുത്ത ദോഷങ്ങൾ ഒന്നുമില്ലെന്നത് വലിയ അനുഗ്രഹമാണ്! ${n(m25Core.maandiHouse)}-ാം ഭാവത്തിലെ മാന്ദി (${m25Core.storyCtx.maandiDomainAffected}) സൂചിപ്പിക്കുന്ന കാര്യങ്ങളിൽ ചെറിയ കരുതൽ മതി.`,
               en: `${name}, rejoice first: your birth chart carries NO terrifying heavy natal curse! You only carry ordinary life checkpoints — gentle patience around '${m25Core.storyCtx.maandiDomainAffected}' and steady pacing in Area ${n(m25Core.extendedPrecision.badhakaHouse)} — both easily mastered with awareness and timing.`,
             }, lang),
-        chapText(23, 210)
+        455
       ),
       narratorExampleLead: pick7({
         kn: `ದೋಷ ಮತ್ತು ಮಾಂದಿಯನ್ನು ಹೇಗೆ ಗೆಲ್ಲಬೇಕು ಎಂಬುದನ್ನು ಪಂಡಿತರು ಕಣ್ಣು-ಕನ್ನಡಕ ಮತ್ತು ಮಳೆ-ಕೊಡೆಯ ಉದಾಹರಣೆಯಿಂದ ಹೇಳುತ್ತಾರೆ.`,
@@ -1940,17 +1940,20 @@ export function buildDeepDestinyChronicle(params: {
         ml: `നടപ്പ് ദശ: ${m25Core.currentMahadasha} → ${m25Core.currentBhuktiLord} (${n(m25Core.bhuktiEndDate)}), ഇന്നത്തെ താരാബലം: ${m25Core.extendedPrecision.taraLabelLocalized}.`,
         en: `Active Wheel: ${m25Core.currentMahadasha} Mahadasha / ${m25Core.currentBhuktiLord} Bhukti until ${m25Core.bhuktiEndDate} • Today's Tarabala: ${m25Core.extendedPrecision.taraLabelLocalized}.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
-        chapText(7, 460),
-        pick7({
-          kn: ` ಇಂದಿನ ತಾರಾಬಲ '${m25Core.extendedPrecision.taraLabelLocalized}' ಹಾಗೂ ನಿಮ್ಮ ${m25Core.bhriguBinduRashiName} ಭೃಗು ಬಿಂದುವಿನ ಜಾಗೃತಿಯು ಹಳೆಯ ಗೊಂದಲಗಳಿಂದ ಹೊರಬಂದು ಸ್ಪಷ್ಟ ದಿಕ್ಕು ಆರಿಸುವಂತೆ ಕರೆಯುತ್ತಿದೆ.`,
-          mr: ` आजचे ताराबल '${m25Core.extendedPrecision.taraLabelLocalized}' आणि ${m25Core.bhriguBinduRashiName} भृगु बिंदू जुन्या संभ्रमातून बाहेर पडून स्पष्ट दिशा निवडण्यास मदत करत आहेत.`,
-          hi: ` आज का ताराबल '${m25Core.extendedPrecision.taraLabelLocalized}' और ${m25Core.bhriguBinduRashiName} भृगु बिंदु आपको पुरानी दुविधा से निकालकर स्पष्ट राह दे रहे हैं।`,
-          te: ` ఈ రోజు తారాబలం '${m25Core.extendedPrecision.taraLabelLocalized}' మరియు ${m25Core.bhriguBinduRashiName} భృగు బిందువు పాత సందేహాలను వీడి స్పష్టమైన దారిని చూపుతున్నాయి.`,
-          ta: ` இன்றைய தாராபலம் '${m25Core.extendedPrecision.taraLabelLocalized}' மற்றும் ${m25Core.bhriguBinduRashiName} பிருகு பிந்து பழைய குழப்பத்திலிருந்து தெளிவான பாதையைத் திறக்கின்றன.`,
-          ml: ` ഇന്നത്തെ താരാബലം '${m25Core.extendedPrecision.taraLabelLocalized}' എന്നതും ${m25Core.bhriguBinduRashiName} ഭൃഗു ബിന്ദുവും പഴയ ആശയക്കുഴപ്പങ്ങളിൽ നിന്ന് പുതിയ വ്യക്തത നൽകുന്നു.`,
-          en: ` Paired with today's live Tarabala (${m25Core.extendedPrecision.taraLabelLocalized}) and your Bhrigu Bindu destiny knot in ${m25Core.bhriguBinduRashiName}, you are actively clearing outworn routines to focus on what endures.`,
-        }, lang)
+      panditParagraph1: clipCleanSentence(
+        joinCleanParas(
+          chapText(7, 290),
+          pick7({
+            kn: ` ಇಂದಿನ ತಾರಾಬಲ '${m25Core.extendedPrecision.taraLabelLocalized}' ಹಾಗೂ ನಿಮ್ಮ ${m25Core.bhriguBinduRashiName} ಭೃಗು ಬಿಂದುವಿನ ಜಾಗೃತಿಯು ಹಳೆಯ ಗೊಂದಲಗಳಿಂದ ಹೊರಬಂದು ಸ್ಪಷ್ಟ ದಿಕ್ಕು ಆರಿಸುವಂತೆ ಕರೆಯುತ್ತಿದೆ.`,
+            mr: ` आजचे ताराबल '${m25Core.extendedPrecision.taraLabelLocalized}' आणि ${m25Core.bhriguBinduRashiName} भृगु बिंदू जुन्या संभ्रमातून बाहेर पडून स्पष्ट दिशा निवडण्यास मदत करत आहेत.`,
+            hi: ` आज का ताराबल '${m25Core.extendedPrecision.taraLabelLocalized}' और ${m25Core.bhriguBinduRashiName} भृगु बिंदु आपको पुरानी दुविधा से निकालकर स्पष्ट राह दे रहे हैं।`,
+            te: ` ఈ రోజు తారాబలం '${m25Core.extendedPrecision.taraLabelLocalized}' మరియు ${m25Core.bhriguBinduRashiName} భృగు బిందువు పాత సందేహాలను వీడి స్పష్టమైన దారిని చూపుతున్నాయి.`,
+            ta: ` இன்றைய தாராபலம் '${m25Core.extendedPrecision.taraLabelLocalized}' மற்றும் ${m25Core.bhriguBinduRashiName} பிருகு பிந்து பழைய குழப்பத்திலிருந்து தெளிவான பாதையைத் திறக்கின்றன.`,
+            ml: ` ഇന്നത്തെ താരാബലം '${m25Core.extendedPrecision.taraLabelLocalized}' എന്നതും ${m25Core.bhriguBinduRashiName} ഭൃഗു ബിന്ദുവും പഴയ ആശയക്കുഴപ്പങ്ങളിൽ നിന്ന് പുതിയ വ്യക്തത നൽകുന്നു.`,
+            en: ` Paired with today's live Tarabala (${m25Core.extendedPrecision.taraLabelLocalized}) and your Bhrigu Bindu destiny knot in ${m25Core.bhriguBinduRashiName}, you are actively clearing outworn routines to focus on what endures.`,
+          }, lang)
+        ),
+        455
       ),
       narratorExampleLead: pick7({
         kn: `ಈ ಕ್ಷಣದ ದಶಾ ಸಂಧಿ ಮತ್ತು ವೇಗವನ್ನು ಪಂಡಿತರು ಸಿನಿಮಾ ದೃಶ್ಯ ಬದಲಾವಣೆಯ ಉದಾಹರಣೆಯಿಂದ ತೋರಿಸುತ್ತಾರೆ.`,
@@ -2050,7 +2053,7 @@ export function buildDeepDestinyChronicle(params: {
         ml: `ശനി: ${m25Core.shaniTransitRashi} (${n(m25Core.shaniHouseFromMoon)}-ാം മേഖല) • വ്യാഴം: ${m25Core.guruTransitRashi} (${n(m25Core.guruHouseFromMoon)}-ാം മേഖല, ബലം ${n(m25Core.chartVisualMetrics.guruTransitSav)}/40).`,
         en: `Today's Sky Weather — Saturn in ${m25Core.shaniTransitRashi} (Support ${n(m25Core.chartVisualMetrics.shaniTransitSav)}/${n(40)}) & Jupiter in ${m25Core.guruTransitRashi} (Support ${n(m25Core.chartVisualMetrics.guruTransitSav)}/${n(40)}).`,
       }, lang),
-      panditParagraph1: joinCleanParas(chapText(8, 250), chapText(9, 250)),
+      panditParagraph1: clipCleanSentence(joinCleanParas(chapText(8, 225), chapText(9, 225)), 455),
       narratorExampleLead: pick7({
         kn: `ಗೋಚಾರದಲ್ಲಿ ಶನಿ ಮತ್ತು ಗುರುವಿನ ಜೋಡಿ ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ ಎಂಬುದನ್ನು ಪಂಡಿತರು ಟ್ರಾಫಿಕ್ ಸಿಗ್ನಲ್ ಉದಾಹರಣೆಯಿಂದ ಹೇಳುತ್ತಾರೆ.`,
         mr: `शनी-गुरूच्या एकत्रित प्रभावाचे गणित पंडित ट्रॅफिक सिग्नलच्या उदाहरणावरून समजावतात.`,
@@ -2060,9 +2063,9 @@ export function buildDeepDestinyChronicle(params: {
         ml: `ശനി-വ്യാഴം ഗോചരഫലത്തെ പണ്ഡിറ്റ് ട്രാഫിക് സിഗ്നലിന്റെ ഉദാഹരണത്തിലൂടെ വിവരിക്കുന്നു.`,
         en: `Pandit shows how Saturn + Jupiter transits interact using an unmistakable highway traffic example.`,
       }, lang),
-      panditParagraph2Example: joinCleanParas(
+      panditParagraph2Example: clipCleanSentence(
         pick7({
-          kn: `ಒಂದು ಉದಾಹರಣೆ ನೋಡಿ: ರಸ್ತೆಯಲ್ಲಿ ಒಂದು ಕಡೆ ಹಳದಿ ಎಚ್ಚರಿಕೆ ಬೋರ್ಡ್ ('ನಿಧಾನವಾಗಿ ಚಲಿಸಿ — ತಿರುವು ಇದೆ') ಇದ್ದರೆ, ಅದೇ ಸಮಯದಲ್ಲಿ ಪಕ್ಕದ ದಾರಿಯಲ್ಲಿ ಹಸಿರು ದೀಪ ದಾರಿ ತೋರಿಸುತ್ತಿರುತ್ತದೆ! ನಿಮ್ಮ ಜಾತಕದಲ್ಲೂ ಶನಿಯು ${m25Core.shaniTransitRashi}ಯಲ್ಲಿ ತಾಳ್ಮೆ-ದಾಖಲೆ ಶಿಸ್ತು ಕೇಳಿದರೆ, ಗುರು ${m25Core.guruTransitRashi}ಯಿಂದ ಸರಿಯಾದ ಸಲಹೆಗಾರರು ಮತ್ತು ನೈತಿಕ ರಕ್ಷಣೆ ನೀಡುತ್ತಿದ್ದಾರೆ. ಆದ್ದರಿಂದ ಭಯಪಡದೆ ಶಿಸ್ತಿನಿಂದ ಹೆಜ್ಜೆ ಇಡಿ — ಅಷ್ಟಕವರ್ಗ ಬಲ ನಿಮ್ಮ ಕಡೆಗೆ ನಿಂತಿದೆ.`,
+          kn: `ಒಂದು ಉದಾಹರಣೆ ನೋಡಿ: ರಸ್ತೆಯಲ್ಲಿ ಒಂದು ಕಡೆ ಹಳದಿ ಎಚ್ಚರಿಕೆ ಬೋರ್ಡ್ ('ನಿಧಾನವಾಗಿ ಚಲಿಸಿ — ತಿರುವು ಇದೆ') ಇದ್ದರೆ, ಅದೇ ಸಮಯದಲ್ಲಿ ಪಕ್ಕದ ದಾರಿಯಲ್ಲಿ ಹಸಿರು ದೀಪ ದಾರಿ ತೋರಿಸುತ್ತಿರುತ್ತದೆ! ನಿಮ್ಮ ಜಾತಕದಲ್ಲೂ ಶನಿಯು ${m25Core.shaniTransitRashi}ಯಲ್ಲಿ ತಾಳ್ಮೆ-ದಾಖಲೆ ಶಿಸ್ತು ಕೇಳಿದರೆ, ಗುರು ${m25Core.guruTransitRashi}ಯಿಂದ ಸರಿಯಾದ ಸಲಹೆಗಾರರು ಮತ್ತು ನೈತಿಕ ರಕ್ಷಣೆ ನೀಡುತ್ತಿದ್ದಾರೆ. ಭಯಪಡದೆ ಶಿಸ್ತಿನಿಂದ ಹೆಜ್ಜೆ ಇಡಿ.`,
           mr: `एक उदाहरण पहा: महामार्गावर एखाद्या वळणावर पिवळा सावधानतेचा बोर्ड ('गाडी सावकाश चालवा') असतो, पण त्याच वेळी हिरवा सिग्नल प्रवासाचा मार्ग मोकळा ठेवतो! ${m25Core.shaniTransitRashi} मधील शनी तुमच्याकडून वेळेची शिस्त व कागदपत्रांची अचूकता मागतो आहे, तर ${m25Core.guruTransitRashi} मधील गुरू योग्य मार्गदर्शन व रक्षण देत आहेत — या दोन्हींचा समतोल साधून शांतपणे पुढे जा.`,
           hi: `एक सजीव उदाहरण देखें: राजमार्ग पर जब सामने पीला संकेत बोर्ड ('मोड़ पर धीमे चलें') दिखे और साथ ही सही लेन पर हरी बत्ती जल रही हो, तो समझदार चालक बिना रुके सुरक्षित निकल जाता है! ठीक यही काम ${m25Core.shaniTransitRashi} के शनि और ${m25Core.guruTransitRashi} के गुरु कर रहे हैं — शनि आपसे नियम व दस्तावेज-शुद्धि चाहते हैं, और गुरु सही सलाहकारों से रास्ता खोलते हैं।`,
           te: `ఒక ఉదాహరణ చూడండి: రహదారి మలుపు వద్ద పసుపు రంగు హెచ్చరిక బోర్డు ('నెమ్మదిగా వెళ్ళండి') ఉండి, మరోవైపు గ్రీన్ సిగ్నల్ దారి చూపిస్తుంటే మనం ఆగిపోము — జాగ్రత్తగా ముందుకు సాగుతాము! ${m25Core.shaniTransitRashi}లోని శని క్రమశిక్షణను కోరుతుంటే, ${m25Core.guruTransitRashi}లోని గురుడు మీకు మార్గదర్శకుల సహాయాన్ని అందిస్తున్నారు.`,
@@ -2070,7 +2073,7 @@ export function buildDeepDestinyChronicle(params: {
           ml: `ഒരു ഉദാഹരണം കാണൂ: ഹൈവേയിൽ 'വളവാണ്, ശ്രദ്ധിക്കുക' എന്ന മഞ്ഞ ബോർഡ് ഉണ്ടാകുമ്പോഴും ശരിയായ പാതയിൽ പച്ച സിഗ്നൽ വഴി തെളിക്കും! ശനി കൃത്യനിഷ്ഠയും ക്ഷമയും ആവശ്യപ്പെടുമ്പോൾ വ്യാഴം ശരിയായ ഉപദേശകരിലൂടെ വഴി തുറന്നുതരുന്നു.`,
           en: `Picture a smart driver approaching a mountain bend: an amber sign says "steady speed ahead" while the right lane shows a clear green light! Saturn in ${m25Core.shaniTransitRashi} asks you for discipline and patience, never panic; meanwhile Jupiter in ${m25Core.guruTransitRashi} sends wise counsel and timely protection so you keep moving safely.`,
         }, lang),
-        chapText(10, 170)
+        455
       ),
       narratorReflectionLead: pick7({
         kn: `ಆಕಾಶದ ಗ್ರಹಗಳ ಗೋಚಾರವನ್ನು ಭಯವಿಲ್ಲದೆ ಓದುವ ದೃಷ್ಟಿ ${name}ರವರಲ್ಲಿ ಮೂಡಿತು.`,
@@ -2153,10 +2156,13 @@ export function buildDeepDestinyChronicle(params: {
         en: `Vitality index reads ${vScoreStr(0)}% in ${yearRangeStr(0)} and ${vScoreStr(1)}% in ${yearRangeStr(1)}, anchored by live Muhurta and Dasha shifts.`,
       }, lang),
       panditParagraph1: lang === "ml"
-        ? `${name}, ${yearRangeStr(0)} (${vScoreStr(0)}% ബലം) നിങ്ങളുടെ ജീവിതത്തിൽ അടിത്തറ ഉറപ്പിക്കുന്നതും പഴയ തടസ്സങ്ങൾ നീക്കുന്നതുമായ വർഷമാണ്. ഇപ്പോൾ നടക്കുന്ന ${m25Core.currentMahadasha}–${m25Core.currentBhuktiLord} ദശാക്രമവും ${m25Core.guruTransitRashi} വ്യാഴഗോചരവും പുതിയ പദ്ധതികളുടെ പ്രാരംഭ രേഖകൾ ശരിയാക്കാൻ സഹായിക്കുന്നു. ${yearRangeStr(1)}-ലേക്ക് (${vScoreStr(1)}% ബലം) കടക്കുമ്പോൾ തൊഴിലിലും വിദ്യാഭ്യാസത്തിലും കുടുംബത്തിലും വ്യക്തമായ വഴിത്തിരിവും അംഗീകാരവും പ്രതീക്ഷിക്കാം.`
-        : joinCleanParas(
-            clipCleanSentence(y1?.headline ? `${yearRangeStr(0)} (${vScoreStr(0)}%): ${y1.headline}. ${(y1.paragraphs || []).slice(0, 1).join(" ")}` : chapText(17, 250), 280),
-            clipCleanSentence(y2?.headline ? `${yearRangeStr(1)} (${vScoreStr(1)}%): ${y2.headline}. ${y2.goldenOpportunityWindow || ""}` : chapText(18, 250), 260)
+        ? `${name}, ${yearRangeStr(0)} (${vScoreStr(0)}% ബലം) നിങ്ങളുടെ ജീവിതത്തിൽ അടിത്തറ ഉറപ്പിക്കുന്നതും പഴയ തടസ്സങ്ങൾ നീക്കുന്നതുമായ വർഷമാണ്. ഇപ്പോൾ നടക്കുന്ന ${m25Core.currentMahadasha}–${m25Core.currentBhuktiLord} ദശാക്രമവും ${m25Core.guruTransitRashi} വ്യാഴഗോചരവും പുതിയ പദ്ധതികളുടെ പ്രാരംഭ രേഖകൾ ശരിയാക്കാൻ സഹായിക്കുന്നു. ${yearRangeStr(1)}-ലേക്ക് (${vScoreStr(1)}% ബലം) കടക്കുമ്പോൾ തൊഴിലിലും വിദ്യാഭ്യാസത്തിലും വ്യക്തമായ വഴിത്തിരിവ് പ്രതീക്ഷിക്കാം.`
+        : clipCleanSentence(
+            joinCleanParas(
+              clipCleanSentence(y1?.headline ? `${yearRangeStr(0)} (${vScoreStr(0)}%): ${y1.headline}. ${(y1.paragraphs || []).slice(0, 1).join(" ")}` : chapText(17, 220), 220),
+              clipCleanSentence(y2?.headline ? `${yearRangeStr(1)} (${vScoreStr(1)}%): ${y2.headline}. ${y2.goldenOpportunityWindow || ""}` : chapText(18, 220), 220)
+            ),
+            455
           ),
       narratorExampleLead: pick7({
         kn: `ಮೊದಲ ಎರಡು ವರ್ಷಗಳನ್ನು ಹೇಗೆ ಬಳಸಿಕೊಳ್ಳಬೇಕು ಎಂಬುದನ್ನು ಪಂಡಿತರು ರೈತನ ಬಿತ್ತನೆ ಉದಾಹರಣೆಯಿಂದ ವಿವರಿಸುತ್ತಾರೆ.`,
@@ -2258,11 +2264,14 @@ export function buildDeepDestinyChronicle(params: {
         en: `5-Year Wave Metrics: ${vScoreStr(0)}% → ${vScoreStr(1)}% → ${vScoreStr(2)}% → ${vScoreStr(3)}% → ${vScoreStr(4)}% • Peak Golden Stretch: ${fiveYear.macroSummary.peakGoldenYear}.`,
       }, lang),
       panditParagraph1: lang === "ml"
-        ? `${name}, ${yearRangeStr(2)} മുതൽ ${yearRangeStr(4)} വരെയുള്ള വർഷങ്ങൾ നിങ്ങളുടെ കരിയറിലും ധനത്തിലും കുടുംബ സന്തോഷത്തിലും വലിയ സ്ഥിരത കൊണ്ടുവരുന്ന ഘട്ടമാണ് (${vScoreStr(2)}% → ${vScoreStr(3)}% → ${vScoreStr(4)}%). മുൻവർഷങ്ങളിൽ നിങ്ങൾ വികസിപ്പിച്ച കഴിവുകളും സമ്പാദ്യശീലവും ഈ കാലത്ത് വലിയ അംഗീകാരമായി മാറും. ഗുരു-ശനി സഞ്ചാരം നിങ്ങളുടെ 11-ാം ലാഭഭാവത്തെയും കർമ്മഭാവത്തെയും പിന്തുണയ്ക്കുന്നതിനാൽ പുതിയ വീട്, പഠനനേട്ടം, അല്ലെങ്കിൽ കുടുംബത്തിലെ വലിയ മംഗളകർമ്മങ്ങൾ യാഥാർത്ഥ്യമാകും.`
-        : joinCleanParas(
-            clipCleanSentence(y3?.headline ? `${yearRangeStr(2)} (${vScoreStr(2)}%): ${y3.headline}. ${y3.turningPointSeason || ""}` : chapText(20, 180), 195),
-            clipCleanSentence(y4?.headline ? `${yearRangeStr(3)} (${vScoreStr(3)}%): ${y4.headline}. ${y4.goldenOpportunityWindow || ""}` : chapText(21, 180), 195),
-            clipCleanSentence(y5?.headline ? `${yearRangeStr(4)} (${vScoreStr(4)}%): ${y5.headline}.` : chapText(22, 160), 150)
+        ? `${name}, ${yearRangeStr(2)} മുതൽ ${yearRangeStr(4)} വരെയുള്ള വർഷങ്ങൾ നിങ്ങളുടെ കരിയറിലും ധനത്തിലും കുടുംബ സന്തോഷത്തിലും വലിയ സ്ഥിരത കൊണ്ടുവരുന്ന ഘട്ടമാണ് (${vScoreStr(2)}% → ${vScoreStr(3)}% → ${vScoreStr(4)}%). മുൻവർഷങ്ങളിൽ നിങ്ങൾ വികസിപ്പിച്ച കഴിവുകളും സമ്പാദ്യശീലവും ഈ കാലത്ത് വലിയ അംഗീകാരമായി മാറും; പുതിയ വീട്, പഠനനേട്ടം, കുടുംബ മംഗളകർമ്മങ്ങൾ യാഥാർത്ഥ്യമാകും.`
+        : clipCleanSentence(
+            joinCleanParas(
+              clipCleanSentence(y3?.headline ? `${yearRangeStr(2)} (${vScoreStr(2)}%): ${y3.headline}. ${y3.turningPointSeason || ""}` : chapText(20, 150), 150),
+              clipCleanSentence(y4?.headline ? `${yearRangeStr(3)} (${vScoreStr(3)}%): ${y4.headline}. ${y4.goldenOpportunityWindow || ""}` : chapText(21, 150), 150),
+              clipCleanSentence(y5?.headline ? `${yearRangeStr(4)} (${vScoreStr(4)}%): ${y5.headline}.` : chapText(22, 130), 130)
+            ),
+            455
           ),
       narratorExampleLead: pick7({
         kn: `ಐದು ವರ್ಷದ ಏರಿಳಿತವನ್ನು ಪಂಡಿತರು ಸಮುದ್ರದ ಅಲೆ ಮತ್ತು ದೋಣಿಯ ಉದಾಹರಣೆಯಿಂದ ಸುಂದರವಾಗಿ ಕಟ್ಟಿಕೊಡುತ್ತಾರೆ.`,
@@ -2473,7 +2482,7 @@ export function buildDeepDestinyChronicle(params: {
         ml: `യോഗി കവചം: ${m25Core.yogiPlanetName} • നിറം: ${m25Core.localizedYogiColor} • ദിക്ക്: ${m25Core.localizedYogiDirection} • മൂർത്തി: ${m25Core.localizedYogiDeity}.`,
         en: `Yogi Power Seal: ${m25Core.yogiPlanetName} • Color: ${m25Core.localizedYogiColor} • Direction: ${m25Core.localizedYogiDirection} • Deity: ${m25Core.localizedYogiDeity}.`,
       }, lang),
-      panditParagraph1: joinCleanParas(
+      panditParagraph1: clipCleanSentence(
         pick7({
           kn: `${name}, ನಿಮ್ಮ ಜನ್ಮ ಚಕ್ರದ ಅತ್ಯಂತ ಶುಭ ಮಿತ್ರ '${m25Core.yogiPlanetName}' ನಿಮ್ಮ ಆತ್ಮದ ನೈಸರ್ಗಿಕ ಬಲವಾಗಿದೆ. ಜೀವನದ ಮಹತ್ವದ ಸಭೆಗಳು, ಪರೀಕ್ಷೆಗಳು, ಸಂದರ್ಶನಗಳು ಅಥವಾ ಶುಭ ಸಮಾರಂಭಗಳಲ್ಲಿ '${m25Core.localizedYogiColor}' ಬಣ್ಣವನ್ನು ಧರಿಸುವುದು, '${m25Core.localizedYogiDirection}' ದಿಕ್ಕಿಗೆ ಮುಖ ಮಾಡಿ ಪ್ರಾರ್ಥಿಸುವುದು ಮತ್ತು ನಿಮ್ಮ ನಕ್ಷತ್ರ ವೃಕ್ಷವಾದ '${vrikshaSummary}' ಅನ್ನು ಗೌರವಿಸುವುದು ಮನಸ್ಸಿಗೆ ತಕ್ಷಣ ಅಚಲ ಸ್ಥೈರ್ಯ ನೀಡುತ್ತದೆ.`,
           mr: `${name}, तुमच्या कुंडलीतील परम मित्र '${m25Core.yogiPlanetName}' हा तुमचा जन्मजात शुभ रक्षक आहे. महत्त्वाच्या मुलाखती, परीक्षा, करार किंवा मंगल कार्यांमध्ये '${m25Core.localizedYogiColor}' रंग परिधान करणे, '${m25Core.localizedYogiDirection}' दिशेकडे तोंड करून संकल्प करणे आणि तुमचा नक्षत्र वृक्ष '${vrikshaSummary}' जपणे तुमच्या यशाला दुप्पट वेग देते.`,
@@ -2483,7 +2492,7 @@ export function buildDeepDestinyChronicle(params: {
           ml: `${name}, നിങ്ങളുടെ ജാതകത്തിലെ പരമശുഭനായ '${m25Core.yogiPlanetName}' നിങ്ങളുടെ ആജീവനാന്ത രക്ഷകനാണ്. പ്രധാന അവസരങ്ങളിലും ശുഭകർമ്മങ്ങളിലും '${m25Core.localizedYogiColor}' നിറം തിരഞ്ഞെടുക്കുന്നതും, '${m25Core.localizedYogiDirection}' ദിക്കിലേക്ക് തിരിഞ്ഞ് പ്രാർത്ഥിക്കുന്നതും, '${vrikshaSummary}' നക്ഷത്രവൃക്ഷത്തെ ആദരിക്കുന്നതും നിങ്ങൾക്ക് വലിയ വിജയം നൽകും.`,
           en: `${name}, your born Yogi ally ${m25Core.yogiPlanetName} stands forever on your side. Wearing or carrying ${m25Core.localizedYogiColor} at decisive milestones, facing ${m25Core.localizedYogiDirection} during morning gratitude, and honoring your star tree (${vrikshaSummary}) keep your mind sharp and your path naturally protected.`,
         }, lang),
-        chapText(25, 220)
+        455
       ),
       narratorExampleLead: pick7({
         kn: `ಈ ಸಂಪೂರ್ಣ ಕಥನದ ಸಾರವನ್ನು ಪಂಡಿತರು ದೀಪಸ್ತಂಭದ (Lighthouse) ಉದಾಹರಣೆಯಿಂದ ಹೃದಯದಲ್ಲಿ ಕೆತ್ತುತ್ತಾರೆ.`,
@@ -2566,11 +2575,12 @@ export function buildDeepDestinyChronicle(params: {
       ...ch,
       narratorChartLead: ext.directChartLead || ch.narratorChartLead,
       narratorExampleLead: ext.directExampleLead,
-      panditParagraph2Example: stripExampleMetaPrefix(ch.panditParagraph2Example),
+      panditParagraph1: clipCleanSentence(ch.panditParagraph1, 470),
+      panditParagraph2Example: clipCleanSentence(stripExampleMetaPrefix(ch.panditParagraph2Example), 470),
       followUpSceneLead: ext.followUpSceneLead,
       followUpQuestion: ext.followUpQuestion,
       actionSignalLead: ext.actionSignalLead,
-      panditParagraph3Guidance: ext.panditParagraph3Guidance,
+      panditParagraph3Guidance: clipCleanSentence(ext.panditParagraph3Guidance, 470),
       practicalTakeaway: ext.practicalTakeaway,
       astroFacts: ch.astroFacts.length < 4 ? [...ch.astroFacts, ext.extraAstroFact] : ch.astroFacts,
     };

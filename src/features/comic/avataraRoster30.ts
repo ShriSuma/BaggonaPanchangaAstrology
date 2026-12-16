@@ -960,6 +960,9 @@ export function mapEmotionPoseToHeroPoseFile(
   if (emotion === "worried" || emotion === "sad" || emotion === "shocked" || emotion === "angry") {
     return "worried";
   }
+  if (emotion === "surprised") {
+    return supportsCuriousFile ? "curious" : "super";
+  }
   if (pose === "super" || pose === "thumbsup" || emotion === "excited") {
     return "super";
   }
@@ -972,13 +975,34 @@ export function mapEmotionPoseToHeroPoseFile(
   return "anjali";
 }
 
+/** Picks an age-matched opposite-gender partner Avatara ID for Chapter 8 Couple panels. */
+export function resolveSpouseAvataraFor(heroEntry: Avatara30Entry): Avatara30Entry {
+  const isSenior = heroEntry.ageGroup === "senior";
+  if (heroEntry.gender === "Male") {
+    return getAvatara30ById(isSenior ? "ava_29_senior_woman_gayatri" : "ava_24_lady_lakshmi");
+  }
+  return getAvatara30ById(isSenior ? "ava_27_senior_man_bhishma" : "ava_19_gents_surya");
+}
+
+/** Picks a crisp alpha-transparent Child Avatara ID for Chapter 9 Parent-Child / Family panels. */
+export function resolveChildAvataraFor(heroEntry: Avatara30Entry, variantIdx = 0): Avatara30Entry {
+  const kids = [
+    "ava_05_toddler_girl_chutki",
+    "ava_01_baby_boy_krishna",
+    "ava_08_kid_boy_chintu",
+    "ava_10_kid_girl_bala_shakti",
+  ];
+  const pick = kids[(heroEntry.index + Math.max(0, variantIdx)) % kids.length]!;
+  return getAvatara30ById(pick);
+}
+
 export function mapPanditPoseFile(
   emotion: ComicEmotion,
   pose: ComicPose,
   hasCompanion: boolean
 ): "abhaya" | "teaching" | "gesturing" | "reading" {
   if (hasCompanion || pose === "pointingright") return "gesturing";
-  if (pose === "pointingup" || emotion === "excited") return "teaching";
+  if (pose === "pointingup" || emotion === "excited" || emotion === "surprised") return "teaching";
   if (pose === "holdingbook" || emotion === "thinking" || emotion === "curious") {
     return "reading";
   }

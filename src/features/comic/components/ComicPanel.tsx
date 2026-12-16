@@ -114,7 +114,7 @@ const SpeechBalloon: React.FC<{
         </div>
       )}
       <p
-        className="whitespace-pre-line font-semibold text-slate-900"
+        className="whitespace-pre-line break-words font-semibold text-slate-900"
         style={{ letterSpacing: "normal" }}
       >
         {bubble.text}
@@ -192,7 +192,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
       <article
         className={`relative flex ${
           animated ? "flex-col sm:flex-row" : "flex-row"
-        } items-stretch justify-between overflow-visible rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${staggerClass} ${
+        } items-stretch justify-between overflow-hidden rounded-md border-[2.5px] border-slate-900 bg-[#FFFDF7] shadow-[3px_3px_0px_0px_#0f172a] ${staggerClass} ${
           animated
             ? "transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_0px_#92400e]"
             : ""
@@ -264,11 +264,11 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
         <div
           className={`relative z-10 flex shrink-0 flex-col justify-between gap-1.5 border-slate-900 bg-[#FFF9EB] p-2 ${
             animated
-              ? "w-full border-b-2 sm:w-[218px] sm:border-b-0 sm:border-r-[3px]"
-              : "w-[212px] border-r-[3px]"
+              ? "w-full border-b-2 sm:w-[222px] sm:border-b-0 sm:border-r-[3px]"
+              : "w-[216px] border-r-[3px]"
           }`}
         >
-          <div className="flex w-full items-center justify-between gap-1.5">
+          <div className="flex w-full shrink-0 items-center justify-between gap-1.5">
             {typeof panelNumber === "number" && (
               <span className="inline-flex h-5 min-w-[24px] items-center justify-center rounded border border-slate-900 bg-amber-200 px-1.5 text-[11px] font-black text-slate-950">
                 {toNativeDigits7L(panelNumber, language)}
@@ -287,8 +287,8 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           </div>
 
           <div
-            className={`relative w-full overflow-hidden rounded-[4px] border-[1.8px] border-slate-900 bg-slate-950 shadow-inner ${
-              animated ? "h-[240px] sm:h-[268px]" : "min-h-[258px] flex-1"
+            className={`relative my-auto w-full shrink-0 overflow-hidden rounded-[4px] border-[1.8px] border-slate-900 bg-slate-950 shadow-inner ${
+              animated ? "h-[236px] sm:h-[250px]" : "h-[246px]"
             }`}
           >
             <ComicMangaStage
@@ -298,6 +298,10 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
               scene={panel.scene}
               avatara30Id={avatara30Id}
               chapterNumber={chapterNumber}
+              visualMood={panel.visualMood}
+              sceneMode={panel.sceneMode}
+              partnerAvataraId={panel.partnerAvataraId}
+              childAvataraId={panel.childAvataraId}
               animated={animated}
               isSpotlighted={isSpotlighted}
               className="h-full w-full"
@@ -306,7 +310,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
 
           {panel.domainTag && (
             <div
-              className="flex w-full items-center justify-center gap-1 rounded border border-amber-700/60 bg-amber-100/90 px-2 py-0.5 text-center text-[10px] font-extrabold text-amber-950"
+              className="flex w-full shrink-0 items-center justify-center gap-1 rounded border border-amber-700/60 bg-amber-100/90 px-2 py-0.5 text-center text-[10px] font-extrabold text-amber-950"
               style={{ fontFamily, letterSpacing: "normal" }}
             >
               <MiniMandalaSealSvg />
@@ -316,7 +320,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
         </div>
 
         {/* Right Zone: Breathable Full-Width Multi-Paragraph Narration & Speech */}
-        <div className="relative z-10 flex flex-1 flex-col justify-center gap-2 px-3.5 py-3">
+        <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-center gap-2 px-3.5 py-3">
           {panel.caption && captionPos === "top" && (
             <div
               className={`rounded border border-amber-700/70 border-l-4 border-l-amber-800 bg-[#FEF3C7] px-3 py-1.5 text-[11.5px] sm:text-[12px] font-bold leading-[1.6] text-slate-950 ${
@@ -492,6 +496,10 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           scene={panel.scene}
           avatara30Id={avatara30Id}
           chapterNumber={chapterNumber}
+          visualMood={panel.visualMood}
+          sceneMode={panel.sceneMode}
+          partnerAvataraId={panel.partnerAvataraId}
+          childAvataraId={panel.childAvataraId}
           animated={animated}
           isSpotlighted={isSpotlighted}
           className="h-full w-full"
