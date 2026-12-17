@@ -1,295 +1,337 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { createPortal } from "react-dom";
-import { getIndicFontFamily7L, normalizeSevenLang, toNativeDigits7L } from "../../../services/sampoornaMaster25Locale7L";
-import { resolveDevoteeDisplayName } from "../../../utils/transliterator";
-import { getBrandPack7L, getLoaderPack7L } from "../comicNarrativePacks7L";
+import { getIndicFontFamily7L, normalizeSevenLang, type SevenLang } from "../../../services/sampoornaMaster25Locale7L";
+import { getLoaderPack7L } from "../comicNarrativePacks7L";
 import type { ComicGenerationProgress } from "../types";
+
+export interface ComicLiveLoaderTelemetry {
+  stage: "astrology" | "avatar" | "storyboard" | "inking" | "packaging" | "complete";
+  astrologyBadges?: {
+    lagna: string;
+    rashi: string;
+    nakshatra: string;
+    activeDasha: string;
+    peakYearScore: string;
+  };
+  heroAvatarDataUrl?: string;
+  gurujiAvatarDataUrl?: string;
+  heroTitle?: string;
+  streamingQuestions?: string[];
+  streamingCliffhangers?: string[];
+  panelThumbnails?: Array<{ pageNumber: number; panelId: string; previewDataUrl: string }>;
+  completedChapters?: number;
+  totalChapters?: number;
+  completedPanels?: number;
+  totalPanels?: number;
+  currentPageNumber?: number;
+  inkingMessage?: string;
+  errorMessage?: string;
+}
 
 export interface ComicCosmicLoaderProps {
   isOpen: boolean;
   seekerName: string;
-  language: string;
+  language?: SevenLang | string;
   state: ComicGenerationProgress;
   editionBadge?: string;
+  liveTelemetry?: ComicLiveLoaderTelemetry | null;
   onOpenReader?: () => void;
   onCreateFresh?: () => void;
   onClose?: () => void;
 }
 
-const CIRCLE_RADIUS = 72;
-const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS;
+const STUDIO_HEADERS_7L: Record<SevenLang, { badge: string; forging: string; liveFeed: string }> = {
+  kn: { badge: "ಲೈವ್ ಕಾಮಿಕ್ ಸ್ಟುಡಿಯೋ", forging: "ಹೀರೋ ಅವತಾರ ಸಿದ್ಧವಾಗಿದೆ!", liveFeed: "ಲೈವ್ ಪಠ್ಯ ಮತ್ತು ಚಿತ್ರಣ" },
+  hi: { badge: "लाइव कॉमिक स्टूडियो", forging: "हीरो अवतार तैयार!", liveFeed: "लाइव स्क्रिप्ट और इंक प्रोग्रेस" },
+  mr: { badge: "लाइव्ह कॉमिक स्टुडिओ", forging: "हीरो अवतार तयार!", liveFeed: "लाइव्ह कथानक आणि इंक" },
+  ta: { badge: "நேரலை காமிக் ஸ்டுடியோ", forging: "ஹீரோ அவதாரம் தயார்!", liveFeed: "நேரலை கதை மற்றும் ஓவியம்" },
+  te: { badge: "లైవ్ కామిక్ స్టూడియో", forging: "హీరో అవతార్ సిద్ధమైంది!", liveFeed: "లైవ్ స్టోరీ మరియు ఇంక్" },
+  ml: { badge: "ലൈവ് കോമിക് സ്റ്റുഡിയോ", forging: "ഹീറോ അവതാർ തയ്യാർ!", liveFeed: "ലൈവ് സ്ക്രിപ്റ്റും ചിത്രീകരണവും" },
+  en: { badge: "LIVE COMIC STUDIO", forging: "HERO AVATAR FORGED!", liveFeed: "LIVE STORYBOARD & INKING" },
+};
 
-/**
- * Interactive 1%–100% Animated SVG Cosmic Comic Studio Loader.
- *
- * Displays a bespoke rotating Nakshatra Mandala & Comic Scroll SVG with a live
- * calibrated progress ring driven by actual calculation -> storyboard ->
- * avatar/comic -> per-page PDF rendering progress.
- */
 export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
   isOpen,
   seekerName,
-  language,
+  language = "kn",
   state,
   editionBadge,
+  liveTelemetry,
   onOpenReader,
   onCreateFresh,
   onClose,
 }) => {
+  const safeLang = normalizeSevenLang(language);
+  const loaderPack = getLoaderPack7L(safeLang);
+  const studioCopy = STUDIO_HEADERS_7L[safeLang] || STUDIO_HEADERS_7L.en;
+  const fontFamily = getIndicFontFamily7L(safeLang);
+
+  const clamped = Math.max(0, Math.min(100, Math.round(state.progress)));
+  const isError = Boolean(liveTelemetry?.errorMessage);
+  const isDone = (clamped >= 100 || liveTelemetry?.stage === "complete") && !isError;
+
+  const phaseSteps: Array<{ key: ComicGenerationProgress["phase"]; label: string }> = [
+    { key: "astro", label: loaderPack.stepAstro },
+    { key: "storyboard", label: loaderPack.stepStory },
+    { key: "comic", label: loaderPack.stepComic },
+    { key: "pdf", label: loaderPack.stepPdf },
+    { key: "done", label: loaderPack.stepDone },
+  ];
+
+  const activeIdx = Math.max(
+    0,
+    phaseSteps.findIndex((p) => p.key === state.phase)
+  );
+
+  const cosmicStars = useMemo(
+    () => [
+      { top: "12%", left: "10%", size: 5, delay: "0s" },
+      { top: "24%", left: "86%", size: 6, delay: "0.4s" },
+      { top: "68%", left: "14%", size: 4, delay: "0.8s" },
+      { top: "76%", left: "88%", size: 5, delay: "1.1s" },
+      { top: "18%", left: "50%", size: 4, delay: "0.3s" },
+    ],
+    []
+  );
+
   if (!isOpen || typeof document === "undefined") return null;
 
-  const safeLang = normalizeSevenLang(language);
-  const fontFamily = getIndicFontFamily7L(safeLang);
-  const loaderPack = getLoaderPack7L(safeLang);
-  const brandPack = getBrandPack7L(safeLang);
-  const displaySeekerName = seekerName
-    ? resolveDevoteeDisplayName(seekerName, safeLang)
-    : "";
-
-  const clampedPct = Math.max(1, Math.min(100, Math.round(state.progress || 1)));
-  const strokeOffset = CIRCLE_CIRCUMFERENCE * (1 - clampedPct / 100);
-  const isDone = state.phase === "done" || clampedPct >= 100;
-
-  const steps: Array<{
-    key: ComicGenerationProgress["phase"];
-    label: string;
-    minPct: number;
-    icon: string;
-  }> = [
-    { key: "astro", label: loaderPack.stepAstro, minPct: 1, icon: "🪐" },
-    { key: "storyboard", label: loaderPack.stepStory, minPct: 23, icon: "📜" },
-    { key: "comic", label: loaderPack.stepComic, minPct: 49, icon: "🎨" },
-    { key: "pdf", label: loaderPack.stepPdf, minPct: 73, icon: "📕" },
-    { key: "done", label: loaderPack.stepDone, minPct: 100, icon: "✅" },
-  ];
+  const latestQuestions = (liveTelemetry?.streamingQuestions || []).slice(-2);
+  const latestHooks = (liveTelemetry?.streamingCliffhangers || []).slice(-2);
+  const recentThumbs = (liveTelemetry?.panelThumbnails || []).slice(-3);
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label={loaderPack.modalTitle}
+      style={{ fontFamily }}
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/92 backdrop-blur-xl p-3 sm:p-5 overflow-y-auto"
     >
-      <div
-        className="relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 p-6 text-center text-white shadow-2xl"
-        style={{ fontFamily }}
-      >
-        {/* Top Brand Pill */}
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-400/50 bg-amber-500/15 px-3.5 py-1 text-[11px] font-black tracking-normal text-amber-300">
-          <span>✦</span>
-          <span>{brandPack.brandName}</span>
-          <span>✦</span>
-        </div>
+      <style>{`
+        @keyframes spinMandala { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes starTwinkle { 0%, 100% { opacity: 0.35; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.25); } }
+        @keyframes avatarReveal { 0% { transform: scale(0.86) rotate(-2deg); opacity: 0; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+        .comic-mandala-spin { animation: spinMandala 22s linear infinite; }
+        .comic-star-pulse { animation: starTwinkle 2.4s ease-in-out infinite; }
+        .hero-forge-pop { animation: avatarReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+      `}</style>
 
-        <h3 className="text-lg font-black text-amber-200 sm:text-xl">
-          {loaderPack.modalTitle}
-        </h3>
-        <p className="mt-1 text-xs font-medium text-slate-300">
-          {displaySeekerName ? `${displaySeekerName} • ` : ""}
-          {editionBadge || loaderPack.modalSubtitle}
-        </p>
+      {cosmicStars.map((st, idx) => (
+        <span
+          key={idx}
+          aria-hidden="true"
+          className="comic-star-pulse pointer-events-none fixed rounded-full bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.9)]"
+          style={{ top: st.top, left: st.left, width: `${st.size}px`, height: `${st.size}px`, animationDelay: st.delay }}
+        />
+      ))}
 
-        {/* Animated SVG Cosmic Mandala + Live 1%-100% Progress Ring */}
-        <div className="relative mx-auto my-5 flex h-48 w-48 items-center justify-center">
-          <svg
-            viewBox="0 0 180 180"
-            className="h-full w-full overflow-visible"
-            aria-label={`${clampedPct}%`}
+      <div className="relative w-full max-w-2xl rounded-2xl border-2 border-amber-400/50 bg-gradient-to-b from-[#170e2e] via-[#100a24] to-[#080514] text-amber-50 shadow-[0_0_70px_rgba(245,158,11,0.28)] overflow-hidden my-auto">
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute top-3.5 right-3.5 z-20 px-2.5 py-1 rounded-full bg-slate-900/75 hover:bg-slate-800 text-amber-200 border border-amber-400/35 text-xs font-bold"
           >
-            <defs>
-              <linearGradient id="cosmicRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#fbbf24" />
-                <stop offset="50%" stopColor="#f97316" />
-                <stop offset="100%" stopColor="#fde047" />
-              </linearGradient>
-              <radialGradient id="cosmicGlowGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#0f172a" stopOpacity="0" />
-              </radialGradient>
-            </defs>
+            ✕
+          </button>
+        )}
 
-            {/* Ambient Halo */}
-            <circle cx="90" cy="90" r="82" fill="url(#cosmicGlowGrad)" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 via-yellow-300 to-rose-500" />
 
-            {/* Slow Rotating 12-Spoke Nakshatra Mandala */}
-            <g className={isDone ? "" : "origin-center animate-[spin_18s_linear_infinite]"}>
-              <circle
-                cx="90"
-                cy="90"
-                r="84"
-                fill="none"
-                stroke="#f59e0b"
-                strokeOpacity="0.35"
-                strokeWidth="1.5"
-                strokeDasharray="4 6"
+        <div className="p-5 sm:p-7 space-y-5">
+          {/* Header with Avatar Forge OR Sacred Chakra */}
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="relative shrink-0 w-24 h-24 rounded-2xl flex items-center justify-center border-2 border-amber-400/60 bg-slate-900/80 overflow-hidden shadow-[0_0_24px_rgba(250,204,21,0.35)]">
+              {liveTelemetry?.heroAvatarDataUrl ? (
+                <img
+                  src={liveTelemetry.heroAvatarDataUrl}
+                  alt={seekerName}
+                  className="hero-forge-pop w-full h-full object-cover object-top"
+                />
+              ) : (
+                <>
+                  <svg
+                    viewBox="0 0 120 120"
+                    className="comic-mandala-spin w-20 h-20 text-amber-300/90"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle cx="60" cy="60" r="52" stroke="currentColor" strokeWidth="1.8" strokeDasharray="5 4" />
+                    <circle cx="60" cy="60" r="39" stroke="#F59E0B" strokeWidth="2.2" />
+                    <polygon points="60,12 102,84 18,84" stroke="#FDE68A" strokeWidth="1.5" />
+                    <polygon points="60,108 102,36 18,36" stroke="#F97316" strokeWidth="1.5" />
+                  </svg>
+                  <span className="text-base text-amber-200 absolute" aria-hidden="true">✦</span>
+                </>
+              )}
+            </div>
+
+            <div className="flex-1 text-center sm:text-left space-y-1.5">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[11px] font-black tracking-wide">
+                  <span aria-hidden="true">✨</span>
+                  <span>{studioCopy.badge}</span>
+                </span>
+                {(liveTelemetry?.heroTitle || editionBadge) && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-purple-500/25 border border-purple-300/35 text-purple-100 text-[11px] font-bold">
+                    {liveTelemetry?.heroTitle || editionBadge}
+                  </span>
+                )}
+              </div>
+
+              <h2 className="text-lg sm:text-xl font-black text-amber-200 leading-snug">
+                {liveTelemetry?.heroAvatarDataUrl ? studioCopy.forging : loaderPack.modalTitle}
+              </h2>
+              <p className="text-xs sm:text-sm text-amber-100/80 font-medium">
+                {seekerName}
+                {state.stage ? ` — ${state.stage}` : ""}
+              </p>
+            </div>
+
+            <div className="shrink-0 text-center">
+              <span className="text-2xl sm:text-3xl font-black tabular-nums bg-gradient-to-r from-amber-300 to-yellow-200 bg-clip-text text-transparent">
+                {clamped}%
+              </span>
+            </div>
+          </div>
+
+          {/* Live Calculated Vedic Badges from Stage 1 */}
+          {liveTelemetry?.astrologyBadges && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { label: "Lagna", val: liveTelemetry.astrologyBadges.lagna },
+                { label: "Nakshatra", val: liveTelemetry.astrologyBadges.nakshatra },
+                { label: "Active Dasha", val: liveTelemetry.astrologyBadges.activeDasha },
+                { label: "5-Yr Peak", val: liveTelemetry.astrologyBadges.peakYearScore },
+              ].map((b) => (
+                <div
+                  key={b.label}
+                  className="rounded-xl border border-amber-400/30 bg-amber-950/35 px-2.5 py-1.5 text-center"
+                >
+                  <div className="text-[10px] uppercase tracking-wider text-amber-300/75 font-bold">{b.label}</div>
+                  <div className="text-xs font-extrabold text-amber-100 truncate mt-0.5">{b.val}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Progress Bar */}
+          <div className="space-y-2">
+            <div className="h-3 w-full rounded-full bg-slate-900 border border-amber-400/30 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-orange-500 transition-all duration-300 ease-out shadow-[0_0_16px_rgba(251,191,36,0.75)]"
+                style={{ width: `${Math.max(4, clamped)}%` }}
               />
-              {Array.from({ length: 12 }, (_, idx) => {
-                const angle = (idx * 30 * Math.PI) / 180;
-                const x = 90 + Math.cos(angle) * 84;
-                const y = 90 + Math.sin(angle) * 84;
+            </div>
+
+            <div className="grid grid-cols-5 gap-1.5 text-[10px]">
+              {phaseSteps.map((step, i) => {
+                const done = i < activeIdx || isDone;
+                const active = i === activeIdx && !isDone;
                 return (
-                  <circle
-                    key={idx}
-                    cx={x}
-                    cy={y}
-                    r={idx % 3 === 0 ? 3 : 1.8}
-                    fill="#fde047"
-                  />
+                  <div
+                    key={step.key}
+                    className={`rounded-lg px-1.5 py-1.5 text-center font-bold border ${
+                      active
+                        ? "border-amber-300 bg-amber-400/20 text-amber-100"
+                        : done
+                          ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                          : "border-slate-700/60 bg-slate-900/50 text-slate-400"
+                    }`}
+                  >
+                    {done ? "✓ " : active ? "★ " : ""}
+                    {step.label}
+                  </div>
                 );
               })}
-            </g>
-
-            {/* Background Track */}
-            <circle
-              cx="90"
-              cy="90"
-              r={CIRCLE_RADIUS}
-              fill="#0f172a"
-              fillOpacity="0.7"
-              stroke="#334155"
-              strokeWidth="9"
-            />
-
-            {/* Accurate Live 1%–100% Progress Arc */}
-            <circle
-              cx="90"
-              cy="90"
-              r={CIRCLE_RADIUS}
-              fill="none"
-              stroke="url(#cosmicRingGrad)"
-              strokeWidth="9"
-              strokeLinecap="round"
-              strokeDasharray={CIRCLE_CIRCUMFERENCE}
-              strokeDashoffset={strokeOffset}
-              transform="rotate(-90 90 90)"
-              style={{ transition: "stroke-dashoffset 220ms ease-out" }}
-            />
-
-            {/* Inner Comic Scroll / Book Illustration */}
-            {!isDone ? (
-              <g className="animate-pulse">
-                {/* Comic Book Spread Icon */}
-                <path
-                  d="M66 56 L90 61 L114 56 L114 96 L90 101 L66 96 Z"
-                  fill="#fffbeb"
-                  stroke="#f59e0b"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                />
-                <line x1="90" y1="61" x2="90" y2="101" stroke="#b45309" strokeWidth="1.8" />
-                <line x1="72" y1="68" x2="85" y2="70" stroke="#f97316" strokeWidth="2" strokeLinecap="round" />
-                <line x1="72" y1="76" x2="85" y2="78" stroke="#78350f" strokeWidth="1.8" strokeLinecap="round" />
-                <line x1="95" y1="70" x2="108" y2="68" stroke="#f97316" strokeWidth="2" strokeLinecap="round" />
-                <line x1="95" y1="78" x2="108" y2="76" stroke="#78350f" strokeWidth="1.8" strokeLinecap="round" />
-              </g>
-            ) : (
-              <g>
-                <circle cx="90" cy="76" r="21" fill="#10b981" stroke="#a7f3d0" strokeWidth="2" />
-                <path
-                  d="M80 76 L87 83 L101 69"
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </g>
-            )}
-
-            {/* Percentage Readout inside Ring */}
-            <text
-              x="90"
-              y="128"
-              textAnchor="middle"
-              fontSize="22"
-              fontWeight="900"
-              fill={isDone ? "#6ee7b7" : "#fde047"}
-            >
-              {toNativeDigits7L(clampedPct, safeLang)}%
-            </text>
-          </svg>
-        </div>
-
-        {/* Linear Progress Bar + Stage Caption */}
-        <div className="mb-3 space-y-2">
-          <div className="h-2.5 w-full overflow-hidden rounded-full border border-amber-500/40 bg-slate-800 p-0.5">
-            <div
-              className={`h-full rounded-full transition-all duration-200 ${
-                isDone
-                  ? "bg-gradient-to-r from-emerald-400 to-teal-300"
-                  : "bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-300"
-              }`}
-              style={{ width: `${clampedPct}%` }}
-            />
+            </div>
           </div>
-          <p className="min-h-[2.4rem] text-xs font-bold leading-relaxed text-amber-100">
-            {isDone ? loaderPack.completeSub : state.stage}
-          </p>
-          {state.detail && state.detail !== state.stage && (
-            <p className="truncate text-[10.5px] font-semibold text-amber-300/90">
-              {state.detail}
-            </p>
-          )}
-        </div>
 
-        {/* 5 Real Pipeline Milestone Pills */}
-        <div className="grid grid-cols-5 gap-1.5 text-[10px]">
-          {steps.map((s, idx) => {
-            const nextThreshold = steps[idx + 1]?.minPct ?? 101;
-            const completed = isDone || clampedPct >= nextThreshold;
-            const active = !isDone && clampedPct >= s.minPct && clampedPct < nextThreshold;
-            return (
-              <div
-                key={s.key}
-                className={`rounded-lg border px-1 py-1.5 font-bold transition ${
-                  completed
-                    ? "border-emerald-400/60 bg-emerald-950/60 text-emerald-200"
-                    : active
-                      ? "border-amber-400 bg-amber-500/20 text-amber-200 shadow-sm"
-                      : "border-slate-700 bg-slate-900/60 text-slate-400"
-                }`}
-              >
-                <div className="text-xs">{completed ? "✅" : s.icon}</div>
-                <div className="mt-0.5 truncate">{s.label}</div>
+          {/* Live Streamed Hero Questions, Cliffhangers & Panel Thumbnails */}
+          {(latestQuestions.length > 0 || latestHooks.length > 0 || recentThumbs.length > 0) && (
+            <div className="rounded-xl border border-amber-400/30 bg-slate-900/75 p-3.5 space-y-3">
+              <div className="flex items-center justify-between text-[11px] font-black text-amber-300 tracking-wide">
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true">🧭</span>
+                  <span>{studioCopy.liveFeed}</span>
+                </span>
+                {liveTelemetry?.completedChapters !== undefined && (
+                  <span className="text-amber-200/80">
+                    {liveTelemetry.completedChapters}/{liveTelemetry.totalChapters || 18} Chapters
+                  </span>
+                )}
               </div>
-            );
-          })}
-        </div>
 
-        {/* Completion Actions */}
-        {isDone && (
-          <div className="mt-5 flex flex-col gap-2">
+              {latestQuestions.map((q, i) => (
+                <div
+                  key={`q-${i}`}
+                  className="rounded-lg bg-amber-50/10 border border-amber-300/25 px-3 py-2 text-xs text-amber-100 font-semibold leading-relaxed"
+                >
+                  💬 “{q}”
+                </div>
+              ))}
+
+              {latestHooks[0] && (
+                <div className="text-[11px] text-amber-300/90 font-bold">
+                  ⚡ {latestHooks[latestHooks.length - 1]}
+                </div>
+              )}
+
+              {recentThumbs.length > 0 && (
+                <div className="flex items-center gap-2 pt-1">
+                  {recentThumbs.map((th) => (
+                    <div
+                      key={th.panelId}
+                      className="relative w-20 h-14 rounded-lg border-2 border-amber-400/60 overflow-hidden bg-slate-950"
+                    >
+                      <img src={th.previewDataUrl} alt={`Page ${th.pageNumber}`} className="w-full h-full object-cover" />
+                      <span className="absolute bottom-0 right-0 bg-slate-950/90 text-amber-200 text-[9px] font-black px-1">
+                        P.{th.pageNumber}
+                      </span>
+                    </div>
+                  ))}
+                  {liveTelemetry?.currentPageNumber && (
+                    <div className="text-xs font-extrabold text-amber-200 ml-1">
+                      {liveTelemetry.inkingMessage || `Page ${liveTelemetry.currentPageNumber} / 37`}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {isError && liveTelemetry?.errorMessage && (
+            <div className="rounded-xl border border-rose-400/50 bg-rose-950/60 px-4 py-3 text-xs sm:text-sm text-rose-100 font-semibold">
+              {liveTelemetry.errorMessage}
+            </div>
+          )}
+
+          {/* Footer Action Buttons */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             {onOpenReader && (
               <button
                 type="button"
                 onClick={onOpenReader}
-                className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-xs font-black text-slate-950 shadow-lg transition hover:from-amber-300 hover:to-orange-400"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 text-xs font-bold border border-amber-300/35"
               >
-                {loaderPack.openReaderBtn}
+                <span aria-hidden="true">📖</span>
+                <span>{loaderPack.openReaderBtn}</span>
               </button>
             )}
-            <div className="flex gap-2">
-              {onCreateFresh && (
-                <button
-                  type="button"
-                  onClick={onCreateFresh}
-                  className="flex-1 rounded-xl border border-amber-400/50 bg-slate-800 px-3 py-2 text-xs font-bold text-amber-200 transition hover:bg-slate-700"
-                >
-                  {loaderPack.freshRegenBtn}
-                </button>
-              )}
-              {onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-bold text-slate-300 transition hover:bg-slate-800"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
+            {onCreateFresh && (isDone || isError) && (
+              <button
+                type="button"
+                onClick={onCreateFresh}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black"
+              >
+                <span aria-hidden="true">✨</span>
+                <span>{loaderPack.freshRegenBtn}</span>
+              </button>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>,
     document.body

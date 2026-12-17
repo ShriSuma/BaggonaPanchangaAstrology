@@ -386,6 +386,13 @@ export default function KundliPage(): JSX.Element {
       setPdfLanguage(pageParams.lang);
       setRemedyPdfLanguage(pageParams.lang);
     }
+    if (pageParams?.offer === "family-pack" && pageParams?.relation && !pageParams?.name) {
+      setResult(null);
+      setForm((prev) => ({
+        ...prev,
+        name: "",
+      }));
+    }
   }, [pageParams]);
 
   useEffect(() => {
@@ -2051,6 +2058,19 @@ export default function KundliPage(): JSX.Element {
                   ✕
                 </button>
               </div>
+            </div>
+          )}
+          {pageParams?.offer === "family-pack" && (
+            <div className="mt-3 rounded-xl border-2 border-amber-400 bg-amber-50 px-3.5 py-2 text-xs font-extrabold text-amber-950 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+              <span>
+                ★ Family Collector Bundle Active
+                {pageParams.relation ? ` • Creating Hero Comic for: ${String(pageParams.relation).toUpperCase()}` : ""}
+              </span>
+              {pageParams.ref && (
+                <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-amber-300">
+                  REF: {String(pageParams.ref).slice(0, 22)}
+                </span>
+              )}
             </div>
           )}
           <div className="mt-4 grid gap-3 md:grid-cols-2">

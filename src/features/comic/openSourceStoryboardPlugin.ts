@@ -8,10 +8,8 @@
  *                                  and hidden-truth inner revelations per chapter.
  *   2. `tracery-grammar` (ISC)   — Expands non-repeating emotional, holding, celebration,
  *                                  surprise & inner-truth visual stage cues in 7 scripts.
- *   3. `comicgen` (MIT)          — Resolves exact 13-expression facial states & poses
- *                                  (surprised, sad, excited, blush, holdingbook, super).
- *   4. `ai-comic-factory` (Ap-2) — Supplies multi-panel layout presets (`COMIC_LAYOUTS`).
- *   5. `react-pageflip` (MIT)    — Drives interactive cover-to-finale flipbook reading.
+ *   3. `ai-comic-factory` (Ap-2) — Supplies multi-panel layout presets (`COMIC_LAYOUTS`).
+ *   4. `react-pageflip` (MIT)    — Drives interactive cover-to-finale flipbook reading.
  */
 
 import { Compiler } from "inkjs/full";
@@ -29,7 +27,6 @@ import type {
 export const OPEN_SOURCE_COMIC_PLUGINS = [
   "inkjs",
   "tracery-grammar",
-  "comicgen",
   "ai-comic-factory",
   "react-pageflip",
 ] as const;

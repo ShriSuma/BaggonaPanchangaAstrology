@@ -1,22 +1,31 @@
 import React, { useEffect, useState } from "react";
-import confetti from "canvas-confetti";
 import type { AyanamsaModel, KundliInput, KundliOutput } from "../../../core/AstroTypes";
+import { FamilyBundleUpsellModal } from "../../../comic/FamilyBundleUpsellModal";
+import { buildAstrologyDataJSON } from "../../../comic/astrologyEngineWrapper";
+import {
+  streamComicPdfGeneration,
+  triggerBase64Download,
+  type ComicCompleteEvent,
+  type FamilyRelationPreset,
+} from "../../../comic/comicStreamClient";
+import type { SupportedComicLanguage } from "../../../comic/schemas";
+import { useAppStore } from "../../../stores/appStore";
+import { useKundliViewerStore } from "../../../stores/kundliViewerStore";
 import { normalizeSevenLang } from "../../../services/sampoornaMaster25Locale7L";
-import { resolveLocalizedComicDevoteeName } from "../comicPlainLanguage7L";
 import { normalizeComicGender } from "../avatarFactory";
-import { captureComicBookPdfWithProgress } from "../comicPdfCapture";
 import { getLoaderPack7L } from "../comicNarrativePacks7L";
-import { generateFreshStoryComicAsync } from "../storyboardCreator";
+import { resolveLocalizedComicDevoteeName } from "../comicPlainLanguage7L";
 import type { ComicBookSpec, ComicGenerationProgress } from "../types";
-import { ComicCosmicLoader } from "./ComicCosmicLoader";
+import { ComicCosmicLoader, type ComicLiveLoaderTelemetry } from "./ComicCosmicLoader";
 import { ComicStoryModal } from "./ComicStoryModal";
 import { ComicStoryPdfTemplate } from "./ComicStoryPdfTemplate";
 
 export interface ComicStudioTriggerActions {
-  startCreateAndDownload: () => void;
+  startCreateAndDownload: () => Promise<void>;
   openInteractiveReader: () => void;
   isGenerating: boolean;
   progress: number;
+  lastCompletedBundle: ComicCompleteEvent | null;
 }
 
 export interface ComicStudioExperienceProps {
@@ -27,17 +36,20 @@ export interface ComicStudioExperienceProps {
   ayanamsaModel?: AyanamsaModel;
   pdfContainerId: string;
   priestName?: string;
+  birthPlace?: string;
+  onSelectFamilyPreset?: (params: {
+    relation: FamilyRelationPreset;
+    referralUrl: string;
+    language: SupportedComicLanguage;
+  }) => void;
   children: (actions: ComicStudioTriggerActions) => React.ReactNode;
 }
 
 /**
- * Shared Cosmic Comic Book Launcher & 1%–100% Pipeline Orchestrator.
- *
- * Keeps both KundliPage & DevoteePackageDownloadPage DRY:
- *  - Every download click runs a fresh non-repeating pipeline:
- *      Astro/Panchanga/Gochara -> Storyboard -> Avatar/Diagrams -> Page-by-Page A4 PDF
- *  - Renders the 1%–100% animated SVG Mandala + Progress Ring Loader throughout
- *  - Triggers instant PDF file download at 100% + lets user open the Flip Book reader
+ * Shared Live 37-Page Collector's Comic Studio Orchestrator.
+ * Streams real SSE stages (`astrology`, `avatar`, `storyboard`, `inking`, `packaging`, `complete`)
+ * from `/api/generate-comic-pdf` rendered natively via Playwright HarfBuzz across all 7 languages,
+ * and opens the Family Bundle Upsell + WhatsApp Share Modal right after PDF download.
  */
 export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
   kundli,
@@ -46,7 +58,8 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
   geminiApiKey = "",
   ayanamsaModel = "lahiri",
   pdfContainerId,
-  priestName = "Guruji",
+  birthPlace,
+  onSelectFamilyPreset,
   children,
 }) => {
   const safeLang = normalizeSevenLang(language);
@@ -56,113 +69,227 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [loaderOpen, setLoaderOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [upsellOpen, setUpsellOpen] = useState(false);
   const [readerSessionNonce, setReaderSessionNonce] = useState(0);
-  const [latestBook, setLatestBook] = useState<ComicBookSpec | null>(null);
+  const [latestBook] = useState<ComicBookSpec | null>(null);
+  const [completedBundle, setCompletedBundle] = useState<ComicCompleteEvent | null>(null);
+  const [liveTelemetry, setLiveTelemetry] = useState<ComicLiveLoaderTelemetry | null>(null);
 
   useEffect(() => {
-    setLatestBook(null);
+    setCompletedBundle(null);
+    setLiveTelemetry(null);
   }, [profileSignature]);
+
   const [loaderState, setLoaderState] = useState<ComicGenerationProgress>({
-    progress: 1,
+    progress: 2,
     phase: "astro",
     stage: loaderPack.astroStage,
   });
+
+  const handleDefaultFamilyPreset = (params: {
+    relation: FamilyRelationPreset;
+    referralUrl: string;
+    language: SupportedComicLanguage;
+  }) => {
+    if (onSelectFamilyPreset) {
+      onSelectFamilyPreset(params);
+      return;
+    }
+    try {
+      localStorage.setItem(
+        "baggona_family_referral",
+        JSON.stringify({ ...params, capturedAt: Date.now() })
+      );
+      useKundliViewerStore.getState().resetResult();
+      void useAppStore.getState().setLanguage(params.language as any);
+      useAppStore.getState().setPage("kundli", false, {
+        offer: "family-pack",
+        lang: params.language,
+        relation: params.relation,
+      });
+    } catch {
+      // Non-blocking fallback inside isolated tests
+    }
+  };
 
   const startCreateAndDownload = async () => {
     if (isGenerating) return;
     setIsGenerating(true);
     setLoaderOpen(true);
     setLoaderState({
-      progress: 1,
+      progress: 4,
       phase: "astro",
       stage: loaderPack.astroStage,
     });
+    setLiveTelemetry({
+      stage: "astrology",
+      streamingQuestions: [],
+      streamingCliffhangers: [],
+      panelThumbnails: [],
+    });
 
     try {
-      const freshBook = await generateFreshStoryComicAsync(
-        {
-          kundli,
-          input,
-          language: safeLang,
-          ayanamsaModel,
-          geminiApiKey,
-          randomizeFresh: true,
+      const astrology = buildAstrologyDataJSON({
+        input,
+        kundli,
+        language: safeLang,
+        birthPlace:
+          birthPlace ||
+          (input as { place?: string; birthPlace?: string }).place ||
+          (input as { birthPlace?: string }).birthPlace,
+        ayanamsaModel,
+      });
+
+      const finalResult = await streamComicPdfGeneration({
+        astrology,
+        onEvent: (evt) => {
+          if (evt.stage === "astrology") {
+            setLoaderState({
+              progress: 12,
+              phase: "astro",
+              stage: `${evt.lagna} • ${evt.nakshatra}`,
+            });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "astrology" }),
+              stage: "astrology",
+              astrologyBadges: {
+                lagna: evt.lagna,
+                rashi: evt.rashi,
+                nakshatra: evt.nakshatra,
+                activeDasha: evt.activeDasha,
+                peakYearScore: evt.peakYearScore,
+              },
+            }));
+          } else if (evt.stage === "avatar") {
+            setLoaderState({
+              progress: 26,
+              phase: "comic",
+              stage: evt.message,
+            });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "avatar" }),
+              stage: "avatar",
+              heroAvatarDataUrl: evt.heroAvatarDataUrl,
+              gurujiAvatarDataUrl: evt.gurujiAvatarDataUrl,
+              heroTitle: evt.heroTitle,
+            }));
+          } else if (evt.stage === "storyboard") {
+            const pct = 28 + Math.round((evt.completedChapters / Math.max(1, evt.totalChapters)) * 28);
+            setLoaderState({
+              progress: pct,
+              phase: "storyboard",
+              stage: evt.message,
+            });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "storyboard" }),
+              stage: "storyboard",
+              completedChapters: evt.completedChapters,
+              totalChapters: evt.totalChapters,
+              streamingQuestions: [
+                ...(prev?.streamingQuestions || []),
+                ...evt.heroQuestions,
+              ].slice(-6),
+              streamingCliffhangers: [
+                ...(prev?.streamingCliffhangers || []),
+                ...evt.cliffhangers,
+              ].slice(-6),
+            }));
+          } else if (evt.stage === "inking") {
+            const pct = 58 + Math.round((evt.completedPanels / Math.max(1, evt.totalPanels)) * 32);
+            setLoaderState({
+              progress: pct,
+              phase: "comic",
+              stage: evt.message,
+            });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "inking" }),
+              stage: "inking",
+              completedPanels: evt.completedPanels,
+              totalPanels: evt.totalPanels,
+              currentPageNumber: evt.currentPageNumber,
+              inkingMessage: evt.message,
+              panelThumbnails: [
+                ...(prev?.panelThumbnails || []),
+                {
+                  pageNumber: evt.currentPageNumber,
+                  panelId: evt.panelId,
+                  previewDataUrl: evt.previewDataUrl,
+                },
+              ].slice(-3),
+            }));
+          } else if (evt.stage === "packaging") {
+            setLoaderState({
+              progress: 94,
+              phase: "pdf",
+              stage: evt.message,
+            });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "packaging" }),
+              stage: "packaging",
+            }));
+          }
         },
-        (prog) => setLoaderState(prog)
+      });
+
+      setCompletedBundle(finalResult);
+      setLoaderState({
+        progress: 100,
+        phase: "done",
+        stage: loaderPack.completeStage,
+      });
+
+      const safeSlug =
+        astrology.user.name.replace(/[^a-zA-Z0-9\u0900-\u0D7F]+/g, "_").replace(/^_|_$/g, "") || "Hero";
+      triggerBase64Download(
+        finalResult.pdfBase64,
+        "application/pdf",
+        `${safeSlug}_37Page_Vedic_Comic_${safeLang.toUpperCase()}.pdf`
       );
 
-      setLatestBook(freshBook);
-      await new Promise((r) => setTimeout(r, 380));
-
-      const localizedName = resolveLocalizedComicDevoteeName(input.name, safeLang);
-      const cleanName =
-        localizedName.replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") ||
-        "Devotee";
-      const fileName = `Baggona_Comic_Destiny_${safeLang.toUpperCase()}_${cleanName}_${freshBook.narrativeSeed || Date.now()}.pdf`;
-
-      await captureComicBookPdfWithProgress(
-        pdfContainerId,
-        fileName,
-        true,
-        safeLang,
-        (prog) => setLoaderState(prog),
-        {
-          clientName: localizedName,
-          pdfType: "Baggona Personalized Comic Story Book",
-          language: safeLang,
-          priestName,
-        }
-      );
-
-      // Celebratory gold/saffron burst on 100%-validated download completion (guarded for headless tests)
-      try {
-        if (typeof window !== "undefined" && typeof confetti === "function") {
-          confetti({
-            particleCount: 68,
-            spread: 66,
-            origin: { y: 0.62 },
-            colors: ["#f59e0b", "#fbbf24", "#dc2626", "#10b981", "#fde047"],
-          });
-        }
-      } catch {
-        // Ignore in headless environments without full canvas 2d context
-      }
-    } catch (err) {
-      console.error("[ComicStudioExperience] Generation/PDF failed:", err);
       setLoaderOpen(false);
-      alert("Unable to complete Comic PDF download. Please try again.");
+      setUpsellOpen(true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[ComicStudioExperience] Generation/PDF failed:", err);
+      setLiveTelemetry((prev) => ({
+        ...(prev || { stage: "packaging" }),
+        stage: "packaging",
+        errorMessage: msg,
+      }));
     } finally {
       setIsGenerating(false);
     }
+  };
+
+  const openInteractiveReader = () => {
+    setReaderSessionNonce((n) => n + 1);
+    setModalOpen(true);
   };
 
   return (
     <>
       {children({
         startCreateAndDownload,
-        openInteractiveReader: () => {
-          setReaderSessionNonce((prev) => prev + 1);
-          setModalOpen(true);
-        },
+        openInteractiveReader,
         isGenerating,
         progress: loaderState.progress,
+        lastCompletedBundle: completedBundle,
       })}
 
-      {/* Hidden A4 PDF Print Host (baggona-pdf-layout-guard: width 900, left 0, top 0) */}
       {latestBook && (
         <div
-          aria-hidden="true"
           style={{
             position: "fixed",
             left: 0,
             top: 0,
-            width: 900,
+            width: "900px",
+            height: 0,
+            overflow: "hidden",
             opacity: 0,
             pointerEvents: "none",
             zIndex: -1,
-            overflow: "hidden",
-            height: 0,
           }}
+          aria-hidden="true"
         >
           <ComicStoryPdfTemplate id={pdfContainerId} book={latestBook} />
         </div>
@@ -173,14 +300,15 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
         seekerName={resolveLocalizedComicDevoteeName(input.name, safeLang)}
         language={safeLang}
         state={loaderState}
-        editionBadge={latestBook?.heroTitle}
+        editionBadge={liveTelemetry?.heroTitle || latestBook?.heroTitle}
+        liveTelemetry={liveTelemetry}
         onOpenReader={() => {
           setLoaderOpen(false);
           setModalOpen(true);
         }}
         onCreateFresh={startCreateAndDownload}
         onClose={() => {
-          if (!isGenerating) setLoaderOpen(false);
+          setLoaderOpen(false);
         }}
       />
 
@@ -195,6 +323,15 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
         pdfContainerId={`${pdfContainerId}-modal`}
         initialBook={latestBook}
         readerSessionNonce={readerSessionNonce}
+        onSelectFamilyPreset={handleDefaultFamilyPreset}
+      />
+
+      <FamilyBundleUpsellModal
+        open={upsellOpen}
+        onClose={() => setUpsellOpen(false)}
+        result={completedBundle}
+        language={safeLang}
+        onSelectFamilyPreset={handleDefaultFamilyPreset}
       />
     </>
   );

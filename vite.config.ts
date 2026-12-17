@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
 
   return {
+  envPrefix: ["VITE_PUBLIC_", "VITE_GOOGLE_MAPS_", "VITE_RAZORPAY_"],
   server: {
     proxy: {
       "/api/sunrise-sunset": {
@@ -418,6 +419,55 @@ export default defineConfig(({ mode }) => {
             res.statusCode = 502;
             res.setHeader("Content-Type", "application/json");
             res.end(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }));
+          }
+        });
+
+        server.middlewares.use("/api/generate-comic-pdf", async (req, res) => {
+          try {
+            const serverKeys = [
+              "GEMINI_API_KEY",
+              "GEMINI_IMAGE_ENABLED",
+              "GEMINI_IMAGE_MODEL",
+              "CLOUDFLARE_ACCOUNT_ID",
+              "CLOUDFLARE_API_TOKEN",
+              "GROQ_API_KEY",
+              "OPENROUTER_API_KEY",
+              "HF_TOKEN",
+              "HF_IMAGE_MODEL",
+              "AI_HORDE_API_KEY",
+              "ALLOW_LOCAL_AI",
+              "LOCAL_IMAGE_API_URL",
+              "LOCAL_LLM_API_URL",
+              "LOCAL_LLM_MODEL",
+              "COMIC_ARTIFACT_SECRET",
+              "COMIC_RATE_LIMIT_MAX",
+              "COMIC_RATE_LIMIT_WINDOW_MS",
+              "COMIC_ALLOWED_ORIGINS",
+              "CHROMIUM_EXECUTABLE_PATH",
+              "COMIC_PDF_WORKER_URL",
+              "COMIC_PDF_WORKER_TOKEN",
+            ];
+            for (const key of serverKeys) {
+              if (!process.env[key] && env[key]) {
+                process.env[key] = env[key];
+              }
+            }
+            if (!process.env.GEMINI_API_KEY && env.VITE_GEMINI_API_KEY) {
+              process.env.GEMINI_API_KEY = env.VITE_GEMINI_API_KEY;
+            }
+            if (!process.env.HF_TOKEN && env.VITE_HF_API_KEY) {
+              process.env.HF_TOKEN = env.VITE_HF_API_KEY;
+            }
+            const mod = (await server.ssrLoadModule("/src/comic/comicPipelineServer.ts")) as {
+              handleGenerateComicPdfRequest: (r: unknown, s: unknown) => Promise<void>;
+            };
+            await mod.handleGenerateComicPdfRequest(req, res);
+          } catch (e) {
+            if (!res.writableEnded) {
+              res.statusCode = 500;
+              res.setHeader("Content-Type", "application/json");
+              res.end(JSON.stringify({ error: "Comic generation engine unavailable" }));
+            }
           }
         });
       }

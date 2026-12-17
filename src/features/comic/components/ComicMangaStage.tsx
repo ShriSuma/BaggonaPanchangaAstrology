@@ -22,8 +22,6 @@ import type {
   ComicVisualMood,
   ComicVisualRenderMode,
 } from "../types";
-import { ComicCharacter } from "./ComicCharacter";
-import { ComicRasaActionStage } from "./ComicRasaActionStage";
 
 export interface ComicMangaStageProps {
   mode: "cover" | "panel" | "prologue";
@@ -36,7 +34,6 @@ export interface ComicMangaStageProps {
   visualMood?: ComicVisualMood;
   heldProp?: ComicHeldProp;
   hiddenTruthLabel?: string;
-  artEngineMode?: "hybrid" | "comicgen";
   sceneMode?: ComicSceneMode;
   partnerAvataraId?: string;
   childAvataraId?: string;
@@ -528,7 +525,6 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   visualMood,
   heldProp,
   hiddenTruthLabel,
-  artEngineMode = "hybrid",
   sceneMode,
   partnerAvataraId,
   childAvataraId,
@@ -619,87 +615,6 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   const motionClass = resolveDynamicMotionClass(motionVariant, baseMotionClass, animated);
   const shotFrameClass = resolveShotFrameClass(shotVariant);
   const stageEntranceClass = animated ? "comic-slide-in-stage" : "";
-
-  if (
-    mode === "panel" &&
-    sceneMode !== "married-couple" &&
-    sceneMode !== "parent-child" &&
-    (visualRenderMode === "rasa-action" || visualRenderMode === "divine-guardian") &&
-    navarasa &&
-    actionPose
-  ) {
-    return (
-      <div className={`relative h-full w-full overflow-hidden bg-slate-950 ${stageEntranceClass} ${className}`}>
-        <ComicRasaActionStage
-          uid={`rasa_${chapterNumber}_${heroEntry.id}_${actionPose}`}
-          language={language}
-          slot={heroSlot}
-          scene={scene}
-          navarasa={navarasa}
-          navarasaLabel={navarasaLabel}
-          actionPose={actionPose}
-          divineCompanion={divineCompanion}
-          visualRenderMode={visualRenderMode}
-          animated={animated}
-          className="h-full w-full"
-        />
-        {hiddenTruthLabel && (
-          <div className="pointer-events-none absolute inset-x-1.5 bottom-7 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
-            {hiddenTruthLabel}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  if (artEngineMode === "comicgen" && mode === "panel") {
-    const bgUrl = resolveBackdropUrlForScene(
-      inferredMood === "bad" ? "karmic-storm" : scene,
-      false
-    );
-    return (
-      <div className={`relative h-full w-full overflow-hidden bg-slate-900 ${className}`}>
-        <img
-          src={bgUrl}
-          alt=""
-          aria-hidden="true"
-          className={`absolute inset-0 h-full w-full object-cover ${animated ? "comic-bg-drift" : ""}`}
-          loading="eager"
-          decoding="sync"
-          draggable={false}
-        />
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: `radial-gradient(circle at 50% 45%, ${auraTint}36 0%, rgba(15,23,42,0.42) 100%)`,
-          }}
-        />
-        <div className={`relative z-10 flex h-full w-full items-end justify-center px-1 pt-1 ${motionClass}`}>
-          {companion ? (
-            <div className="flex h-full w-full items-end justify-center gap-0">
-              <div className="h-[95%] w-[56%] -mr-3">
-                <ComicCharacter slot={lead} animated={animated} />
-              </div>
-              <div className="h-[92%] w-[56%] -ml-3">
-                <ComicCharacter slot={companion} animated={animated} />
-              </div>
-            </div>
-          ) : (
-            <div className="h-[96%] w-[90%]">
-              <ComicCharacter slot={lead} animated={animated} />
-            </div>
-          )}
-        </div>
-        {heldProp && <HeldPropStageLayer prop={heldProp} animated={animated} />}
-        <MangaMotionVfxOverlay kind={vfxKind} auraColor={auraTint} animated={animated} />
-        {hiddenTruthLabel && (
-          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-30 rounded border border-amber-300/80 bg-indigo-950/90 px-2 py-0.5 text-center text-[9.5px] font-black text-amber-200 shadow">
-            {hiddenTruthLabel}
-          </div>
-        )}
-      </div>
-    );
-  }
 
   const imgProps = {
     loading: "eager" as const,

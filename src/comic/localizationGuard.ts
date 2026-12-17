@@ -1,0 +1,364 @@
+import { GRAHA_7L, pick7, type SevenLang } from "../services/sampoornaMaster25Locale7L";
+import type { AstrologyDataJSON, ComicBookScript, SupportedComicLanguage } from "./schemas";
+
+export interface ScriptPurityAuditReport {
+  language: SupportedComicLanguage;
+  totalStringsScanned: number;
+  foreignScriptLeakCount: number;
+  unlocalizedEnglishLeakCount: number;
+  diagnostics: string[];
+}
+
+export const UI_LABELS_7L: Record<
+  SevenLang,
+  {
+    familyCollectorBadge: string;
+    scanToCreateForFamily: string;
+    scanForYours: string;
+    cosmicLoreBadge: string;
+    flashbackBadge: string;
+    yearPeakTag: string;
+    yearCautionTag: string;
+    yearSteadyTag: string;
+    chapterPrefix: string;
+  }
+> = {
+  kn: {
+    familyCollectorBadge: "★ ಕುಟುಂಬ ಸಂಗ್ರಹ ಆವೃತ್ತಿ",
+    scanToCreateForFamily: "ಕುಟುಂಬದವರಿಗಾಗಿ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
+    scanForYours: "ನಿಮ್ಮ ಕಾಮಿಕ್‌ಗಾಗಿ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ",
+    cosmicLoreBadge: "☸ ಜ್ಯೋತಿಷ್ಯ ಸಾರ",
+    flashbackBadge: "⏳ ಹಿಂದಿನ ನೆನಪು",
+    yearPeakTag: "ಶಿಖರ ವರ್ಷ",
+    yearCautionTag: "ಸಂಯಮ ವರ್ಷ",
+    yearSteadyTag: "ಪ್ರಗತಿ ವರ್ಷ",
+    chapterPrefix: "ಅಧ್ಯಾಯ",
+  },
+  hi: {
+    familyCollectorBadge: "★ पारिवारिक संग्रह संस्करण",
+    scanToCreateForFamily: "परिवार के लिए स्कैन करें",
+    scanForYours: "अपनी कॉमिक के लिए स्कैन करें",
+    cosmicLoreBadge: "☸ दिव्य सूत्र",
+    flashbackBadge: "⏳ अतीत झलक",
+    yearPeakTag: "शिखर वर्ष",
+    yearCautionTag: "संयम वर्ष",
+    yearSteadyTag: "प्रगति वर्ष",
+    chapterPrefix: "अध्याय",
+  },
+  mr: {
+    familyCollectorBadge: "★ कौटुंबिक संग्रह आवृत्ती",
+    scanToCreateForFamily: "कुटुंबासाठी स्कॅन करा",
+    scanForYours: "तुमच्या कॉमिकसाठी स्कॅन करा",
+    cosmicLoreBadge: "☸ दिव्य सूत्र",
+    flashbackBadge: "⏳ पूर्वस्मृती",
+    yearPeakTag: "शिखर वर्ष",
+    yearCautionTag: "संयम वर्ष",
+    yearSteadyTag: "प्रगती वर्ष",
+    chapterPrefix: "अध्याय",
+  },
+  ta: {
+    familyCollectorBadge: "★ குடும்பச் சிறப்புப் பதிப்பு",
+    scanToCreateForFamily: "குடும்பத்திற்காக ஸ்கேன் செய்க",
+    scanForYours: "உங்கள் காமிக்கிற்கு ஸ்கேன் செய்க",
+    cosmicLoreBadge: "☸ ஜோதிட சாரம்",
+    flashbackBadge: "⏳ பின்காட்சி",
+    yearPeakTag: "உச்ச ஆண்டு",
+    yearCautionTag: "கவன ஆண்டு",
+    yearSteadyTag: "வளர்ச்சி ஆண்டு",
+    chapterPrefix: "அத்தியாயம்",
+  },
+  te: {
+    familyCollectorBadge: "★ కుటుంబ ప్రత్యేక సంచిక",
+    scanToCreateForFamily: "కుటుంబం కోసం స్కాన్ చేయండి",
+    scanForYours: "మీ కామిక్ కోసం స్కాన్ చేయండి",
+    cosmicLoreBadge: "☸ దివ్య సూత్రం",
+    flashbackBadge: "⏳ గతం",
+    yearPeakTag: "శిఖర సంవత్సరం",
+    yearCautionTag: "జాగ్రత్త సంవత్సరం",
+    yearSteadyTag: "ప్రగతి సంవత్సరం",
+    chapterPrefix: "అధ్యాయం",
+  },
+  ml: {
+    familyCollectorBadge: "★ കുടുംബ ശേഖര പതിപ്പ്",
+    scanToCreateForFamily: "കുടുംബത്തിനായി സ്കാൻ ചെയ്യൂ",
+    scanForYours: "നിങ്ങളുടെ കോമിക്കിനായി സ്കാൻ ചെയ്യൂ",
+    cosmicLoreBadge: "☸ ജ്യോതിഷ സാരം",
+    flashbackBadge: "⏳ ഓർമ്മകൾ",
+    yearPeakTag: "ശ്രേഷ്ഠ വർഷം",
+    yearCautionTag: "ജാഗ്രതാ വർഷം",
+    yearSteadyTag: "പുരോഗതി വർഷം",
+    chapterPrefix: "അധ്യായം",
+  },
+  en: {
+    familyCollectorBadge: "★ FAMILY COLLECTOR BUNDLE",
+    scanToCreateForFamily: "SCAN TO CREATE FOR FAMILY",
+    scanForYours: "SCAN FOR YOURS",
+    cosmicLoreBadge: "☸ COSMIC LORE",
+    flashbackBadge: "⏳ FLASHBACK",
+    yearPeakTag: "PEAK SURGE",
+    yearCautionTag: "PATIENCE YEAR",
+    yearSteadyTag: "STEADY RISE",
+    chapterPrefix: "CH",
+  },
+};
+
+export const APPROVED_SFX_BY_LANG: Record<SevenLang, string[]> = {
+  kn: ["ಪ್ರಕಾಶ!", "ಝಗಮಗ!", "ದಿಗಂತ!", "ವಿಜಯ!", "ತೇಜಸ್!"],
+  hi: ["प्रचंड!", "झिलमिल!", "दिव्य!", "उदय!", "शंखनाद!"],
+  mr: ["प्रचंड!", "तेजस्वी!", "दिव्य!", "उदय!", "गर्जना!"],
+  ta: ["ஒளி!", "பிரகாசம்!", "வெற்றி!", "சுடர்!", "உதயம்!"],
+  te: ["ప్రకాశం!", "దివ్యం!", "విజయం!", "ఉదయం!", "తేజం!"],
+  ml: ["പ്രകാശം!", "ദിവ്യം!", "വിജയം!", "ഉദയം!", "തേജസ്സ്!"],
+  en: ["FLASH!", "DAWN!", "RADIANCE!", "TRIUMPH!", "SPARK!"],
+};
+
+export function sanitizeSfxForLang(rawSfx: string | undefined, lang: SupportedComicLanguage, index: number): string | undefined {
+  if (!rawSfx || !rawSfx.trim()) return undefined;
+  const approved = APPROVED_SFX_BY_LANG[lang] || APPROVED_SFX_BY_LANG.en;
+  const cleaned = sanitizeIndicString(rawSfx, lang).trim();
+  // Reject random awkward noises or out-of-script gibberish
+  const banned = /(ಚುಮ್|ಧುಮ್|ಬ್ರಹ್|ಡುಮ್|टप|चप|chum|dhum|brah)/i;
+  if (!cleaned || banned.test(cleaned) || cleaned.length > 22) {
+    return approved[Math.abs(index) % approved.length]!;
+  }
+  return approved.includes(cleaned) ? cleaned : approved[Math.abs(index) % approved.length]!;
+}
+
+/**
+ * Strips parenthetical English suffixes from Indic labels, e.g. "(Balarishta Dosha)" or "(Jamun Tree)".
+ */
+export function stripEnglishParentheticalsInIndic(raw: string, lang: SupportedComicLanguage): string {
+  const s = String(raw || "").trim();
+  if (lang === "en") return s;
+  return s
+    .replace(/\(\s*[A-Za-z0-9\s/.,&'’"-]+\s*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+const ENGLISH_TERM_REPLACEMENTS_7L: Array<[RegExp, Record<SevenLang, string>]> = [
+  [/\bfavorable\b/gi, { kn: "ಶುಭ ಬೆಂಬಲ", hi: "शुभ सहयोग", mr: "शुभ सहकार्य", te: "శుభ బలం", ta: "சுப பலம்", ml: "ശുഭ ബലം", en: "favorable" }],
+  [/\bcaution\b/gi, { kn: "ತಾಳ್ಮೆ ಎಚ್ಚರ", hi: "धैर्य संकेत", mr: "संयम सूचना", te: "జాగ్రత్త", ta: "கவனம்", ml: "ജാഗ്രത", en: "caution" }],
+  [/\bneutral\b/gi, { kn: "ಸಮತೋಲನ", hi: "संतुलित", mr: "संतुलित", te: "సమతుల్యం", ta: "சமநிலை", ml: "സന്തുലിതം", en: "neutral" }],
+  [/\bscore\b|ಸ್ಕೋರ್|स्कोर/gi, { kn: "ಭಾಗ್ಯ ಬಲ", hi: "भाग्य बल", mr: "भाग्य बळ", te: "భాగ్య బలం", ta: "பாக்ய பலம்", ml: "ഭാഗ്യ ബലം", en: "Score" }],
+  [/\bSaturn\b/gi, GRAHA_7L.Saturn],
+  [/\bJupiter\b/gi, GRAHA_7L.Jupiter],
+  [/\bMars\b/gi, GRAHA_7L.Mars],
+  [/\bMercury\b/gi, GRAHA_7L.Mercury],
+  [/\bVenus\b/gi, GRAHA_7L.Venus],
+  [/\bSun\b/gi, GRAHA_7L.Sun],
+  [/\bMoon\b/gi, GRAHA_7L.Moon],
+  [/\bRahu\b/gi, GRAHA_7L.Rahu],
+  [/\bKetu\b/gi, GRAHA_7L.Ketu],
+];
+
+// Native script allowed ranges for each language (cross-script leakage detector)
+function buildForeignScriptRegex(lang: SupportedComicLanguage): RegExp | null {
+  if (lang === "en") return null;
+  // All Indic script ranges + Khmer/Cyrillic; strip those OUTSIDE the target language's own block
+  if (lang === "kn") return /[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0D00-\u0D7F\u1780-\u17FF]+/g;
+  if (lang === "hi" || lang === "mr") return /[\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u1780-\u17FF]+/g;
+  if (lang === "ta") return /[\u0900-\u097F\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u1780-\u17FF]+/g;
+  if (lang === "te") return /[\u0900-\u097F\u0B80-\u0BFF\u0C80-\u0CFF\u0D00-\u0D7F\u1780-\u17FF]+/g;
+  if (lang === "ml") return /[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u1780-\u17FF]+/g;
+  return null;
+}
+
+/**
+ * Cleans parenthetical English clutter, common English planet/status words,
+ * stray Latin tokens, and foreign Indic glyphs from non-English UI/story text.
+ */
+export function sanitizeIndicString(raw: string, lang: SupportedComicLanguage): string {
+  let out = String(raw || "").trim();
+  if (!out || lang === "en") return out;
+
+  out = stripEnglishParentheticalsInIndic(out, lang);
+  for (const [rx, dict] of ENGLISH_TERM_REPLACEMENTS_7L) {
+    out = out.replace(rx, pick7(dict, lang));
+  }
+
+  // Strip foreign Indic script runs (preserving standalone sacred ॐ \u0950 only in Mantra fields if handled separately)
+  const foreignRx = buildForeignScriptRegex(lang);
+  if (foreignRx) {
+    out = out.replace(foreignRx, " ");
+  }
+
+  // Strip any leftover English words or stray single Latin letters (e.g. " D ", "Sandhi")
+  out = out
+    .replace(/\b[A-Za-z]+\b/g, " ")
+    .replace(/[()[\]]+\s*[()[\]]+/g, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  return out;
+}
+
+function collectScannableText(script: ComicBookScript): Array<{ location: string; text: string; isMantra?: boolean }> {
+  const rows: Array<{ location: string; text: string; isMantra?: boolean }> = [];
+  const push = (loc: string, val: string | undefined, isMantra = false) => {
+    if (val && val.trim()) rows.push({ location: loc, text: val, isMantra });
+  };
+
+  push("seriesTitle", script.seriesTitle);
+  push("subtitle", script.subtitle);
+  push("heroName", script.heroName);
+  push("heroTitle", script.heroTitle);
+
+  for (const page of script.pages) {
+    if (page.coverMetadata) {
+      push("cover.masthead", page.coverMetadata.masthead);
+      push("cover.collectorSeal", page.coverMetadata.collectorSeal);
+      push("cover.heroName", page.coverMetadata.heroName);
+      push("cover.heroAlias", page.coverMetadata.heroAlias);
+      push("cover.exclusivityRibbon", page.coverMetadata.exclusivityRibbon);
+      push("cover.lagna", page.coverMetadata.lagnaBadge);
+      push("cover.rashi", page.coverMetadata.rashiBadge);
+      push("cover.nakshatra", page.coverMetadata.nakshatraBadge);
+    }
+    if (page.backCoverMetadata) {
+      push("back.yogiShieldTitle", page.backCoverMetadata.yogiShieldTitle);
+      push("back.yogiPlanet", page.backCoverMetadata.yogiPlanet);
+      push("back.luckyColor", page.backCoverMetadata.luckyColor);
+      push("back.luckyDirection", page.backCoverMetadata.luckyDirection);
+      push("back.luckyDay", page.backCoverMetadata.luckyDay);
+      push("back.nakshatraTree", page.backCoverMetadata.nakshatraTree);
+      push("back.dailyMantra", page.backCoverMetadata.dailyMantra, true);
+      push("back.familyUpsellHeadline", page.backCoverMetadata.familyUpsellHeadline);
+      push("back.familyUpsellBody", page.backCoverMetadata.familyUpsellBody);
+      push("back.familyBundleOffer", page.backCoverMetadata.familyBundleOffer);
+    }
+    push(`p${page.pageNumber}.chapterTitle`, page.chapterTitle);
+    push(`p${page.pageNumber}.actLabel`, page.actLabel);
+    push(`p${page.pageNumber}.familyTeaser`, page.familyTeaserRibbon);
+    push(`p${page.pageNumber}.pageTurnHook`, page.pageTurnHook);
+    if (page.loreVisual) {
+      push(`p${page.pageNumber}.lore.title`, page.loreVisual.title);
+      push(`p${page.pageNumber}.lore.subtitle`, page.loreVisual.subtitle);
+      push(`p${page.pageNumber}.lore.footnote`, page.loreVisual.footnote);
+    }
+    for (const p of page.panels) {
+      if (p.narrationBox) push(`p${page.pageNumber}.${p.panelId}.narration`, p.narrationBox.text);
+      if (p.sfxText) push(`p${page.pageNumber}.${p.panelId}.sfx`, p.sfxText);
+      for (let dIdx = 0; dIdx < p.dialogues.length; dIdx += 1) {
+        const d = p.dialogues[dIdx]!;
+        push(`p${page.pageNumber}.${p.panelId}.speaker`, d.speaker);
+        push(`p${page.pageNumber}.${p.panelId}.dialogue${dIdx}`, d.text);
+      }
+    }
+  }
+  return rows;
+}
+
+/**
+ * Sanitizes all text nodes across a ComicBookScript for pure native script compliance,
+ * ensuring zero cross-script leakage or leftover English inside Indic editions.
+ */
+export function sanitizeScriptLocalization7L(script: ComicBookScript, astrology?: AstrologyDataJSON): void {
+  const lang = script.language;
+  if (lang === "en") return;
+
+  const clean = (val: string | undefined, fallback = ""): string => {
+    const res = sanitizeIndicString(val || "", lang);
+    return res || fallback;
+  };
+
+  script.subtitle = clean(script.subtitle, `${astrology?.kundali.lagna || ""} • ${astrology?.kundali.chandraRashi || ""}`);
+  script.heroTitle = clean(script.heroTitle, script.heroName);
+  if (script.heroAlias) script.heroAlias = clean(script.heroAlias, script.heroAlias);
+
+  for (const page of script.pages) {
+    if (page.chapterTitle) page.chapterTitle = clean(page.chapterTitle, page.chapterTitle);
+    if (page.actLabel) page.actLabel = clean(page.actLabel, page.actLabel);
+    if (page.familyTeaserRibbon) page.familyTeaserRibbon = clean(page.familyTeaserRibbon);
+    if (page.pageTurnHook) page.pageTurnHook = clean(page.pageTurnHook);
+
+    if (page.coverMetadata) {
+      page.coverMetadata.exclusivityRibbon = page.coverMetadata.exclusivityRibbon
+        ? clean(page.coverMetadata.exclusivityRibbon)
+        : undefined;
+      page.coverMetadata.lagnaBadge = clean(page.coverMetadata.lagnaBadge);
+      page.coverMetadata.rashiBadge = clean(page.coverMetadata.rashiBadge);
+      page.coverMetadata.nakshatraBadge = clean(page.coverMetadata.nakshatraBadge);
+    }
+
+    if (page.backCoverMetadata) {
+      page.backCoverMetadata.luckyColor = clean(page.backCoverMetadata.luckyColor);
+      page.backCoverMetadata.luckyDirection = clean(page.backCoverMetadata.luckyDirection);
+      page.backCoverMetadata.luckyDay = clean(page.backCoverMetadata.luckyDay);
+      page.backCoverMetadata.nakshatraTree = clean(page.backCoverMetadata.nakshatraTree);
+      page.backCoverMetadata.familyUpsellHeadline = clean(page.backCoverMetadata.familyUpsellHeadline);
+      page.backCoverMetadata.familyUpsellBody = clean(page.backCoverMetadata.familyUpsellBody);
+      page.backCoverMetadata.familyBundleOffer = clean(page.backCoverMetadata.familyBundleOffer);
+    }
+
+    if (page.loreVisual) {
+      page.loreVisual.title = clean(page.loreVisual.title);
+      page.loreVisual.subtitle = clean(page.loreVisual.subtitle);
+      if (page.loreVisual.footnote) page.loreVisual.footnote = clean(page.loreVisual.footnote);
+    }
+
+    for (const panel of page.panels) {
+      if (panel.narrationBox) {
+        panel.narrationBox.text = clean(panel.narrationBox.text, panel.narrationBox.text);
+      }
+      if (panel.sfxText) {
+        panel.sfxText = sanitizeSfxForLang(panel.sfxText, lang, page.pageNumber + panel.panelIndex);
+      }
+      panel.dialogues = panel.dialogues.map((d) => ({
+        ...d,
+        speaker: clean(d.speaker, d.speaker),
+        text: clean(d.text, d.text),
+      }));
+    }
+  }
+}
+
+/**
+ * Audits all script text nodes before Playwright export to verify:
+ * - `foreignScriptLeakCount === 0`
+ * - `unlocalizedEnglishLeakCount === 0`
+ */
+export function auditScriptPurity7L(script: ComicBookScript): ScriptPurityAuditReport {
+  const lang = script.language;
+  const rows = collectScannableText(script);
+  let foreignScriptLeakCount = 0;
+  let unlocalizedEnglishLeakCount = 0;
+  const diagnostics: string[] = [];
+
+  if (lang === "en") {
+    return {
+      language: lang,
+      totalStringsScanned: rows.length,
+      foreignScriptLeakCount: 0,
+      unlocalizedEnglishLeakCount: 0,
+      diagnostics,
+    };
+  }
+
+  const foreignRxRaw = buildForeignScriptRegex(lang);
+
+  for (const row of rows) {
+    const sample = row.isMantra ? row.text.replace(/\u0950/g, "") : row.text;
+    if (foreignRxRaw) {
+      const mForeign = sample.match(new RegExp(foreignRxRaw.source));
+      if (mForeign) {
+        foreignScriptLeakCount += 1;
+        diagnostics.push(`${row.location}: foreign script "${mForeign[0]}" in "${row.text.slice(0, 60)}"`);
+      }
+    }
+    const mEng = sample.match(/\b[A-Za-z]+\b/);
+    if (mEng) {
+      unlocalizedEnglishLeakCount += 1;
+      diagnostics.push(`${row.location}: unlocalized ASCII "${mEng[0]}" in "${row.text.slice(0, 60)}"`);
+    }
+  }
+
+  return {
+    language: lang,
+    totalStringsScanned: rows.length,
+    foreignScriptLeakCount,
+    unlocalizedEnglishLeakCount,
+    diagnostics,
+  };
+}

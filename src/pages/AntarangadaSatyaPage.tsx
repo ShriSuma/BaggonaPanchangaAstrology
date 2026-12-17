@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import QRCode from "qrcode";
 import { calculateKundli } from "../core/KundliEngine";
+import { ComicPreviewFlipCard } from "../comic/ComicPreviewFlipCard";
 import { PlanetName, type KundliInput, type KundliOutput } from "../core/AstroTypes";
 import { resolvePlaceOrPincode } from "../services/locationApi";
 import {
@@ -6882,7 +6883,25 @@ export default function AntarangadaSatyaPage(): JSX.Element {
 
                   {/* Primary Third-Party Razorpay Standard Checkout Button */}
                   {!isPaymentVerified && (
-                    <div className="space-y-2">
+                    <div className="space-y-3">
+                      {computedKundli && birthDate && (
+                        <ComicPreviewFlipCard
+                          kundliInput={{
+                            name: devoteeName.trim() || "Hero",
+                            birthDate,
+                            birthTime: birthTime || "06:00",
+                            latitude,
+                            longitude,
+                            gender: gender === "female" ? "Female" : "Male",
+                          }}
+                          kundliOutput={computedKundli}
+                          birthPlace={selectedCityName}
+                          language={m25SevenLang}
+                          isPaywallLocked={true}
+                          onUnlockClick={() => void handleRazorpayPayment()}
+                          compact
+                        />
+                      )}
                       <button
                         id="razorpay-pay-now-btn"
                         type="button"

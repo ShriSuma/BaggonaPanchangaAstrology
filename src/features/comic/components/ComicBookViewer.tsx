@@ -80,22 +80,22 @@ const VIEWER_MOTION_LABELS = {
     ml: "🎭 30 അവതാരം • 120 രൂപങ്ങൾ",
   },
   artHybrid: {
-    kn: "🎨 ಮಂಗಾ + ಕಾಮಿಕ್‌ಜೆನ್",
-    en: "🎨 Manga + ComicGen",
-    hi: "🎨 मंगा + कॉमिकजेन",
-    mr: "🎨 मंगा + कॉमिकजेन",
-    te: "🎨 మాంగా + కామిక్‌జెన్",
-    ta: "🎨 மங்கா + காமிக்ஜென்",
-    ml: "🎨 മാംഗ + കോമിക്‌ജെൻ",
+    kn: "🎨 ಭಾರತೀಯ ಗ್ರಾಫಿಕ್ ಕಾದಂಬರಿ",
+    en: "🎨 Indian Graphic Novel",
+    hi: "🎨 भारतीय ग्राफ़िक कथा",
+    mr: "🎨 भारतीय ग्राफिक कथा",
+    te: "🎨 భారతీయ గ్రాఫిక్ కథ",
+    ta: "🎨 இந்திய கிராபிக் கதை",
+    ml: "🎨 ഇന്ത്യൻ ഗ്രാഫിക് നോവൽ",
   },
   artComicgen: {
-    kn: "🎭 ಕಾಮಿಕ್‌ಜೆನ್ ಭಾವನೆ",
-    en: "🎭 ComicGen Expressions",
-    hi: "🎭 कॉमिकजेन भाव",
-    mr: "🎭 कॉमिकजेन भाव",
-    te: "🎭 కామిక్‌జెన్ భావాలు",
-    ta: "🎭 காமிக்ஜென் பாவனை",
-    ml: "🎭 കോമിക്‌ജെൻ ഭാവം",
+    kn: "🎭 ರಾಜಮುದ್ರೆ ಭಾವಚಿತ್ರ",
+    en: "🎭 Collector Studio Art",
+    hi: "🎭 स्टूडियो चित्रशैली",
+    mr: "🎭 स्टुडिओ चित्रशैली",
+    te: "🎭 కలెక్టర్ స్టూడియో ఆర్ట్",
+    ta: "🎭 கலெக்டர் ஸ்டுடியோ கலை",
+    ml: "🎭 കളക്ടർ സ്റ്റുഡിയോ ആർട്ട്",
   },
 } as const;
 
@@ -364,7 +364,6 @@ const ComicStorySheet: React.FC<{
   avatara30Id?: string;
   animated?: boolean;
   pageAnimationKey?: number;
-  artEngineMode?: "hybrid" | "comicgen";
 }> = ({
   page,
   book,
@@ -374,7 +373,6 @@ const ComicStorySheet: React.FC<{
   avatara30Id,
   animated = true,
   pageAnimationKey = 0,
-  artEngineMode = "hybrid",
 }) => {
   const fontFamily = getIndicFontFamily7L(language);
   const pLabels = getPanchangaLabels7L(language);
@@ -450,7 +448,6 @@ const ComicStorySheet: React.FC<{
             avatara30Id={avatara30Id}
             staggerIdx={idx}
             animated={animated}
-            artEngineMode={artEngineMode}
             isSpotlighted={spotlightPanelId === panel.id}
             className={layout.slotClasses[idx] ?? "min-h-[200px]"}
           />
@@ -502,7 +499,6 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [motionFxEnabled, setMotionFxEnabled] = useState(true);
   const [voiceSyncEnabled, setVoiceSyncEnabled] = useState(false);
-  const [artEngineMode, setArtEngineMode] = useState<"hybrid" | "comicgen">("hybrid");
   const [showAvataraDrawer, setShowAvataraDrawer] = useState(false);
   const [selectedAvataraId, setSelectedAvataraId] = useState<string | undefined>(
     book.avatarProfile?.avatara30Id
@@ -701,20 +697,6 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
 
           <button
             type="button"
-            onClick={() => setArtEngineMode((m) => (m === "hybrid" ? "comicgen" : "hybrid"))}
-            className={`rounded-lg border-2 border-stone-900 px-2.5 py-1 text-xs font-extrabold shadow-[2px_2px_0_#1c1917] transition ${
-              artEngineMode === "comicgen"
-                ? "bg-violet-200 text-violet-950"
-                : "bg-white text-slate-800 hover:bg-violet-50"
-            }`}
-          >
-            {artEngineMode === "comicgen"
-              ? VIEWER_MOTION_LABELS.artComicgen[book.language]
-              : VIEWER_MOTION_LABELS.artHybrid[book.language]}
-          </button>
-
-          <button
-            type="button"
             onClick={() => setShowAvataraDrawer((v) => !v)}
             className={`rounded-lg border-2 border-stone-900 px-2.5 py-1 text-xs font-extrabold shadow-[2px_2px_0_#1c1917] transition ${
               showAvataraDrawer
@@ -778,7 +760,7 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
         <div className="mb-3 rounded-xl border-2 border-purple-400/70 bg-slate-950/95 p-3 text-white shadow-lg">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-black text-amber-300">
-              ✦ {ageGenderPool120.length} Hero Variants for {activeAvataraEntry.ageGroup} {activeAvataraEntry.gender} • 30 Studio-Manga Avatara + ComicGen DNA
+              ✦ {ageGenderPool120.length} Hero Variants for {activeAvataraEntry.ageGroup} {activeAvataraEntry.gender} • 30 Studio Graphic-Novel Avatara
             </span>
             <span className="text-[10px] font-bold text-slate-300">
               {activeAvataraEntry.code} {activeAvataraEntry.personaLabel} ({activeAvataraEntry.gender} • {activeAvataraEntry.ageGroup})
@@ -944,7 +926,6 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
                     spotlightPanelId={activeSpotlightId}
                     avatara30Id={activeAvataraId}
                     animated={motionFxEnabled}
-                    artEngineMode={artEngineMode}
                     pageAnimationKey={currentPage === idx + 1 ? currentPage : 0}
                   />
                 </FlipSheet>
@@ -990,7 +971,6 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
               spotlightPanelId={activeSpotlightId}
               avatara30Id={activeAvataraId}
               animated={motionFxEnabled}
-              artEngineMode={artEngineMode}
             />
           ))}
         </div>

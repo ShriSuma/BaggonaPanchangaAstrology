@@ -14,7 +14,6 @@ import {
   AVATARA_ROSTER_120,
   COMIC_LAYOUTS,
   ComicBookViewer,
-  ComicCharacter,
   ComicCosmicLoader,
   ComicMangaStage,
   ComicNarrationPrologue,
@@ -29,50 +28,39 @@ import {
   getAuthorPoolForAgeGender,
   getAvatara120PoolForProfile,
   normalizeComicGender,
-  renderComicCharacterLayers,
-  renderMentorGuruSvg,
-  renderSuperheroSvgMarkup,
   resetHeroMonitorLedger,
   resolvePersonalizedAvatar,
   resolveSuperheroArchetype,
   selectComicLayout,
   validateAndHealComicBookWithZod,
 } from "../features/comic";
+import { AstrologyDataJSONSchema, ComicBookScriptSchema } from "../comic/schemas";
+import { buildAstrologyDataJSON } from "../comic/astrologyEngineWrapper";
+import { buildCharacterDNA, LOCKED_MASTER_ART_STYLE_PROMPT } from "../comic/characterDna";
+import {
+  buildLocalizedInkingProgressMessage,
+  getAllowedActiveGrahasForChart,
+  NAVAGRAHA_VISUAL_BLUEPRINTS,
+  resolveChapterRealGrahas,
+} from "../comic/cosmicAstroVisualsEngine";
+import { ComicEmotionSchema, EMOTION_ACTING_REGISTRY, formatEmotionActingForPrompt } from "../comic/emotionActingEngine";
+import { deriveKundaliHeroIdentity } from "../comic/heroIdentityService";
+import { ComicBookRenderer, WhatsAppShareCardView } from "../comic/ComicBookRenderer";
+import { FamilyBundleUpsellModal } from "../comic/FamilyBundleUpsellModal";
+import { ComicPreviewFlipCard } from "../comic/ComicPreviewFlipCard";
+import { buildFamilyReferralUrl } from "../comic/comicStreamClient";
+import { enforceBookChoreographyDiversity } from "../comic/storyboardService";
+import { verifyAndAutoHealBookUniqueness } from "../comic/uniquenessGuard";
+import { auditScriptPurity7L, sanitizeScriptLocalization7L, UI_LABELS_7L } from "../comic/localizationGuard";
+import { applyPanelChoreographerAcrossBook, auditChoreographerCompliance } from "../comic/panelChoreographer";
+import { classifyProviderFailure, isProviderCircuitOpen, resetAllCircuitBreakers, tripProviderCircuit } from "../comic/providers/circuitBreaker";
+import { scrubPIIForImagePrompt, detectRemainingPii, redactSecrets } from "../comic/security/piiScrubber";
+import { validateSafeProviderUrl } from "../comic/security/safeFetch";
+import { escapeHtml, sanitizeDataImageUri } from "../comic/pdfExportService";
+import { readVerifiedSignedArtifact, saveSignedArtifact } from "../comic/security/artifactCache";
+import sharp from "sharp";
 
-describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pageflip)", () => {
-  it("composes curated comicgen SVG cast layers with unique scoped defs IDs", () => {
-    const panditSvg = renderComicCharacterLayers(
-      { cast: "pandit", emotion: "smile", pose: "explaining" },
-      "panelA"
-    );
-    const devi1 = renderComicCharacterLayers(
-      { cast: "devi", emotion: "happy", pose: "explaining" },
-      "panel1"
-    );
-    const devi2 = renderComicCharacterLayers(
-      { cast: "devi", emotion: "surprised", pose: "pointingup", mirror: true },
-      "panel2"
-    );
-
-    expect(panditSvg.viewBox).toBe("0 0 500 600");
-    expect(panditSvg.innerMarkup).toContain("<svg");
-    expect(devi1.innerMarkup).toContain('id="panel1_L2_a"');
-    expect(devi2.innerMarkup).toContain('id="panel2_L2_a"');
-    expect(devi1.innerMarkup).not.toContain('id="a"');
-    expect(devi2.innerMarkup).toContain("scale(-1, 1)");
-  });
-
-  it("renders all 6 curated comicgen cast characters cleanly", () => {
-    const casts = ["pandit", "devi", "priya", "aryan", "ava", "yuva"] as const;
-    for (const cast of casts) {
-      const { container } = render(
-        <ComicCharacter slot={{ cast, emotion: "happy", pose: "handsfolded" }} />
-      );
-      const svg = container.querySelector("svg");
-      expect(svg).toBeTruthy();
-      expect(svg?.getAttribute("viewBox")).toBe("0 0 500 600");
-    }
-  });
+describe("Baggona Collector Graphic Novel & Hybrid Comic Suite", () => {
 
   it("selects ai-comic-factory layouts cleanly based on panel counts", () => {
     expect(selectComicLayout(3, 0)).toBe("hero-top-3");
@@ -151,7 +139,8 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
       />
     );
 
-    expect(container.querySelectorAll("svg").length).toBeGreaterThanOrEqual(3);
+    expect(container.querySelectorAll("img").length).toBeGreaterThanOrEqual(1);
+    expect(container.querySelectorAll("svg").length).toBeLessThanOrEqual(2);
     expect(screen.getByText("ನಿಮ್ಮ ಜಾತಕದಲ್ಲಿ ಶುಭ ಯೋಗವಿದೆ.")).toBeTruthy();
     expect(screen.getByText("✨ ಗುರು ಬಲ!")).toBeTruthy();
   });
@@ -200,23 +189,6 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     expect(["adultWoman", "devi", "priya"]).toContain(resolved[5]!.cast);
     expect(resolved[8]!.cast).toBe("elderMan");
     expect(resolved[9]!.cast).toBe("elderWoman");
-
-    // Rendering custom avatar heads and palettes compiles valid SVG markup
-    const childSvg = renderComicCharacterLayers(
-      {
-        cast: resolved[0]!.cast,
-        headStyle: resolved[0]!.headStyle,
-        attireStyle: resolved[0]!.attireStyle,
-        shirtColor: resolved[0]!.shirtColor,
-        accentColor: resolved[0]!.accentColor,
-        skinColor: resolved[0]!.skinColor,
-        emotion: "happy",
-        pose: "thumbsup",
-      },
-      "child0"
-    );
-    expect(childSvg.innerMarkup).toContain("<svg");
-    expect(childSvg.innerMarkup).toContain("scale(0.9)");
   });
 
   it("builds a complete 6-act whole-life comic book with page-matched diagrams, Gochara, and Panchanga across all 7 languages", () => {
@@ -556,70 +528,6 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     expect(femaleProfile.archetype).toBe("lady_hero");
     expect(maleProfile.gender).toBe("Male");
     expect(maleProfile.archetype).toBe("gents_hero");
-
-    const femaleSvg = renderSuperheroSvgMarkup({
-      archetype: femaleProfile.archetype,
-      variantIdx: femaleProfile.variantIdx,
-      skinColor: femaleProfile.skinColor,
-      shirtColor: femaleProfile.shirtColor,
-      capeColor: femaleProfile.capeColor,
-      accentColor: femaleProfile.accentColor,
-      emblemSymbol: femaleProfile.emblemSymbol,
-      emotion: "excited",
-      pose: "super",
-      animated: true,
-      instanceId: "ladyHeroCheck",
-    });
-    const maleSvg = renderSuperheroSvgMarkup({
-      archetype: maleProfile.archetype,
-      variantIdx: maleProfile.variantIdx,
-      skinColor: maleProfile.skinColor,
-      shirtColor: maleProfile.shirtColor,
-      capeColor: maleProfile.capeColor,
-      accentColor: maleProfile.accentColor,
-      emblemSymbol: maleProfile.emblemSymbol,
-      emotion: "excited",
-      pose: "super",
-      animated: true,
-      instanceId: "gentsHeroCheck",
-    });
-    expect(femaleSvg.viewBox).toBe("0 0 500 600");
-    expect(femaleSvg.innerMarkup).toContain("comic-cape-wave");
-    expect(femaleSvg.innerMarkup).toContain("comic-emblem-glow");
-    expect(femaleSvg.innerMarkup).toContain("comic-star-twinkle");
-    expect(femaleSvg.innerMarkup).toContain('id="ladyHeroCheck');
-    expect(femaleSvg.innerMarkup).toContain('id="ladyHeroCheck_iris"');
-    expect(femaleSvg.innerMarkup).toContain('id="ladyHeroCheck_skin"');
-    expect(maleSvg.innerMarkup).toContain('id="gentsHeroCheck');
-    expect(maleSvg.innerMarkup).toContain('id="gentsHeroCheck_iris"');
-    expect(femaleSvg.innerMarkup).not.toBe(maleSvg.innerMarkup);
-
-    const worriedThumbSvg = renderSuperheroSvgMarkup({
-      archetype: "senior_woman_hero",
-      variantIdx: 2,
-      skinColor: "#F5C6A5",
-      shirtColor: "#7C3AED",
-      capeColor: "#C026D3",
-      accentColor: "#FDE047",
-      emblemSymbol: "lotus",
-      emotion: "worried",
-      pose: "thumbsup",
-      animated: false,
-      instanceId: "seniorMangaCheck",
-    });
-    expect(worriedThumbSvg.innerMarkup).toContain('id="seniorMangaCheck_iris"');
-    expect(worriedThumbSvg.innerMarkup).toContain('id="seniorMangaCheck_skin"');
-
-    const guruAnimSvg = renderMentorGuruSvg({
-      emotion: "smile",
-      pose: "explaining",
-      animated: true,
-      instanceId: "guruAnimCheck",
-    });
-    expect(guruAnimSvg.innerMarkup).toContain("comic-guru-breathe");
-    expect(guruAnimSvg.innerMarkup).toContain("comic-aura-pulse");
-    expect(guruAnimSvg.innerMarkup).toContain('id="guruAnimCheck_iris"');
-    expect(guruAnimSvg.innerMarkup).toContain('id="guruAnimCheck_skin"');
 
     // Modal defaults to Flip Book cover-first mode and invalidates stale Male initialBook when input switches to Female
     const maleInput: KundliInput = {
@@ -983,7 +891,7 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     expect(screen.getByRole("button", { name: /Motion FX: ON/i })).toBeTruthy();
     const avataraBtn = screen.getByRole("button", { name: /30 Avatara/i });
     fireEvent.click(avataraBtn);
-    expect(screen.getByText(/30 Studio-Manga Avatara/i)).toBeTruthy();
+    expect(screen.getByText(/30 Studio Graphic-Novel Avatara/i)).toBeTruthy();
   });
 
   it("prevents Page 1 text overflow/duplication and renders distinct Good, Bad, Surprise, Married, and Parent-Child scenes", () => {
@@ -1239,7 +1147,7 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     });
 
     expect(book.storyboardMeta?.openSourcePlugins).toEqual(
-      expect.arrayContaining(["inkjs", "tracery-grammar", "comicgen", "ai-comic-factory", "react-pageflip"])
+      expect.arrayContaining(["inkjs", "tracery-grammar", "ai-comic-factory", "react-pageflip"])
     );
     expect(book.storyboardMeta?.authorPoolSize).toBeGreaterThanOrEqual(10);
     expect(book.storyboardMeta?.avatarPoolSize).toBeGreaterThanOrEqual(10);
@@ -1309,22 +1217,10 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
     expect(truthDom.querySelector(".comic-inner-truth-reveal")).toBeTruthy();
     expect(truthDom.textContent).toContain(truthPanel!.hiddenTruthLabel!);
 
-    const { container: cgDom } = render(
-      <ComicMangaStage
-        mode="panel"
-        lead={propPanel!.leadCharacter}
-        scene="dawn-temple"
-        artEngineMode="comicgen"
-        heldProp="deepa-lamp"
-        animated={true}
-      />
-    );
-    expect(cgDom.querySelector('svg[viewBox="0 0 500 600"]')).toBeTruthy();
-
-    const { container: panelWithSpeakerCg } = render(
+    const { container: panelDom } = render(
       <ComicPanel panel={book.pages[0]!.panels[0]!} language="en" panelNumber={1} animated={true} />
     );
-    expect(panelWithSpeakerCg.querySelector('svg[viewBox="0 0 500 600"]')).toBeTruthy();
+    expect(panelDom.querySelector("img")).toBeTruthy();
   });
 
   it("enforces Guruji mentor branding, age-authentic midlife avatars (~40yo != teen/20yo), non-repeating multi-user stories, and dynamic non-empty Gemini prompts", async () => {
@@ -1794,5 +1690,701 @@ describe("Baggona Hybrid Comic Extension (comicgen + ai-comic-factory + react-pa
       .map((p) => p.navarasaLabel || "")
       .join(" ");
     expect(knPanelLabels).not.toMatch(/[A-Za-z]{2,}/);
+  });
+
+  it("wraps untouched math engine into AstrologyDataJSON across all 7 languages and builds age/gender CharacterDNA", () => {
+    const languages = ["kn", "hi", "en", "ta", "te", "ml", "mr"] as const;
+    const baseInput: KundliInput = {
+      name: "Raghav",
+      birthDate: "1986-08-19",
+      birthTime: "07:15",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Male",
+    };
+    const rawKundli = calculateKundli(baseInput, { ayanamsaModel: "lahiri" });
+
+    for (const lang of languages) {
+      const wrapped = AstrologyDataJSONSchema.parse(
+        buildAstrologyDataJSON({
+          input: baseInput,
+          kundli: rawKundli,
+          language: lang,
+          birthPlace: "Gokarna",
+        })
+      );
+      expect(wrapped.user.language).toBe(lang);
+      expect(wrapped.kundali.houses).toHaveLength(12);
+      expect(wrapped.kundali.planets.length).toBeGreaterThanOrEqual(9);
+      expect(wrapped.analysis.fiveYearForecast).toHaveLength(5);
+      expect(wrapped.analysis.dailyMantra).toBeTruthy();
+      expect(wrapped.analysis.yogiPlanet).toBeTruthy();
+
+      const dna = buildCharacterDNA({
+        astrology: wrapped,
+        heroTitle: "Surya Guardian",
+        sessionEntropySeed: `seed-${lang}`,
+      });
+      expect(dna.ageBracket).toBe("adult");
+      expect(dna.gender).toBe("male");
+      expect(dna.heroVisualDescription).toMatch(/salt-and-pepper|40-year-old|39-year-old/i);
+      expect(dna.lockedMasterStylePrompt).toBe(LOCKED_MASTER_ART_STYLE_PROMPT);
+
+      const heroIdentity = deriveKundaliHeroIdentity(wrapped);
+      expect(heroIdentity.heroAlias.trim().split(/\s+/)).toHaveLength(2);
+      expect(heroIdentity.exclusivityRibbon.toLowerCase()).toContain(wrapped.user.name.toLowerCase());
+      if (lang !== "en") {
+        expect(heroIdentity.heroAlias).not.toMatch(/[A-Za-z]/);
+      }
+    }
+  });
+
+  it("renders A4 Graphic Novel layouts, WhatsApp Share Card, Preview Flip lock, and Family Bundle Upsell presets", () => {
+    const sampleInput: KundliInput = {
+      name: "Meera",
+      birthDate: "1994-11-04",
+      birthTime: "06:25",
+      latitude: 12.9716,
+      longitude: 77.5946,
+      gender: "Female",
+    };
+    const kundli = calculateKundli(sampleInput, { ayanamsaModel: "lahiri" });
+    const astrology = buildAstrologyDataJSON({
+      input: sampleInput,
+      kundli,
+      language: "kn",
+      birthPlace: "Bengaluru",
+    });
+    const heroIdentity = deriveKundaliHeroIdentity(astrology);
+    const dna = buildCharacterDNA({
+      astrology,
+      heroTitle: heroIdentity.heroAlias,
+      sessionEntropySeed: "render-test-01",
+    });
+
+    const pages = Array.from({ length: 37 }, (_, i) => {
+      const num = i + 1;
+      if (num === 1) {
+        return {
+          pageNumber: 1,
+          layoutTemplate: "splash_cover" as const,
+          panels: [
+            {
+              panelId: "p1-cover",
+              panelIndex: 0,
+              cameraAngle: "dramatic-low-angle" as const,
+              visualPrompt: "Heroic 32yo Indian woman portrait at sunrise temple veranda, 30% top clean negative space.",
+              artImageDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+              dialogues: [],
+            },
+          ],
+          coverMetadata: {
+            masthead: "ಬಗ್ಗೋಣ ಪಂಚಾಂಗ",
+            issueTag: "#01",
+            collectorSeal: "ಸಂಗ್ರಹ ಆವೃತ್ತಿ",
+            heroName: astrology.user.name,
+            heroAlias: heroIdentity.heroAlias,
+            exclusivityRibbon: heroIdentity.exclusivityRibbon,
+            heroTitle: heroIdentity.heroAlias,
+            lagnaBadge: astrology.kundali.lagna,
+            rashiBadge: astrology.kundali.chandraRashi,
+            nakshatraBadge: astrology.kundali.nakshatra,
+            languageLabel: "ಕನ್ನಡ",
+          },
+        };
+      }
+      if (num === 37) {
+        return {
+          pageNumber: 37,
+          layoutTemplate: "back_cover_upsell" as const,
+          panels: [],
+          backCoverMetadata: {
+            yogiShieldTitle: "ಯೋಗಿ ರಕ್ಷಾ ಕವಚ",
+            yogiPlanet: astrology.analysis.yogiPlanet,
+            luckyColor: astrology.analysis.luckyColor,
+            luckyColorHex: astrology.analysis.luckyColorHex,
+            luckyDirection: astrology.analysis.luckyDirection,
+            luckyDay: astrology.analysis.luckyDay,
+            nakshatraTree: astrology.analysis.nakshatraTree,
+            dailyMantra: astrology.analysis.dailyMantra,
+            familyUpsellHeadline: "ಕುಟುಂಬದವರಿಗೂ ಕಾಮಿಕ್ ಉಡುಗೊರೆ",
+            familyUpsellBody: "ನಿಮ್ಮ ಜೀವನಸಂಗಾತಿ ಮತ್ತು ಮಕ್ಕಳಿಗಾಗಿ ೩೭-ಪುಟಗಳ ಕಾಮಿಕ್ ಪಡೆಯಿರಿ.",
+            familyBundleOffer: "FAMILY PACK 20% OFF",
+            qrTargetUrl: "https://baggonapanchanga.com/?ref=hero-meera&lang=kn&offer=family-pack",
+            qrDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+          },
+        };
+      }
+      const layouts = [
+        "three_panel_cinematic",
+        "four_panel_grid",
+        "five_panel_action",
+        "kundali_lore_page",
+        "dramatic_reveal_splash",
+      ] as const;
+      const tmpl = layouts[(num - 2) % layouts.length]!;
+      return {
+        pageNumber: num,
+        chapterNumber: Math.min(18, Math.ceil((num - 1) / 2)),
+        chapterTitle: `ಅಧ್ಯಾಯ ${num}`,
+        actLabel: "ಪರ್ವ",
+        layoutTemplate: tmpl,
+        panels: [
+          {
+            panelId: `p${num}-0`,
+            panelIndex: 0,
+            cameraAngle: "wide-establishing" as const,
+            visualPrompt: "Hero and Guruji discussing sacred Vedic chart under warm golden sunlight with clean top space.",
+            narrationBox: {
+              text: "ಶುಭ ಲಗ್ನದಲ್ಲಿ ನಿಮ್ಮ ಕಥೆ ಆರಂಭ.",
+              position: "top" as const,
+            },
+            artImageDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+            dialogues: [
+              {
+                speaker: astrology.user.name,
+                speakerRole: "hero" as const,
+                text: "ಗುರುಗಳೇ, ಮುಂದಿನ ದಾರಿ ಹೇಗಿದೆ?",
+                bubbleType: "speech" as const,
+                position: "top-left" as const,
+                tailDirection: "down-left" as const,
+              },
+            ],
+          },
+        ],
+        ...(tmpl === "kundali_lore_page"
+          ? {
+              loreVisual: {
+                kind: "rashi_kundali" as const,
+                title: "ಜನ್ಮ ಕುಂಡಲಿ",
+                subtitle: astrology.kundali.lagna,
+                highlights: [astrology.kundali.chandraRashi],
+              },
+            }
+          : {}),
+      };
+    });
+
+    const script = ComicBookScriptSchema.parse({
+      scriptId: "hero-meera-test",
+      sessionEntropySeed: "seed-123",
+      language: "kn",
+      issueNumber: "#01",
+      seriesTitle: "ಬಗ್ಗೋಣ ಪಂಚಾಂಗ",
+      subtitle: astrology.kundali.lagna,
+      collectorBadge: "ಸಂಗ್ರಹ",
+      heroName: astrology.user.name,
+      heroAlias: heroIdentity.heroAlias,
+      heroTitle: heroIdentity.combinedDisplay,
+      characterDNA: dna,
+      pages,
+    });
+
+    const { container: rendererDom } = render(
+      <ComicBookRenderer script={script} astrology={astrology} pageFilter={[1, 2, 5, 37]} />
+    );
+    expect(rendererDom.querySelectorAll(".comic-page")).toHaveLength(4);
+    expect(rendererDom.querySelectorAll(".panel-top-dock").length).toBeGreaterThan(0);
+    expect(rendererDom.querySelectorAll(".panel-bottom-dock").length).toBeGreaterThan(0);
+    expect(rendererDom.querySelectorAll(".lore-graphic").length).toBeGreaterThan(0);
+    expect(rendererDom.textContent).toContain(heroIdentity.heroAlias);
+    expect(rendererDom.textContent).toContain(heroIdentity.exclusivityRibbon);
+    expect(rendererDom.textContent).toContain(UI_LABELS_7L.kn.scanToCreateForFamily);
+
+    const { container: shareDom } = render(
+      <WhatsAppShareCardView script={script} qrDataUrl="data:image/png;base64,iVBORw0KGgo=" />
+    );
+    expect(shareDom.textContent).toContain(UI_LABELS_7L.kn.scanForYours);
+
+    let selectedPresetUrl = "";
+    render(
+      <FamilyBundleUpsellModal
+        open={true}
+        onClose={() => {}}
+        language="kn"
+        result={{
+          stage: "complete",
+          pdfBase64: "JVBERi0=",
+          pdfSizeBytes: 1024,
+          shareCardBase64: "data:image/png;base64,iVBORw0KGgo=",
+          shareCardSizeBytes: 512,
+          qrTargetUrl: buildFamilyReferralUrl({ heroId: "hero-meera-test", lang: "kn" }),
+          qrDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+          pageCount: 37,
+          generationMs: 1000,
+          imageModelUsed: "studio-compositor",
+          scriptMetadata: {
+            scriptId: "hero-meera-test",
+            seriesTitle: "ಬಗ್ಗೋಣ ಪಂಚಾಂಗ",
+            heroTitle: "ಚಂದ್ರ ನಾಯಕಿ",
+            heroName: astrology.user.name,
+            language: "kn",
+            coverAvatarDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+            page1CoverDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+            page2PreviewDataUrl: "",
+            page2TeaserLines: [],
+          },
+        }}
+        onSelectFamilyPreset={({ referralUrl }) => {
+          selectedPresetUrl = referralUrl;
+        }}
+      />
+    );
+    const spouseBtn = screen.getByText(/ಜೀವನಸಂಗಾತಿಗಾಗಿ ರಚಿಸಿ/i);
+    fireEvent.click(spouseBtn);
+    expect(selectedPresetUrl).toContain("ref=hero-meera-test");
+    expect(selectedPresetUrl).toContain("lang=kn");
+    expect(selectedPresetUrl).toContain("offer=family-pack");
+    expect(selectedPresetUrl).toContain("relation=spouse");
+
+    cleanup();
+    const { container: previewDom } = render(
+      <ComicPreviewFlipCard astrology={astrology} language="en" isPaywallLocked={true} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Page 2: Chapter 1 Teaser/i }));
+    expect(previewDom.textContent).toContain("Unlock All 37 Collector's Pages");
+  });
+
+  it("enforces 25 dignified emotions, 9 chart-accurate Navagraha visuals, choreography diversity, and dHash uniqueness auto-heal", async () => {
+    expect(ComicEmotionSchema.options).toHaveLength(25);
+    for (const emo of ComicEmotionSchema.options) {
+      expect(EMOTION_ACTING_REGISTRY[emo].facialMicroExpression.length).toBeGreaterThan(10);
+      expect(formatEmotionActingForPrompt("Hero", emo)).toContain(emo);
+    }
+
+    expect(Object.keys(NAVAGRAHA_VISUAL_BLUEPRINTS)).toHaveLength(9);
+
+    const sampleInput: KundliInput = {
+      name: "Ananya",
+      birthDate: "1994-06-15",
+      birthTime: "08:30",
+      latitude: 12.9716,
+      longitude: 77.5946,
+      gender: "Female",
+    };
+    const kundli = calculateKundli(sampleInput, { ayanamsaModel: "lahiri" });
+    const astrology = buildAstrologyDataJSON({ input: sampleInput, kundli, language: "kn", birthPlace: "Bengaluru" });
+    const allowedGrahas = getAllowedActiveGrahasForChart(astrology);
+    expect(allowedGrahas.length).toBeGreaterThanOrEqual(7);
+
+    const ch1Grahas = resolveChapterRealGrahas(1, astrology);
+    for (const g of ch1Grahas) {
+      expect(allowedGrahas).toContain(g);
+    }
+    expect(
+      buildLocalizedInkingProgressMessage({ lang: "kn", pageNumber: 3, totalPages: 37, activeGraha: ch1Grahas[0], storyBeat: "twist" })
+    ).toContain("ಪುಟ 3/37");
+
+    const identity = deriveKundaliHeroIdentity(astrology);
+    const dna = buildCharacterDNA({ astrology, heroTitle: identity.heroAlias, sessionEntropySeed: "choreo-test-1" });
+
+    // Intentionally construct monotonous consecutive cameraShot + repeated heroEmotion + invalid cosmic planet
+    const testPages = [
+      {
+        pageNumber: 1,
+        layoutTemplate: "splash_cover" as const,
+        panels: [
+          {
+            panelId: "p1-cover",
+            panelIndex: 0,
+            cameraAngle: "dramatic-low-angle" as const,
+            cameraShot: "dramatic_low_angle" as const,
+            storyBeat: "hook" as const,
+            featuredSubjects: ["hero" as const, "living_graha" as const],
+            heroEmotion: "fierce_determination" as const,
+            gurujiEmotion: null,
+            astroVisuals: { hasCosmicManifestation: true, activeGrahas: [ch1Grahas[0]!], interactionMode: "nakshatra_constellation_projection" as const, lifeImpactVisual: "Cover constellation" },
+            settingEnvironment: "Cover Arch",
+            physicalAction: "Heroic stance",
+            lightingMood: "Golden",
+            visualPrompt: "Heroic poster cover with clean top space. NO TEXT IN IMAGE.",
+            dialogues: [],
+          },
+        ],
+      },
+      {
+        pageNumber: 2,
+        chapterNumber: 1,
+        layoutTemplate: "three_panel_cinematic" as const,
+        panels: [0, 1, 2].map((idx) => ({
+          panelId: `p2-c1-${idx}`,
+          panelIndex: idx,
+          cameraAngle: "medium-two-shot" as const,
+          cameraShot: "medium_dialogue" as const,
+          storyBeat: "hook" as const,
+          featuredSubjects: ["hero" as const, "guruji" as const],
+          heroEmotion: "anxious_crossroads" as const,
+          gurujiEmotion: "warm_compassion" as const,
+          astroVisuals: { hasCosmicManifestation: false, activeGrahas: [], interactionMode: null, lifeImpactVisual: null },
+          settingEnvironment: "Repeated Room",
+          physicalAction: "Talking urgently",
+          lightingMood: "Twilight",
+          visualPrompt: "Scene panel in twilight room with clean top space. NO TEXT IN IMAGE.",
+          dialogues: [],
+        })),
+      },
+    ];
+
+    enforceBookChoreographyDiversity(testPages as any, astrology);
+
+    const interiorPanels = testPages[1]!.panels;
+    expect(new Set(interiorPanels.map((p) => p.cameraShot)).size).toBe(3);
+    expect(interiorPanels[0]!.heroEmotion).not.toBe(interiorPanels[1]!.heroEmotion);
+    expect(interiorPanels[1]!.heroEmotion).not.toBe(interiorPanels[2]!.heroEmotion);
+    expect(interiorPanels.filter((p) => p.astroVisuals.hasCosmicManifestation).length).toBeGreaterThanOrEqual(2);
+
+    // Perceptual dHash Auto-Heal test: feed identical buffers for panels 1 & 2, verify auto-regeneration resolves to 0 duplicates & 0 collisions
+    const makeDistinctStripeBuf = async (stripeVariant: number) =>
+      sharp({
+        create: { width: 320, height: 180, channels: 3, background: { r: 20 + stripeVariant * 30, g: 30, b: 80 } },
+      })
+        .composite([
+          {
+            input: Buffer.from(
+              `<svg width="320" height="180" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="${40 + stripeVariant * 65}" cy="${35 + (stripeVariant % 3) * 40}" r="36" fill="#FACC15"/>
+                <rect x="${stripeVariant % 2 === 0 ? 180 : 10}" y="15" width="90" height="145" fill="#F97316"/>
+              </svg>`
+            ),
+            top: 0,
+            left: 0,
+          },
+        ])
+        .jpeg()
+        .toBuffer();
+
+    const buf0 = await makeDistinctStripeBuf(0);
+    const clonedBuf = Buffer.from(buf0); // exact clone!
+    const buf2 = await makeDistinctStripeBuf(2);
+    const buf3 = await makeDistinctStripeBuf(3);
+
+    const scriptStub = {
+      scriptId: "test-uniq",
+      sessionEntropySeed: "seed-u",
+      language: "en",
+      issueNumber: "#1",
+      seriesTitle: "Baggona",
+      subtitle: "Sub",
+      collectorBadge: "Collector",
+      heroName: "Ananya",
+      heroTitle: "Hero",
+      characterDNA: dna,
+      pages: [
+        testPages[0],
+        testPages[1],
+        ...Array.from({ length: 35 }, (_, k) => ({
+          pageNumber: k + 3,
+          layoutTemplate: k + 3 === 37 ? ("back_cover_upsell" as const) : ("three_panel_cinematic" as const),
+          panels: [],
+        })),
+      ],
+    } as any;
+
+    const runId = "run-uniq-check";
+    const bufferMap = new Map<string, Buffer>([
+      [`${runId}_p1_panel0`, buf0],
+      [`${runId}_p2_panel0`, clonedBuf],
+      [`${runId}_p2_panel1`, buf2],
+      [`${runId}_p2_panel2`, buf3],
+    ]);
+
+    const auditReport = await verifyAndAutoHealBookUniqueness({
+      generationRunId: runId,
+      script: scriptStub,
+      bufferMap,
+      pageFilter: [1, 2],
+      maxRetries: 2,
+      regeneratePanel: async ({ retryIndex }) => makeDistinctStripeBuf(4 + retryIndex),
+    });
+
+    expect(auditReport.duplicateImageCount).toBe(0);
+    expect(auditReport.regenerationsPerformed).toBeGreaterThanOrEqual(1);
+    expect(auditReport.perceptualNearCloneCollisions).toBe(0);
+    expect(auditReport.minHammingDistance).toBeGreaterThan(12);
+  });
+
+  it("enforces South Indian house parity, speaker-bubble alignment, emotion polarity sync, and 7L script purity", () => {
+    // 1. South Indian Whole-Sign house parity check
+    const childInput: KundliInput = {
+      name: "Sanchita",
+      birthDate: "2020-02-14",
+      birthTime: "11:20",
+      latitude: 14.5479,
+      longitude: 74.3188,
+      gender: "Female",
+    };
+    const childKundli = calculateKundli(childInput, { ayanamsaModel: "lahiri" });
+    const astroKn = buildAstrologyDataJSON({
+      input: childInput,
+      kundli: childKundli,
+      language: "kn",
+      birthPlace: "Sirsi",
+    });
+
+    for (const p of astroKn.kundali.planets) {
+      const expectedHouse = ((p.rashiIndex - astroKn.kundali.lagnaIndex + 12) % 12) + 1;
+      expect(p.house).toBe(expectedHouse);
+      const box = astroKn.kundali.houses.find((h) => h.houseNumber === p.house);
+      expect(box?.rashiIndex).toBe(p.rashiIndex);
+    }
+
+    // 2. Choreographer sync check (missing Guruji, inverted tail, panic face on positive speech, thought bubble cap)
+    const messyPages = [
+      {
+        pageNumber: 2,
+        chapterNumber: 1,
+        chapterTitle: "ಪ್ರಸ್ತುತ ದಶಾ ಪ್ರಭಾವ",
+        layoutTemplate: "three_panel_cinematic" as const,
+        panels: [0, 1, 2, 3, 4].map((idx) => ({
+          panelId: `p2-fix-${idx}`,
+          panelIndex: idx,
+          storyBeat: "twist" as const,
+          subjectLayout: "symbolic_no_character" as const,
+          featuredSubjects: ["symbolic_parable" as const],
+          heroEmotion: "overwhelmed_storm" as const,
+          gurujiEmotion: null,
+          astroVisuals: { hasCosmicManifestation: true, activeGrahas: ["guru" as const], interactionMode: "blessing_empowerment" as const, lifeImpactVisual: "Aura" },
+          cameraShot: "medium_dialogue" as const,
+          cameraAngle: "medium-two-shot" as const,
+          settingEnvironment: "Temple courtyard",
+          physicalAction: "Talking",
+          lightingMood: "Gold",
+          visualPrompt: "Scene. NO TEXT IN IMAGE.",
+          dialogues: [
+            {
+              speaker: "ಗುರೂಜಿ",
+              speakerRole: "guruji" as const,
+              text: "ಈಗ ನನಗೆ ಸಂಪೂರ್ಣ ಧೈರ್ಯ ಮತ್ತು ಸಂತೋಷ ಸಿಕ್ಕಿದೆ!",
+              bubbleType: "thought" as const,
+              position: "top-left" as const,
+              tailDirection: "down-left" as const,
+            },
+            {
+              speaker: "Sanchita",
+              speakerRole: "hero" as const,
+              text: "ನನಗೆ ಚಿತ್ರ ಬಿಡಿಸುವುದು ತುಂಬಾ ಇಷ್ಟ ಮತ್ತು ಸಂತೋಷ!",
+              bubbleType: "thought" as const,
+              isInternalThought: idx < 4,
+              position: "top-left" as const,
+              tailDirection: "down-left" as const,
+            },
+          ],
+        })),
+      },
+    ];
+    // Overwrite subjectLayout to force choreographer restoration of speakers & alignment
+    messyPages[0]!.panels.forEach((p, idx) => {
+      (p as any).subjectLayout = idx % 2 === 0 ? "hero_left_guruji_right" : "guruji_left_hero_right";
+      (p as any).featuredSubjects = ["hero"]; // intentionally drop guruji!
+    });
+
+    applyPanelChoreographerAcrossBook(messyPages as any);
+    const choreoAudit = auditChoreographerCompliance(messyPages as any);
+    expect(choreoAudit.speakerMissingFromPanelCount).toBe(0);
+    expect(choreoAudit.bubbleTailWrongSideCount).toBe(0);
+    expect(choreoAudit.positiveDialogueWithPanicFaceCount).toBe(0);
+    expect(choreoAudit.thoughtBubbleCount).toBeLessThanOrEqual(3);
+
+    // 3. 7-Language script purity guard: strip raw English parentheticals & foreign glyphs across a 37-page script
+    const fillerPages = Array.from({ length: 37 }, (_, i) => {
+      const pNum = i + 1;
+      if (pNum === 1) {
+        return {
+          pageNumber: 1,
+          layoutTemplate: "splash_cover" as const,
+          panels: [
+            {
+              panelId: "p1-purity-cover",
+              panelIndex: 0,
+              subjectLayout: "hero_center" as const,
+              featuredSubjects: ["hero" as const],
+              heroEmotion: "confident_pride" as const,
+              gurujiEmotion: null,
+              cameraAngle: "dramatic-low-angle" as const,
+              visualPrompt: "Hero standing proudly in temple courtyard overlooking sunrise. NO TEXT IN IMAGE.",
+              dialogues: [],
+            },
+          ],
+        };
+      }
+      if (pNum === 2) {
+        return {
+          pageNumber: 2,
+          chapterNumber: 1,
+          chapterTitle: "ಬಾಲಾರಿಷ್ಟ ರಕ್ಷಣೆ (Balarishta Dosha)",
+          actLabel: "ಪರ್ವ ೧ • ವರ್ತಮಾನ",
+          layoutTemplate: "three_panel_cinematic" as const,
+          pageTurnHook: "UNIQUE_CLIFFHANGER_NOT_IN_FOOTER",
+          panels: [
+            {
+              panelId: "p2-clean-0",
+              panelIndex: 0,
+              subjectLayout: "hero_left_guruji_right" as const,
+              featuredSubjects: ["hero" as const, "guruji" as const],
+              heroEmotion: "radiant_smile" as const,
+              gurujiEmotion: "warm_compassion" as const,
+              cameraAngle: "medium-two-shot" as const,
+              visualPrompt: "Hero and Guruji conversing peacefully in sunlit coastal pavilion. NO TEXT IN IMAGE.",
+              narrationBox: { text: "ನೇರಳೆ ಮರ (Jamun Tree) ಹಾಗೂ ಶನಿ ಶಾಂತಿ", position: "top" as const },
+              dialogues: [
+                {
+                  speaker: "ಗುರೂಜಿ",
+                  speakerRole: "guruji" as const,
+                  text: "విజయల ಮೈಯಾ D ಆಟಗಳು ಶುಭ ಫಲ",
+                  bubbleType: "speech" as const,
+                  position: "top-right" as const,
+                  tailDirection: "down-right" as const,
+                },
+              ],
+            },
+          ],
+        };
+      }
+      if (pNum === 5) {
+        return {
+          pageNumber: 5,
+          chapterNumber: 2,
+          chapterTitle: "ಗೋಚಾರ ಫಲ",
+          actLabel: "ಪರ್ವ ೧ • ಕಾಲಚಕ್ರ",
+          layoutTemplate: "kundali_lore_page" as const,
+          loreVisual: { kind: "dasha_timeline" as const, title: "ದಶಾ ಕಾಲಚಕ್ರ", subtitle: "ಗುರು-ಶನಿ", highlights: [] },
+          panels: [],
+        };
+      }
+      if (pNum === 7) {
+        return {
+          pageNumber: 7,
+          chapterNumber: 3,
+          chapterTitle: "ಜನ್ಮ ಕುಂಡಲಿ",
+          actLabel: "ಪರ್ವ ೨ • ಜನ್ಮ",
+          layoutTemplate: "kundali_lore_page" as const,
+          loreVisual: { kind: "rashi_kundali" as const, title: "ಜನ್ಮ ಕುಂಡಲಿ", subtitle: astroKn.kundali.lagna, highlights: [] },
+          panels: [],
+        };
+      }
+      if (pNum === 29) {
+        return {
+          pageNumber: 29,
+          chapterNumber: 14,
+          chapterTitle: "ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಭಾಗ್ಯೋದಯ",
+          actLabel: "ಪರ್ವ ೪ • ಉದಯ",
+          layoutTemplate: "kundali_lore_page" as const,
+          loreVisual: { kind: "five_year_forecast" as const, title: "೫ ವರ್ಷ ಗ್ರಾಫ್", subtitle: "೨೦೨೬-೨೦೩೦", highlights: [] },
+          panels: [],
+        };
+      }
+      if (pNum === 37) {
+        return {
+          pageNumber: 37,
+          layoutTemplate: "back_cover_upsell" as const,
+          panels: [],
+          backCoverMetadata: {
+            yogiShieldTitle: "ಯೋಗಿ ರಕ್ಷಾ ಕವಚ",
+            yogiPlanet: astroKn.analysis.yogiPlanet,
+            luckyColor: astroKn.analysis.luckyColor,
+            luckyColorHex: astroKn.analysis.luckyColorHex,
+            luckyDirection: astroKn.analysis.luckyDirection,
+            luckyDay: astroKn.analysis.luckyDay,
+            nakshatraTree: astroKn.analysis.nakshatraTree,
+            dailyMantra: astroKn.analysis.dailyMantra,
+            familyUpsellHeadline: "ಕುಟುಂಬದವರಿಗೂ ಉಡುಗೊರೆ",
+            familyUpsellBody: "ಕುಟುಂಬದವರಿಗಾಗಿ ೩೭ ಪುಟಗಳ ಕಾಮಿಕ್ ಪಡೆಯಿರಿ.",
+            familyBundleOffer: "ಕುಟುಂಬ ಪ್ಯಾಕ್ ಕೊಡುಗೆ",
+            qrTargetUrl: "https://baggonapanchanga.com/?ref=sanchita&lang=kn&offer=family-pack",
+          },
+        };
+      }
+      return {
+        pageNumber: pNum,
+        chapterNumber: Math.min(18, Math.ceil((pNum - 1) / 2)),
+        chapterTitle: `ಅಧ್ಯಾಯ ${pNum}`,
+        actLabel: "ಪರ್ವ ೨",
+        layoutTemplate: "three_panel_cinematic" as const,
+        panels: [],
+      };
+    });
+
+    const pollutedScript = ComicBookScriptSchema.parse({
+      scriptId: "purity-test",
+      sessionEntropySeed: "seed-purity-1",
+      language: "kn",
+      issueNumber: "#೧",
+      seriesTitle: "ಬಗ್ಗೋಣ ಪಂಚಾಂಗ",
+      subtitle: "ವೃಷಭ",
+      collectorBadge: "ಸಂಗ್ರಹ",
+      heroName: "ಸಂಚಿತಾ",
+      heroAlias: "ಧ್ರುವ ತಾರೆ",
+      heroTitle: "ಧ್ರುವ ತಾರೆ",
+      characterDNA: buildCharacterDNA({ astrology: astroKn, heroTitle: "ಧ್ರುವ ತಾರೆ", sessionEntropySeed: "seed-purity-1" }),
+      pages: fillerPages,
+    });
+
+    sanitizeScriptLocalization7L(pollutedScript, astroKn);
+    const purityReport = auditScriptPurity7L(pollutedScript);
+    expect(purityReport.foreignScriptLeakCount).toBe(0);
+    expect(purityReport.unlocalizedEnglishLeakCount).toBe(0);
+    const p2 = pollutedScript.pages.find((p) => p.pageNumber === 2)!;
+    expect(p2.chapterTitle).not.toContain("Balarishta Dosha");
+    expect(p2.panels[0]!.narrationBox?.text).not.toContain("Jamun Tree");
+
+    // 4. Verify footer omits duplicate cliffhanger, Gochara is localized, and 5-year cards render
+    const { container: loreCheckDom } = render(
+      <ComicBookRenderer script={pollutedScript} astrology={astroKn} pageFilter={[2, 5, 7, 29, 37]} />
+    );
+    const footerText = Array.from(loreCheckDom.querySelectorAll(".comic-footer-strip"))
+      .map((el) => el.textContent || "")
+      .join(" ");
+    expect(footerText).not.toContain("UNIQUE_CLIFFHANGER_NOT_IN_FOOTER");
+    expect(loreCheckDom.textContent).not.toContain("Saturn: caution");
+    expect(loreCheckDom.textContent).toContain(UI_LABELS_7L.kn.yearPeakTag);
+    expect(loreCheckDom.textContent).toContain(UI_LABELS_7L.kn.scanToCreateForFamily);
+    cleanup();
+  });
+
+  it("enforces circuit-breaker 21h limit:0 lockouts, PII scrubbing, SSRF blocking, XSS escaping, and signed artifact caching", async () => {
+    resetAllCircuitBreakers();
+    const cls = classifyProviderFailure(429, "QuotaFailure limit: 0 RESOURCE_EXHAUSTED");
+    expect(cls.classification).toBe("limit_zero_21h");
+    expect(cls.minimumLockMs).toBeGreaterThanOrEqual(21 * 60 * 60 * 1000);
+
+    tripProviderCircuit({
+      providerId: "gemini:image",
+      durationMs: cls.tripDurationMs,
+      minimumLockMs: cls.minimumLockMs,
+      autoResetDailyUtc: true,
+      reason: "limit: 0",
+    });
+    expect(isProviderCircuitOpen("gemini:image")).toBe(true);
+
+    const scrubbed = scrubPIIForImagePrompt(
+      "Meera Sharma email meera@example.com phone +91-9876543210 born 1994-06-15 in Bengaluru",
+      { name: "Meera Sharma", birthDate: "1994-06-15", birthPlace: "Bengaluru", phone: "+91-9876543210", email: "meera@example.com" }
+    );
+    expect(detectRemainingPii(scrubbed, { name: "Meera Sharma", birthDate: "1994-06-15", birthPlace: "Bengaluru" })).toHaveLength(0);
+    expect(redactSecrets("AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234")).not.toContain("AIza");
+
+    await expect(validateSafeProviderUrl("http://169.254.169.254/latest/meta-data/")).rejects.toThrow(/SSRF/i);
+    await expect(validateSafeProviderUrl("https://evil.attacker.example/steal")).rejects.toThrow(/SSRF/i);
+    await expect(validateSafeProviderUrl("https://api.cloudflare.com/client/v4/accounts/acc/ai/run/x")).resolves.toBeTruthy();
+
+    expect(escapeHtml(`<script>alert('1')</script>"&`)).not.toContain("<script>");
+    expect(sanitizeDataImageUri("https://evil.example.com/a.png")).toBe("");
+    expect(sanitizeDataImageUri("data:image/jpeg;base64,/9j/4AAQ")).toBe("data:image/jpeg;base64,/9j/4AAQ");
+
+    const granted = saveSignedArtifact({
+      stage: "complete",
+      pdfBase64: "JVBERi0=",
+      pdfSizeBytes: 5,
+      shareCardBase64: "data:image/png;base64,iVBORw0KGgo=",
+      shareCardSizeBytes: 12,
+      qrTargetUrl: "https://baggonapanchanga.com/?ref=test",
+      qrDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+      pageCount: 37,
+      generationMs: 500,
+      imageModelUsed: "cloudflare:flux-1-schnell",
+      scriptMetadata: {},
+    });
+    expect(readVerifiedSignedArtifact(granted.artifactId, granted.downloadToken)?.pageCount).toBe(37);
+    expect(readVerifiedSignedArtifact(granted.artifactId, "forged.token")).toBeNull();
   });
 });

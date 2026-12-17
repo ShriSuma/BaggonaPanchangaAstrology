@@ -623,7 +623,33 @@ export default function App(): JSX.Element {
         try {
           const urlParams = new URLSearchParams(window.location.search);
           const resetParam = urlParams.get("reset");
-          
+          const refHero = urlParams.get("ref");
+          const offerParam = urlParams.get("offer");
+          const langParam = urlParams.get("lang");
+          const relationParam = urlParams.get("relation");
+
+          if (refHero || offerParam === "family-pack") {
+            if (langParam && ["kn", "hi", "en", "ta", "te", "ml", "mr"].includes(langParam)) {
+              await useAppStore.getState().setLanguage(langParam as any);
+            }
+            localStorage.setItem(
+              "baggona_family_referral",
+              JSON.stringify({
+                ref: refHero || "",
+                offer: offerParam || "family-pack",
+                lang: langParam || "en",
+                relation: relationParam || "",
+                capturedAt: Date.now(),
+              })
+            );
+            useAppStore.getState().setPageParams({
+              ref: refHero || "",
+              offer: offerParam || "family-pack",
+              lang: langParam || "en",
+              relation: relationParam || "",
+            });
+          }
+
           if (resetParam === "true" || resetParam === "1") {
             // Explicit reset requested: clear session cache
             localStorage.removeItem("baggona_priest_kundli_active_session");

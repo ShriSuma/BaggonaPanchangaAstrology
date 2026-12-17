@@ -4,7 +4,17 @@ import type { AyanamsaModel, KundliInput, KundliOutput } from "../../../core/Ast
 import { getIndicFontFamily7L, normalizeSevenLang } from "../../../services/sampoornaMaster25Locale7L";
 import { resolveLocalizedComicDevoteeName } from "../comicPlainLanguage7L";
 import { normalizeComicGender } from "../avatarFactory";
-import { captureComicBookPdfWithProgress } from "../comicPdfCapture";
+import { ComicPreviewFlipCard } from "../../../comic/ComicPreviewFlipCard";
+import { FamilyBundleUpsellModal } from "../../../comic/FamilyBundleUpsellModal";
+import { buildAstrologyDataJSON } from "../../../comic/astrologyEngineWrapper";
+import {
+  shareCoverOnWhatsApp,
+  streamComicPdfGeneration,
+  triggerBase64Download,
+  type ComicCompleteEvent,
+  type FamilyRelationPreset,
+} from "../../../comic/comicStreamClient";
+import type { SupportedComicLanguage } from "../../../comic/schemas";
 import { getComicLocale } from "../comicLocale7L";
 import { getBrandPack7L, getLoaderPack7L } from "../comicNarrativePacks7L";
 import {
@@ -14,7 +24,7 @@ import {
 } from "../storyboardCreator";
 import type { ComicBookSpec, ComicFocusTheme, ComicGenerationProgress } from "../types";
 import { ComicBookViewer } from "./ComicBookViewer";
-import { ComicCosmicLoader } from "./ComicCosmicLoader";
+import { ComicCosmicLoader, type ComicLiveLoaderTelemetry } from "./ComicCosmicLoader";
 import { ComicNarrationPrologue } from "./ComicNarrationPrologue";
 import { ComicStoryPdfTemplate } from "./ComicStoryPdfTemplate";
 
@@ -30,6 +40,13 @@ export interface ComicStoryModalProps {
   initialBook?: ComicBookSpec | null;
   /** Incrementing nonce forces a fresh non-repeating storytelling edition + opens Pre-Comic Narration first. */
   readerSessionNonce?: number;
+  isPaywallLocked?: boolean;
+  onUnlockPaywall?: () => void;
+  onSelectFamilyPreset?: (params: {
+    relation: FamilyRelationPreset;
+    referralUrl: string;
+    language: SupportedComicLanguage;
+  }) => void;
 }
 
 /**
@@ -47,6 +64,16 @@ const PROLOGUE_TOGGLE_7L = {
   ml: "📜 കഥാ ആമുഖം",
 } as const;
 
+const SHARE_WA_BTN_7L = {
+  kn: "WhatsApp ನಲ್ಲಿ ಕವರ್ ಹಂಚಿ",
+  en: "Share Cover on WhatsApp",
+  hi: "WhatsApp पर कवर शेयर करें",
+  mr: "WhatsApp वर कव्हर शेअर करा",
+  te: "WhatsApp లో కవర్ షేర్",
+  ta: "WhatsApp-இல் பகிரவும்",
+  ml: "WhatsApp-ൽ പങ്കിടുക",
+} as const;
+
 export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   isOpen,
   onClose,
@@ -58,6 +85,9 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   pdfContainerId = "baggona-comic-story-pdf-container",
   initialBook = null,
   readerSessionNonce = 0,
+  isPaywallLocked = false,
+  onUnlockPaywall,
+  onSelectFamilyPreset,
 }) => {
   const safeLang = normalizeSevenLang(language);
   const loc = getComicLocale(safeLang);
@@ -82,6 +112,9 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   const [isAiPolished, setIsAiPolished] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [loaderOpen, setLoaderOpen] = useState(false);
+  const [upsellOpen, setUpsellOpen] = useState(false);
+  const [completedBundle, setCompletedBundle] = useState<ComicCompleteEvent | null>(null);
+  const [liveTelemetry, setLiveTelemetry] = useState<ComicLiveLoaderTelemetry | null>(null);
   const [loaderState, setLoaderState] = useState<ComicGenerationProgress>({
     progress: 1,
     phase: "astro",
@@ -189,51 +222,134 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
     }
   };
 
-  const handleDownloadPdf = async () => {
+  const handleDownloadPdf = async (shareAfterComplete = false) => {
     if (isDownloadingPdf) return;
     setIsDownloadingPdf(true);
     setLoaderOpen(true);
     setLoaderState({
-      progress: 1,
+      progress: 4,
       phase: "astro",
       stage: loaderPack.astroStage,
     });
+    setLiveTelemetry({
+      stage: "astrology",
+      streamingQuestions: [],
+      streamingCliffhangers: [],
+      panelThumbnails: [],
+    });
+
     try {
-      const freshBook = await generateFreshStoryComicAsync(
-        {
-          kundli,
-          input,
-          language: safeLang,
-          focusTheme,
-          ayanamsaModel,
-          geminiApiKey,
-          randomizeFresh: true,
+      const astrology = buildAstrologyDataJSON({
+        input,
+        kundli,
+        language: safeLang,
+        birthPlace: (input as { place?: string; birthPlace?: string }).place || (input as { birthPlace?: string }).birthPlace,
+        ayanamsaModel,
+      });
+
+      const finalResult = await streamComicPdfGeneration({
+        astrology,
+        apiKey: geminiApiKey,
+        onEvent: (evt) => {
+          if (evt.stage === "astrology") {
+            setLoaderState({ progress: 12, phase: "astro", stage: `${evt.lagna} • ${evt.nakshatra}` });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "astrology" }),
+              stage: "astrology",
+              astrologyBadges: {
+                lagna: evt.lagna,
+                rashi: evt.rashi,
+                nakshatra: evt.nakshatra,
+                activeDasha: evt.activeDasha,
+                peakYearScore: evt.peakYearScore,
+              },
+            }));
+          } else if (evt.stage === "avatar") {
+            setLoaderState({ progress: 26, phase: "comic", stage: evt.message });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "avatar" }),
+              stage: "avatar",
+              heroAvatarDataUrl: evt.heroAvatarDataUrl,
+              gurujiAvatarDataUrl: evt.gurujiAvatarDataUrl,
+              heroTitle: evt.heroTitle,
+            }));
+          } else if (evt.stage === "storyboard") {
+            const pct = 28 + Math.round((evt.completedChapters / Math.max(1, evt.totalChapters)) * 28);
+            setLoaderState({ progress: pct, phase: "storyboard", stage: evt.message });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "storyboard" }),
+              stage: "storyboard",
+              completedChapters: evt.completedChapters,
+              totalChapters: evt.totalChapters,
+              streamingQuestions: [...(prev?.streamingQuestions || []), ...evt.heroQuestions].slice(-6),
+              streamingCliffhangers: [...(prev?.streamingCliffhangers || []), ...evt.cliffhangers].slice(-6),
+            }));
+          } else if (evt.stage === "inking") {
+            const pct = 58 + Math.round((evt.completedPanels / Math.max(1, evt.totalPanels)) * 32);
+            setLoaderState({ progress: pct, phase: "comic", stage: evt.message });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "inking" }),
+              stage: "inking",
+              completedPanels: evt.completedPanels,
+              totalPanels: evt.totalPanels,
+              currentPageNumber: evt.currentPageNumber,
+              panelThumbnails: [
+                ...(prev?.panelThumbnails || []),
+                { pageNumber: evt.currentPageNumber, panelId: evt.panelId, previewDataUrl: evt.previewDataUrl },
+              ].slice(-3),
+            }));
+          } else if (evt.stage === "packaging") {
+            setLoaderState({ progress: 94, phase: "pdf", stage: evt.message });
+            setLiveTelemetry((prev) => ({ ...(prev || { stage: "packaging" }), stage: "packaging" }));
+          }
         },
-        (prog) => setLoaderState(prog)
-      );
-      setBook(freshBook);
-      await new Promise((r) => setTimeout(r, 350));
+      });
+
+      setCompletedBundle(finalResult);
+      setLoaderState({ progress: 100, phase: "done", stage: loaderPack.completeStage });
       const localizedName = resolveLocalizedComicDevoteeName(input.name, safeLang);
-      const cleanName = localizedName.replace(/[^a-zA-Z0-9_\u0900-\u0D7F]/g, "_") || "Devotee";
-      const fileName = `Baggona_Comic_Destiny_${safeLang.toUpperCase()}_${cleanName}_${freshBook.narrativeSeed || Date.now()}.pdf`;
-      await captureComicBookPdfWithProgress(
-        pdfContainerId,
-        fileName,
-        true,
-        safeLang,
-        (prog) => setLoaderState(prog),
-        {
-          clientName: localizedName,
-          pdfType: "Baggona Comic Story Book",
-          language: safeLang,
-        }
+      const cleanName = localizedName.replace(/[^a-zA-Z0-9_\u0900-\u0D7F]/g, "_") || "Hero";
+      triggerBase64Download(
+        finalResult.pdfBase64,
+        "application/pdf",
+        `Baggona_37Page_Comic_${safeLang.toUpperCase()}_${cleanName}.pdf`
       );
-    } catch (err) {
-      console.error("[ComicStoryModal] PDF download error:", err);
       setLoaderOpen(false);
+      if (shareAfterComplete) {
+        await shareCoverOnWhatsApp({
+          shareCardBase64: finalResult.shareCardBase64,
+          heroName: finalResult.scriptMetadata.heroName,
+          heroTitle: finalResult.scriptMetadata.heroTitle,
+          qrTargetUrl: finalResult.qrTargetUrl,
+          language: safeLang,
+        });
+      }
+      setUpsellOpen(true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[ComicStoryModal] PDF download error:", err);
+      setLiveTelemetry((prev) => ({
+        ...(prev || { stage: "packaging" }),
+        stage: "packaging",
+        errorMessage: msg,
+      }));
     } finally {
       setIsDownloadingPdf(false);
     }
+  };
+
+  const handleWhatsAppShareClick = async () => {
+    if (completedBundle) {
+      await shareCoverOnWhatsApp({
+        shareCardBase64: completedBundle.shareCardBase64,
+        heroName: completedBundle.scriptMetadata.heroName,
+        heroTitle: completedBundle.scriptMetadata.heroTitle,
+        qrTargetUrl: completedBundle.qrTargetUrl,
+        language: safeLang,
+      });
+      return;
+    }
+    await handleDownloadPdf(true);
   };
 
   return createPortal(
@@ -282,7 +398,15 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
             <button
               type="button"
               disabled={isDownloadingPdf}
-              onClick={handleDownloadPdf}
+              onClick={() => void handleWhatsAppShareClick()}
+              className="rounded-xl border border-emerald-300 bg-emerald-600 px-3 py-2 text-xs font-black text-white shadow-md transition hover:bg-emerald-500 disabled:opacity-60"
+            >
+              {SHARE_WA_BTN_7L[safeLang]}
+            </button>
+            <button
+              type="button"
+              disabled={isDownloadingPdf}
+              onClick={() => void handleDownloadPdf(false)}
               className="rounded-xl border border-amber-300 bg-amber-400 px-3.5 py-2 text-xs font-black text-stone-950 shadow-md transition hover:bg-amber-300 disabled:opacity-60"
             >
               {isDownloadingPdf ? `${loaderState.progress}%` : loc.downloadComicPdfBtn}
@@ -299,7 +423,17 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
         </div>
 
         {/* Scrollable Pre-Comic Narration Stage OR Interactive Comic Reader */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4">
+          <ComicPreviewFlipCard
+            kundliInput={input}
+            kundliOutput={kundli}
+            ayanamsaModel={ayanamsaModel}
+            language={safeLang}
+            apiKey={geminiApiKey}
+            isPaywallLocked={isPaywallLocked}
+            onUnlockClick={onUnlockPaywall}
+            compact
+          />
           {showPrologueFirst && book.narrationPrologue ? (
             <ComicNarrationPrologue
               book={book}
@@ -343,10 +477,22 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
           seekerName={resolveLocalizedComicDevoteeName(input.name, safeLang)}
           language={safeLang}
           state={loaderState}
-          editionBadge={book.heroTitle}
+          editionBadge={liveTelemetry?.heroTitle || book.heroTitle}
+          liveTelemetry={liveTelemetry}
           onOpenReader={() => setLoaderOpen(false)}
-          onCreateFresh={handleDownloadPdf}
+          onCreateFresh={() => void handleDownloadPdf(false)}
           onClose={() => setLoaderOpen(false)}
+        />
+        <FamilyBundleUpsellModal
+          open={upsellOpen}
+          onClose={() => setUpsellOpen(false)}
+          result={completedBundle}
+          language={safeLang as SupportedComicLanguage}
+          onSelectFamilyPreset={(params) => {
+            if (onSelectFamilyPreset) {
+              onSelectFamilyPreset(params);
+            }
+          }}
         />
       </div>
     </div>,

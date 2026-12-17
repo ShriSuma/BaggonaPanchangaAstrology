@@ -50,7 +50,7 @@ export const DEFAULT_CLONE_CONFIG: VoiceCloneConfig = {
   studioApiKey: DEFAULT_STUDIO_TTS_KEY,
   studioVoiceId: "voice_sriram_pandit",
   hfApiKey: (import.meta as any).env?.VITE_HF_API_KEY || "",
-  hfModelUrl: "https://api-inference.huggingface.co/models/coqui/XTTS-v2",
+  hfModelUrl: "https://router.huggingface.co/hf-inference/models/coqui/XTTS-v2",
   bassBoostGain: 2.2,
   formantWarmthHz: 125,
   preferredPitch: 0.76,

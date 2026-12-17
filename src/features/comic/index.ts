@@ -1,7 +1,5 @@
 export * from "./types";
 export * from "./comicLayouts";
-export * from "./comicgenRenderer";
-export * from "./superheroArtwork";
 export * from "./avatarFactory";
 export * from "./avataraRoster30";
 export * from "./avataraRoster120";
@@ -23,9 +21,7 @@ export * from "./comicPipelineMachine";
 export * from "./heroPipelineMonitor";
 export * from "./livingParableCombinator7L";
 export * from "./navarasaSceneDirector";
-export { ComicCharacter } from "./components/ComicCharacter";
 export { ComicMangaStage } from "./components/ComicMangaStage";
-export { ComicRasaActionStage, NAVARASA_LABELS_7L, DIVINE_COMPANION_LABELS_7L } from "./components/ComicRasaActionStage";
 export { ComicPanel } from "./components/ComicPanel";
 export { ComicPageDiagram } from "./components/ComicPageDiagram";
 export { ComicBookViewer } from "./components/ComicBookViewer";
