@@ -33,6 +33,18 @@ import {
   classifyDialogueSentiment,
 } from "./panelChoreographer";
 import { generateStoryboardBatchWithFailover } from "./providers/storyRouter";
+import { auditAndPolishFeatureScreenplay, type ScreenplayAuditReport } from "./screenplay/screenplayAuditor";
+import {
+  convertFeatureScreenplayToStoryboardBatch,
+  generateThreeActFeatureScreenplay,
+  type FeatureScreenplayJSON,
+} from "./screenplay/screenplayWriter";
+import {
+  buildAstrologyFactLedger,
+  generateCinemaStoryBible,
+  type AstrologyFactLedger,
+  type CinemaStoryBible,
+} from "./screenplay/storyBibleEngine";
 import {
   AstroVisuals,
   CameraShot,
@@ -1970,30 +1982,59 @@ export function enforceBookChoreographyDiversity(
  * (Gemini Free Text -> Groq -> OpenRouter -> Cloudflare Text -> Local Ollama),
  * minimizing external PII and restoring `{{HERO_NAME}}` locally.
  */
-export async function generateStoryboardScript(params: {
+export interface AuditedCinemaScreenplayPackage {
+  ledger: AstrologyFactLedger;
+  bible: CinemaStoryBible;
+  screenplay: FeatureScreenplayJSON;
+  auditReport: ScreenplayAuditReport;
+  script: ComicBookScript;
+}
+
+/**
+ * Generates the complete Cinema-Grade Screenplay package:
+ * Deterministic AstrologyFactLedger -> CinemaStoryBible -> 3-Act Feature Screenplay ->
+ * 4 Automated Pre-Flight Auditors -> 37-Page ComicBookScript.
+ */
+export async function generateAuditedCinemaScreenplayPackage(params: {
   astrology: AstrologyDataJSON;
   apiKey?: string;
   appBaseUrl?: string;
   referralHeroId?: string;
   userPiiProfile?: UserPiiProfile;
+  allowLlmSceneRepair?: boolean;
+  onStoryBibleReady?: (info: {
+    logline: string;
+    centralDramaticQuestion: string;
+    motifSymbolName: string;
+    heroAlias: string;
+    providerId: string;
+  }) => void;
+  onActScreenplayComplete?: (info: {
+    actNumber: 1 | 2 | 3;
+    actTitle: string;
+    scenesWritten: number;
+    totalScenes: number;
+    sceneTitles: string[];
+    heroOpeningLines: string[];
+    cliffhangers: string[];
+  }) => void;
   onBatchComplete?: (info: {
     batchNumber: number;
     totalBatches: number;
     chapters: Array<{ chapterNumber: number; chapterTitle: string; heroQuestion: string; pageTurnHook: string }>;
   }) => void;
-}): Promise<ComicBookScript> {
+  onOutboundAnonymized?: (info: { providerId: string; systemPrompt: string; userPrompt: string }) => void;
+}): Promise<AuditedCinemaScreenplayPackage> {
   const { astrology, appBaseUrl = "https://baggonapanchanga.com", onBatchComplete } = params;
 
   const lang = astrology.user.language;
-  const langName = LANG_ENGLISH_NAMES[lang];
   const langNative = LANG_NATIVE_NAMES[lang];
   const sessionEntropySeed = createSessionEntropySeed();
   const worldIdx = Number.parseInt(sessionEntropySeed.slice(-2), 16) % CREATIVE_WORLDS.length;
   const worldSetting = CREATIVE_WORLDS[worldIdx]!;
-  const age = astrology.user.age;
 
   const heroIdentity = deriveKundaliHeroIdentity(astrology);
-  const heroFirstName = astrology.user.rawName.split(/\s+/)[0] || heroIdentity.realName;
+  const heroFirstName = (astrology.user.name || heroIdentity.realName).split(/\s+/)[0] || heroIdentity.realName;
   const piiProfile: UserPiiProfile = {
     ...params.userPiiProfile,
     name: heroIdentity.realName,
@@ -2002,239 +2043,74 @@ export async function generateStoryboardScript(params: {
     birthTime: astrology.user.birthTime,
     birthPlace: astrology.user.birthPlace,
   };
-  const systemInstruction = buildStoryboardSystemPrompt({
-    targetLanguage: `${langName} (${langNative})`,
-    name: heroFirstName,
-    heroAlias: heroIdentity.heroAlias,
-    age,
-    gender: astrology.user.gender,
+
+  // Phase 1: Deterministic AstrologyFactLedger + CinemaStoryBible
+  const ledger = buildAstrologyFactLedger(astrology);
+  const bibleRes = await generateCinemaStoryBible({
+    astrology,
+    ledger,
+    heroFirstName,
+    userPiiProfile: piiProfile,
+    sessionEntropySeed,
+    apiKey: params.apiKey,
+    onOutboundAnonymized: params.onOutboundAnonymized,
   });
 
-  const batches = [
-    [1, 2, 3, 4, 5, 6],
-    [7, 8, 9, 10, 11, 12],
-    [13, 14, 15, 16, 17, 18],
-  ];
+  params.onStoryBibleReady?.({
+    logline: bibleRes.bible.logline,
+    centralDramaticQuestion: bibleRes.bible.centralDramaticQuestion,
+    motifSymbolName: bibleRes.bible.recurringVisualMotif.symbolName,
+    heroAlias: heroIdentity.heroAlias,
+    providerId: bibleRes.providerId,
+  });
 
-  const allChapters = new Map<number, StoryboardBatchResponse["chapters"][number]>();
-  let coverSubtitle = "";
-  let heroTitle = "";
-  let backHeadline = "";
-  let backBody = "";
-  let backBundle = "";
-  let prevHook = "";
-
-  const compactAstroJson = buildAnonymizedStoryboardAstroJson(astrology);
-
-  for (let bIdx = 0; bIdx < batches.length; bIdx += 1) {
-    const chNums = batches[bIdx]!;
-    const topicLines = chNums
-      .map((num) => {
-        const meta = CHAPTER_TOPICS.find((t) => t.chapterNumber === num)!;
-        const topic = resolveAgeCalibratedTopic(meta, age, astrology.user.gender);
-        const chartFacts = resolveChapterChartSpecifics(num, astrology);
-        const nextMeta = num < 18 ? CHAPTER_TOPICS.find((t) => t.chapterNumber === num + 1) : undefined;
-        const nextTarget = nextMeta
-          ? `NEXT CHAPTER (${num + 1}) TRANSITION TARGET FOR nextChapterHookPageB: "${resolveAgeCalibratedTopic(nextMeta, age, astrology.user.gender)}"`
-          : "FINAL CHAPTER: lead proudly into Page 37 Pocket Yogi Shield Back Cover!";
-        return `- Chapter ${num}: ${topic}${meta.isFamilyChapter ? " [FAMILY CHAPTER: include familyTeaserRibbon]" : ""}\n  Math Chart Facts: ${chartFacts}\n  ${nextTarget}`;
-      })
-      .join("\n");
-
-    const batchPrompt = `Session Entropy Seed: ${sessionEntropySeed} (Batch ${bIdx + 1}/3).
-Visual World Atmosphere for this session: ${worldSetting}.
-${prevHook ? `Continue seamlessly from previous chapter hook: "${prevHook}".` : "Open Issue #1 with gripping emotional momentum."}
-
-Mathematical AstrologyDataJSON (100% verbatim truth — do not alter any chart fact, planet, date, score, yoga, dosha, or remedy):
-${compactAstroJson}
-
-Write chapters ${chNums.join(", ")} in pure native ${langName} (${langNative}) with ZERO English words/parentheticals inside ${langName === "English" ? "English" : "Indic"} text.
-STRICT RULE: Page A fields (*PageA) and Page B fields (*PageB) MUST be 100% DIFFERENT from each other—NEVER copy-paste a question, dialogue, or caption between Page A and Page B!
-${bIdx === 0 ? `Also generate a compelling "heroTitle" (short heroic title for ${astrology.user.name} in ${langName}) and "coverSubtitle".` : ""}
-${bIdx === 2 ? `Also generate warm persuasive "backCoverUpsellHeadline", "backCoverUpsellBody", and "backCoverBundleOffer" in ${langName} inviting the reader to order personalized 37-page comics for their spouse, parents & children.` : ""}
-
-Topics & Chart Placements for this batch (calibrated strictly to age ${Math.round(age)}, ${astrology.user.gender}):
-${topicLines}
-
-Return ONLY valid JSON:
-{
-  ${bIdx === 0 ? `"coverSubtitle": "...", "heroTitle": "...",` : ""}
-  ${bIdx === 2 ? `"backCoverUpsellHeadline": "...", "backCoverUpsellBody": "...", "backCoverBundleOffer": "...",` : ""}
-  "chapters": [
-    {
-      "chapterNumber": ${chNums[0]},
-      "chapterTitle": "concise pure ${langName} title (under 30 chars, zero truncation)",
-      "actLabel": "3-4 word pure native ${langName} story-arc header (NEVER write English 'ACT')",
-      "heroQuestionPageA": "10-16 words (under 96 chars) relatable present/life question by Hero on Page A",
-      "revelationCaptionPageA": "12-18 words (under 115 chars) Page A narration citing real house/planet/Dasha",
-      "revelationDialoguePageA": "10-16 words (under 96 chars) Guruji Page A astrological revelation & chart placement",
-      "heroTwistReactionPageA": "8-14 words (under 88 chars) Hero Page A bright reaction after twist",
-      "pageABridgeCaption": "10-16 words (under 112 chars) narrative bridge from Page A into Page B parable",
-      "followUpQuestionPageB": "10-16 words (under 96 chars) BRAND NEW deeper follow-up question on Page B (NEVER repeat Page A!)",
-      "parableTitlePageB": "short vivid parable heading (under 44 chars) on Page B",
-      "parableNarrationPageB": "12-18 words (under 115 chars) Page B parable / Lore narration",
-      "parableDialoguePageB": "10-16 words (under 96 chars) Guruji vivid metaphor/parable dialogue on Page B",
-      "actionStepCaptionPageB": "12-18 words (under 115 chars) concrete age-matched habit or remedy caption",
-      "actionStepDialoguePageB": "10-16 words (under 96 chars) Guruji fear-free practical advice on Page B",
-      "empoweredTakeawayPageB": "8-14 words (under 88 chars) Hero's confident, fresh closing takeaway on Page B",
-      "nextChapterHookPageB": "8-16 words (under 92 chars) accurate teaser naming the NEXT chapter's exact theme in ${langName}",
-      "climaxSfx": "optional 1-word traditional ${langName} impact sound (no English nonsense)",
-      "familyTeaserRibbon": "1-line collector hook referencing Page 37 (ONLY for Family Chapters, else omit)",
-      "visualScenes": [
-        {
-          "storyBeat": "hook",
-          "cameraShot": "wide_establishing",
-          "cameraAngle": "wide-establishing",
-          "heroEmotion": "curious_wonder",
-          "gurujiEmotion": null,
-          "settingEnvironment": "distinct location for beat 1",
-          "physicalAction": "concrete posture/gesture matching mood (never generic standing pose)",
-          "lightingMood": "cinematic mood lighting",
-          "astroVisuals": {
-            "hasCosmicManifestation": true,
-            "activeGrahas": ["ONLY exact real Graha from AstrologyDataJSON e.g. Shani"],
-            "interactionMode": "karmic_test_forging",
-            "lifeImpactVisual": "how the animated planet visibly lights up and shapes the scene"
-          },
-          "visualPrompt": "English art-director scene description for Beat 1. Characters in lower 65%, leave 30% clean top space. NO TEXT IN IMAGE."
-        },
-        {
-          "storyBeat": "twist",
-          "cameraShot": "dramatic_low_angle",
-          "cameraAngle": "dramatic-low-angle",
-          "heroEmotion": "breakthrough_awe",
-          "gurujiEmotion": "knowing_twist_smile",
-          "settingEnvironment": "new location/angle for revelation",
-          "physicalAction": "Guruji gesturing toward glowing animated planets between characters",
-          "lightingMood": "dramatic rim light vs astral gold",
-          "astroVisuals": { "hasCosmicManifestation": true, "activeGrahas": ["real Graha"], "interactionMode": "planetary_conjunction_clash", "lifeImpactVisual": "..." },
-          "visualPrompt": "English scene for Revelation Beat. Characters in lower 65%, 30% clean top space. NO TEXT IN IMAGE."
-        },
-        {
-          "storyBeat": "parable",
-          "cameraShot": "medium_dialogue",
-          "cameraAngle": "medium-two-shot",
-          "heroEmotion": "thoughtful_questioning",
-          "gurujiEmotion": "warm_compassion",
-          "settingEnvironment": "scenic serene pavilion or natural landscape",
-          "physicalAction": "Guruji illustrating parable with hand gesture while Hero leans forward intently",
-          "lightingMood": "golden sunlight / soft lamps",
-          "astroVisuals": { "hasCosmicManifestation": true, "activeGrahas": ["real Graha"], "interactionMode": "blessing_empowerment", "lifeImpactVisual": "..." },
-          "visualPrompt": "English scene for Parable Beat. Characters in lower 65%, 30% clean top space. NO TEXT IN IMAGE."
-        },
-        {
-          "storyBeat": "action",
-          "cameraShot": "over_the_shoulder",
-          "cameraAngle": "over-the-shoulder",
-          "heroEmotion": "radiant_smile",
-          "gurujiEmotion": "solemn_focused_counsel",
-          "settingEnvironment": "courtyard/study/sacred path",
-          "physicalAction": "Hero practicing concrete daily action with steady smile as Guruji nods warmly",
-          "lightingMood": "warm morning radiance",
-          "astroVisuals": { "hasCosmicManifestation": false, "activeGrahas": [], "interactionMode": null, "lifeImpactVisual": null },
-          "visualPrompt": "English scene for Practical Action Beat. Characters in lower 65%, 30% clean top space. NO TEXT IN IMAGE."
-        },
-        {
-          "storyBeat": "resolution",
-          "cameraShot": "birds_eye_cosmic",
-          "cameraAngle": "birds-eye-cosmic",
-          "heroEmotion": "confident_pride",
-          "gurujiEmotion": "joyful_blessing",
-          "settingEnvironment": "grand sunrise cosmic vista",
-          "physicalAction": "Hero stepping forward with assured smile armed with cosmic protection",
-          "lightingMood": "blazing sunrise gold",
-          "astroVisuals": { "hasCosmicManifestation": true, "activeGrahas": ["real Graha"], "interactionMode": "blessing_empowerment", "lifeImpactVisual": "..." },
-          "visualPrompt": "English climax scene in ${worldSetting}. Characters in lower 65%, leave 30% clean top space. NO TEXT IN IMAGE."
-        }
-      ]
-    }
-  ]
-}`;
-
-    const routedBatch = await generateStoryboardBatchWithFailover({
-      systemInstruction,
-      prompt: batchPrompt,
-      expectedChapters: chNums,
-      lang,
-      heroFirstName,
-      userPiiProfile: piiProfile,
-      apiKey: params.apiKey,
-      astrology,
-      sessionEntropySeed,
-    });
-    const batchResp = routedBatch.data;
-
-    if (bIdx === 0) {
-      coverSubtitle = batchResp.coverSubtitle || `${astrology.kundali.lagna} • ${astrology.kundali.chandraRashi}`;
-      heroTitle = batchResp.heroTitle || astrology.user.name;
-    }
-    if (bIdx === 2) {
-      backHeadline = batchResp.backCoverUpsellHeadline || BACK_COVER_COPY_7L[lang].upsellHeadline;
-      backBody = batchResp.backCoverUpsellBody || BACK_COVER_COPY_7L[lang].upsellBody;
-      backBundle = batchResp.backCoverBundleOffer || BACK_COVER_COPY_7L[lang].bundleOffer;
-    }
-
-    const batchLog: Array<{ chapterNumber: number; chapterTitle: string; heroQuestion: string; pageTurnHook: string }> = [];
-    for (const ch of batchResp.chapters) {
-      allChapters.set(ch.chapterNumber, ch);
-      prevHook = ch.nextChapterHookPageB;
-      batchLog.push({
-        chapterNumber: ch.chapterNumber,
-        chapterTitle: ch.chapterTitle,
-        heroQuestion: ch.heroQuestionPageA,
-        pageTurnHook: ch.nextChapterHookPageB,
+  // Phase 2 & 3: 3-Act Feature Screenplay Passes (Act I -> Act II -> Act III)
+  const rawScreenplay = await generateThreeActFeatureScreenplay({
+    astrology,
+    ledger,
+    bible: bibleRes.bible,
+    heroFirstName,
+    userPiiProfile: piiProfile,
+    sessionEntropySeed,
+    apiKey: params.apiKey,
+    onOutboundAnonymized: params.onOutboundAnonymized,
+    onActComplete: (actInfo) => {
+      params.onActScreenplayComplete?.(actInfo);
+      onBatchComplete?.({
+        batchNumber: actInfo.actNumber,
+        totalBatches: 3,
+        chapters: actInfo.sceneTitles.map((title, idx) => ({
+          chapterNumber: actInfo.scenesWritten - actInfo.sceneTitles.length + idx + 1,
+          chapterTitle: title,
+          heroQuestion: actInfo.heroOpeningLines[idx] || "",
+          pageTurnHook: actInfo.cliffhangers[idx] || "",
+        })),
       });
-    }
+    },
+  });
 
-    // Recover any omitted chapter numbers from the LLM batch without failing the 37-page run
-    const missingInBatch = chNums.filter((n) => !allChapters.has(n));
-    if (missingInBatch.length > 0) {
-      const recoveryLines = missingInBatch
-        .map((num) => {
-          const meta = CHAPTER_TOPICS.find((t) => t.chapterNumber === num)!;
-          const topic = resolveAgeCalibratedTopic(meta, age, astrology.user.gender);
-          const chartFacts = resolveChapterChartSpecifics(num, astrology);
-          return `- Chapter ${num}: ${topic}\n  Math Chart Facts: ${chartFacts}`;
-        })
-        .join("\n");
-      const recoveryPrompt = `ONLY return JSON for missing chapter number(s) ${missingInBatch.join(", ")} in pure native ${langName} (${langNative}):
-Mathematical AstrologyDataJSON:
-${compactAstroJson}
-Topics:
-${recoveryLines}
-Return JSON { "chapters": [ { "chapterNumber": ${missingInBatch[0]}, "chapterTitle": "...", "actLabel": "...", "heroQuestionPageA": "...", "revelationCaptionPageA": "...", "revelationDialoguePageA": "...", "heroTwistReactionPageA": "...", "pageABridgeCaption": "...", "followUpQuestionPageB": "...", "parableTitlePageB": "...", "parableNarrationPageB": "...", "parableDialoguePageB": "...", "actionStepCaptionPageB": "...", "actionStepDialoguePageB": "...", "empoweredTakeawayPageB": "...", "nextChapterHookPageB": "...", "visualScenes": [ { "visualPrompt": "... NO TEXT IN IMAGE." }, { "visualPrompt": "... NO TEXT IN IMAGE." }, { "visualPrompt": "... NO TEXT IN IMAGE." }, { "visualPrompt": "... NO TEXT IN IMAGE." } ] } ] }`;
-      try {
-        const recOut = await generateStoryboardBatchWithFailover({
-          systemInstruction,
-          prompt: recoveryPrompt,
-          expectedChapters: missingInBatch,
-          lang,
-          heroFirstName,
-          userPiiProfile: piiProfile,
-          apiKey: params.apiKey,
-          astrology,
-          sessionEntropySeed,
-        });
-        for (const rCh of recOut.data.chapters) {
-          allChapters.set(rCh.chapterNumber, rCh);
-          batchLog.push({
-            chapterNumber: rCh.chapterNumber,
-            chapterTitle: rCh.chapterTitle,
-            heroQuestion: rCh.heroQuestionPageA,
-            pageTurnHook: rCh.nextChapterHookPageB,
-          });
-        }
-      } catch {
-        // Handled cleanly below via nearest-math-backed chapter synthesis if still absent
-      }
-    }
+  // Phase 4: Pre-Flight Automated Screenplay Auditors + Auto-Repair
+  const audited = await auditAndPolishFeatureScreenplay({
+    screenplay: rawScreenplay,
+    astrology,
+    ledger,
+    bible: bibleRes.bible,
+    heroFirstName,
+    userPiiProfile: piiProfile,
+    sessionEntropySeed,
+    apiKey: params.apiKey,
+    allowLlmSceneRepair: params.allowLlmSceneRepair,
+  });
 
-    onBatchComplete?.({
-      batchNumber: bIdx + 1,
-      totalBatches: batches.length,
-      chapters: batchLog,
-    });
+  const converted = convertFeatureScreenplayToStoryboardBatch(audited.screenplay, bibleRes.bible);
+  const allChapters = new Map<number, StoryboardBatchResponse["chapters"][number]>();
+  for (const ch of converted.chapters) {
+    allChapters.set(ch.chapterNumber, ch);
   }
+  const coverSubtitle = converted.coverSubtitle || `${astrology.kundali.lagna} • ${astrology.kundali.chandraRashi}`;
+  const backHeadline = converted.backCoverUpsellHeadline || BACK_COVER_COPY_7L[lang].upsellHeadline;
+  const backBody = converted.backCoverUpsellBody || BACK_COVER_COPY_7L[lang].upsellBody;
+  const backBundle = converted.backCoverBundleOffer || BACK_COVER_COPY_7L[lang].bundleOffer;
 
   const finalHeroTitle = heroIdentity.combinedDisplay;
   const characterDNA = buildCharacterDNA({
@@ -2434,7 +2310,49 @@ Return JSON { "chapters": [ { "chapterNumber": ${missingInBatch[0]}, "chapterTit
     sanitizeScriptLocalization7L(script, astrology);
   }
 
-  return ComicBookScriptSchema.parse(script);
+  return {
+    ledger,
+    bible: bibleRes.bible,
+    screenplay: audited.screenplay,
+    auditReport: audited.report,
+    script: ComicBookScriptSchema.parse(script),
+  };
+}
+
+/**
+ * Generates a fresh, Zod-validated 37-page collector's comic book script via our
+ * Cinema-Grade Screenplay & Film-Director Engine (Story Bible -> 3-Act Screenplay -> Auditors -> ComicScript).
+ */
+export async function generateStoryboardScript(params: {
+  astrology: AstrologyDataJSON;
+  apiKey?: string;
+  appBaseUrl?: string;
+  referralHeroId?: string;
+  userPiiProfile?: UserPiiProfile;
+  onStoryBibleReady?: (info: {
+    logline: string;
+    centralDramaticQuestion: string;
+    motifSymbolName: string;
+    heroAlias: string;
+    providerId: string;
+  }) => void;
+  onActScreenplayComplete?: (info: {
+    actNumber: 1 | 2 | 3;
+    actTitle: string;
+    scenesWritten: number;
+    totalScenes: number;
+    sceneTitles: string[];
+    heroOpeningLines: string[];
+    cliffhangers: string[];
+  }) => void;
+  onBatchComplete?: (info: {
+    batchNumber: number;
+    totalBatches: number;
+    chapters: Array<{ chapterNumber: number; chapterTitle: string; heroQuestion: string; pageTurnHook: string }>;
+  }) => void;
+}): Promise<ComicBookScript> {
+  const pkg = await generateAuditedCinemaScreenplayPackage(params);
+  return pkg.script;
 }
 
 /**
@@ -2456,7 +2374,7 @@ export async function generatePartialSmokeTestScript(params: {
   const sessionEntropySeed = createSessionEntropySeed();
   const worldSetting = CREATIVE_WORLDS[0]!;
   const heroIdentity = deriveKundaliHeroIdentity(astrology);
-  const heroFirstName = astrology.user.rawName.split(/\s+/)[0] || heroIdentity.realName;
+  const heroFirstName = (astrology.user.name || heroIdentity.realName).split(/\s+/)[0] || heroIdentity.realName;
   const piiProfile: UserPiiProfile = {
     ...params.userPiiProfile,
     name: heroIdentity.realName,

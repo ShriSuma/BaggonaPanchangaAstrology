@@ -26,15 +26,18 @@ export type StoryProviderId =
 
 const GEMINI_FREE_TEXT_MODELS = [
   "gemini-3.5-flash-lite",
-  "gemini-3.8-flash",
   "gemini-3.1-flash-lite",
+  "gemini-2.5-flash-lite",
+  "gemini-3.8-flash",
 ] as const;
 
+let cachedWorkingGeminiModel: string | null = null;
+
 const GROQ_FREE_MODELS = [
-  "qwen/qwen3.8-27b",
+  "llama-3.3-70b-versatile",
+  "qwen/qwen3-32b",
   "openai/gpt-oss-120b",
   "openai/gpt-oss-20b",
-  "llama-3.3-70b-versatile",
 ] as const;
 
 const OPENROUTER_FREE_MODELS = [
@@ -64,6 +67,34 @@ export interface StoryBatchRequest {
 
 export interface StoryBatchResult {
   data: StoryboardBatchResponse;
+  providerId: StoryProviderId;
+  modelUsed: string;
+  failoverTrace: string[];
+}
+
+export interface ValidatedJsonRequest<T> {
+  schema: { parse: (v: unknown) => T };
+  normalizeRaw?: (rawObj: unknown) => unknown;
+  systemInstruction: string;
+  prompt: string;
+  expectedLabel: string;
+  lang: SupportedComicLanguage;
+  heroFirstName: string;
+  userPiiProfile?: UserPiiProfile;
+  apiKey?: string;
+  geminiClientOverride?: GoogleGenAI | null;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  fallbackFn?: (trace: string[]) => ValidatedJsonResult<T> | null;
+  onOutboundAnonymized?: (info: {
+    providerId: StoryProviderId;
+    systemPrompt: string;
+    userPrompt: string;
+  }) => void;
+}
+
+export interface ValidatedJsonResult<T> {
+  data: T;
   providerId: StoryProviderId;
   modelUsed: string;
   failoverTrace: string[];
@@ -125,8 +156,16 @@ async function generateTextWithGeminiTier(params: {
     throw Object.assign(new Error("GEMINI_API_KEY not configured"), { status: 401 });
   }
 
+  const orderedModels =
+    params.geminiClientOverride === undefined && cachedWorkingGeminiModel
+      ? [
+          cachedWorkingGeminiModel,
+          ...GEMINI_FREE_TEXT_MODELS.filter((m) => m !== cachedWorkingGeminiModel),
+        ]
+      : [...GEMINI_FREE_TEXT_MODELS];
+
   let lastErr: unknown;
-  for (const model of GEMINI_FREE_TEXT_MODELS) {
+  for (const model of orderedModels) {
     if (model.includes("image")) continue; // Strictly never call *-image models here
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -150,6 +189,9 @@ async function generateTextWithGeminiTier(params: {
       ]);
       const rawText = resp.text || "";
       if (!rawText.trim()) throw new Error(`Gemini ${model} returned empty text`);
+      if (params.geminiClientOverride === undefined) {
+        cachedWorkingGeminiModel = model;
+      }
       return { rawText, modelUsed: model };
     } catch (err) {
       lastErr = err;
@@ -383,15 +425,15 @@ async function generateTextViaLocalOllama(params: {
 }
 
 /**
- * Resilient 5-Tier Storyboard LLM Router:
+ * Generic Resilient 5-Tier + Internal Fallback JSON LLM Router:
  * Tier 1: Gemini Free Text -> Tier 2: Groq Free -> Tier 3: OpenRouter Free ->
- * Tier 4: Cloudflare Workers AI Text -> Tier 5: Local Ollama (if ALLOW_LOCAL_AI=true).
- * Strips full PII before third-party LLMs and restores `{{HERO_NAME}}` locally after Zod validation.
+ * Tier 4: Cloudflare Workers AI Text -> Tier 5: Local Ollama -> Internal fallback.
+ * Strips full PII before ALL external/cloud LLMs and restores `{{HERO_NAME}}` locally after Zod validation.
  */
-export async function generateStoryboardBatchWithFailover(
-  req: StoryBatchRequest
-): Promise<StoryBatchResult> {
-  const timeoutMs = req.timeoutMs ?? 35_000;
+export async function generateValidatedJsonWithFailover<T>(
+  req: ValidatedJsonRequest<T>
+): Promise<ValidatedJsonResult<T>> {
+  const timeoutMs = req.timeoutMs ?? 45_000;
   const anonymizedSys = anonymizeTextForExternalLLM(req.systemInstruction, req.userPiiProfile);
   const anonymizedPrompt = anonymizeTextForExternalLLM(req.prompt, req.userPiiProfile);
 
@@ -405,48 +447,21 @@ export async function generateStoryboardBatchWithFailover(
     "internal:open-storyboard",
   ];
 
-  const normalizeBatchPayload = (rawObj: unknown): unknown => {
-    if (!rawObj || typeof rawObj !== "object") return rawObj;
-    const obj = { ...(rawObj as Record<string, unknown>) };
-    if (Array.isArray(obj.chapters)) {
-      obj.chapters = obj.chapters.map((item, idx) => {
-        if (!item || typeof item !== "object") return item;
-        const ch = { ...(item as Record<string, unknown>) };
-        if (ch.chapterNumber === undefined && req.expectedChapters[idx] !== undefined) {
-          ch.chapterNumber = req.expectedChapters[idx];
-        }
-        if (Array.isArray(ch.visualScenes)) {
-          ch.visualScenes = ch.visualScenes.map((sc) => {
-            if (!sc || typeof sc !== "object") return sc;
-            const s = { ...(sc as Record<string, unknown>) };
-            if (typeof s.visualPrompt !== "string" || s.visualPrompt.trim().length < 8) {
-              s.visualPrompt = "Sunlit ancient temple courtyard in golden light with expressive comic composition. NO TEXT IN IMAGE.";
-            }
-            return s;
-          });
-        } else {
-          ch.visualScenes = [
-            { storyBeat: "hook", visualPrompt: "Sunlit ancient courtyard establishing shot. NO TEXT IN IMAGE." },
-            { storyBeat: "twist", visualPrompt: "Guruji gesturing toward glowing golden sky orbs. NO TEXT IN IMAGE." },
-            { storyBeat: "parable", visualPrompt: "Serene banyan tree garden parable backdrop. NO TEXT IN IMAGE." },
-            { storyBeat: "resolution", visualPrompt: "Hero striding confidently along sunlit path. NO TEXT IN IMAGE." },
-          ];
-        }
-        return ch;
-      });
-    }
-    return obj;
-  };
-
-  const parseAndValidate = (rawText: string): StoryboardBatchResponse => {
-    const parsed = normalizeBatchPayload(JSON.parse(extractJsonObjectString(rawText)));
-    const validated = StoryboardBatchResponseSchema.parse(parsed);
+  const parseAndValidate = (rawText: string): T => {
+    const rawParsed = JSON.parse(extractJsonObjectString(rawText));
+    const normalized = req.normalizeRaw ? req.normalizeRaw(rawParsed) : rawParsed;
+    const validated = req.schema.parse(normalized);
     return restorePlaceholdersDeep(validated, req.heroFirstName);
   };
 
   for (const providerId of tiers) {
     if (providerId === "gemini:free-text") {
-      if (!((req.apiKey || process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || "").trim().length >= 10 || req.geminiClientOverride)) {
+      if (
+        !(
+          (req.apiKey || process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || "").trim().length >= 10 ||
+          req.geminiClientOverride
+        )
+      ) {
         trace.push(`${providerId}:unconfigured`);
         continue;
       }
@@ -459,7 +474,10 @@ export async function generateStoryboardBatchWithFailover(
       trace.push(`${providerId}:unconfigured`);
       continue;
     }
-    if (providerId === "cloudflare:text-free" && (!process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || !process.env.CLOUDFLARE_API_TOKEN?.trim())) {
+    if (
+      providerId === "cloudflare:text-free" &&
+      (!process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || !process.env.CLOUDFLARE_API_TOKEN?.trim())
+    ) {
       trace.push(`${providerId}:unconfigured`);
       continue;
     }
@@ -469,23 +487,16 @@ export async function generateStoryboardBatchWithFailover(
     }
 
     if (providerId === "internal:open-storyboard") {
-      if (process.env.DISABLE_INTERNAL_FALLBACK === "true" || !req.astrology) {
-        trace.push(`${providerId}:${!req.astrology ? "no_astrology" : "disabled"}`);
+      if (process.env.DISABLE_INTERNAL_FALLBACK === "true" || !req.fallbackFn) {
+        trace.push(`${providerId}:${!req.fallbackFn ? "no_fallback" : "disabled"}`);
         continue;
       }
-      const openData = generateOpenSourceStoryboardBatch({
-        expectedChapters: req.expectedChapters,
-        lang: req.lang,
-        astrology: req.astrology,
-        heroFirstName: req.heroFirstName,
-        sessionEntropySeed: req.sessionEntropySeed,
-      });
-      return {
-        data: openData,
-        providerId,
-        modelUsed: "open-source:inkjs+tracery+parables-7l",
-        failoverTrace: [...trace, `${providerId}:ok`],
-      };
+      const fb = req.fallbackFn(trace);
+      if (fb) {
+        return fb;
+      }
+      trace.push(`${providerId}:skipped`);
+      continue;
     }
 
     if (isProviderCircuitOpen(providerId)) {
@@ -494,10 +505,15 @@ export async function generateStoryboardBatchWithFailover(
     }
 
     const invokeProvider = async (sys: string, prm: string) => {
+      req.onOutboundAnonymized?.({
+        providerId,
+        systemPrompt: sys,
+        userPrompt: prm,
+      });
       if (providerId === "gemini:free-text") {
         return generateTextWithGeminiTier({
-          systemInstruction: req.systemInstruction,
-          prompt: req.prompt,
+          systemInstruction: sys,
+          prompt: prm,
           apiKey: req.apiKey,
           geminiClientOverride: req.geminiClientOverride,
           timeoutMs,
@@ -523,10 +539,10 @@ export async function generateStoryboardBatchWithFailover(
         return { data, providerId, modelUsed: out.modelUsed, failoverTrace: [...trace, `${providerId}:ok`] };
       } catch (schemaErr) {
         // Automatic 1x schema-repair retry on same healthy provider
-        const repairPrompt = `Fix and return ONLY valid JSON matching the exact schema for chapters ${req.expectedChapters.join(", ")} in language "${req.lang}".
-Validation issue: ${(schemaErr instanceof Error ? schemaErr.message : String(schemaErr)).slice(0, 260)}
+        const repairPrompt = `Fix and return ONLY valid JSON matching the exact schema for ${req.expectedLabel} in language "${req.lang}".
+Validation issue: ${(schemaErr instanceof Error ? schemaErr.message : String(schemaErr)).slice(0, 300)}
 Broken JSON:
-${out.rawText.slice(0, 12000)}`;
+${out.rawText.slice(0, 14000)}`;
         const repaired = await invokeProvider(anonymizedSys, repairPrompt);
         const data = parseAndValidate(repaired.rawText);
         recordProviderSuccess(providerId);
@@ -548,6 +564,82 @@ ${out.rawText.slice(0, 12000)}`;
   }
 
   throw new Error(
-    `All configured free Storyboard LLM providers exhausted or in cooldown (${trace.join(" -> ")}).`
+    `All configured free Story LLM providers exhausted or in cooldown (${trace.join(" -> ")}).`
   );
+}
+
+/**
+ * Resilient 5-Tier Storyboard LLM Router:
+ * Tier 1: Gemini Free Text -> Tier 2: Groq Free -> Tier 3: OpenRouter Free ->
+ * Tier 4: Cloudflare Workers AI Text -> Tier 5: Local Ollama (if ALLOW_LOCAL_AI=true).
+ * Strips full PII before third-party LLMs and restores `{{HERO_NAME}}` locally after Zod validation.
+ */
+export async function generateStoryboardBatchWithFailover(
+  req: StoryBatchRequest
+): Promise<StoryBatchResult> {
+  const normalizeBatchPayload = (rawObj: unknown): unknown => {
+    if (!rawObj || typeof rawObj !== "object") return rawObj;
+    const obj = { ...(rawObj as Record<string, unknown>) };
+    if (Array.isArray(obj.chapters)) {
+      obj.chapters = obj.chapters.map((item, idx) => {
+        if (!item || typeof item !== "object") return item;
+        const ch = { ...(item as Record<string, unknown>) };
+        if (ch.chapterNumber === undefined && req.expectedChapters[idx] !== undefined) {
+          ch.chapterNumber = req.expectedChapters[idx];
+        }
+        if (Array.isArray(ch.visualScenes)) {
+          ch.visualScenes = ch.visualScenes.map((sc) => {
+            if (!sc || typeof sc !== "object") return sc;
+            const s = { ...(sc as Record<string, unknown>) };
+            if (typeof s.visualPrompt !== "string" || s.visualPrompt.trim().length < 8) {
+              s.visualPrompt =
+                "Sunlit ancient temple courtyard in golden light with expressive comic composition. NO TEXT IN IMAGE.";
+            }
+            return s;
+          });
+        } else {
+          ch.visualScenes = [
+            { storyBeat: "hook", visualPrompt: "Sunlit ancient courtyard establishing shot. NO TEXT IN IMAGE." },
+            { storyBeat: "twist", visualPrompt: "Guruji gesturing toward glowing golden sky orbs. NO TEXT IN IMAGE." },
+            { storyBeat: "parable", visualPrompt: "Serene banyan tree garden parable backdrop. NO TEXT IN IMAGE." },
+            { storyBeat: "resolution", visualPrompt: "Hero striding confidently along sunlit path. NO TEXT IN IMAGE." },
+          ];
+        }
+        return ch;
+      });
+    }
+    return obj;
+  };
+
+  return generateValidatedJsonWithFailover<StoryboardBatchResponse>({
+    schema: StoryboardBatchResponseSchema,
+    normalizeRaw: normalizeBatchPayload,
+    systemInstruction: req.systemInstruction,
+    prompt: req.prompt,
+    expectedLabel: `chapters ${req.expectedChapters.join(", ")}`,
+    lang: req.lang,
+    heroFirstName: req.heroFirstName,
+    userPiiProfile: req.userPiiProfile,
+    apiKey: req.apiKey,
+    geminiClientOverride: req.geminiClientOverride,
+    fetchImpl: req.fetchImpl,
+    timeoutMs: req.timeoutMs,
+    fallbackFn: req.astrology
+      ? (trace) => {
+          const openData = generateOpenSourceStoryboardBatch({
+            expectedChapters: req.expectedChapters,
+            lang: req.lang,
+            astrology: req.astrology!,
+            heroFirstName: req.heroFirstName,
+            sessionEntropySeed: req.sessionEntropySeed,
+          });
+          return {
+            data: openData,
+            providerId: "internal:open-storyboard",
+            modelUsed: "open-source:inkjs+tracery+parables-7l",
+            failoverTrace: [...trace, "internal:open-storyboard:ok"],
+          };
+        }
+      : undefined,
+  });
 }

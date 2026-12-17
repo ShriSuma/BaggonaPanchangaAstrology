@@ -32,6 +32,32 @@ export interface ComicStoryboardStreamEvent {
   message: string;
 }
 
+export interface ComicStoryBibleStreamEvent {
+  stage: "story_bible";
+  logline: string;
+  centralDramaticQuestion: string;
+  motifSymbolName: string;
+  heroAlias: string;
+  message: string;
+}
+
+export interface ComicScreenplayStreamEvent {
+  stage: "screenplay";
+  actNumber: 1 | 2 | 3;
+  actTitle: string;
+  scenesWritten: number;
+  totalScenes: number;
+  sceneTitles: string[];
+  heroOpeningLines: string[];
+  cliffhangers: string[];
+  message: string;
+}
+
+export interface ComicBindingStreamEvent {
+  stage: "binding";
+  message: string;
+}
+
 export interface ComicInkingStreamEvent {
   stage: "inking";
   completedPanels: number;
@@ -84,9 +110,12 @@ export interface ComicCompleteEvent {
 
 export type ComicStreamEvent =
   | ComicAstrologyStreamEvent
+  | ComicStoryBibleStreamEvent
+  | ComicScreenplayStreamEvent
   | ComicAvatarStreamEvent
   | ComicStoryboardStreamEvent
   | ComicInkingStreamEvent
+  | ComicBindingStreamEvent
   | ComicPackagingStreamEvent
   | ComicCompleteEvent;
 

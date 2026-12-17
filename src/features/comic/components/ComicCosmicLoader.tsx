@@ -5,7 +5,7 @@ import { getLoaderPack7L } from "../comicNarrativePacks7L";
 import type { ComicGenerationProgress } from "../types";
 
 export interface ComicLiveLoaderTelemetry {
-  stage: "astrology" | "avatar" | "storyboard" | "inking" | "packaging" | "complete";
+  stage: "astrology" | "story_bible" | "screenplay" | "avatar" | "storyboard" | "inking" | "binding" | "packaging" | "complete";
   astrologyBadges?: {
     lagna: string;
     rashi: string;
@@ -13,6 +13,8 @@ export interface ComicLiveLoaderTelemetry {
     activeDasha: string;
     peakYearScore: string;
   };
+  storyBibleLogline?: string;
+  motifSymbolName?: string;
   heroAvatarDataUrl?: string;
   gurujiAvatarDataUrl?: string;
   heroTitle?: string;
@@ -250,7 +252,7 @@ export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
           </div>
 
           {/* Live Streamed Hero Questions, Cliffhangers & Panel Thumbnails */}
-          {(latestQuestions.length > 0 || latestHooks.length > 0 || recentThumbs.length > 0) && (
+          {(liveTelemetry?.storyBibleLogline || latestQuestions.length > 0 || latestHooks.length > 0 || recentThumbs.length > 0) && (
             <div className="rounded-xl border border-amber-400/30 bg-slate-900/75 p-3.5 space-y-3">
               <div className="flex items-center justify-between text-[11px] font-black text-amber-300 tracking-wide">
                 <span className="inline-flex items-center gap-1.5">
@@ -263,6 +265,15 @@ export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
                   </span>
                 )}
               </div>
+
+              {liveTelemetry?.storyBibleLogline && (
+                <div className="rounded-lg bg-amber-400/10 border border-amber-300/35 px-3 py-2 text-xs text-amber-100 font-bold leading-relaxed">
+                  🎬 {liveTelemetry.storyBibleLogline}
+                  {liveTelemetry.motifSymbolName && (
+                    <span className="ml-2 text-amber-300/90">• {liveTelemetry.motifSymbolName}</span>
+                  )}
+                </div>
+              )}
 
               {latestQuestions.map((q, i) => (
                 <div

@@ -462,9 +462,12 @@ export type StoryboardBatchResponse = z.infer<typeof StoryboardBatchResponseSche
 
 export const ComicStreamStageSchema = z.enum([
   "astrology",
+  "story_bible",
+  "screenplay",
   "avatar",
   "storyboard",
   "inking",
+  "binding",
   "packaging",
   "complete",
   "error",

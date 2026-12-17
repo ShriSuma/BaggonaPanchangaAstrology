@@ -273,6 +273,26 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
               gurujiAvatarDataUrl: evt.gurujiAvatarDataUrl,
               heroTitle: evt.heroTitle,
             }));
+          } else if (evt.stage === "story_bible") {
+            setLoaderState({ progress: 30, phase: "storyboard", stage: evt.message });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "story_bible" }),
+              stage: "story_bible",
+              storyBibleLogline: evt.logline,
+              motifSymbolName: evt.motifSymbolName,
+              heroTitle: evt.heroAlias || prev?.heroTitle,
+            }));
+          } else if (evt.stage === "screenplay") {
+            const pct = 32 + Math.round((evt.scenesWritten / Math.max(1, evt.totalScenes)) * 22);
+            setLoaderState({ progress: pct, phase: "storyboard", stage: evt.message });
+            setLiveTelemetry((prev) => ({
+              ...(prev || { stage: "screenplay" }),
+              stage: "screenplay",
+              completedChapters: evt.scenesWritten,
+              totalChapters: evt.totalScenes,
+              streamingQuestions: [...(prev?.streamingQuestions || []), ...evt.heroOpeningLines].slice(-6),
+              streamingCliffhangers: [...(prev?.streamingCliffhangers || []), ...evt.cliffhangers].slice(-6),
+            }));
           } else if (evt.stage === "storyboard") {
             const pct = 28 + Math.round((evt.completedChapters / Math.max(1, evt.totalChapters)) * 28);
             setLoaderState({ progress: pct, phase: "storyboard", stage: evt.message });
@@ -298,9 +318,9 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
                 { pageNumber: evt.currentPageNumber, panelId: evt.panelId, previewDataUrl: evt.previewDataUrl },
               ].slice(-3),
             }));
-          } else if (evt.stage === "packaging") {
+          } else if (evt.stage === "binding" || evt.stage === "packaging") {
             setLoaderState({ progress: 94, phase: "pdf", stage: evt.message });
-            setLiveTelemetry((prev) => ({ ...(prev || { stage: "packaging" }), stage: "packaging" }));
+            setLiveTelemetry((prev) => ({ ...(prev || { stage: evt.stage }), stage: evt.stage }));
           }
         },
       });

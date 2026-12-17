@@ -84,19 +84,30 @@ export function extractClientIp(req: IncomingMessage): string {
   return req.socket?.remoteAddress?.slice(0, 64) || "unknown";
 }
 
-function isLoopbackAddress(ip: string): boolean {
-  const clean = ip.trim().toLowerCase();
-  return (
+function isLoopbackOrDevLanAddress(ip: string): boolean {
+  const clean = ip.trim().toLowerCase().replace(/^::ffff:/, "");
+  if (
     clean === "127.0.0.1" ||
     clean === "::1" ||
-    clean === "::ffff:127.0.0.1" ||
     clean === "localhost"
-  );
+  ) {
+    return true;
+  }
+  if (process.env.NODE_ENV !== "production") {
+    if (
+      clean.startsWith("192.168.") ||
+      clean.startsWith("10.") ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(clean)
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function checkComicRateLimit(ip: string, nowMs = Date.now()): { allowed: boolean; retryAfterSec: number } {
-  // Never lock out local developer browser traffic on loopback unless explicitly forced
-  if (isLoopbackAddress(ip) && process.env.COMIC_RATE_LIMIT_LOCALHOST !== "true") {
+  // Never lock out local developer browser traffic on loopback or dev LAN unless explicitly forced
+  if (isLoopbackOrDevLanAddress(ip) && process.env.COMIC_RATE_LIMIT_LOCALHOST !== "true") {
     return { allowed: true, retryAfterSec: 0 };
   }
   const maxReqs = Math.max(1, Number.parseInt(process.env.COMIC_RATE_LIMIT_MAX || "5", 10) || 5);
@@ -537,6 +548,18 @@ export async function handleGenerateComicPdfRequest(
           appBaseUrl,
           referralHeroId,
           userPiiProfile: piiProfile,
+          onStoryBibleReady: (bibleInfo) => {
+            emit("story_bible", {
+              ...bibleInfo,
+              message: bibleInfo.logline,
+            });
+          },
+          onActScreenplayComplete: (actInfo) => {
+            emit("screenplay", {
+              ...actInfo,
+              message: `Directing ${actInfo.actTitle} (${actInfo.scenesWritten}/${actInfo.totalScenes} scenes)...`,
+            });
+          },
           onBatchComplete: (batch) => {
             for (const ch of batch.chapters) {
               if (ch.heroQuestion) collectedQuestions.push(ch.heroQuestion);
@@ -550,7 +573,7 @@ export async function handleGenerateComicPdfRequest(
               heroQuestions: batch.chapters.map((c) => c.heroQuestion),
               cliffhangers: batch.chapters.map((c) => c.pageTurnHook),
               chapterTitles: batch.chapters.map((c) => c.chapterTitle),
-              message: `Scripting Chapter ${collectedQuestions.length}/18 in native idiom...`,
+              message: `Scripting Scene ${collectedQuestions.length}/18 in native idiom...`,
             });
           },
         });
@@ -595,9 +618,9 @@ export async function handleGenerateComicPdfRequest(
       },
     });
 
-    emit("packaging", {
-      message: `Binding 37-Page Collector's PDF (${astrology.user.language.toUpperCase()})...`,
-    });
+    const bindingMsg = `Running Zero-Overlap Layout Guard & exporting 300-DPI A4 Collector's PDF (${astrology.user.language.toUpperCase()})...`;
+    emit("binding", { message: bindingMsg });
+    emit("packaging", { message: bindingMsg });
 
     const exported = await exportComicBookPdfAndShareCard({
       script,

@@ -111,11 +111,24 @@ export function anonymizeTextForExternalLLM(text: string, userProfile?: UserPiiP
 }
 
 /**
- * Substitutes `{{HERO_NAME}}` back to the localized display first name strictly on our server.
+ * Substitutes `{{HERO_NAME}}` (including any LLM brace stutters or repeats) back to the
+ * localized display first name strictly on our server.
  */
 export function restoreHeroPlaceholder(text: string, heroDisplayName: string): string {
   const safeName = sanitizeFreeTextInput(heroDisplayName, 40) || "Hero";
-  return String(text || "").replace(/\{\{\s*HERO_NAME\s*\}\}/gi, safeName);
+  const esc = escapeRegex(safeName);
+  let out = String(text || "")
+    // Collapse consecutive LLM stutters of {{HERO_NAME}} into one
+    .replace(/(?:\{\{\s*HERO_NAME\s*\}\}[\s,]*){2,}/gi, `${safeName} `)
+    .replace(/\{\{\s*HERO_NAME\s*\}\}/gi, safeName)
+    // Strip any partial/truncated placeholder fragments (e.g. "HERO_NAME", "{{", "}}")
+    .replace(/\{\{\s*(?:HERO_?NAME)?\s*$/gi, "")
+    .replace(/^\s*(?:HERO_?NAME)?\s*\}\}/gi, "")
+    .replace(/\{\{|\}\}/g, "")
+    // Collapse repeated consecutive identical hero name echoes from LLM stutter
+    .replace(new RegExp(`(?:${esc}[\\s,]+){2,}${esc}`, "giu"), safeName)
+    .replace(new RegExp(`${esc}\\s+${esc}`, "giu"), safeName);
+  return out.replace(/\s{2,}/g, " ").trim();
 }
 
 /**
