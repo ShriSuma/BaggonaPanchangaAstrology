@@ -68,7 +68,13 @@ import {
   calculateSecretAccuracyProfile
 } from "../../engine/secretAccuracyEngine";
 
-export type AntarangaLang = "kn" | "en" | "hi" | "te" | "ta" | "ml" | "mr";
+import {
+  RASHI_7L,
+  GRAHA_7L,
+  NAKSHATRA_7L,
+  type AntarangaLang
+} from "./antarangaLocaleMaps";
+export { RASHI_7L, GRAHA_7L, NAKSHATRA_7L, type AntarangaLang };
 
 export interface AntarangaLanguageMeta {
   code: AntarangaLang;
@@ -247,35 +253,6 @@ export function generateHotelOrderId(tableNumber: string | number = "1"): string
   return `PP_T${cleanTable}_${timestamp}_${randomSuffix}`;
 }
 
-// 7-Language Localized Rashi Names
-export const RASHI_7L: Record<number, Record<AntarangaLang, string>> = {
-  0: { kn: "ಮೇಷ", en: "Aries", hi: "मेष", te: "మేషం", ta: "மேஷம்", ml: "മേടം", mr: "मेष" },
-  1: { kn: "ವೃಷಭ", en: "Taurus", hi: "वृषभ", te: "వృషభం", ta: "ரிஷபம்", ml: "ഇടവം", mr: "वृषभ" },
-  2: { kn: "ಮಿಥುನ", en: "Gemini", hi: "मिथुन", te: "మిథునం", ta: "மிதுனம்", ml: "മിഥുനം", mr: "मिथुन" },
-  3: { kn: "ಕರ್ಕಾಟಕ", en: "Cancer", hi: "कर्क", te: "కర్కాటకం", ta: "கடகம்", ml: "കർക്കടകം", mr: "कर्क" },
-  4: { kn: "ಸಿಂಹ", en: "Leo", hi: "सिंह", te: "సింహం", ta: "சிம்மம்", ml: "ചിങ്ങം", mr: "सिंह" },
-  5: { kn: "ಕನ್ಯಾ", en: "Virgo", hi: "कन्या", te: "కన్య", ta: "கன்னி", ml: "കന്നി", mr: "कन्या" },
-  6: { kn: "ತುಲಾ", en: "Libra", hi: "तुला", te: "తులా", ta: "துலாம்", ml: "തുലാം", mr: "तूळ" },
-  7: { kn: "ವೃಶ್ಚಿಕ", en: "Scorpio", hi: "वृश्चिक", te: "వృశ్చికం", ta: "விருச்சிகம்", ml: "വൃശ്ചികം", mr: "वृश्चिक" },
-  8: { kn: "ಧನು", en: "Sagittarius", hi: "धनु", te: "ధనుస్సు", ta: "தனுசு", ml: "ധനു", mr: "धनु" },
-  9: { kn: "ಮಕರ", en: "Capricorn", hi: "मकर", te: "మకరం", ta: "மகரம்", ml: "മകരം", mr: "मकर" },
-  10: { kn: "ಕುಂಭ", en: "Aquarius", hi: "कुम्भ", te: "కుంభం", ta: "கும்பம்", ml: "കുംഭം", mr: "कुंभ" },
-  11: { kn: "ಮೀನ", en: "Pisces", hi: "मीन", te: "మీనం", ta: "மீனம்", ml: "മീനം", mr: "मीन" }
-};
-
-// 7-Language Localized Graha Names
-export const GRAHA_7L: Record<GrahaKey, Record<AntarangaLang, string>> = {
-  Sun: { kn: "ಸೂರ್ಯ", en: "Sun", hi: "सूर्य", te: "సూర్యుడు", ta: "சூரியன்", ml: "സൂര്യൻ", mr: "सूर्य" },
-  Moon: { kn: "ಚಂದ್ರ", en: "Moon", hi: "चन्द्र", te: "చంద్రుడు", ta: "சந்திரன்", ml: "ചന്ദ്രൻ", mr: "चंद्र" },
-  Mars: { kn: "ಮಂಗಳ (ಕುಜ)", en: "Mars", hi: "मंगल", te: "కుజుడు (మంగళ)", ta: "செவ்வாய்", ml: "ചൊവ്വ", mr: "मंगळ" },
-  Mercury: { kn: "ಬುಧ", en: "Mercury", hi: "बुध", te: "బుధుడు", ta: "புதன்", ml: "ബുധൻ", mr: "बुध" },
-  Jupiter: { kn: "ಗುರು (ಬೃಹಸ್ಪತಿ)", en: "Jupiter", hi: "बृहस्पति (गुरु)", te: "గురుడు", ta: "குரு", ml: "വ്യാഴം (ഗുരു)", mr: "बृहस्पति (गुरु)" },
-  Venus: { kn: "ಶುಕ್ರ", en: "Venus", hi: "शुक्र", te: "శుక్రుడు", ta: "சுக்கிரன்", ml: "ശുക്രൻ", mr: "शुक्र" },
-  Saturn: { kn: "ಶನಿ", en: "Saturn", hi: "शनि", te: "శని", ta: "சனி", ml: "ശനി", mr: "शनि" },
-  Rahu: { kn: "ರಾಹು", en: "Rahu", hi: "राहु", te: "రాహువు", ta: "ராகு", ml: "രാഹു", mr: "राहू" },
-  Ketu: { kn: "ಕೇತು", en: "Ketu", hi: "केतु", te: "కేతువు", ta: "கேது", ml: "കേതു", mr: "केतू" }
-};
-
 export function toGrahaKey(val: any): GrahaKey {
   const s = String(val || "").toLowerCase();
   if (s.includes("sun") || s.includes("ravi") || s.includes("surya")) return "Sun";
@@ -289,37 +266,6 @@ export function toGrahaKey(val: any): GrahaKey {
   if (s.includes("ketu")) return "Ketu";
   return "Jupiter";
 }
-
-// 7-Language Localized Nakshatra Names
-export const NAKSHATRA_7L: Record<number, Record<AntarangaLang, string>> = {
-  0: { kn: "ಅಶ್ವಿನಿ", en: "Ashwini", hi: "अश्विनी", te: "అశ్విని", ta: "அஸ்வினி", ml: "അശ്വതി", mr: "अश्विनी" },
-  1: { kn: "ಭರಣಿ", en: "Bharani", hi: "भरणी", te: "భరణి", ta: "பரணி", ml: "ഭരണി", mr: "भरणी" },
-  2: { kn: "ಕೃತಿಕಾ", en: "Krittika", hi: "कृत्तिका", te: "కృత్తిక", ta: "கிருத்திகை", ml: "കാർത്തിക", mr: "कृत्तिका" },
-  3: { kn: "ರೋಹಿಣಿ", en: "Rohini", hi: "रोहिणी", te: "రోహిణి", ta: "ரோகிணி", ml: "രോഹിണി", mr: "रोहिणी" },
-  4: { kn: "ಮೃಗಶಿರ", en: "Mrigashira", hi: "मृगशिरा", te: "మృగశిర", ta: "மிருகசீரிஷம்", ml: "മകയിരം", mr: "मृगशीर्ष" },
-  5: { kn: "ಆರಿದ್ರಾ", en: "Ardra", hi: "आर्द्रा", te: "ఆర్ద్ర", ta: "திருவாதிரை", ml: "തിരുവാതിര", mr: "आर्द्रा" },
-  6: { kn: "ಪುನರ್ವಸು", en: "Punarvasu", hi: "पुनर्वसु", te: "పునర్వసు", ta: "புனர்பூசம்", ml: "പുണർതം", mr: "पुनर्वसू" },
-  7: { kn: "ಪುಷ್ಯ", en: "Pushya", hi: "पुष्य", te: "పుష్యమి", ta: "பூசம்", ml: "പൂയം", mr: "पुष्य" },
-  8: { kn: "ಆಶ್ಲೇಷಾ", en: "Ashlesha", hi: "आश्लेषा", te: "ఆశ్లేష", ta: "ஆயில்யம்", ml: "ആയില്യം", mr: "आश्लेषा" },
-  9: { kn: "ಮಘಾ", en: "Magha", hi: "मघा", te: "మఖ", ta: "மகம்", ml: "മകം", mr: "मघा" },
-  10: { kn: "ಪೂರ್ವ ಫಲ್ಗುಣಿ (ಪುಬ್ಬ)", en: "Purva Phalguni", hi: "पूर्वाफाल्गुनी", te: "పూర్వఫల్గుణి (పుబ్బ)", ta: "பூரம்", ml: "പൂരം", mr: "पूर्वा फाल्गुनी" },
-  11: { kn: "ಉತ್ತರ ಫಲ್ಗುಣಿ (ಉತ್ತರೆ)", en: "Uttara Phalguni", hi: "उत्तराफाल्गुनी", te: "ఉత్తరఫల్గుణి", ta: "உத்திரம்", ml: "ഉത്രം", mr: "उत्तरा फाल्गुनी" },
-  12: { kn: "ಹಸ್ತ", en: "Hasta", hi: "हस्त", te: "హస్త", ta: "ஹஸ்தம்", ml: "അത്തം", mr: "हस्त" },
-  13: { kn: "ಚಿತ್ತಾ", en: "Chitra", hi: "चित्रा", te: "చిత్త", ta: "சித்திரை", ml: "ചിത്തിര", mr: "चित्रा" },
-  14: { kn: "ಸ್ವಾತಿ", en: "Swati", hi: "स्वाति", te: "స్వాతి", ta: "சுவாதி", ml: "ചോതി", mr: "स्वाती" },
-  15: { kn: "ವಿಶಾಖಾ", en: "Vishakha", hi: "विशाखा", te: "విశాఖ", ta: "விசாகம்", ml: "വിശാഖം", mr: "विशाखा" },
-  16: { kn: "ಅನುರಾಧಾ", en: "Anuradha", hi: "अनुराधा", te: "అనూరాధ", ta: "அனுஷம்", ml: "അനിഴം", mr: "अनुराधा" },
-  17: { kn: "ಜ್ಯೇಷ್ಠಾ", en: "Jyeshtha", hi: "ज्येष्ठा", te: "జ్యేష్ఠ", ta: "கேட்டை", ml: "തൃക്കേട്ട", mr: "ज्येष्ठा" },
-  18: { kn: "ಮೂಲಾ", en: "Mula", hi: "मूल", te: "మూల", ta: "மூலம்", ml: "മൂലം", mr: "मूळ" },
-  19: { kn: "ಪೂರ್ವಾಷಾಢಾ", en: "Purvashadha", hi: "पूर्वाषाढ़ा", te: "పూర్వాషాఢ", ta: "பூராடம்", ml: "പൂരാടം", mr: "पूर्वाषाढा" },
-  20: { kn: "ಉತ್ತರಾಷಾಢಾ", en: "Uttarashadha", hi: "उत्तराषाढ़ा", te: "ఉత్తరాషాఢ", ta: "உத்திராடம்", ml: "ഉത്രാടം", mr: "उत्तराषाढा" },
-  21: { kn: "ಶ್ರವಣ", en: "Shravana", hi: "श्रवण", te: "శ్రవణం", ta: "திருவோணம்", ml: "തിരുവോണം", mr: "श्रवण" },
-  22: { kn: "ಧನಿಷ್ಠಾ", en: "Dhanishta", hi: "धनिष्ठा", te: "ధనిష్ఠ", ta: "அவிட்டம்", ml: "അവിട്ടം", mr: "धनिष्ठा" },
-  23: { kn: "ಶತಭಿಷಾ", en: "Shatabhisha", hi: "शतभिषा", te: "శతభిషం", ta: "சதயம்", ml: "ചതയം", mr: "शततारका" },
-  24: { kn: "ಪೂರ್ವಾಭಾದ್ರಪದ", en: "Purva Bhadrapada", hi: "पूर्वाभाद्रपद", te: "పూర్వాభాద్ర", ta: "பூரட்டாதி", ml: "പൂരുരുട്ടാതി", mr: "पूर्वा भाद्रपदा" },
-  25: { kn: "ಉತ್ತರಾಭಾದ್ರಪದ", en: "Uttara Bhadrapada", hi: "उत्तराभाद्रपद", te: "ఉత్తరాభాద్ర", ta: "உத்திரட்டாதி", ml: "ഉത്തൃട്ടാതി", mr: "उत्तरा भाद्रपदा" },
-  26: { kn: "ರೇವತಿ", en: "Revati", hi: "रेवती", te: "రేవతి", ta: "ரேவதி", ml: "രേവതി", mr: "रेवती" }
-};
 
 /**
  * 7-Language Deep Astrological Nigoodha (8th Lord Occult Secret) Profiles

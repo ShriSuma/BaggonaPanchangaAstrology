@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
@@ -58,6 +59,10 @@ import { scrubPIIForImagePrompt, detectRemainingPii, redactSecrets } from "../co
 import { validateSafeProviderUrl } from "../comic/security/safeFetch";
 import { escapeHtml, sanitizeDataImageUri } from "../comic/pdfExportService";
 import { readVerifiedSignedArtifact, saveSignedArtifact } from "../comic/security/artifactCache";
+import * as optionalSharpMod from "../comic/security/optionalSharp";
+import { renderOpenStudioComicPanel } from "../comic/providers/openStudioFallbackRenderer";
+import { RASHI_7L as MASTER_RASHI_7L, GRAHA_7L as MASTER_GRAHA_7L, NAKSHATRA_7L as MASTER_NAKSHATRA_7L } from "../services/sampoornaMaster25Locale7L";
+import { RASHI_7L as ANTARANGA_RASHI_7L, GRAHA_7L as ANTARANGA_GRAHA_7L, NAKSHATRA_7L as ANTARANGA_NAKSHATRA_7L } from "../features/hotelSecret/antarangaLocaleMaps";
 import sharp from "sharp";
 
 describe("Baggona Collector Graphic Novel & Hybrid Comic Suite", () => {
@@ -2481,4 +2486,77 @@ describe("Baggona Collector Graphic Novel & Hybrid Comic Suite", () => {
       else process.env.VERCEL = prevVercel;
     }
   }, 30_000);
+
+  it("ensures pure-Node no-sharp open-studio fallback emits unique valid images and preserves extracted 7L locale maps", async () => {
+    const spy = vi.spyOn(optionalSharpMod, "loadOptionalSharp").mockResolvedValue(null);
+    try {
+      const hashes = new Set<string>();
+      const sampleContexts = [
+        { pageNumber: 1, panelIndex: 0, subjectLayout: "hero_center" as const },
+        { pageNumber: 2, panelIndex: 0, subjectLayout: "hero_left_guruji_right" as const },
+        { pageNumber: 2, panelIndex: 1, subjectLayout: "guruji_center" as const },
+        { pageNumber: 3, panelIndex: 0, subjectLayout: "symbolic_no_character" as const },
+        { pageNumber: 4, panelIndex: 0, subjectLayout: "hero_center" as const },
+        { pageNumber: 4, panelIndex: 1, subjectLayout: "hero_left_guruji_right" as const },
+        { pageNumber: 5, panelIndex: 0, subjectLayout: "guruji_center" as const },
+        { pageNumber: 6, panelIndex: 0, subjectLayout: "symbolic_no_character" as const },
+      ];
+      for (let i = 0; i < sampleContexts.length; i += 1) {
+        const res = await renderOpenStudioComicPanel({
+          targetWidth: 640,
+          targetHeight: 480,
+          fallbackContext: {
+            ageYears: 31,
+            gender: "male",
+            sessionEntropySeed: "no-sharp-unit-test",
+            ...sampleContexts[i],
+          },
+          seedOffset: i % 3,
+        });
+        expect(res.buffer.length).toBeGreaterThan(256);
+        const parsed = optionalSharpMod.detectRasterFormatAndDimensions(res.buffer);
+        expect(parsed?.width).toBeGreaterThan(0);
+        expect(parsed?.height).toBeGreaterThan(0);
+        const meta = await sharp(res.buffer).metadata();
+        expect(meta.width).toBeGreaterThan(0);
+        hashes.add(crypto.createHash("sha256").update(res.buffer).digest("hex"));
+      }
+      expect(hashes.size).toBe(sampleContexts.length);
+
+      const png = optionalSharpMod.generatePureNodeGradientPng({
+        width: 128,
+        height: 128,
+        topRgb: [15, 23, 42],
+        bottomRgb: [69, 26, 3],
+        accentRgb: [245, 158, 11],
+        seed: 5,
+      });
+      const stampedA = optionalSharpMod.stampUniqueRasterChunk(png, "png-unique-a");
+      const stampedB = optionalSharpMod.stampUniqueRasterChunk(png, "png-unique-b");
+      expect(crypto.createHash("sha256").update(stampedA).digest("hex")).not.toBe(
+        crypto.createHash("sha256").update(stampedB).digest("hex")
+      );
+      expect((await sharp(stampedA).metadata()).format).toBe("png");
+    } finally {
+      spy.mockRestore();
+    }
+
+    // Verify 7L locale extraction from antarangaService preserves complete maps without pulling firebase/indexedDb
+    const langs = ["kn", "en", "hi", "ta", "te", "ml", "mr"] as const;
+    const grahas = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"] as const;
+    for (const lang of langs) {
+      for (let i = 0; i < 12; i += 1) {
+        expect(MASTER_RASHI_7L[i]?.[lang]?.length).toBeGreaterThan(0);
+        expect(ANTARANGA_RASHI_7L[i]?.[lang]?.length).toBeGreaterThan(0);
+      }
+      for (let i = 0; i < 27; i += 1) {
+        expect(MASTER_NAKSHATRA_7L[i]?.[lang]?.length).toBeGreaterThan(0);
+        expect(ANTARANGA_NAKSHATRA_7L[i]?.[lang]?.length).toBeGreaterThan(0);
+      }
+      for (const g of grahas) {
+        expect(MASTER_GRAHA_7L[g]?.[lang]?.length).toBeGreaterThan(0);
+        expect(ANTARANGA_GRAHA_7L[g]?.[lang]?.length).toBeGreaterThan(0);
+      }
+    }
+  });
 });

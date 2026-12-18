@@ -1,6 +1,6 @@
 import net from "node:net";
 import dns from "node:dns/promises";
-import sharp, { type Metadata } from "sharp";
+import { detectRasterFormatAndDimensions, loadOptionalSharp } from "./optionalSharp";
 import { redactSecrets } from "./piiScrubber";
 
 export const ALLOWED_PROVIDER_HOSTS: readonly string[] = [
@@ -220,7 +220,19 @@ export async function sanitizeUntrustedImageBuffer(params: {
     throw new Error("Untrusted image rejected: SVG/HTML/XML content is not permitted");
   }
 
-  let meta: Metadata;
+  const sharp = await loadOptionalSharp();
+  if (!sharp) {
+    const pureMeta = detectRasterFormatAndDimensions(rawBuffer);
+    if (!pureMeta) {
+      throw new Error("Untrusted image rejected: corrupted or invalid raster bytes");
+    }
+    if (pureMeta.width < 64 || pureMeta.height < 64) {
+      throw new Error(`Untrusted image rejected: dimensions too small (${pureMeta.width}x${pureMeta.height})`);
+    }
+    return rawBuffer;
+  }
+
+  let meta: { format?: string; width?: number; height?: number };
   try {
     meta = await sharp(rawBuffer).metadata();
   } catch {

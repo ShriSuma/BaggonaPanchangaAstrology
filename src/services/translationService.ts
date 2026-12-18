@@ -23,7 +23,12 @@ const cacheId = (target: IndicLanguage, source: string): string =>
   `${target}:${hashText(source)}`;
 
 const translateApiUrl = (): string => {
-  const override = import.meta.env.VITE_TRANSLATE_API_URL as string | undefined;
+  const override =
+    typeof import.meta !== "undefined"
+      ? ((import.meta as unknown as { env?: Record<string, unknown> }).env?.VITE_TRANSLATE_API_URL as
+          | string
+          | undefined)
+      : undefined;
   if (override?.trim()) return override.trim();
   if (typeof window !== "undefined" && window.location?.origin) {
     return `${window.location.origin}/api/translate`;

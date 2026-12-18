@@ -6,7 +6,7 @@
 
 import type { SixLang } from "../features/fiveYearPrediction/fiveYearLocale";
 import { RASHI_6L, GRAHA_6L, NAKSHATRA_6L, WEEKDAY_6L } from "../features/fiveYearPrediction/fiveYearLocale";
-import { RASHI_7L as ANTARANGA_RASHI_7L, GRAHA_7L as ANTARANGA_GRAHA_7L, NAKSHATRA_7L as ANTARANGA_NAKSHATRA_7L } from "../features/hotelSecret/antarangaService";
+import { RASHI_7L as ANTARANGA_RASHI_7L, GRAHA_7L as ANTARANGA_GRAHA_7L, NAKSHATRA_7L as ANTARANGA_NAKSHATRA_7L } from "../features/hotelSecret/antarangaLocaleMaps";
 import type { YogaId } from "../core/KundliInsightsEngine";
 
 export type SevenLang = SixLang | "ml";

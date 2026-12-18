@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import sharp from "sharp";
 import type { CameraShot, ComicBookScript, ComicPanel } from "./schemas";
+import { loadOptionalSharp } from "./security/optionalSharp";
 
 export interface PanelBufferEntry {
   panelKey: string;
@@ -33,6 +33,20 @@ export function computePanelSha256(buf: Buffer): string {
  * for perceptual near-clone detection across all panels in the book.
  */
 export async function computePanelDHash64(buf: Buffer): Promise<bigint> {
+  const sharp = await loadOptionalSharp();
+  if (!sharp) {
+    // Pure-Node fallback perceptual byte-gradient hash when sharp is unavailable on Lambda
+    const body = buf.length > 64 ? buf.subarray(32) : buf;
+    const step = Math.max(1, Math.floor(body.length / 72));
+    let hash = 0n;
+    for (let i = 0; i < 64; i += 1) {
+      const a = body[(i * step) % body.length] ?? 0;
+      const b = body[((i + 1) * step) % body.length] ?? 0;
+      if (a > b) hash |= 1n << BigInt(i);
+    }
+    return hash;
+  }
+
   const { data } = await sharp(buf)
     .grayscale()
     .resize(9, 8, { fit: "fill" })

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import QRCode from "qrcode";
-import sharp from "sharp";
+import { loadOptionalSharp } from "./security/optionalSharp";
 
 type Browser = import("playwright").Browser;
 import {
@@ -615,9 +615,12 @@ export async function exportComicBookPdfAndShareCard(params: {
     const rawSharePng = await sharePage.screenshot({ type: "png", fullPage: false });
     await shareContext.close();
 
-    const shareCardPngBuffer = await sharp(rawSharePng)
-      .png({ compressionLevel: 9, palette: true, quality: 92 })
-      .toBuffer();
+    const sharp = await loadOptionalSharp();
+    const shareCardPngBuffer = sharp
+      ? await sharp(rawSharePng)
+          .png({ compressionLevel: 9, palette: true, quality: 92 })
+          .toBuffer()
+      : Buffer.from(rawSharePng);
 
     const renderedPageCount =
       params.pageFilter && params.pageFilter.length > 0

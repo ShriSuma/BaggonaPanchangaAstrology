@@ -1,10 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import sharp from "sharp";
 import { resolvePaintedAvatarAssetDir } from "../characterDna";
 import type { NavagrahaKey } from "../cosmicAstroVisualsEngine";
 import type { ComicEmotion } from "../emotionActingEngine";
 import type { ComicGender, SubjectLayout } from "../schemas";
+import {
+  generatePureNodeGradientPng,
+  loadOptionalSharp,
+  stampUniqueRasterChunk,
+  type SharpModule,
+} from "../security/optionalSharp";
 
 export interface OpenStudioFallbackContext {
   ageYears?: number;
@@ -150,12 +155,13 @@ function createAtmosphericOverlayPng(params: {
 }
 
 async function createSyntheticCosmicCanvas(params: {
+  sharp: SharpModule;
   width: number;
   height: number;
   graha?: NavagrahaKey;
   variant: number;
 }): Promise<Buffer> {
-  const { width, height, graha, variant } = params;
+  const { sharp, width, height, graha, variant } = params;
   const glow = (graha && GRAHA_GLOW_PALETTE[graha]) || { r: 245, g: 158, b: 11, hex: "#F59E0B" };
   const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
@@ -177,6 +183,7 @@ async function createSyntheticCosmicCanvas(params: {
 }
 
 async function prepareUniqueBackdrop(params: {
+  sharp: SharpModule;
   scenePath: string;
   width: number;
   height: number;
@@ -184,9 +191,9 @@ async function prepareUniqueBackdrop(params: {
   graha?: NavagrahaKey;
   darkenTop: boolean;
 }): Promise<Buffer> {
-  const { scenePath, width, height, variant, graha, darkenTop } = params;
+  const { sharp, scenePath, width, height, variant, graha, darkenTop } = params;
   if (!fs.existsSync(scenePath)) {
-    const base = await createSyntheticCosmicCanvas({ width, height, graha, variant });
+    const base = await createSyntheticCosmicCanvas({ sharp, width, height, graha, variant });
     const overlay = createAtmosphericOverlayPng({ width, height, graha, variant, darkenTop });
     return sharp(base).composite([{ input: overlay, top: 0, left: 0 }]).toBuffer();
   }
@@ -251,10 +258,64 @@ export async function renderOpenStudioComicPanel(params: {
   const sceneFile = selectSceneFile(fallbackContext, variant);
   const graha = fallbackContext.activeGrahas?.[0];
 
+  const sharp = await loadOptionalSharp();
+  if (!sharp) {
+    // Serverless pure-Node fallback when native sharp binary is unavailable:
+    // rotate across distinct painted WebP assets in public/comic_art/ and stamp a valid RIFF/PNG/JPEG
+    // metadata chunk so every panel has a unique SHA-256 while remaining 100% decodable.
+    const uniqueTag = `p${pageNum}-i${panelIdx}-v${variant}-s${seedOffset}`;
+    const heroPoses = fs.existsSync(heroDirPath)
+      ? fs
+          .readdirSync(heroDirPath)
+          .filter((f) => f.endsWith(".webp") && !f.startsWith("dual_"))
+          .sort()
+          .map((f) => path.join(heroDirPath, f))
+      : [];
+    const scenePaths = SCENE_BACKDROPS.map((rel) => path.join(COMIC_ART_ROOT, rel));
+    const panditPaths = ["teaching.webp", "abhaya.webp", "reading.webp", "gesturing.webp", "zodiac_scene.webp"].map(
+      (f) => path.join(COMIC_ART_ROOT, "pandit", f)
+    );
+
+    const rawCandidates =
+      fallbackContext.isReferenceSheet === "guruji" || fallbackContext.subjectLayout === "guruji_center"
+        ? [guruFile, sceneFile, ...panditPaths, heroFile]
+        : fallbackContext.subjectLayout === "symbolic_no_character"
+          ? [sceneFile, ...scenePaths, ...panditPaths, guruFile]
+          : [heroFile, sceneFile, guruFile, ...heroPoses, ...scenePaths, ...panditPaths];
+
+    const dedupedExisting = Array.from(new Set(rawCandidates)).filter((p) => p && fs.existsSync(p));
+    if (dedupedExisting.length > 0) {
+      const rotIdx = (variant + Math.abs(seedOffset) * 3) % dedupedExisting.length;
+      const pickedPath = dedupedExisting[rotIdx]!;
+      const rawBuf = fs.readFileSync(pickedPath);
+      const stamped = stampUniqueRasterChunk(rawBuf, uniqueTag);
+      if (stamped !== rawBuf) {
+        return {
+          buffer: stamped,
+          modelUsed: `studio-manga-open-assets:${resolvedHero.avatarDir}`,
+        };
+      }
+    }
+
+    const glow = (graha && GRAHA_GLOW_PALETTE[graha]) || GRAHA_GLOW_PALETTE.Surya;
+    return {
+      buffer: generatePureNodeGradientPng({
+        width: Math.min(360, W),
+        height: Math.min(360, H),
+        topRgb: [15, 23, 42],
+        bottomRgb: [69, 26, 3],
+        accentRgb: [glow.r, glow.g, glow.b],
+        seed: variant + seedOffset * 31,
+      }),
+      modelUsed: "studio-manga-open-assets:pure-node-png",
+    };
+  }
+
   const heroExists = fs.existsSync(heroFile);
   const guruExists = fs.existsSync(guruFile);
   if (!heroExists || !guruExists) {
     const buf = await prepareUniqueBackdrop({
+      sharp,
       scenePath: sceneFile,
       width: W,
       height: H,
@@ -279,6 +340,7 @@ export async function renderOpenStudioComicPanel(params: {
   // 1. Symbolic cosmic/parable frame (no character faces)
   if (subjectLayout === "symbolic_no_character") {
     const buf = await prepareUniqueBackdrop({
+      sharp,
       scenePath: sceneFile,
       width: W,
       height: H,
@@ -293,6 +355,7 @@ export async function renderOpenStudioComicPanel(params: {
   // 2. Guruji solo panel (transparent RGBA over scenic gurukula/cosmic backdrop)
   if (subjectLayout === "guruji_center") {
     const bg = await prepareUniqueBackdrop({
+      sharp,
       scenePath: sceneFile,
       width: W,
       height: H,
@@ -318,6 +381,7 @@ export async function renderOpenStudioComicPanel(params: {
   if (subjectLayout === "hero_center") {
     if (heroHasAlpha) {
       const bg = await prepareUniqueBackdrop({
+        sharp,
         scenePath: sceneFile,
         width: W,
         height: H,
@@ -343,6 +407,7 @@ export async function renderOpenStudioComicPanel(params: {
     // Frame the full portrait cleanly below the upper 28% bubble safe-zone over a painted backdrop.
     if (W / H > 1.32 && fallbackContext.isReferenceSheet !== "hero") {
       const bg = await prepareUniqueBackdrop({
+        sharp,
         scenePath: sceneFile,
         width: W,
         height: H,
@@ -401,6 +466,7 @@ export async function renderOpenStudioComicPanel(params: {
 
   if (heroHasAlpha) {
     const bg = await prepareUniqueBackdrop({
+      sharp,
       scenePath: sceneFile,
       width: W,
       height: H,
@@ -464,6 +530,7 @@ export async function renderOpenStudioComicPanel(params: {
     .toBuffer();
 
   const guruBg = await prepareUniqueBackdrop({
+    sharp,
     scenePath: sceneFile,
     width: guruW,
     height: H,

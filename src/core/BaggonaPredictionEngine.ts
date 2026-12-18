@@ -1,7 +1,7 @@
 import type { KundliOutput, PlanetName, Rashi } from "./AstroTypes";
 import { PlanetName as PN, RASHIS } from "./AstroTypes";
 import type { TraditionalBaggonaPanchanga } from "./TraditionalBaggonaEngine";
-import { translateTexts } from "../services/translationService";
+// translationService is imported dynamically inside async translation methods so pure math engines remain browser/DOM-free on serverless runtimes
 import { generateBhuktiTimeline } from "./DashaBhuktiEngine";
 import { siderealLongitudes } from "./EphemerisEngine";
 import { degreeToRashi } from "./AstroMath";
@@ -2557,6 +2557,7 @@ export async function translateBaggonaPredictions(
   addSection("longevity", pred.longevity);
   addSection("doshas", pred.doshas || []);
 
+  const { translateTexts } = await import("../services/translationService");
   const translated = await translateTexts(flatStrings, targetLang);
 
   const next: BaggonaPredictions = {
@@ -2630,6 +2631,7 @@ export async function translatePersonalReading(
   flatStrings.push(reading.upcomingChapters.chapter2.description);
   mappings.push({ path: "upcomingChapters.chapter2.description" });
 
+  const { translateTexts } = await import("../services/translationService");
   const translated = await translateTexts(flatStrings, targetLang);
 
   const next: PersonalReadingOutput = JSON.parse(JSON.stringify(reading));

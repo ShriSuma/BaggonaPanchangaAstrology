@@ -24,7 +24,7 @@ import { vedicWeekdayAtBirth } from "./birthSunTimes";
 import { panchangClockTimeZone, weekdayInTimeZone } from "./placeTime";
 import { ghatiVighatiSinceSunrise } from "./ghatiVighati";
 import { resolveSunTimesForJyotish } from "./hinduSunTimes";
-import { resolvePincodeCoordinatesSync } from "../services/locationApi";
+import { resolvePincodeCoordinatesSync } from "../services/pincodeLookup";
 
 
 export interface TraditionalBaggonaPanchanga {

@@ -1,18 +1,31 @@
+import { handleGenerateComicPdfRequest } from "../src/comic/comicPipelineServer";
+import { redactSecrets } from "../src/comic/security/piiScrubber";
+
 export const config = {
   maxDuration: 300,
 };
 
-function sendSafeJsonError(res: any, statusCode: number, message: string): void {
+function sendSafeBootstrapError(res: any, statusCode: number, err: unknown): void {
   if (!res || res.writableEnded || res.finished) return;
+  const rawMsg = err instanceof Error ? err.message : String(err ?? "Unknown error");
+  const errCode =
+    err && typeof err === "object" && "code" in err && typeof (err as { code?: unknown }).code === "string"
+      ? (err as { code: string }).code
+      : "";
+  const safeReason = redactSecrets(rawMsg).slice(0, 140);
+  const clientMsg = errCode
+    ? `Comic engine unavailable (${errCode}): ${safeReason}`
+    : `Comic engine unavailable: ${safeReason || "please retry shortly."}`;
+
   if (!res.headersSent) {
     res.statusCode = statusCode;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.end(JSON.stringify({ error: message }));
+    res.end(JSON.stringify({ error: clientMsg }));
     return;
   }
   try {
     res.write(`event: error\n`);
-    res.write(`data: ${JSON.stringify({ stage: "error", error: message })}\n\n`);
+    res.write(`data: ${JSON.stringify({ stage: "error", error: clientMsg })}\n\n`);
     res.end();
   } catch {
     // Ignore already-closed socket
@@ -21,15 +34,9 @@ function sendSafeJsonError(res: any, statusCode: number, message: string): void 
 
 export default async function handler(req: any, res: any) {
   try {
-    const { handleGenerateComicPdfRequest } = await import("../src/comic/comicPipelineServer");
     return await handleGenerateComicPdfRequest(req, res);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error("[api/generate-comic-pdf] Fatal bootstrap/handler error:", msg);
-    sendSafeJsonError(
-      res,
-      503,
-      "Comic generation engine failed to initialize on server. Please retry shortly."
-    );
+    console.error("[api/generate-comic-pdf] Unhandled handler error:", redactSecrets(err));
+    sendSafeBootstrapError(res, 503, err);
   }
 }
