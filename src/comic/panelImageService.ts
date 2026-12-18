@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import pLimit from "p-limit";
 import type { MasterReferenceBundle } from "./characterSheetService";
 import { formatCosmicVfxForPrompt, type NavagrahaKey } from "./cosmicAstroVisualsEngine";
 import { formatEmotionActingForPrompt } from "./emotionActingEngine";
@@ -133,6 +132,8 @@ export async function generateAllComicPanelImages(params: {
   apiKey?: string;
   hfToken?: string;
   pageFilter?: number[];
+  maxHordeWaitMs?: number;
+  deadlineAtMs?: number;
   onPanelComplete?: (progress: PanelArtProgress) => void;
 }): Promise<PanelImageGenerationSummary> {
   const { script, refs, pageFilter, onPanelComplete } = params;
@@ -160,7 +161,30 @@ export async function generateAllComicPanelImages(params: {
   let aiImageCount = 0;
   let imageModelUsed = refs.imageModelUsed;
 
-  const limit = pLimit(6);
+  const createLimiter = (concurrency: number) => {
+    let active = 0;
+    const queue: Array<() => void> = [];
+    const next = () => {
+      if (active >= concurrency || queue.length === 0) return;
+      active += 1;
+      const run = queue.shift()!;
+      run();
+    };
+    return <T>(fn: () => Promise<T>): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        queue.push(() => {
+          Promise.resolve()
+            .then(fn)
+            .then(resolve, reject)
+            .finally(() => {
+              active -= 1;
+              next();
+            });
+        });
+        next();
+      });
+  };
+  const limit = createLimiter(6);
 
   const generateUnifiedPanelBuffer = async (args: {
     pageNumber: number;
@@ -198,6 +222,7 @@ export async function generateAllComicPanelImages(params: {
     if (needsHeroRef) refImgs.push({ buffer: refs.heroRef.buffer, mimeType: refs.heroRef.mimeType });
     if (needsGuruRef) refImgs.push({ buffer: refs.guruRef.buffer, mimeType: refs.guruRef.mimeType });
 
+    const skipExternal = Boolean(params.deadlineAtMs && Date.now() >= params.deadlineAtMs);
     const gen = await generateImageWithFailover({
       prompt,
       targetWidth: dims.width,
@@ -209,6 +234,9 @@ export async function generateAllComicPanelImages(params: {
       referenceImages: refImgs,
       apiKey: params.apiKey,
       hfToken: params.hfToken,
+      maxHordeWaitMs: params.maxHordeWaitMs,
+      deadlineAtMs: params.deadlineAtMs,
+      skipExternalProviders: skipExternal,
       fallbackContext: {
         pageNumber,
         panelIndex: panel.panelIndex,
@@ -267,13 +295,23 @@ export async function generateAllComicPanelImages(params: {
     maxHammingThreshold: 12,
     regeneratePanel: async ({ pageNumber, panel, retryIndex, cameraShotOverride, compositionDirective }) => {
       panel.cameraShot = cameraShotOverride;
-      return generateUnifiedPanelBuffer({
+      const healedBuf = await generateUnifiedPanelBuffer({
         pageNumber,
         layoutTemplate: pageByNum.get(pageNumber) || "three_panel_cinematic",
         panel,
         extraOverride: compositionDirective,
         seedBump: retryIndex + 1,
       });
+      onPanelComplete?.({
+        completedPanels: totalPanels,
+        totalPanels,
+        currentPageNumber: pageNumber,
+        panelId: panel.panelId,
+        previewDataUrl: `data:image/jpeg;base64,${healedBuf.toString("base64")}`,
+        activeGraha: panel.astroVisuals.activeGrahas[0] || null,
+        storyBeat: panel.storyBeat,
+      });
+      return healedBuf;
     },
   });
 

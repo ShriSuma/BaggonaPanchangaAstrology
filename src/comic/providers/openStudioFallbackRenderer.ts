@@ -149,6 +149,33 @@ function createAtmosphericOverlayPng(params: {
   return Buffer.from(svg);
 }
 
+async function createSyntheticCosmicCanvas(params: {
+  width: number;
+  height: number;
+  graha?: NavagrahaKey;
+  variant: number;
+}): Promise<Buffer> {
+  const { width, height, graha, variant } = params;
+  const glow = (graha && GRAHA_GLOW_PALETTE[graha]) || { r: 245, g: 158, b: 11, hex: "#F59E0B" };
+  const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#0F172A"/>
+        <stop offset="55%" stop-color="#1E1B4B"/>
+        <stop offset="100%" stop-color="#451A03"/>
+      </linearGradient>
+      <radialGradient id="aura" cx="${35 + (variant % 30)}%" cy="48%" r="48%">
+        <stop offset="0%" stop-color="${glow.hex}" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="${glow.hex}" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="${width}" height="${height}" fill="url(#sky)"/>
+    <rect width="${width}" height="${height}" fill="url(#aura)"/>
+    <circle cx="${Math.round(width * 0.5)}" cy="${Math.round(height * 0.55)}" r="${Math.round(Math.min(width, height) * 0.22)}" fill="none" stroke="#FACC15" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="10 6"/>
+  </svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
 async function prepareUniqueBackdrop(params: {
   scenePath: string;
   width: number;
@@ -158,6 +185,11 @@ async function prepareUniqueBackdrop(params: {
   darkenTop: boolean;
 }): Promise<Buffer> {
   const { scenePath, width, height, variant, graha, darkenTop } = params;
+  if (!fs.existsSync(scenePath)) {
+    const base = await createSyntheticCosmicCanvas({ width, height, graha, variant });
+    const overlay = createAtmosphericOverlayPng({ width, height, graha, variant, darkenTop });
+    return sharp(base).composite([{ input: overlay, top: 0, left: 0 }]).toBuffer();
+  }
   const srcMeta = await sharp(scenePath).metadata();
   const sw = srcMeta.width || 760;
   const sh = srcMeta.height || 1013;
@@ -218,6 +250,21 @@ export async function renderOpenStudioComicPanel(params: {
   const guruFile = selectGurujiPoseFile(fallbackContext.gurujiEmotion, variant);
   const sceneFile = selectSceneFile(fallbackContext, variant);
   const graha = fallbackContext.activeGrahas?.[0];
+
+  const heroExists = fs.existsSync(heroFile);
+  const guruExists = fs.existsSync(guruFile);
+  if (!heroExists || !guruExists) {
+    const buf = await prepareUniqueBackdrop({
+      scenePath: sceneFile,
+      width: W,
+      height: H,
+      variant: variant + 11,
+      graha,
+      darkenTop: true,
+    });
+    const finalJpeg = await sharp(buf).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+    return { buffer: finalJpeg, modelUsed: "studio-manga-open-assets:synthetic-cosmic" };
+  }
 
   const heroMeta = await sharp(heroFile).metadata();
   const heroHasAlpha = Boolean(heroMeta.hasAlpha);

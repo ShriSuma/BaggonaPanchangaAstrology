@@ -1,8 +1,10 @@
+import fs from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { chromium, type Browser } from "playwright";
 import QRCode from "qrcode";
 import sharp from "sharp";
+
+type Browser = import("playwright").Browser;
 import {
   ComicBookRenderer,
   COMIC_PRINT_BASE_CSS,
@@ -233,12 +235,40 @@ export async function lockPlaywrightPageNetwork(
   });
 }
 
+type PlaywrightModule = typeof import("playwright");
+
+async function loadPlaywright(): Promise<PlaywrightModule> {
+  const pkgName = "playwright";
+  return (await import(/* @vite-ignore */ pkgName)) as PlaywrightModule;
+}
+
+export async function isPlaywrightBrowserAvailable(): Promise<boolean> {
+  const customExe =
+    process.env.CHROMIUM_EXECUTABLE_PATH?.trim() ||
+    process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim();
+  if (customExe) {
+    return fs.existsSync(customExe);
+  }
+  // Standard Vercel / AWS Lambda containers do not ship Playwright's Chromium binary
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return false;
+  }
+  try {
+    const { chromium } = await loadPlaywright();
+    const exePath = chromium.executablePath();
+    return Boolean(exePath && fs.existsSync(exePath));
+  } catch {
+    return false;
+  }
+}
+
 export async function launchPlaywrightBrowser(): Promise<Browser> {
   const executablePath =
     process.env.CHROMIUM_EXECUTABLE_PATH?.trim() ||
     process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() ||
     undefined;
 
+  const { chromium } = await loadPlaywright();
   return chromium.launch({
     headless: true,
     ...(executablePath ? { executablePath } : {}),

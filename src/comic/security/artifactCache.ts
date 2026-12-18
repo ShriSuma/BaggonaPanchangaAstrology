@@ -12,6 +12,7 @@ const RUNTIME_SIGNING_SECRET =
 
 export interface CachedComicArtifactPayload {
   stage: "complete";
+  renderMode?: "server_playwright" | "client_dom_pdf";
   pdfBase64: string;
   pdfSizeBytes: number;
   shareCardBase64: string;

@@ -1,5 +1,6 @@
 import { pick7, type SevenLang } from "../services/sampoornaMaster25Locale7L";
-import type { AstrologyDataJSON, CharacterDNA, SupportedComicLanguage } from "./schemas";
+import { renderComicBookPdfInBrowser } from "./clientComicPdfRenderer";
+import type { AstrologyDataJSON, CharacterDNA, ComicBookScript, SupportedComicLanguage } from "./schemas";
 
 export interface ComicAstrologyStreamEvent {
   stage: "astrology";
@@ -77,6 +78,7 @@ export interface ComicPackagingStreamEvent {
 
 export interface ComicCompleteEvent {
   stage: "complete";
+  renderMode?: "server_playwright" | "client_dom_pdf";
   pdfBase64: string;
   pdfSizeBytes: number;
   shareCardBase64: string;
@@ -88,6 +90,8 @@ export interface ComicCompleteEvent {
   pageCount: number;
   generationMs: number;
   imageModelUsed: string;
+  clientRenderScript?: ComicBookScript;
+  clientRenderAstrology?: AstrologyDataJSON;
   uniquenessAudit?: {
     totalPanelsChecked: number;
     uniqueSha256Count: number;
@@ -308,6 +312,7 @@ export async function streamComicPdfGeneration(params: {
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
   let completedResult: ComicCompleteEvent | null = null;
+  const streamedPanelImages = new Map<string, string>();
 
   const processFrame = (frameText: string) => {
     const lines = frameText.split(/\r?\n/);
@@ -331,10 +336,14 @@ export async function streamComicPdfGeneration(params: {
     }
 
     const typedEvent = parsed as unknown as ComicStreamEvent;
-    params.onEvent(typedEvent);
+    if (typedEvent.stage === "inking" && typedEvent.panelId && typedEvent.previewDataUrl) {
+      streamedPanelImages.set(typedEvent.panelId, typedEvent.previewDataUrl);
+    }
     if (typedEvent.stage === "complete") {
       completedResult = typedEvent;
+      return;
     }
+    params.onEvent(typedEvent);
   };
 
   while (true) {
@@ -360,5 +369,49 @@ export async function streamComicPdfGeneration(params: {
     throw new Error("Comic PDF stream ended before emitting a completed PDF bundle.");
   }
 
-  return completedResult;
+  const finalBundle: ComicCompleteEvent = completedResult;
+
+  if (
+    finalBundle.renderMode === "client_dom_pdf" &&
+    !finalBundle.pdfBase64 &&
+    finalBundle.clientRenderScript &&
+    finalBundle.clientRenderAstrology
+  ) {
+    const hydratedScript: ComicBookScript = {
+      ...finalBundle.clientRenderScript,
+      pages: finalBundle.clientRenderScript.pages.map((page) => ({
+        ...page,
+        panels: page.panels.map((panel) => ({
+          ...panel,
+          artImageDataUrl:
+            panel.artImageDataUrl || streamedPanelImages.get(panel.panelId) || undefined,
+        })),
+      })),
+    };
+
+    const rendered = await renderComicBookPdfInBrowser({
+      script: hydratedScript,
+      astrology: finalBundle.clientRenderAstrology,
+      qrDataUrl: finalBundle.qrDataUrl,
+      onPageProgress: (cur, total) => {
+        params.onEvent({
+          stage: "packaging",
+          message: `Binding A4 Collector's PDF (${cur}/${total})...`,
+        });
+      },
+    });
+
+    finalBundle.pdfBase64 = rendered.pdfBase64;
+    finalBundle.pdfSizeBytes = rendered.pdfSizeBytes;
+    finalBundle.shareCardBase64 = rendered.shareCardBase64;
+    finalBundle.shareCardSizeBytes = rendered.shareCardSizeBytes;
+    finalBundle.scriptMetadata = {
+      ...finalBundle.scriptMetadata,
+      page1CoverDataUrl: rendered.page1CoverDataUrl || finalBundle.scriptMetadata.page1CoverDataUrl,
+      page2PreviewDataUrl: rendered.page2PreviewDataUrl || finalBundle.scriptMetadata.page2PreviewDataUrl,
+    };
+  }
+
+  params.onEvent(finalBundle);
+  return finalBundle;
 }

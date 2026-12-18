@@ -1,16 +1,20 @@
 import crypto from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
-import { buildAstrologyDataJSON, type BuildAstrologyDataInput } from "./astrologyEngineWrapper";
+import type { BuildAstrologyDataInput } from "./astrologyEngineWrapper";
 import { buildCharacterDNA } from "./characterDna";
 import { generateMasterReferenceSheets } from "./characterSheetService";
 import { buildLocalizedInkingProgressMessage } from "./cosmicAstroVisualsEngine";
 import { deriveKundaliHeroIdentity } from "./heroIdentityService";
-import { auditScriptPurity7L } from "./localizationGuard";
+import { auditScriptPurity7L, sanitizeScriptLocalization7L } from "./localizationGuard";
 import { auditChoreographerCompliance } from "./panelChoreographer";
 import { generateAllComicPanelImages } from "./panelImageService";
-import { exportComicBookPdfAndShareCard } from "./pdfExportService";
-import { AstrologyDataJSONSchema, type AstrologyDataJSON } from "./schemas";
+import {
+  attachQrCodeToScript,
+  exportComicBookPdfAndShareCard,
+  isPlaywrightBrowserAvailable,
+} from "./pdfExportService";
+import { AstrologyDataJSONSchema, type AstrologyDataJSON, type ComicBookScript } from "./schemas";
 import {
   readVerifiedSignedArtifact,
   saveSignedArtifact,
@@ -133,11 +137,20 @@ function getAllowedCorsOrigins(): Set<string> {
     "https://baggonapanchanga.com",
     "https://www.baggonapanchanga.com",
   ];
+  const vercelHosts = [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]
+    .map((h) => String(h || "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, ""))
+    .filter(Boolean)
+    .map((h) => `https://${h}`);
+
   const fromEnv = (process.env.COMIC_ALLOWED_ORIGINS || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  return new Set([...defaults, ...fromEnv]);
+  return new Set([...defaults, ...vercelHosts, ...fromEnv]);
 }
 
 export function applySecurityHeaders(req: IncomingMessage, res: ServerResponse): boolean {
@@ -215,7 +228,7 @@ function sanitizeSafeAppBaseUrl(raw?: string): string {
   return "https://baggonapanchanga.com";
 }
 
-function resolveAstrologyPayload(payload: ComicPdfRequestPayload): AstrologyDataJSON {
+async function resolveAstrologyPayload(payload: ComicPdfRequestPayload): Promise<AstrologyDataJSON> {
   if (payload.astrology) {
     const sanitized: AstrologyDataJSON = {
       ...payload.astrology,
@@ -229,6 +242,7 @@ function resolveAstrologyPayload(payload: ComicPdfRequestPayload): AstrologyData
     return AstrologyDataJSONSchema.parse(sanitized);
   }
   if (payload.input) {
+    const { buildAstrologyDataJSON } = await import("./astrologyEngineWrapper");
     const cleanInput: BuildAstrologyDataInput["input"] = {
       ...payload.input,
       name: sanitizeFreeTextInput(payload.input.name, 80) || "Hero",
@@ -243,6 +257,19 @@ function resolveAstrologyPayload(payload: ComicPdfRequestPayload): AstrologyData
     });
   }
   throw new Error("Either astrology (AstrologyDataJSON) or input (KundliInput) is required.");
+}
+
+function stripPanelArtForClientTransport(script: ComicBookScript): ComicBookScript {
+  return {
+    ...script,
+    pages: script.pages.map((page) => ({
+      ...page,
+      panels: page.panels.map((panel) => {
+        const { artImageDataUrl: _omit, ...rest } = panel;
+        return rest;
+      }),
+    })),
+  };
 }
 
 function sendJson(res: ServerResponse, statusCode: number, data: unknown): void {
@@ -394,7 +421,7 @@ export async function handleGenerateComicPdfRequest(
 
   let astrology: AstrologyDataJSON;
   try {
-    astrology = resolveAstrologyPayload(body);
+    astrology = await resolveAstrologyPayload(body);
   } catch (err) {
     sendJson(res, 400, { error: sanitizeErrorMessageForClient(err) });
     return;
@@ -443,36 +470,61 @@ export async function handleGenerateComicPdfRequest(
         pageFilter: [1, 2],
       });
 
-      const exported = await exportComicBookPdfAndShareCard({
-        script: previewScript,
-        astrology,
-        pageFilter: [1, 2],
-        capturePageScreenshots: [1, 2],
-      });
-
-      const p1Shot = exported.pageScreenshots?.find((s) => s.pageNumber === 1)?.pngBuffer;
-      const p2Shot = exported.pageScreenshots?.find((s) => s.pageNumber === 2)?.pngBuffer;
+      const page1 = previewScript.pages.find((p) => p.pageNumber === 1);
       const page2 = previewScript.pages.find((p) => p.pageNumber === 2);
+      const playwrightReady = await isPlaywrightBrowserAvailable();
 
-      sendJson(res, 200, {
-        astrology,
-        heroAvatarDataUrl: refs.heroRef.dataUrl,
-        gurujiAvatarDataUrl: refs.guruRef.dataUrl,
-        characterDNA: previewScript.characterDNA,
-        heroTitle: previewScript.heroTitle,
-        seriesTitle: previewScript.seriesTitle,
-        page1CoverDataUrl: p1Shot
-          ? `data:image/png;base64,${p1Shot.toString("base64")}`
-          : exported.shareCardBase64,
-        page2PreviewDataUrl: p2Shot ? `data:image/png;base64,${p2Shot.toString("base64")}` : "",
-        page2TeaserLines: [
-          page2?.chapterTitle || "",
-          page2?.panels[0]?.narrationBox?.text || "",
-          page2?.panels[0]?.dialogues[0]?.text || "",
-          page2?.pageTurnHook || "",
-        ].filter(Boolean),
-        qrTargetUrl: exported.qrTargetUrl,
-      });
+      if (playwrightReady) {
+        const exported = await exportComicBookPdfAndShareCard({
+          script: previewScript,
+          astrology,
+          pageFilter: [1, 2],
+          capturePageScreenshots: [1, 2],
+        });
+
+        const p1Shot = exported.pageScreenshots?.find((s) => s.pageNumber === 1)?.pngBuffer;
+        const p2Shot = exported.pageScreenshots?.find((s) => s.pageNumber === 2)?.pngBuffer;
+
+        sendJson(res, 200, {
+          astrology,
+          heroAvatarDataUrl: refs.heroRef.dataUrl,
+          gurujiAvatarDataUrl: refs.guruRef.dataUrl,
+          characterDNA: previewScript.characterDNA,
+          heroTitle: previewScript.heroTitle,
+          seriesTitle: previewScript.seriesTitle,
+          page1CoverDataUrl: p1Shot
+            ? `data:image/png;base64,${p1Shot.toString("base64")}`
+            : exported.shareCardBase64,
+          page2PreviewDataUrl: p2Shot ? `data:image/png;base64,${p2Shot.toString("base64")}` : "",
+          page2TeaserLines: [
+            page2?.chapterTitle || "",
+            page2?.panels[0]?.narrationBox?.text || "",
+            page2?.panels[0]?.dialogues[0]?.text || "",
+            page2?.pageTurnHook || "",
+          ].filter(Boolean),
+          qrTargetUrl: exported.qrTargetUrl,
+        });
+      } else {
+        sanitizeScriptLocalization7L(previewScript, astrology);
+        const { qrTargetUrl } = await attachQrCodeToScript(previewScript);
+        sendJson(res, 200, {
+          astrology,
+          heroAvatarDataUrl: refs.heroRef.dataUrl,
+          gurujiAvatarDataUrl: refs.guruRef.dataUrl,
+          characterDNA: previewScript.characterDNA,
+          heroTitle: previewScript.heroTitle,
+          seriesTitle: previewScript.seriesTitle,
+          page1CoverDataUrl: page1?.panels[0]?.artImageDataUrl || refs.heroRef.dataUrl,
+          page2PreviewDataUrl: page2?.panels[0]?.artImageDataUrl || refs.guruRef.dataUrl,
+          page2TeaserLines: [
+            page2?.chapterTitle || "",
+            page2?.panels[0]?.narrationBox?.text || "",
+            page2?.panels[0]?.dialogues[0]?.text || "",
+            page2?.pageTurnHook || "",
+          ].filter(Boolean),
+          qrTargetUrl,
+        });
+      }
     } catch (err) {
       const fp = anonymousRunFingerprint(`${Date.now()}`);
       console.error(`[api/generate-comic-pdf] preview_cover failed (run=${fp}):`, redactSecrets(err));
@@ -490,6 +542,7 @@ export async function handleGenerateComicPdfRequest(
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("Connection", "keep-alive");
     res.setHeader("X-Accel-Buffering", "no");
+    (res as ServerResponse & { flushHeaders?: () => void }).flushHeaders?.();
   }
 
   const emit = (stage: string, payload: Record<string, unknown>) => {
@@ -500,6 +553,9 @@ export async function handleGenerateComicPdfRequest(
       });
     }
   };
+
+  const requestStartedAt = Date.now();
+  const isServerlessRuntime = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
   try {
     const peakYear = [...astrology.analysis.fiveYearForecast].sort((a, b) => b.score - a.score)[0];
@@ -597,6 +653,8 @@ export async function handleGenerateComicPdfRequest(
       refs,
       userPiiProfile: piiProfile,
       pageFilter: body.pageFilter,
+      maxHordeWaitMs: isServerlessRuntime ? 8_000 : undefined,
+      deadlineAtMs: isServerlessRuntime ? requestStartedAt + 42_000 : undefined,
       onPanelComplete: (progress) => {
         const totalTargetPages = body.pageFilter ? body.pageFilter.length : 37;
         emit("inking", {
@@ -618,50 +676,117 @@ export async function handleGenerateComicPdfRequest(
       },
     });
 
-    const bindingMsg = `Running Zero-Overlap Layout Guard & exporting 300-DPI A4 Collector's PDF (${astrology.user.language.toUpperCase()})...`;
+    const playwrightReady = await isPlaywrightBrowserAvailable();
+    const bindingMsg = playwrightReady
+      ? `Running Zero-Overlap Layout Guard & exporting 300-DPI A4 Collector's PDF (${astrology.user.language.toUpperCase()})...`
+      : `Preparing 37-Page Illustrated Collector's Edition & QR Bundle (${astrology.user.language.toUpperCase()})...`;
     emit("binding", { message: bindingMsg });
     emit("packaging", { message: bindingMsg });
-
-    const exported = await exportComicBookPdfAndShareCard({
-      script,
-      astrology,
-      pageFilter: body.pageFilter,
-      capturePageScreenshots: [1, 2],
-    });
-
-    const p1Shot = exported.pageScreenshots?.find((s) => s.pageNumber === 1)?.pngBuffer;
-    const p2Shot = exported.pageScreenshots?.find((s) => s.pageNumber === 2)?.pngBuffer;
-    const page2 = script.pages.find((p) => p.pageNumber === 2);
 
     const choreographyAudit = auditChoreographerCompliance(script.pages);
     const purityAudit = auditScriptPurity7L(script);
 
-    const basePayload: CachedComicArtifactPayload = {
-      stage: "complete",
-      pdfBase64: exported.pdfBuffer.toString("base64"),
-      pdfSizeBytes: exported.pdfSizeBytes,
-      shareCardBase64: exported.shareCardBase64,
-      shareCardSizeBytes: exported.shareCardSizeBytes,
-      qrTargetUrl: exported.qrTargetUrl,
-      qrDataUrl: exported.qrDataUrl,
-      pageCount: exported.pageCount,
-      generationMs: exported.generationMs,
+    if (playwrightReady) {
+      const exported = await exportComicBookPdfAndShareCard({
+        script,
+        astrology,
+        pageFilter: body.pageFilter,
+        capturePageScreenshots: [1, 2],
+      });
+
+      const p1Shot = exported.pageScreenshots?.find((s) => s.pageNumber === 1)?.pngBuffer;
+      const p2Shot = exported.pageScreenshots?.find((s) => s.pageNumber === 2)?.pngBuffer;
+      const page2 = script.pages.find((p) => p.pageNumber === 2);
+
+      const basePayload: CachedComicArtifactPayload = {
+        stage: "complete",
+        renderMode: "server_playwright",
+        pdfBase64: exported.pdfBuffer.toString("base64"),
+        pdfSizeBytes: exported.pdfSizeBytes,
+        shareCardBase64: exported.shareCardBase64,
+        shareCardSizeBytes: exported.shareCardSizeBytes,
+        qrTargetUrl: exported.qrTargetUrl,
+        qrDataUrl: exported.qrDataUrl,
+        pageCount: exported.pageCount,
+        generationMs: exported.generationMs,
+        imageModelUsed: panelSummary.imageModelUsed,
+        uniquenessAudit: panelSummary.uniquenessAudit,
+        choreographyAudit,
+        purityAudit,
+        layoutGuard: exported.layoutGuard,
+        scriptMetadata: {
+          scriptId: script.scriptId,
+          seriesTitle: script.seriesTitle,
+          heroTitle: script.heroTitle,
+          heroName: script.heroName,
+          language: script.language,
+          coverAvatarDataUrl: refs.heroRef.dataUrl,
+          page1CoverDataUrl: p1Shot
+            ? `data:image/png;base64,${p1Shot.toString("base64")}`
+            : exported.shareCardBase64,
+          page2PreviewDataUrl: p2Shot ? `data:image/png;base64,${p2Shot.toString("base64")}` : "",
+          page2TeaserLines: [
+            page2?.chapterTitle || "",
+            page2?.panels[0]?.narrationBox?.text || "",
+            page2?.pageTurnHook || "",
+          ].filter(Boolean),
+        },
+      };
+
+      const artifactGrant = saveSignedArtifact(basePayload);
+      const completionPayload = {
+        ...basePayload,
+        artifactId: artifactGrant.artifactId,
+        downloadToken: artifactGrant.downloadToken,
+      };
+
+      if (useSse) {
+        writeSseEvent(res, "complete", completionPayload);
+        res.end();
+      } else {
+        sendJson(res, 200, completionPayload);
+      }
+      return;
+    }
+
+    // Serverless fallback when Playwright Chromium is not installed (e.g., Vercel Hobby/Pro without worker):
+    // Send lightweight script JSON + QR DataURL so the user's browser renders the exact 37-page A4 PDF
+    // using the panel images already streamed in `inking` SSE events.
+    sanitizeScriptLocalization7L(script, astrology);
+    const { scriptWithQr, qrTargetUrl, qrDataUrl } = await attachQrCodeToScript(script);
+    const page1 = scriptWithQr.pages.find((p) => p.pageNumber === 1);
+    const page2 = scriptWithQr.pages.find((p) => p.pageNumber === 2);
+    const renderedPageCount =
+      body.pageFilter && body.pageFilter.length > 0
+        ? scriptWithQr.pages.filter((p) => body.pageFilter!.includes(p.pageNumber)).length
+        : scriptWithQr.pages.length;
+
+    const clientRenderPayload = {
+      stage: "complete" as const,
+      renderMode: "client_dom_pdf" as const,
+      pdfBase64: "",
+      pdfSizeBytes: 0,
+      shareCardBase64: page1?.panels[0]?.artImageDataUrl || refs.heroRef.dataUrl,
+      shareCardSizeBytes: 0,
+      qrTargetUrl,
+      qrDataUrl,
+      pageCount: renderedPageCount,
+      generationMs: Date.now() - requestStartedAt,
       imageModelUsed: panelSummary.imageModelUsed,
       uniquenessAudit: panelSummary.uniquenessAudit,
       choreographyAudit,
       purityAudit,
-      layoutGuard: exported.layoutGuard,
+      clientRenderScript: useSse ? stripPanelArtForClientTransport(scriptWithQr) : scriptWithQr,
+      clientRenderAstrology: astrology,
       scriptMetadata: {
-        scriptId: script.scriptId,
-        seriesTitle: script.seriesTitle,
-        heroTitle: script.heroTitle,
-        heroName: script.heroName,
-        language: script.language,
+        scriptId: scriptWithQr.scriptId,
+        seriesTitle: scriptWithQr.seriesTitle,
+        heroTitle: scriptWithQr.heroTitle,
+        heroName: scriptWithQr.heroName,
+        language: scriptWithQr.language,
         coverAvatarDataUrl: refs.heroRef.dataUrl,
-        page1CoverDataUrl: p1Shot
-          ? `data:image/png;base64,${p1Shot.toString("base64")}`
-          : exported.shareCardBase64,
-        page2PreviewDataUrl: p2Shot ? `data:image/png;base64,${p2Shot.toString("base64")}` : "",
+        page1CoverDataUrl: page1?.panels[0]?.artImageDataUrl || refs.heroRef.dataUrl,
+        page2PreviewDataUrl: page2?.panels[0]?.artImageDataUrl || refs.guruRef.dataUrl,
         page2TeaserLines: [
           page2?.chapterTitle || "",
           page2?.panels[0]?.narrationBox?.text || "",
@@ -670,18 +795,11 @@ export async function handleGenerateComicPdfRequest(
       },
     };
 
-    const artifactGrant = saveSignedArtifact(basePayload);
-    const completionPayload = {
-      ...basePayload,
-      artifactId: artifactGrant.artifactId,
-      downloadToken: artifactGrant.downloadToken,
-    };
-
     if (useSse) {
-      writeSseEvent(res, "complete", completionPayload);
+      writeSseEvent(res, "complete", clientRenderPayload);
       res.end();
     } else {
-      sendJson(res, 200, completionPayload);
+      sendJson(res, 200, clientRenderPayload);
     }
   } catch (err) {
     const fp = anonymousRunFingerprint(`${Date.now()}`);

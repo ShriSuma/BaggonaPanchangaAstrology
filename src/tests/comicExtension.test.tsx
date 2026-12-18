@@ -2387,4 +2387,98 @@ describe("Baggona Collector Graphic Novel & Hybrid Comic Suite", () => {
     expect(readVerifiedSignedArtifact(granted.artifactId, granted.downloadToken)?.pageCount).toBe(37);
     expect(readVerifiedSignedArtifact(granted.artifactId, "forged.token")).toBeNull();
   });
+
+  it("handles Vercel serverless mode cleanly (isPlaywrightBrowserAvailable=false -> client_dom_pdf hydration)", async () => {
+    const prevVercel = process.env.VERCEL;
+    const savedEnv: Record<string, string | undefined> = {
+      GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+      VITE_GEMINI_API_KEY: process.env.VITE_GEMINI_API_KEY,
+      GROQ_API_KEY: process.env.GROQ_API_KEY,
+      OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+      CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
+      CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
+      HF_TOKEN: process.env.HF_TOKEN,
+      VITE_HF_API_KEY: process.env.VITE_HF_API_KEY,
+    };
+    process.env.VERCEL = "1";
+    for (const k of Object.keys(savedEnv)) delete process.env[k];
+    try {
+      const { isPlaywrightBrowserAvailable } = await import("../comic/pdfExportService");
+      expect(await isPlaywrightBrowserAvailable()).toBe(false);
+
+      // Trip AI Horde circuit breaker so offline test doesn't wait on network DNS
+      tripProviderCircuit({
+        providerId: "aihorde:community",
+        durationMs: 60_000,
+        reason: "offline unit test",
+      });
+
+      const { handleGenerateComicPdfRequest } = await import("../comic/comicPipelineServer");
+      const { EventEmitter } = await import("node:events");
+      const req = new EventEmitter() as any;
+      req.method = "POST";
+      req.headers = {
+        "content-type": "application/json",
+        accept: "text/event-stream",
+        origin: "https://baggonapanchanga.com",
+        "x-forwarded-for": "127.0.0.1",
+      };
+      req.body = {
+        action: "generate_pdf",
+        stream: true,
+        fastSmokeMode: true,
+        pageFilter: [1, 2, 3, 37],
+        input: {
+          name: "Ananya",
+          birthDate: "1996-04-12",
+          birthTime: "09:15",
+          latitude: 12.9716,
+          longitude: 77.5946,
+          gender: "Female",
+        },
+        language: "kn",
+      };
+      let completeEvent: any = null;
+      const streamedImgs = new Map<string, string>();
+      const res: any = {
+        statusCode: 200,
+        headers: {},
+        setHeader(k: string, v: string) {
+          this.headers[k] = v;
+        },
+        write(chunk: Buffer | string) {
+          const text = chunk.toString();
+          for (const frame of text.split("\n\n")) {
+            const dataLine = frame
+              .split("\n")
+              .find((l) => l.startsWith("data:"))
+              ?.slice(5)
+              .trim();
+            if (!dataLine) continue;
+            const parsed = JSON.parse(dataLine);
+            if (parsed.stage === "inking" && parsed.panelId && parsed.previewDataUrl) {
+              streamedImgs.set(parsed.panelId, parsed.previewDataUrl);
+            } else if (parsed.stage === "complete") {
+              completeEvent = parsed;
+            }
+          }
+        },
+        end() {},
+      };
+      await handleGenerateComicPdfRequest(req, res);
+      expect(res.statusCode).toBe(200);
+      expect(completeEvent?.renderMode).toBe("client_dom_pdf");
+      expect(completeEvent?.clientRenderScript?.pages?.length).toBe(37);
+      expect(completeEvent?.qrDataUrl).toMatch(/^data:image\/png;base64,/);
+      expect(streamedImgs.size).toBeGreaterThan(0);
+    } finally {
+      resetAllCircuitBreakers();
+      for (const [k, v] of Object.entries(savedEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+    }
+  }, 30_000);
 });

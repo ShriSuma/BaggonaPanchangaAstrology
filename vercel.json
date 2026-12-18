@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/generate-comic-pdf.ts": {
+      "includeFiles": "public/comic_art/**"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/sunrise-sunset",

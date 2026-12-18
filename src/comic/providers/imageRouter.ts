@@ -45,6 +45,8 @@ export interface ImageGenerationRequest {
   pollIntervalMs?: number;
   maxHordeWaitMs?: number;
   preferGeminiFirst?: boolean;
+  skipExternalProviders?: boolean;
+  deadlineAtMs?: number;
   fallbackContext?: OpenStudioFallbackContext;
 }
 
@@ -522,6 +524,11 @@ export async function generateImageWithFailover(req: ImageGenerationRequest): Pr
       ];
 
   for (const providerId of attemptOrder) {
+    const deadlineExceeded = Boolean(req.deadlineAtMs && Date.now() >= req.deadlineAtMs);
+    if ((req.skipExternalProviders || deadlineExceeded) && providerId !== "internal:open-studio") {
+      trace.push(`${providerId}:deadline_skip`);
+      continue;
+    }
     // Tier configuration gates (skip cleanly without error noise when unconfigured)
     if (providerId === "local:image-api") {
       if (process.env.ALLOW_LOCAL_AI !== "true" || !process.env.LOCAL_IMAGE_API_URL?.trim()) {
