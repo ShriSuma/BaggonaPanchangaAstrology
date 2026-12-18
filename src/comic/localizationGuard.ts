@@ -1,5 +1,10 @@
 import { GRAHA_7L, pick7, type SevenLang } from "../services/sampoornaMaster25Locale7L";
-import { countFearMongeringTerms, sanitizeFearMongeringText } from "../astrology/sacredTables7L";
+import {
+  countFearMongeringTerms,
+  enforceCanonicalGrahaMantras,
+  NAVAGRAHA_BEEJA_MANTRAS_7L,
+  sanitizeFearMongeringText,
+} from "../astrology/sacredTables7L";
 import type { AstrologyDataJSON, ComicBookScript, SupportedComicLanguage } from "./schemas";
 
 export interface ScriptPurityAuditReport {
@@ -202,6 +207,33 @@ export function validateAndRepairHeroName(
   return { repaired: out.replace(/\s{2,}/g, " ").trim(), leakedNames };
 }
 
+/**
+ * Repairs mangled Indic hero-name consonant inflections (e.g. consonant+virama names like
+ * "ವಿನಾಯಕ್" mangled as "ವಿನಾಯಕ್ಷಿಗೆ" / "ವಿನಾಯಕ್ಕಿಗೆ" -> "ವಿನಾಯಕ್‌ಗೆ") and common LLM Indic slips.
+ */
+export function normalizeIndicHeroInflections(
+  text: string,
+  heroFirstName: string,
+  lang: SupportedComicLanguage
+): string {
+  let out = String(text || "");
+  if (!out || lang === "en") return out;
+  const cleanHero = String(heroFirstName || "").trim();
+  if (lang === "kn") {
+    out = out
+      .replace(/ವಿನಾಯಕ್ಷಿಗೆ/g, "ವಿನಾಯಕ್‌ಗೆ")
+      .replace(/ವಿನಾಯಕ್ಷಿನ/g, "ವಿನಾಯಕ್‌ನ")
+      .replace(/ತಪಾದ\b/g, "ತಪ್ಪಾದ")
+      .replace(/ಬುಧ್ಯ/g, "ಬುಧ");
+    if (cleanHero && /[\u0C80-\u0CFF]/.test(cleanHero) && cleanHero.length >= 4 && cleanHero.endsWith("\u0CCD")) {
+      const stemWithoutVirama = cleanHero.slice(0, -1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const rx = new RegExp(`${stemWithoutVirama}[^\u0C80-\u0CFF\\s]{0,1}[\u0CB7\u0C95\u0C9A\u0C9F][\u0CBF\u0CC1\u0CC6]?[\u0CCD]?(ಗೆ|ನ|ರ|ನ್ನು|ಯಿಂದ|ರಲ್ಲಿ)`, "g");
+      out = out.replace(rx, `${cleanHero}\u200C$1`);
+    }
+  }
+  return out.replace(/\s{2,}/g, " ").trim();
+}
+
 export const BROKEN_INDIC_FRAGMENT_RX =
   /(?:^|\s)(?:ಗಳನ್ನು|ವನ್ನು|ಯಲ್ಲಿ|ದಲ್ಲಿ|ನಿಂದ|ಗಳಲ್ಲಿ|ಠಗಳನ್ನು|ನಿಜವಾದ\s+ವನ್ನು)(?=\s|$|[.,!?;:])/g;
 
@@ -245,12 +277,12 @@ export function sanitizeIndicString(raw: string, lang: SupportedComicLanguage): 
   // so words like "Pathಗಳನ್ನು" or "Nodeವನ್ನು" never leave floating " ಗಳನ್ನು" / " ವನ್ನು"
   out = out
     .replace(/\b[A-Za-z]+(?:ಗಳನ್ನು|ವನ್ನು|ಯಲ್ಲಿ|ದಲ್ಲಿ|ನಿಂದ|ಗಳಲ್ಲಿ|ಗಳಿಗೆ|ಗಳ|ಕ್ಕೆ|ಗೆ|ನ)?/g, " ")
-    .replace(/[()[\]]+\s*[()[\]]+/g, "")
-    .replace(/\(\s*\)/g, "")
+    .replace(/\(\s*\)|\[\s*\]/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 
   out = cleanBrokenIndicFragments(out, lang);
+  out = enforceCanonicalGrahaMantras(out, lang);
   return out;
 }
 
@@ -320,7 +352,8 @@ export function sanitizeScriptLocalization7L(script: ComicBookScript, astrology?
   const cleanAll = (val: string | undefined, fallback = ""): string => {
     const repaired = validateAndRepairHeroName(sanitizeFearMongeringText(val || "", lang), heroFirst, astrology?.user.rawName).repaired;
     if (lang === "en") return repaired || fallback;
-    const res = sanitizeIndicString(repaired, lang);
+    const inflected = normalizeIndicHeroInflections(repaired, heroFirst, lang);
+    const res = sanitizeIndicString(inflected, lang);
     return res || fallback;
   };
   const clean = cleanAll;
@@ -349,6 +382,10 @@ export function sanitizeScriptLocalization7L(script: ComicBookScript, astrology?
       page.backCoverMetadata.luckyDirection = clean(page.backCoverMetadata.luckyDirection);
       page.backCoverMetadata.luckyDay = clean(page.backCoverMetadata.luckyDay);
       page.backCoverMetadata.nakshatraTree = clean(page.backCoverMetadata.nakshatraTree);
+      page.backCoverMetadata.dailyMantra = enforceCanonicalGrahaMantras(
+        page.backCoverMetadata.dailyMantra || NAVAGRAHA_BEEJA_MANTRAS_7L.Ketu![lang],
+        lang
+      );
       page.backCoverMetadata.familyUpsellHeadline = clean(page.backCoverMetadata.familyUpsellHeadline);
       page.backCoverMetadata.familyUpsellBody = clean(page.backCoverMetadata.familyUpsellBody);
       page.backCoverMetadata.familyBundleOffer = clean(page.backCoverMetadata.familyBundleOffer);

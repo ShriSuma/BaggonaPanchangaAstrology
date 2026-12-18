@@ -778,7 +778,7 @@ export async function handleGenerateComicPdfRequest(
       userPiiProfile: piiProfile,
       pageFilter: body.pageFilter,
       maxHordeWaitMs: isServerlessRuntime ? 8_000 : undefined,
-      deadlineAtMs: isServerlessRuntime ? requestStartedAt + 42_000 : undefined,
+      deadlineAtMs: isServerlessRuntime ? requestStartedAt + 210_000 : undefined,
       onPanelComplete: (progress) => {
         const totalTargetPages = body.pageFilter ? body.pageFilter.length : script.pages.length;
         emit("inking", {

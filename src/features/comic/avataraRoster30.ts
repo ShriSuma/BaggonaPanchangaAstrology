@@ -1029,15 +1029,15 @@ export function mapEmotionPoseToHeroPoseFile(
   emotion: ComicEmotion,
   pose: ComicPose,
   supportsCuriousFile: boolean
-): "cover" | "super" | "anjali" | "thinking" | "worried" | "curious" {
+): "cover" | "anjali" | "thinking" | "worried" | "curious" {
   if (emotion === "worried" || emotion === "sad" || emotion === "shocked" || emotion === "angry") {
     return "worried";
   }
   if (emotion === "surprised") {
-    return supportsCuriousFile ? "curious" : "super";
+    return supportsCuriousFile ? "curious" : "thinking";
   }
   if (pose === "super" || pose === "thumbsup" || emotion === "excited") {
-    return "super";
+    return supportsCuriousFile ? "curious" : "anjali";
   }
   if (emotion === "curious" && supportsCuriousFile && pose !== "handsfolded") {
     return "curious";

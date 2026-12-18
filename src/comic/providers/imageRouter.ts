@@ -486,7 +486,58 @@ async function generateViaAiHorde(params: {
  * Tier 3: Optional Gemini Image (if GEMINI_IMAGE_ENABLED=true) -> HF Inference Router
  * Tier 4: AI Horde Open Volunteer GPU Network (strictly PII-scrubbed)
  */
+let _loggedImageDiag = false;
+
+export function getImageProviderStartupDiagnostics(): {
+  cloudflareConfigured: boolean;
+  huggingfaceConfigured: boolean;
+  geminiImageEnabled: boolean;
+  missingPrimaryVars: string[];
+  warningMessage: string | null;
+} {
+  const missingPrimaryVars: string[] = [];
+  if (!process.env.CLOUDFLARE_ACCOUNT_ID?.trim()) missingPrimaryVars.push("CLOUDFLARE_ACCOUNT_ID");
+  if (!process.env.CLOUDFLARE_API_TOKEN?.trim()) missingPrimaryVars.push("CLOUDFLARE_API_TOKEN");
+
+  const cloudflareConfigured = missingPrimaryVars.length === 0;
+  const huggingfaceConfigured =
+    Boolean((process.env.HF_TOKEN || process.env.VITE_HF_API_KEY || "").trim().length >= 10);
+  const geminiImageEnabled = process.env.GEMINI_IMAGE_ENABLED === "true";
+
+  const warningMessage = !cloudflareConfigured
+    ? `[imageRouter] PRIMARY FREE AI IMAGE PROVIDER UNCONFIGURED — missing env var(s): ${missingPrimaryVars.join(", ")}. ${
+        huggingfaceConfigured
+          ? "Using backup HF/AI Horde providers; configure Cloudflare Workers AI (10k free Neurons/day) for fastest unified comic generation."
+          : "Configure CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (or HF_TOKEN) so panels render fresh AI artwork instead of offline painted fallback."
+      }`
+    : null;
+
+  return {
+    cloudflareConfigured,
+    huggingfaceConfigured,
+    geminiImageEnabled,
+    missingPrimaryVars,
+    warningMessage,
+  };
+}
+
+export function logImageProviderDiagnosticsOnce(): void {
+  if (_loggedImageDiag) return;
+  _loggedImageDiag = true;
+  const diag = getImageProviderStartupDiagnostics();
+  if (diag.warningMessage && process.env.NODE_ENV !== "test" && !process.env.VITEST) {
+    console.warn(diag.warningMessage);
+  }
+}
+
+export function redactImageRouterWarningForTest(): void {
+  _loggedImageDiag = false;
+}
+
 export async function generateImageWithFailover(req: ImageGenerationRequest): Promise<ImageGenerationResult> {
+  if (!req.skipExternalProviders) {
+    logImageProviderDiagnosticsOnce();
+  }
   const includeGuruji =
     Boolean(req.referenceImages && req.referenceImages.length > 1) ||
     /\b(guruji|guru|sage|mentor|acharya|seer)\b/i.test(req.prompt);

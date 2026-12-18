@@ -200,3 +200,33 @@ export function sanitizeFearMongeringText(text: string, lang: SevenLang): string
     );
   return out.replace(/\s{2,}/g, " ").trim();
 }
+
+/**
+ * Heals any LLM/font-dropped Indic syllables in Vedic Navagraha Beeja Mantras
+ * (for example, ensuring Kannada Ketu Mantra never loses "ಸ್ರೀಂ" or Conjunct "್ರ" in "ಸ್ರೌಂ").
+ */
+export function enforceCanonicalGrahaMantras(text: string, lang: SevenLang): string {
+  let out = String(text || "");
+  if (!out) return out;
+  if (lang === "kn") {
+    out = out
+      .replace(/ಓಂ\s*ಸ್ರಾ[ಂ\s]+(?:ಸ್ರೀಂ\s+)?ಸ್ರ?ೌಂ\s*ಸಃ\s*ಕೇತವೇ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Ketu!.kn)
+      .replace(/ಓಂ\s*ಹ್ರಾ[ಂ\s]+(?:ಹ್ರೀಂ\s+)?ಹ್ರ?ೌಂ\s*ಸಃ\s*ಸೂರ್ಯಾಯ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Sun!.kn)
+      .replace(/ಓಂ\s*ಶ್ರಾ[ಂ\s]+(?:ಶ್ರೀಂ\s+)?ಶ್ರ?ೌಂ\s*ಸಃ\s*ಚಂದ್ರಮಸೇ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Moon!.kn)
+      .replace(/ಓಂ\s*ಕ್ರಾ[ಂ\s]+(?:ಕ್ರೀಂ\s+)?ಕ್ರ?ೌಂ\s*ಸಃ\s*ಭೌಮಾಯ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Mars!.kn)
+      .replace(/ಓಂ\s*ಬ್ರಾ[ಂ\s]+(?:ಬ್ರೀಂ\s+)?ಬ್ರ?ೌಂ\s*ಸಃ\s*ಬುಧಾಯ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Mercury!.kn)
+      .replace(/ಓಂ\s*ಗ್ರಾ[ಂ\s]+(?:ಗ್ರೀಂ\s+)?ಗ್ರ?ೌಂ\s*ಸಃ\s*ಗುರವೇ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Jupiter!.kn)
+      .replace(/ಓಂ\s*ದ್ರಾ[ಂ\s]+(?:ದ್ರೀಂ\s+)?ದ್ರ?ೌಂ\s*ಸಃ\s*ಶುಕ್ರಾಯ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Venus!.kn)
+      .replace(/ಓಂ\s*ಪ್ರಾ[ಂ\s]+(?:ಪ್ರೀಂ\s+)?ಪ್ರ?ೌಂ\s*ಸಃ\s*ಶನೈಶ್ಚರಾಯ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Saturn!.kn)
+      .replace(/ಓಂ\s*ಭ್ರಾ[ಂ\s]+(?:ಭ್ರೀಂ\s+)?ಭ್ರ?ೌಂ\s*ಸಃ\s*ರಾಹವೇ\s*ನಮಃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Rahu!.kn);
+  } else if (lang === "hi" || lang === "mr") {
+    out = out.replace(/ॐ\s*स्रा[ं\s]+(?:स्रीं\s+)?स्र?ौं\s*सः\s*केतवे\s*नमः/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Ketu!.hi);
+  } else if (lang === "te") {
+    out = out.replace(/ఓం\s*స్రా[ం\s]+(?:స్రీం\s+)?స్ర?ౌం\s*సః\s*కేతవే\s*నమః/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Ketu!.te);
+  } else if (lang === "ta") {
+    out = out.replace(/ஓம்\s*ஸ்ரா[ம்\s]+(?:ஸ்ரீம்\s+)?ஸ்ர?ௌம்\s*ச:\s*கேதவே\s*நம:?/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Ketu!.ta);
+  } else if (lang === "ml") {
+    out = out.replace(/ഓം\s*സ്രാ[ം\s]+(?:സ്രീം\s+)?സ്ര?ൗം\s*സഃ\s*കേതവേ\s*നമഃ/g, NAVAGRAHA_BEEJA_MANTRAS_7L.Ketu!.ml);
+  }
+  return out;
+}

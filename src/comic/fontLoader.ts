@@ -27,6 +27,11 @@ const FONT_SPECS: Record<SupportedComicLanguage | "all", FontFaceSpec[]> = {
       relativeFile: "@fontsource/noto-sans-kannada/files/noto-sans-kannada-kannada-800-normal.woff2",
     },
     {
+      family: "Noto Sans Kannada",
+      weight: 900,
+      relativeFile: "@fontsource/noto-sans-kannada/files/noto-sans-kannada-kannada-900-normal.woff2",
+    },
+    {
       family: "Noto Serif Kannada",
       weight: 400,
       relativeFile: "@fontsource/noto-serif-kannada/files/noto-serif-kannada-kannada-400-normal.woff2",

@@ -61,9 +61,10 @@ function pickExistingFile(baseDir: string, candidates: string[]): string | null 
 }
 
 function selectHeroPoseFile(avatarDirPath: string, emotion: ComicEmotion | null | undefined, variantIdx: number): string {
-  const positivePool = ["super", "anjali", "curious", "cover"];
-  const curiousPool = ["thinking", "curious", "anjali", "super"];
-  const tensionPool = ["worried", "thinking", "curious", "anjali"];
+  // Exclude angry lightning pose & legacy teen dual frames
+  const positivePool = ["anjali", "curious", "thinking"];
+  const curiousPool = ["thinking", "curious", "anjali"];
+  const tensionPool = ["worried", "thinking", "anjali"];
 
   let ordered: string[];
   if (
@@ -87,8 +88,16 @@ function selectHeroPoseFile(avatarDirPath: string, emotion: ComicEmotion | null 
   }
 
   const shifted = ordered.slice(variantIdx % ordered.length).concat(ordered.slice(0, variantIdx % ordered.length));
-  const picked = pickExistingFile(avatarDirPath, shifted);
-  if (picked) return picked;
+  const safeExcludes = (name: string) =>
+    name.endsWith(".webp") && !name.startsWith("dual_") && name !== "super.webp" && name !== "cover.webp";
+  for (const name of shifted) {
+    const full = path.join(avatarDirPath, `${name}.webp`);
+    if (fs.existsSync(full)) return full;
+  }
+  const all = fs.existsSync(avatarDirPath)
+    ? fs.readdirSync(avatarDirPath).filter(safeExcludes).sort()
+    : [];
+  if (all[0]) return path.join(avatarDirPath, all[0]);
   return path.join(COMIC_ART_ROOT, "avatars", "ava_21_gents_neelakantha", "anjali.webp");
 }
 
@@ -123,7 +132,7 @@ function selectSceneFile(ctx: OpenStudioFallbackContext, variant: number): strin
   return fs.existsSync(full) ? full : path.join(COMIC_ART_ROOT, "scenes", "dawn_temple.webp");
 }
 
-function createBackgroundSkyOverlayPng(params: {
+function createAtmosphericSkyOverlayPng(params: {
   width: number;
   height: number;
   graha?: NavagrahaKey;
@@ -132,43 +141,21 @@ function createBackgroundSkyOverlayPng(params: {
 }): Buffer {
   const { width, height, graha, variant, darkenTop } = params;
   const glow = (graha && GRAHA_GLOW_PALETTE[graha]) || { r: 245, g: 158, b: 11, hex: "#F59E0B" };
-  // Keep sky glow & planet orbs strictly in upper outer corners of the backdrop sky
-  // (NEVER behind or in front of the central face zone!).
-  const placeOnRight = variant % 2 === 0;
-  const orbX = Math.round(width * (placeOnRight ? 0.84 - (variant % 3) * 0.04 : 0.16 + (variant % 3) * 0.04));
-  const orbY = Math.round(height * (0.18 + (variant % 3) * 0.03));
-  const orbR = Math.max(12, Math.round(Math.min(width, height) * 0.075));
-  const cx = orbX;
-  const cy = orbY;
-  const r1 = Math.round(Math.min(width, height) * 0.34);
-  const hasSaturnRing = graha === "Shani";
-
+  const cornerX = [18, 82, 26, 74, 50][variant % 5]!;
   const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <radialGradient id="gGlow" cx="${cx}" cy="${cy}" r="${r1}" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="${glow.hex}" stop-opacity="0.32"/>
-        <stop offset="60%" stop-color="${glow.hex}" stop-opacity="0.10"/>
+      <radialGradient id="nebulaWash" cx="${cornerX}%" cy="14%" r="62%">
+        <stop offset="0%" stop-color="${glow.hex}" stop-opacity="0.28"/>
+        <stop offset="55%" stop-color="${glow.hex}" stop-opacity="0.08"/>
         <stop offset="100%" stop-color="${glow.hex}" stop-opacity="0"/>
       </radialGradient>
-      <radialGradient id="planetOrb" cx="40%" cy="35%" r="60%">
-        <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.96"/>
-        <stop offset="50%" stop-color="${glow.hex}" stop-opacity="0.88"/>
-        <stop offset="100%" stop-color="${glow.hex}" stop-opacity="0.20"/>
-      </radialGradient>
       <linearGradient id="topSky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#0B1026" stop-opacity="${darkenTop ? "0.52" : "0.22"}"/>
-        <stop offset="26%" stop-color="#0B1026" stop-opacity="${darkenTop ? "0.14" : "0.04"}"/>
+        <stop offset="0%" stop-color="#0B1026" stop-opacity="${darkenTop ? "0.48" : "0.22"}"/>
+        <stop offset="28%" stop-color="#0B1026" stop-opacity="${darkenTop ? "0.12" : "0.04"}"/>
         <stop offset="100%" stop-color="#0B1026" stop-opacity="0"/>
       </linearGradient>
     </defs>
-    <rect width="${width}" height="${height}" fill="url(#gGlow)"/>
-    ${
-      graha
-        ? `<circle cx="${orbX}" cy="${orbY}" r="${Math.round(orbR * 1.65)}" fill="${glow.hex}" fill-opacity="0.16"/>
-           <circle cx="${orbX}" cy="${orbY}" r="${orbR}" fill="url(#planetOrb)" stroke="#FEF08A" stroke-opacity="0.72" stroke-width="1.4"/>
-           ${hasSaturnRing ? `<ellipse cx="${orbX}" cy="${orbY}" rx="${Math.round(orbR * 1.8)}" ry="${Math.round(orbR * 0.42)}" transform="rotate(-18 ${orbX} ${orbY})" fill="none" stroke="#93C5FD" stroke-width="2.5" stroke-opacity="0.82"/>` : ""}`
-        : ""
-    }
+    <rect width="${width}" height="${height}" fill="url(#nebulaWash)"/>
     <rect width="${width}" height="${height}" fill="url(#topSky)"/>
   </svg>`;
   return Buffer.from(svg);
@@ -206,54 +193,23 @@ async function createSyntheticCosmicCanvas(params: {
 }): Promise<Buffer> {
   const { sharp, width, height, graha, variant } = params;
   const glow = (graha && GRAHA_GLOW_PALETTE[graha]) || { r: 245, g: 158, b: 11, hex: "#F59E0B" };
+  const shiftY = 20 + (variant % 5) * 14;
   const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="#0F172A"/>
-        <stop offset="55%" stop-color="#1E1B4B"/>
+        <stop offset="${shiftY}%" stop-color="#1E1B4B"/>
         <stop offset="100%" stop-color="#451A03"/>
       </linearGradient>
-      <radialGradient id="aura" cx="${35 + (variant % 30)}%" cy="48%" r="48%">
-        <stop offset="0%" stop-color="${glow.hex}" stop-opacity="0.55"/>
+      <radialGradient id="aura" cx="${28 + ((variant * 19) % 44)}%" cy="44%" r="54%">
+        <stop offset="0%" stop-color="${glow.hex}" stop-opacity="0.52"/>
         <stop offset="100%" stop-color="${glow.hex}" stop-opacity="0"/>
       </radialGradient>
     </defs>
     <rect width="${width}" height="${height}" fill="url(#sky)"/>
     <rect width="${width}" height="${height}" fill="url(#aura)"/>
-    <circle cx="${Math.round(width * 0.5)}" cy="${Math.round(height * 0.55)}" r="${Math.round(Math.min(width, height) * 0.22)}" fill="none" stroke="#FACC15" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="10 6"/>
   </svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
-}
-
-function buildSoftEdgeFeatherMaskSvg(params: {
-  width: number;
-  height: number;
-  fadeLeft?: boolean;
-  fadeRight?: boolean;
-  fadeTop?: boolean;
-}): Buffer {
-  const { width, height, fadeLeft = true, fadeRight = true, fadeTop = true } = params;
-  return Buffer.from(
-    `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="hMaskX" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="white" stop-opacity="${fadeLeft ? "0" : "1"}"/>
-          <stop offset="${fadeLeft ? "14%" : "0%"}" stop-color="white" stop-opacity="1"/>
-          <stop offset="${fadeRight ? "86%" : "100%"}" stop-color="white" stop-opacity="1"/>
-          <stop offset="100%" stop-color="white" stop-opacity="${fadeRight ? "0" : "1"}"/>
-        </linearGradient>
-        <linearGradient id="hMaskY" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${fadeTop ? "black" : "white"}"/>
-          <stop offset="${fadeTop ? "8%" : "0%"}" stop-color="white"/>
-          <stop offset="100%" stop-color="white"/>
-        </linearGradient>
-        <mask id="yMask">
-          <rect width="${width}" height="${height}" fill="url(#hMaskY)"/>
-        </mask>
-      </defs>
-      <rect width="${width}" height="${height}" fill="url(#hMaskX)" mask="url(#yMask)"/>
-    </svg>`
-  );
 }
 
 async function prepareUniqueBackdrop(params: {
@@ -268,7 +224,7 @@ async function prepareUniqueBackdrop(params: {
   const { sharp, scenePath, width, height, variant, graha, darkenTop } = params;
   if (!fs.existsSync(scenePath)) {
     const base = await createSyntheticCosmicCanvas({ sharp, width, height, graha, variant });
-    const overlay = createBackgroundSkyOverlayPng({ width, height, graha, variant, darkenTop });
+    const overlay = createAtmosphericSkyOverlayPng({ width, height, graha, variant, darkenTop });
     return sharp(base).composite([{ input: overlay, top: 0, left: 0 }]).toBuffer();
   }
   const srcMeta = await sharp(scenePath).metadata();
@@ -276,10 +232,10 @@ async function prepareUniqueBackdrop(params: {
   const sh = srcMeta.height || 1013;
 
   // Dynamic focal pan/zoom per panel so sequential panels have distinct composition & >12 bit dHash distance
-  const zoomFactors = [1.0, 1.18, 1.36, 1.24, 1.44, 1.10];
+  const zoomFactors = [1.0, 1.18, 1.38, 1.24, 1.48, 1.12, 1.56];
   const zoom = zoomFactors[variant % zoomFactors.length]!;
-  const cropW = Math.max(220, Math.round(sw / zoom));
-  const cropH = Math.max(220, Math.round(sh / zoom));
+  const cropW = Math.max(180, Math.round(sw / zoom));
+  const cropH = Math.max(180, Math.round(sh / zoom));
   const maxLeft = Math.max(0, sw - cropW);
   const maxTop = Math.max(0, sh - cropH);
   const left = Math.round((maxLeft * ((variant * 37) % 100)) / 100);
@@ -291,17 +247,68 @@ async function prepareUniqueBackdrop(params: {
   }
 
   const resizedScene = await pipeline
-    .resize(width, height, { fit: "cover", position: variant % 3 === 0 ? "attention" : "centre" })
+    .resize(width, height, { fit: "cover", position: variant % 3 === 0 ? "attention" : variant % 3 === 1 ? "north" : "centre" })
     .modulate({
-      brightness: [0.88, 1.04, 0.94, 1.12, 0.84, 1.0][variant % 6]!,
-      saturation: variant % 2 === 0 ? 1.12 : 0.88,
-      hue: ((variant % 7) - 3) * 8,
+      brightness: [0.90, 1.04, 0.94, 1.10, 0.85, 1.0, 1.07][variant % 7]!,
+      saturation: variant % 2 === 0 ? 1.10 : 0.88,
+      hue: ((variant % 7) - 3) * 10,
     })
     .toBuffer();
 
-  const overlay = createBackgroundSkyOverlayPng({ width, height, graha, variant, darkenTop });
+  const overlay = createAtmosphericSkyOverlayPng({ width, height, graha, variant, darkenTop });
   return sharp(resizedScene)
     .composite([{ input: overlay, top: 0, left: 0 }])
+    .toBuffer();
+}
+
+async function prepareFullBleedUnifiedArtwork(params: {
+  sharp: SharpModule;
+  artworkPath: string;
+  width: number;
+  height: number;
+  variant: number;
+  graha?: NavagrahaKey;
+  cropPosition?: "north" | "centre" | "attention";
+  topScrimOpacity?: number;
+  preserveTopHead?: boolean;
+}): Promise<Buffer> {
+  const { sharp, artworkPath, width, height, variant, graha, cropPosition = "north", topScrimOpacity = 0.36, preserveTopHead = true } = params;
+  const meta = await sharp(artworkPath).metadata();
+  const sw = meta.width || 512;
+  const sh = meta.height || 512;
+  const zoomFactors = [1.0, 1.12, 1.24, 1.18, 1.32, 1.08];
+  const zoom = zoomFactors[variant % zoomFactors.length]!;
+  const cw = Math.max(200, Math.round(sw / zoom));
+  const ch = Math.max(200, Math.round(sh / zoom));
+  const maxL = Math.max(0, sw - cw);
+  const maxT = Math.max(0, sh - ch);
+  const left = Math.round((maxL * ((variant * 41) % 100)) / 100);
+  // Keep vertical offset near top (0..8%) on character artworks so foreheads/eyes are NEVER sliced off!
+  const top = preserveTopHead
+    ? Math.round(maxT * 0.04)
+    : Math.round((maxT * ((variant * 13) % 100)) / 100);
+
+  let pipe = sharp(artworkPath).extract({ left, top, width: cw, height: ch });
+  if (variant % 2 === 1) pipe = pipe.flop();
+  const baseCanvas = await pipe
+    .resize(width, height, { fit: "cover", position: preserveTopHead ? "north" : cropPosition })
+    .modulate({
+      brightness: [0.96, 1.02, 0.92, 1.06, 0.94, 1.0][variant % 6]!,
+      saturation: variant % 2 === 0 ? 1.06 : 0.94,
+      hue: ((variant % 5) - 2) * 7,
+    })
+    .toBuffer();
+
+  const overlay = createAtmosphericSkyOverlayPng({
+    width,
+    height,
+    graha,
+    variant,
+    darkenTop: topScrimOpacity > 0.25,
+  });
+  return sharp(baseCanvas)
+    .composite([{ input: overlay, top: 0, left: 0 }])
+    .jpeg({ quality: 85, mozjpeg: true })
     .toBuffer();
 }
 
@@ -341,7 +348,7 @@ export async function renderOpenStudioComicPanel(params: {
     const heroPoses = fs.existsSync(heroDirPath)
       ? fs
           .readdirSync(heroDirPath)
-          .filter((f) => f.endsWith(".webp") && !f.startsWith("dual_"))
+          .filter((f) => f.endsWith(".webp") && !f.startsWith("dual_") && f !== "super.webp" && f !== "cover.webp")
           .sort()
           .map((f) => path.join(heroDirPath, f))
       : [];
@@ -411,7 +418,7 @@ export async function renderOpenStudioComicPanel(params: {
         ? "hero_center"
         : fallbackContext.subjectLayout || "hero_left_guruji_right";
 
-  // 1. Symbolic cosmic/parable frame (no character faces)
+  // 1. Symbolic cosmic/parable frame (no character faces, zero flat SVG planet orbs)
   if (subjectLayout === "symbolic_no_character") {
     const buf = await prepareUniqueBackdrop({
       sharp,
@@ -426,280 +433,81 @@ export async function renderOpenStudioComicPanel(params: {
     return { buffer: finalJpeg, modelUsed: "studio-manga-open-assets:symbolic" };
   }
 
-  const isWideStrip = W / H > 1.32;
+  // 2. Poster cover splash or Hero ref sheet: keep face 100% razor sharp (ONLY subtle top 16% header scrim, ZERO orb/blur on face!)
+  if (fallbackContext.isReferenceSheet === "hero" || fallbackContext.layoutTemplate === "splash_cover") {
+    const baseHeroScene = await sharp(heroFile)
+      .resize(W, H, { fit: "cover", position: "north" })
+      .modulate({ brightness: 1.0, saturation: 1.06 })
+      .toBuffer();
+    const topScrim = createTopScrimOnlyPng({ width: W, height: H, topHeightPct: 16, maxOpacity: 0.28 });
+    const finalJpeg = await sharp(baseHeroScene)
+      .composite([{ input: topScrim, left: 0, top: 0 }])
+      .jpeg({ quality: 85, mozjpeg: true })
+      .toBuffer();
+    return { buffer: finalJpeg, modelUsed: `studio-manga-open-assets:${resolvedHero.avatarDir}:cover` };
+  }
 
-  // 2. Guruji solo panel (transparent RGBA over scenic gurukula/cosmic backdrop, kept below top bubble dock)
+  // 3. Guruji solo reference / temple frame: full-bleed unified composition (ZERO square cutout halo stickers)
   if (subjectLayout === "guruji_center") {
-    const bg = await prepareUniqueBackdrop({
+    const sceneForGuru = await prepareUniqueBackdrop({
       sharp,
-      scenePath: sceneFile,
+      scenePath: path.join(COMIC_ART_ROOT, "scenes", "golden_gurukula.webp"),
       width: W,
       height: H,
-      variant,
+      variant: variant + 5,
       graha,
       darkenTop: true,
     });
-    const guruScaleSet = isWideStrip ? [0.56, 0.59, 0.54, 0.58] : [0.58, 0.64, 0.68, 0.61];
-    const guruH = Math.round(H * guruScaleSet[variant % guruScaleSet.length]!);
-    let guruPipe = sharp(guruFile).resize(Math.round(W * 0.62), guruH, { fit: "inside" });
-    if (variant % 2 === 1) guruPipe = guruPipe.flop();
-    const guruBuf = await guruPipe.toBuffer();
-    const gMeta = await sharp(guruBuf).metadata();
-    const gPosFrac = [0.5, 0.28, 0.72, 0.4][variant % 4]!;
-    const gx = Math.max(8, Math.min(W - (gMeta.width || 0) - 8, Math.round(W * gPosFrac - (gMeta.width || 0) / 2)));
-    const gy = Math.max(0, H - (gMeta.height || guruH));
-    const finalJpeg = await sharp(bg)
-      .composite([{ input: guruBuf, left: gx, top: gy }])
-      .jpeg({ quality: 85, mozjpeg: true })
-      .toBuffer();
-    return { buffer: finalJpeg, modelUsed: "studio-manga-open-assets:guruji" };
+    if (fallbackContext.isReferenceSheet === "guruji" && fs.existsSync(guruFile)) {
+      const guruH = Math.round(H * 0.72);
+      const guruBuf = await sharp(guruFile)
+        .resize(Math.round(W * 0.68), guruH, { fit: "inside" })
+        .toBuffer();
+      const gMeta = await sharp(guruBuf).metadata();
+      const gx = Math.max(8, Math.round((W - (gMeta.width || 0)) / 2));
+      const gy = Math.max(0, H - (gMeta.height || guruH));
+      const finalJpeg = await sharp(sceneForGuru)
+        .composite([{ input: guruBuf, left: gx, top: gy }])
+        .jpeg({ quality: 85, mozjpeg: true })
+        .toBuffer();
+      return { buffer: finalJpeg, modelUsed: "studio-manga-open-assets:guruji-ref" };
+    }
+    const finalJpeg = await sharp(sceneForGuru).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+    return { buffer: finalJpeg, modelUsed: "studio-manga-open-assets:temple-unified" };
   }
 
-  // 3. Hero solo panel / Splash Cover / Reference Sheet
+  // 4. Unified Full-Bleed Interior Panels (hero_center, hero_left_guruji_right, guruji_left_hero_right):
+  // ZERO sprite-sticker compositing, ZERO rectangular feathered halos, ZERO flat circle orbs, ZERO teenage dual_* cutouts.
+  // Wide strips (`W / H > 1.45`) favor environmental scenes (`sceneFile`) cleanly so faces never crop across the eyes.
+  const isWideStrip = W / Math.max(1, H) > 1.45;
   if (subjectLayout === "hero_center") {
-    if (heroHasAlpha) {
-      const bg = await prepareUniqueBackdrop({
-        sharp,
-        scenePath: sceneFile,
-        width: W,
-        height: H,
-        variant,
-        graha,
-        darkenTop: true,
-      });
-      const heroH = Math.round(H * (isWideStrip ? 0.60 : 0.68));
-      const heroBuf = await sharp(heroFile)
-        .resize(Math.round(W * 0.74), heroH, { fit: "inside" })
-        .toBuffer();
-      const hMeta = await sharp(heroBuf).metadata();
-      const hx = Math.max(8, Math.round((W - (hMeta.width || 0)) / 2));
-      const hy = Math.max(0, H - (hMeta.height || heroH));
-      const finalJpeg = await sharp(bg)
-        .composite([{ input: heroBuf, left: hx, top: hy }])
-        .jpeg({ quality: 85, mozjpeg: true })
-        .toBuffer();
-      return { buffer: finalJpeg, modelUsed: `studio-manga-open-assets:${resolvedHero.avatarDir}` };
-    }
-
-    // Poster cover splash or Hero ref sheet: keep face 100% razor sharp (ONLY subtle top 16% header scrim, ZERO orb/blur on face!)
-    if (fallbackContext.isReferenceSheet === "hero" || fallbackContext.layoutTemplate === "splash_cover") {
-      const baseHeroScene = await sharp(heroFile)
-        .resize(W, H, { fit: "cover", position: "north" })
-        .modulate({ brightness: 1.0, saturation: 1.06 })
-        .toBuffer();
-      const topScrim = createTopScrimOnlyPng({ width: W, height: H, topHeightPct: 16, maxOpacity: 0.28 });
-      const finalJpeg = await sharp(baseHeroScene)
-        .composite([{ input: topScrim, left: 0, top: 0 }])
-        .jpeg({ quality: 85, mozjpeg: true })
-        .toBuffer();
-      return { buffer: finalJpeg, modelUsed: `studio-manga-open-assets:${resolvedHero.avatarDir}` };
-    }
-
-    // Interior Hero portrait panels: alternate across clean close-up and feathered scenic environmental portraits
-    // anchored strictly in the lower safe zone below the speech-bubble dock (no blurry overlays over faces!).
-    const heroMode = variant % 6;
-    if (!isWideStrip && heroMode === 1) {
-      // Dynamic asymmetrical close-up crop (no orb over face!)
-      const hMeta = await sharp(heroFile).metadata();
-      const srcW = hMeta.width || 760;
-      const srcH = hMeta.height || 760;
-      const cw = Math.round(srcW * 0.78);
-      const ch = Math.round(srcH * 0.78);
-      const cxOff = variant % 2 === 0 ? Math.round((srcW - cw) * 0.15) : Math.round((srcW - cw) * 0.85);
-      const cyOff = Math.round((srcH - ch) * 0.08);
-      let pipe = sharp(heroFile).extract({ left: cxOff, top: cyOff, width: cw, height: ch });
-      if (variant % 2 === 1) pipe = pipe.flop();
-      const zoomedHero = await pipe
-        .resize(W, H, { fit: "cover", position: "north" })
-        .modulate({ brightness: 0.98, saturation: 1.06 })
-        .toBuffer();
-      const topScrim = createTopScrimOnlyPng({ width: W, height: H, topHeightPct: 24, maxOpacity: 0.42 });
-      const finalJpeg = await sharp(zoomedHero)
-        .composite([{ input: topScrim, left: 0, top: 0 }])
-        .jpeg({ quality: 85, mozjpeg: true })
-        .toBuffer();
-      return { buffer: finalJpeg, modelUsed: `studio-manga-open-assets:${resolvedHero.avatarDir}:cu` };
-    }
-
-    // Seamless feathered scenic portrait strictly below bubble dock (zero bordered thumbnail sticker!)
-    const envBg = await prepareUniqueBackdrop({
+    const useScene = isWideStrip || variant % 3 === 2;
+    const buf = await prepareFullBleedUnifiedArtwork({
       sharp,
-      scenePath: sceneFile,
+      artworkPath: useScene ? sceneFile : heroFile,
       width: W,
       height: H,
-      variant: variant + heroMode * 3,
+      variant: variant + 2,
       graha,
-      darkenTop: true,
+      cropPosition: "north",
+      preserveTopHead: !useScene,
+      topScrimOpacity: 0.38,
     });
-    const scaleChoices = isWideStrip
-      ? [
-          { w: 0.34, h: 0.60, x: 0.03 },
-          { w: 0.36, h: 0.62, x: 0.32 },
-          { w: 0.34, h: 0.60, x: 0.63 },
-          { w: 0.32, h: 0.58, x: 0.16 },
-          { w: 0.35, h: 0.61, x: 0.48 },
-        ]
-      : [
-          { w: 0.68, h: 0.68, x: 0.0 },
-          { w: 0.64, h: 0.66, x: 0.36 },
-          { w: 0.60, h: 0.64, x: 0.06 },
-          { w: 0.60, h: 0.64, x: 0.34 },
-          { w: 0.72, h: 0.69, x: 0.14 },
-        ];
-    const sc = scaleChoices[(variant + heroMode) % scaleChoices.length]!;
-    const vw = Math.max(120, Math.round(W * sc.w));
-    const vh = Math.max(120, Math.round(H * sc.h));
-    let heroPipe = sharp(heroFile)
-      .resize(vw, vh, { fit: "cover", position: "north" })
-      .modulate({ brightness: 1.0, saturation: 1.04 });
-    if (variant % 2 === 1) heroPipe = heroPipe.flop();
-    const heroBox = await heroPipe.ensureAlpha().toBuffer();
-    const fx = Math.max(0, Math.min(W - vw, Math.round(W * sc.x)));
-    const fy = Math.max(0, H - vh);
-    const hMask = buildSoftEdgeFeatherMaskSvg({
-      width: vw,
-      height: vh,
-      fadeLeft: fx > 6,
-      fadeRight: fx + vw < W - 6,
-      fadeTop: true,
-    });
-    const featheredSolo = await sharp(heroBox)
-      .composite([{ input: hMask, blend: "dest-in" }])
-      .png()
-      .toBuffer();
-    const finalJpeg = await sharp(envBg)
-      .composite([{ input: featheredSolo, left: fx, top: fy }])
-      .jpeg({ quality: 85, mozjpeg: true })
-      .toBuffer();
-    return { buffer: finalJpeg, modelUsed: `studio-manga-open-assets:${resolvedHero.avatarDir}:env` };
+    return { buffer: buf, modelUsed: `studio-manga-unified:${resolvedHero.avatarDir}:solo` };
   }
 
-  // 4. DUO PANELS (`hero_left_guruji_right` or `guruji_left_hero_right`)
-  // Guarantees BOTH characters stay strictly below top bubble dock & have ZERO overlays drawn on faces!
-  const heroOnLeft = subjectLayout === "hero_left_guruji_right";
-
-  if (heroHasAlpha) {
-    const bg = await prepareUniqueBackdrop({
-      sharp,
-      scenePath: sceneFile,
-      width: W,
-      height: H,
-      variant,
-      graha,
-      darkenTop: true,
-    });
-    const charMaxH = Math.round(H * (isWideStrip ? 0.59 : 0.66));
-    const slotW = Math.round(W * 0.42);
-
-    let heroSprite = sharp(heroFile).resize(slotW, charMaxH, { fit: "inside" });
-    if (!heroOnLeft) {
-      heroSprite = heroSprite.flop();
-    }
-    const heroBuf = await heroSprite.toBuffer();
-    const hMeta = await sharp(heroBuf).metadata();
-
-    let guruSprite = sharp(guruFile).resize(slotW, charMaxH, { fit: "inside" });
-    if (!heroOnLeft) {
-      guruSprite = guruSprite.flop();
-    }
-    const guruBuf = await guruSprite.toBuffer();
-    const gMeta = await sharp(guruBuf).metadata();
-
-    const heroLeftPos = heroOnLeft
-      ? Math.max(8, Math.round(W * 0.24 - (hMeta.width || 0) / 2))
-      : Math.min(W - (hMeta.width || 0) - 8, Math.round(W * 0.76 - (hMeta.width || 0) / 2));
-    const guruLeftPos = heroOnLeft
-      ? Math.min(W - (gMeta.width || 0) - 8, Math.round(W * 0.76 - (gMeta.width || 0) / 2))
-      : Math.max(8, Math.round(W * 0.24 - (gMeta.width || 0) / 2));
-
-    const finalJpeg = await sharp(bg)
-      .composite([
-        { input: guruBuf, left: Math.max(8, Math.min(W - (gMeta.width || 0) - 8, guruLeftPos)), top: Math.max(0, H - (gMeta.height || charMaxH)) },
-        { input: heroBuf, left: Math.max(8, Math.min(W - (hMeta.width || 0) - 8, heroLeftPos)), top: Math.max(0, H - (hMeta.height || charMaxH)) },
-      ])
-      .jpeg({ quality: 85, mozjpeg: true })
-      .toBuffer();
-    return { buffer: finalJpeg, modelUsed: `studio-manga-open-assets:${resolvedHero.avatarDir}+pandit` };
-  }
-
-  // Unified atmospheric environment composition:
-  // Hero sits in lower safe zone with gentle edge feathering; Guruji sits opposite; celestial orbs stay strictly in background sky!
-  const unifiedBg = await prepareUniqueBackdrop({
+  const useEnvScene = isWideStrip || variant % 2 === 0;
+  const unifiedSource = useEnvScene ? sceneFile : heroFile;
+  const unifiedBuf = await prepareFullBleedUnifiedArtwork({
     sharp,
-    scenePath: sceneFile,
+    artworkPath: unifiedSource,
     width: W,
     height: H,
-    variant,
+    variant: variant + (panelIdx + 1) * 5 + (seedOffset || 0) * 11,
     graha,
-    darkenTop: true,
+    cropPosition: "north",
+    preserveTopHead: !useEnvScene,
+    topScrimOpacity: 0.38,
   });
-
-  const duoPresets = isWideStrip
-    ? [
-        { hW: 0.34, hH: 0.60, gW: 0.32, gH: 0.58, hFracLeft: 0.04, gFracRight: 0.94, brightness: 1.0 },
-        { hW: 0.36, hH: 0.61, gW: 0.30, gH: 0.55, hFracLeft: 0.06, gFracRight: 0.92, brightness: 1.03 },
-        { hW: 0.31, hH: 0.56, gW: 0.30, gH: 0.56, hFracLeft: 0.09, gFracRight: 0.90, brightness: 0.97 },
-        { hW: 0.32, hH: 0.58, gW: 0.34, gH: 0.60, hFracLeft: 0.05, gFracRight: 0.95, brightness: 0.95 },
-      ]
-    : [
-        { hW: 0.46, hH: 0.66, gW: 0.40, gH: 0.64, hFracLeft: 0.02, gFracRight: 0.96, brightness: 1.0 },
-        { hW: 0.48, hH: 0.68, gW: 0.36, gH: 0.58, hFracLeft: 0.03, gFracRight: 0.95, brightness: 1.04 },
-        { hW: 0.42, hH: 0.60, gW: 0.38, gH: 0.60, hFracLeft: 0.06, gFracRight: 0.92, brightness: 0.96 },
-        { hW: 0.44, hH: 0.62, gW: 0.44, gH: 0.66, hFracLeft: 0.03, gFracRight: 0.96, brightness: 0.95 },
-      ];
-  const preset = duoPresets[variant % duoPresets.length]!;
-
-  const vignetteW = Math.round(W * preset.hW);
-  const vignetteH = Math.round(H * preset.hH);
-  let heroPipe = sharp(heroFile)
-    .resize(vignetteW, vignetteH, {
-      fit: "cover",
-      position: "north",
-    })
-    .modulate({
-      brightness: preset.brightness,
-      saturation: variant % 2 === 0 ? 1.06 : 0.95,
-    });
-  if (!heroOnLeft) {
-    heroPipe = heroPipe.flop();
-  }
-  const heroBox = await heroPipe.ensureAlpha().toBuffer();
-  const softMaskSvg = buildSoftEdgeFeatherMaskSvg({
-    width: vignetteW,
-    height: vignetteH,
-    fadeLeft: !heroOnLeft || preset.hFracLeft > 0.015,
-    fadeRight: heroOnLeft || preset.hFracLeft > 0.015,
-    fadeTop: true,
-  });
-  const featheredHero = await sharp(heroBox)
-    .composite([{ input: softMaskSvg, blend: "dest-in" }])
-    .png()
-    .toBuffer();
-
-  let guruSprite = sharp(guruFile).resize(Math.round(W * preset.gW), Math.round(H * preset.gH), { fit: "inside" });
-  if (!heroOnLeft) {
-    guruSprite = guruSprite.flop();
-  }
-  const guruBuf = await guruSprite.toBuffer();
-  const gfMeta = await sharp(guruBuf).metadata();
-
-  const heroInset = Math.round(W * preset.hFracLeft);
-  const heroX = heroOnLeft ? heroInset : Math.max(0, W - vignetteW - heroInset);
-  const heroY = Math.max(0, H - vignetteH);
-  const guruWidth = gfMeta.width || Math.round(W * preset.gW);
-  const rawGuruX = heroOnLeft
-    ? Math.max(Math.round(W * 0.5), Math.round(W * preset.gFracRight) - guruWidth - 6)
-    : Math.max(8, Math.round(W * (1 - preset.gFracRight) + 6));
-  const clampedGuruX = Math.max(8, Math.min(W - guruWidth - 8, rawGuruX));
-  const guruY = Math.max(0, H - (gfMeta.height || vignetteH));
-
-  const finalCanvas = await sharp(unifiedBg)
-    .composite([
-      { input: featheredHero, left: heroX, top: heroY },
-      { input: guruBuf, left: clampedGuruX, top: guruY },
-    ])
-    .jpeg({ quality: 85, mozjpeg: true })
-    .toBuffer();
-
-  return { buffer: finalCanvas, modelUsed: `studio-manga-unified:${resolvedHero.avatarDir}+pandit` };
+  return { buffer: unifiedBuf, modelUsed: `studio-manga-unified:${resolvedHero.avatarDir}:duo` };
 }

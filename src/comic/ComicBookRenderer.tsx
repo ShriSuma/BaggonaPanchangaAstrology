@@ -151,6 +151,7 @@ export const COMIC_PRINT_BASE_CSS = `
     background: #0F172A;
     overflow: hidden;
     box-sizing: border-box;
+    padding: 8px 8px 6px 8px;
     box-shadow: 2.5px 2.5px 0 #141414;
     display: flex;
     flex-direction: column;
@@ -174,7 +175,7 @@ export const COMIC_PRINT_BASE_CSS = `
     display: flex;
     flex-direction: column;
     gap: 5px;
-    padding: 7px 6px 0 6px;
+    padding: 2px 2px 0 2px;
     min-width: 0;
     box-sizing: border-box;
   }
@@ -185,7 +186,7 @@ export const COMIC_PRINT_BASE_CSS = `
     align-items: flex-end;
     justify-content: space-between;
     gap: 6px;
-    padding: 0 6px 7px 6px;
+    padding: 2px 2px 2px 2px;
     min-width: 0;
     box-sizing: border-box;
   }
@@ -288,6 +289,7 @@ const VectorSpeechBubble: React.FC<{
       }}
     >
       <div
+        className="speaker-badge indic-safe"
         style={{
           display: "inline-block",
           background: isGuruji ? "#FDE68A" : "#141414",
@@ -458,7 +460,7 @@ const ComicPanelFrame: React.FC<{
               fontFamily: bodyFont,
               alignSelf: "flex-start",
               maxWidth: "96%",
-              ...(compactPanel ? { fontSize: "8.8pt" } : {}),
+              ...(compactPanel ? { fontSize: "9.2pt" } : {}),
             }}
           >
             {panel.narrationBox.text}
@@ -519,7 +521,7 @@ const ComicPanelFrame: React.FC<{
               fontFamily: bodyFont,
               flex: 1,
               maxWidth: panel.sfxText ? "76%" : "92%",
-              ...(compactPanel ? { fontSize: "8.6pt" } : {}),
+              ...(compactPanel ? { fontSize: "9.2pt" } : {}),
             }}
           >
             {panel.narrationBox.text}
@@ -894,14 +896,15 @@ const SacredLoreScroll: React.FC<{
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: "6px", textAlign: "center", flexShrink: 0 }}>
             {astrology.analysis.fiveYearForecast.map((yr) => {
-              const isPeak = peakYear && yr.year === peakYear.year;
-              const isCaution = cautionYear && yr.year === cautionYear.year && !isPeak;
+              const isPeak = Boolean(peakYear && yr.year === peakYear.year && yr.score >= 70);
+              const isCaution = !isPeak && (yr.score < 60 || Boolean(cautionYear && yr.year === cautionYear.year));
               const tagLabel = isPeak
                 ? UI_LABELS_7L[lang].yearPeakTag
                 : isCaution
                   ? UI_LABELS_7L[lang].yearCautionTag
                   : UI_LABELS_7L[lang].yearSteadyTag;
-              const tipText = (isCaution ? yr.caution : yr.keyOpportunity) || yr.theme;
+              const cleanTheme = toNativeDigits7L(yr.theme, lang).replace(/\[[^\]]+\]/g, "").trim();
+              const tipText = ((isCaution ? yr.caution : yr.keyOpportunity) || cleanTheme).replace(/\[[^\]]+\]/g, "").trim();
               return (
                 <div
                   key={yr.year}
@@ -932,7 +935,7 @@ const SacredLoreScroll: React.FC<{
                     {tagLabel} • {toNativeDigits7L(yr.score, lang)}%
                   </div>
                   <div className="indic-safe" style={{ fontSize: "6.6pt", fontWeight: 700, color: "#FFFBEB", lineHeight: 1.22, overflowWrap: "anywhere" }}>
-                    {toNativeDigits7L(yr.theme, lang)}
+                    {cleanTheme}
                   </div>
                   <div className="indic-safe" style={{ fontSize: "6.2pt", fontWeight: 600, color: "#CBD5E1", lineHeight: 1.2, overflowWrap: "anywhere" }}>
                     {toNativeDigits7L(tipText, lang)}
@@ -1238,7 +1241,9 @@ export const ComicBookRenderer: React.FC<{
                       }}
                     >
                       <div className="indic-safe" style={{ fontFamily: displayFont, fontSize: "12pt", fontWeight: 900, color: "#991B1B" }}>
-                        {meta.issueTag}
+                        {/^#[\d೦-೯०-९௦-௯౦-౯൦-൯]{2,}$/.test(meta.issueTag || "")
+                          ? meta.issueTag
+                          : `#${toNativeDigits7L(108, script.language)}`}
                       </div>
                       <div className="indic-safe" style={{ fontSize: "7.8pt", fontWeight: 800 }}>
                         {meta.languageLabel}
@@ -1491,7 +1496,7 @@ export const ComicBookRenderer: React.FC<{
                         en: "🕉 Daily 2-Minute Sankalpa Mantra",
                       }, script.language)}
                     </div>
-                    <div className="indic-safe" style={{ fontSize: "10.5pt", fontWeight: 900, marginTop: "2px" }}>
+                    <div className="indic-safe" data-testid="back-cover-daily-mantra" style={{ fontSize: "10.5pt", fontWeight: 700, marginTop: "2px" }}>
                       {bc.dailyMantra}
                     </div>
                   </div>

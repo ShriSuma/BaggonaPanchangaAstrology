@@ -30,6 +30,9 @@ export interface ComicLayoutGuardReport {
   truncatedEllipsisCards: number;
   remainingOverlaps: number;
   remainingClippedElements: number;
+  topClip: number;
+  bottomClip: number;
+  leftRightClip: number;
   diagnostics: string[];
 }
 
@@ -330,8 +333,9 @@ export async function runComicLayoutGuard(
 ): Promise<ComicLayoutGuardReport> {
   await ensureBrowserEvalCompat(page);
   return page.evaluate((langCode) => {
-    const isIndic = langCode !== "en";
-    const minFontPx = isIndic ? 11.4 : 11.0; // >= ~8.5pt print floor
+    const _isIndic = langCode !== "en";
+    const minFontPx = 12.26; // 9.2pt strict print readability floor
+    const stepPx = 0.533; // 0.4pt step shrink
     let overflowFixesApplied = 0;
     let overlapFixesApplied = 0;
 
@@ -341,7 +345,13 @@ export async function runComicLayoutGuard(
       return xOverlap > tol && yOverlap > tol;
     };
 
-    const isClipped = (child: DOMRect, parent: DOMRect, tol = 1.5): boolean =>
+    const panelEdgeClips = (child: DOMRect, panelRect: DOMRect, inset = 2) => ({
+      top: child.top < panelRect.top + inset,
+      bottom: child.bottom > panelRect.bottom - inset,
+      leftRight: child.left < panelRect.left + inset || child.right > panelRect.right - inset,
+    });
+
+    const isOuterClipped = (child: DOMRect, parent: DOMRect, tol = 1.5): boolean =>
       child.left < parent.left - tol ||
       child.right > parent.right + tol ||
       child.top < parent.top - tol ||
@@ -349,7 +359,7 @@ export async function runComicLayoutGuard(
 
     const hasTextOverflow = (el: HTMLElement): boolean => {
       const target = el.querySelector<HTMLElement>(".speech-text") || el;
-      return target.scrollHeight > target.clientHeight + 2 || target.scrollWidth > target.clientWidth + 2;
+      return target.scrollHeight > target.clientHeight + 1 || target.scrollWidth > target.clientWidth + 1;
     };
 
     // Pass 0: Guarantee zero header top-edge clipping or ellipsis (...) truncation
@@ -361,36 +371,39 @@ export async function runComicLayoutGuard(
       let hSteps = 0;
       while (hEl.scrollWidth > hEl.clientWidth + 2 && hSteps < 6) {
         const fs = Number.parseFloat(getComputedStyle(hEl).fontSize || "13");
-        if (fs - 0.53 < 9.5) break;
-        hEl.style.fontSize = `${(fs - 0.53).toFixed(2)}px`;
+        if (fs - stepPx < 10.5) break;
+        hEl.style.fontSize = `${(fs - stepPx).toFixed(2)}px`;
         overflowFixesApplied += 1;
         hSteps += 1;
       }
     }
 
-    // Pass 1: Heal text scroll overflow inside lettering containers & headers
+    // Pass 1: Heal text scroll overflow inside lettering containers & badges
     const textTargets = Array.from(
       document.querySelectorAll<HTMLElement>(".speech-bubble, .narration-box, .sfx-burst")
     );
     for (const el of textTargets) {
       el.style.overflowWrap = "anywhere";
       let steps = 0;
-      while (hasTextOverflow(el) && steps < 6) {
+      while (hasTextOverflow(el) && steps < 8) {
         const fs = Number.parseFloat(getComputedStyle(el).fontSize || "13");
-        if (fs - 0.53 < minFontPx) break;
-        el.style.fontSize = `${(fs - 0.53).toFixed(2)}px`;
-        el.style.padding = "4px 7px";
+        if (fs - stepPx < minFontPx) break;
+        el.style.fontSize = `${(fs - stepPx).toFixed(2)}px`;
+        el.style.padding = "3px 7px";
         overflowFixesApplied += 1;
         steps += 1;
       }
     }
 
-    // Pass 2: Heal panel top-dock vs bottom-dock vertical squeeze and horizontal wrapping
+    // Pass 2: Heal panel top-dock / bottom-dock / badge / bubble / caption edge inset (>= 2px inside panel) and overlap
     const panels = Array.from(document.querySelectorAll<HTMLElement>(".comic-panel"));
     for (const panel of panels) {
       let healStep = 0;
-      while (healStep < 5) {
+      while (healStep < 8) {
         const items = Array.from(
+          panel.querySelectorAll<HTMLElement>(".speaker-badge, .speech-bubble, .narration-box, .sfx-burst")
+        );
+        const siblingBoxes = Array.from(
           panel.querySelectorAll<HTMLElement>(".speech-bubble, .narration-box, .sfx-burst")
         );
         const panelRect = panel.getBoundingClientRect();
@@ -403,14 +416,20 @@ export async function runComicLayoutGuard(
         );
 
         if (!hasIssue) {
-          for (let i = 0; i < items.length; i += 1) {
-            const rA = items[i]!.getBoundingClientRect();
-            if (isClipped(rA, panelRect, 1.5)) {
+          for (const item of items) {
+            const rA = item.getBoundingClientRect();
+            const c = panelEdgeClips(rA, panelRect, 2);
+            if (c.top || c.bottom || c.leftRight || hasTextOverflow(item)) {
               hasIssue = true;
               break;
             }
-            for (let j = i + 1; j < items.length; j += 1) {
-              const rB = items[j]!.getBoundingClientRect();
+          }
+        }
+        if (!hasIssue) {
+          for (let i = 0; i < siblingBoxes.length; i += 1) {
+            const rA = siblingBoxes[i]!.getBoundingClientRect();
+            for (let j = i + 1; j < siblingBoxes.length; j += 1) {
+              const rB = siblingBoxes[j]!.getBoundingClientRect();
               if (rectsOverlap(rA, rB, 0.5)) {
                 hasIssue = true;
                 break;
@@ -421,16 +440,22 @@ export async function runComicLayoutGuard(
         }
 
         if (!hasIssue) break;
-        for (const item of items) {
-          const fs = Number.parseFloat(getComputedStyle(item).fontSize || "13");
-          if (fs - 0.55 >= minFontPx) {
-            item.style.fontSize = `${(fs - 0.55).toFixed(2)}px`;
+        for (const box of siblingBoxes) {
+          const fs = Number.parseFloat(getComputedStyle(box).fontSize || "13");
+          if (fs - stepPx >= minFontPx) {
+            box.style.fontSize = `${(fs - stepPx).toFixed(2)}px`;
           }
-          item.style.padding = "4px 6px";
-          item.style.marginBottom = "4px";
+          box.style.padding = "3px 6px";
+          box.style.marginBottom = "3px";
         }
-        if (topDock) topDock.style.padding = "4px 6px 0 6px";
-        if (bottomDock) bottomDock.style.padding = "0 6px 4px 6px";
+        if (topDock) {
+          topDock.style.padding = "2px 2px 0 2px";
+          topDock.style.gap = "3px";
+        }
+        if (bottomDock) {
+          bottomDock.style.padding = "2px 2px 2px 2px";
+          bottomDock.style.gap = "4px";
+        }
         overlapFixesApplied += 1;
         healStep += 1;
       }
@@ -442,6 +467,9 @@ export async function runComicLayoutGuard(
     let truncatedEllipsisCards = 0;
     let remainingOverlaps = 0;
     let remainingClippedElements = 0;
+    let topClip = 0;
+    let bottomClip = 0;
+    let leftRightClip = 0;
     const diagnostics: string[] = [];
 
     const cards = Array.from(document.querySelectorAll<HTMLElement>(".five-year-card"));
@@ -460,7 +488,7 @@ export async function runComicLayoutGuard(
       const header = pageEl.querySelector<HTMLElement>(".chapter-header");
       if (header) {
         const hRect = header.getBoundingClientRect();
-        if (isClipped(hRect, pageRect, 1.5)) {
+        if (isOuterClipped(hRect, pageRect, 1.5)) {
           remainingClippedElements += 1;
           diagnostics.push(`Page ${pIdx + 1}: chapter-header clipped`);
         }
@@ -480,7 +508,7 @@ export async function runComicLayoutGuard(
       const lore = pageEl.querySelector<HTMLElement>(".lore-graphic");
       if (lore) {
         const lRect = lore.getBoundingClientRect();
-        if (isClipped(lRect, pageRect, 1.5)) {
+        if (isOuterClipped(lRect, pageRect, 1.5)) {
           remainingClippedElements += 1;
           diagnostics.push(`Page ${pIdx + 1}: lore-graphic clipped outside page`);
         }
@@ -490,30 +518,44 @@ export async function runComicLayoutGuard(
       for (let k = 0; k < pagePanels.length; k += 1) {
         const panel = pagePanels[k]!;
         const panelRect = panel.getBoundingClientRect();
-        if (isClipped(panelRect, pageRect, 2.0)) {
+        if (isOuterClipped(panelRect, pageRect, 2.0)) {
           remainingClippedElements += 1;
           diagnostics.push(`Page ${pIdx + 1} panel ${k + 1}: panel clipped outside A4 page`);
+        }
+
+        const clipTargets = Array.from(
+          panel.querySelectorAll<HTMLElement>(".speaker-badge, .speech-bubble, .narration-box, .sfx-burst")
+        );
+        for (const targetEl of clipTargets) {
+          const rA = targetEl.getBoundingClientRect();
+          const c = panelEdgeClips(rA, panelRect, 2);
+          if (c.top) topClip += 1;
+          if (c.bottom) bottomClip += 1;
+          if (c.leftRight) leftRightClip += 1;
+          if (c.top || c.bottom || c.leftRight) {
+            remainingClippedElements += 1;
+            diagnostics.push(
+              `Page ${pIdx + 1} panel ${k + 1}: ${targetEl.className} edge clip (top=${c.top}, bottom=${c.bottom}, lr=${c.leftRight})`
+            );
+          }
+          if (!targetEl.classList.contains("speaker-badge") && hasTextOverflow(targetEl)) {
+            remainingClippedElements += 1;
+            diagnostics.push(`Page ${pIdx + 1} panel ${k + 1}: ${targetEl.className} text overflow`);
+          }
         }
 
         const items = Array.from(
           panel.querySelectorAll<HTMLElement>(".speech-bubble, .narration-box, .sfx-burst")
         );
         for (let i = 0; i < items.length; i += 1) {
-          const item = items[i]!;
-          const rA = item.getBoundingClientRect();
-          if (isClipped(rA, panelRect, 1.5)) {
-            remainingClippedElements += 1;
-            diagnostics.push(`Page ${pIdx + 1} panel ${k + 1}: ${item.className} clipped inside panel`);
-          }
-          if (hasTextOverflow(item)) {
-            remainingClippedElements += 1;
-            diagnostics.push(`Page ${pIdx + 1} panel ${k + 1}: ${item.className} text overflow`);
-          }
+          const rA = items[i]!.getBoundingClientRect();
           for (let j = i + 1; j < items.length; j += 1) {
             const rB = items[j]!.getBoundingClientRect();
             if (rectsOverlap(rA, rB, 0.5)) {
               remainingOverlaps += 1;
-              diagnostics.push(`Page ${pIdx + 1} panel ${k + 1}: sibling lettering overlap (${items[i]!.className} vs ${items[j]!.className})`);
+              diagnostics.push(
+                `Page ${pIdx + 1} panel ${k + 1}: sibling lettering overlap (${items[i]!.className} vs ${items[j]!.className})`
+              );
             }
           }
         }
@@ -529,6 +571,9 @@ export async function runComicLayoutGuard(
       truncatedEllipsisCards,
       remainingOverlaps,
       remainingClippedElements,
+      topClip,
+      bottomClip,
+      leftRightClip,
       diagnostics,
     };
   }, lang);

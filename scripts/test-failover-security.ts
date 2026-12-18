@@ -366,7 +366,7 @@ async function runFailoverAndSecurityVerification() {
       const eq = line.indexOf("=");
       const k = line.slice(0, eq).trim();
       const v = line.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
-      if (v.length >= 12 && /(?:GEMINI|HF_|TOKEN|GROQ|OPENROUTER|CLOUDFLARE|SARVAM|TTS|SECRET|HORDE|RESEND)/i.test(k)) {
+      if (v.length >= 12 && !/_MODEL$/i.test(k) && /(?:GEMINI|HF_|TOKEN|GROQ|OPENROUTER|CLOUDFLARE|SARVAM|TTS|SECRET|HORDE|RESEND)/i.test(k)) {
         envSecrets.push(v);
       }
     }

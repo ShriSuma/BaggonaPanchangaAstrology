@@ -2,7 +2,10 @@ import crypto from "node:crypto";
 import type { MasterReferenceBundle } from "./characterSheetService";
 import { formatCosmicVfxForPrompt, type NavagrahaKey } from "./cosmicAstroVisualsEngine";
 import { formatEmotionActingForPrompt } from "./emotionActingEngine";
-import { generateImageWithFailover } from "./providers/imageRouter";
+import {
+  generateImageWithFailover,
+  getImageProviderStartupDiagnostics,
+} from "./providers/imageRouter";
 import type { ComicBookScript, ComicLayoutTemplate, ComicPanel, SubjectLayout } from "./schemas";
 import type { UserPiiProfile } from "./security/piiScrubber";
 import { type UniquenessAuditReport, verifyAndAutoHealBookUniqueness } from "./uniquenessGuard";
@@ -99,24 +102,30 @@ export function buildUnifiedScenePrompt(params: {
   const { panel, pageNumber, extraOverride } = params;
   const heroBp = formatEmotionActingForPrompt("Hero", panel.heroEmotion);
   const guruBp = panel.gurujiEmotion ? formatEmotionActingForPrompt("Guruji", panel.gurujiEmotion) : "";
-  const cosmicVfx = formatCosmicVfxForPrompt({
-    hasCosmicManifestation: panel.astroVisuals.hasCosmicManifestation,
-    activeGrahas: panel.astroVisuals.activeGrahas,
-    interactionMode: panel.astroVisuals.interactionMode,
-    lifeImpactVisual: panel.astroVisuals.lifeImpactVisual,
-  });
+    const cosmicVfx = formatCosmicVfxForPrompt({
+      hasCosmicManifestation: panel.astroVisuals.hasCosmicManifestation,
+      activeGrahas: panel.astroVisuals.activeGrahas,
+      interactionMode: panel.astroVisuals.interactionMode,
+      lifeImpactVisual: panel.astroVisuals.lifeImpactVisual,
+    });
+    const livingGrahaNote =
+      panel.astroVisuals.hasCosmicManifestation && panel.astroVisuals.activeGrahas.length > 0
+        ? `Natively paint living volumetric celestial ${panel.astroVisuals.activeGrahas.join(" & ")} light in the sky illuminating faces and architecture (never flat pasted circles or stickers).`
+        : "";
 
-  return [
-    `Scene P${pageNumber}-${panel.panelIndex + 1} (${panel.cameraShot}): ${panel.visualPrompt}`,
-    describeSubjectPlacement(panel.subjectLayout),
-    `Action: ${panel.physicalAction}. Setting: ${panel.settingEnvironment}. Lighting: ${panel.lightingMood}.`,
-    `Hero expression: ${heroBp}${guruBp ? ` Guruji expression: ${guruBp}` : ""}`,
-    cosmicVfx ? `Cosmic integration: ${cosmicVfx}` : "",
-    extraOverride ? `Composition shift: ${extraOverride}.` : "",
-    "Reserve top 32% clean open sky for lettering. NO embedded text or watermarks.",
-  ]
-    .filter(Boolean)
-    .join(" ");
+    return [
+      `Scene P${pageNumber}-${panel.panelIndex + 1} (${panel.cameraShot}): ${panel.visualPrompt}`,
+      describeSubjectPlacement(panel.subjectLayout),
+      `Action: ${panel.physicalAction}. Setting: ${panel.settingEnvironment}. Lighting: ${panel.lightingMood}.`,
+      `Hero expression: ${heroBp}${guruBp ? ` Guruji expression: ${guruBp}` : ""}`,
+      cosmicVfx ? `Cosmic integration: ${cosmicVfx}` : "",
+      livingGrahaNote,
+      `Distinct framing & environment variation index #${pageNumber}-${panel.panelIndex + 1}.`,
+      extraOverride ? `Composition shift: ${extraOverride}.` : "",
+      "One unified cohesive illustration (zero sticker cutouts, zero split panels unless framing requires). Reserve top 32% clean open sky for lettering. NO embedded text or watermarks.",
+    ]
+      .filter(Boolean)
+      .join(" ");
 }
 
 /**
@@ -184,7 +193,11 @@ export async function generateAllComicPanelImages(params: {
         next();
       });
   };
-  const limit = createLimiter(6);
+  const limit = createLimiter(10);
+  const providerDiag = getImageProviderStartupDiagnostics();
+  if (providerDiag.warningMessage && process.env.NODE_ENV !== "test" && !process.env.VITEST) {
+    console.warn(providerDiag.warningMessage);
+  }
 
   const generateUnifiedPanelBuffer = async (args: {
     pageNumber: number;

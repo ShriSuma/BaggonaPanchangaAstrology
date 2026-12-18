@@ -297,7 +297,7 @@ export type AstroVisuals = z.infer<typeof AstroVisualsSchema>;
 export const ComicDialogueBubbleSchema = z.object({
   speaker: z.string().min(1),
   speakerRole: z.enum(["hero", "guruji", "family", "other"]),
-  text: z.string().min(2).max(165),
+  text: z.string().min(2).max(210),
   bubbleType: z.enum(["speech", "thought", "shout"]),
   isInternalThought: z.boolean().optional(),
   position: z.enum(["top-left", "top-right", "top-center", "bottom-left", "bottom-right"]),
@@ -328,7 +328,7 @@ export const ComicPanelSchema = z.object({
   artImageDataUrl: z.string().optional(),
   narrationBox: z
     .object({
-      text: z.string().min(2).max(175),
+      text: z.string().min(2).max(230),
       position: z.enum(["top", "bottom"]),
     })
     .optional(),
@@ -365,7 +365,10 @@ export const ComicBookPageSchema = z.object({
   coverMetadata: z
     .object({
       masthead: z.string().min(1),
-      issueTag: z.string().min(1),
+      issueTag: z
+        .string()
+        .min(2)
+        .regex(/^#[\d೦-೯०-९௦-௯౦-౯൦-൯]+$/, "Cover issue tag must include localized digits after #"),
       collectorSeal: z.string().min(1),
       heroName: z.string().min(1),
       heroAlias: z.string().optional(),
@@ -402,7 +405,10 @@ export const ComicBookScriptSchema = z.object({
   sessionEntropySeed: z.string().min(4),
   language: SupportedComicLanguageSchema,
   editionPages: z.union([z.literal(24), z.literal(37)]).optional(),
-  issueNumber: z.string().min(1),
+  issueNumber: z
+    .string()
+    .min(2)
+    .regex(/^#[\d೦-೯०-९௦-௯౦-౯൦-൯]+$/, "Cover issue number must include localized digits after #"),
   seriesTitle: z.string().min(1),
   subtitle: z.string().min(1),
   collectorBadge: z.string().min(1),

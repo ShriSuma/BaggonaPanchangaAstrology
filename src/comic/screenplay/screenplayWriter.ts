@@ -182,6 +182,11 @@ SCREENWRITING & DIRECTING LAWS (STRICT):
    - Honor the CinemaStoryBible's \`recurringVisualMotif\` and \`centralDramaticQuestion\`.
    - Every scene MUST end with a compelling dramatic cliffhanger explicitly bridging into the exact next scene's title/conflict.
 
+6. ZERO UNEXPLAINED JARGON & MANDATORY TOMORROW-MORNING HABIT:
+   - Whenever any astrological concept appears (Tithi Shunya, Kantaka Shani, Budhaditya Yoga, Shasha Yoga, Moon-Rahu), Guruji MUST explain it in ONE simple everyday sentence first before advising.
+   - Every scene MUST deliver ONE concrete, actionable real-world habit starting tomorrow morning (e.g., 10-min silent sunset walk phone-free, 24-hour cooling pause before financial/emotional reactions, Friday written 3-priority review, zero verbal financial guarantees) paired calmly with ONE fear-free spiritual anchor.
+   - Always keep Narration Boxes in consistent 3rd-person omniscient voice (NEVER "I / my / ನಾನು / ನನ್ನ" inside narration boxes). Hero MUST NEVER lecture Guruji about Guruji's chart ("your karma / ನಿನ್ನ ಜಾತಕ").
+
 AGE-CALIBRATED CINEMA GENRE (${tone.genreLabel}):
 - Emotional Register: ${tone.emotionalRegister}
 - Dialogue Voice: ${tone.dialogueStyle}
@@ -221,6 +226,8 @@ function buildFallbackSceneFromStoryboard(params: {
     astrology,
     heroFirstName,
     sessionEntropySeed: `${sessionEntropySeed}-sc${sceneBeat.sceneNumber}`,
+    totalChapters: bible.sceneBeatSheet.length,
+    editionPages: bible.sceneBeatSheet.length <= 11 ? 24 : 37,
   });
   const ch = openBatch.chapters[0]!;
   const motifName = bible.recurringVisualMotif.symbolName;
@@ -265,30 +272,59 @@ function buildFallbackSceneFromStoryboard(params: {
       : `${sceneBeat.sceneTitle}: ${sceneFactSummary} — ${ch.revelationCaptionPageA}`;
 
   const cinemaHeroBeatsEn = [
-    `The evening lamp flickers—why does ${sceneBeat.sceneTitle} feel heavier tonight?`,
-    `Wait—are these transits pushing against me, or opening a hidden door?`,
-    `Standing under that birth sky, every piece of my past suddenly clicks into place!`,
-    `Look at the glow inside the courtyard—how does this turn into steady strength?`,
+    `${sceneBeat.sceneTitle}: Evening wind stirs the desk papers—why does tonight feel heavy right now?`,
+    `${sceneBeat.sceneTitle}: Wait—are today's shifting transits blocking my stride or testing my aim?`,
+    `${sceneBeat.sceneTitle}: Standing beneath that birth sky in ${sceneFactSummary}, scattered memories align.`,
+    `${sceneBeat.sceneTitle}: Why does childhood memory still echo whenever responsibility knocks?`,
+    `${sceneBeat.sceneTitle}: Effort doubled at work this month—why hasn't outer applause caught up yet?`,
+    `${sceneBeat.sceneTitle}: Even when savings look steady, where does quiet anxiety about property creep in?`,
+    `${sceneBeat.sceneTitle}: Between deadlines and duties, how do I protect warmth at the family table?`,
+    `${sceneBeat.sceneTitle}: Wait—did what looked like pressure actually forge silent armor?`,
+    `${sceneBeat.sceneTitle}: Looking five years down this road, which season asks for bold expansion vs patience?`,
+    `${sceneBeat.sceneTitle}: Before tomorrow morning opens, what simple anchor keeps my mind razor-sharp?`,
+    `${sceneBeat.sceneTitle}: Returning to that first crossroads, the storm hasn't shrunk—my clarity grew.`,
   ];
   const cinemaPageBBeatsEn = [
-    `Don't stop at the omen—what exact move shifts tonight's tension tomorrow morning?`,
-    `Walk me into the parable: how does a storm turn into momentum?`,
-    `Show me the calm habit that outlasts this doubt across every season.`,
-    `Now that the horizon is clear, what anchor stays steady in my hands?`,
+    `${sceneBeat.sceneTitle}: Beyond diagnosing tonight's pressure, what single move changes tomorrow morning?`,
+    `${sceneBeat.sceneTitle}: Translate these transit lines into one clear decision rule for this week!`,
+    `${sceneBeat.sceneTitle}: How do I turn my innate birth chart gifts into steady daily confidence?`,
+    `${sceneBeat.sceneTitle}: Show me the evening reset ritual that cools a fast-racing mind before sleep.`,
+    `${sceneBeat.sceneTitle}: Which structured weekly discipline matches my 10th-11th house momentum?`,
+    `${sceneBeat.sceneTitle}: What concrete wealth guardrail keeps contracts and property clean?`,
+    `${sceneBeat.sceneTitle}: How do fifteen unhurried dinner minutes transform domestic energy tonight?`,
+    `${sceneBeat.sceneTitle}: Walk me through one fear-free habit that transforms every planetary test.`,
+    `${sceneBeat.sceneTitle}: Spell out my practical action checklist across the peak vs caution years ahead!`,
+    `${sceneBeat.sceneTitle}: Pair tomorrow's physical discipline with one calm, joyful morning mantra.`,
+    `${sceneBeat.sceneTitle}: With Yogi Shield in hand, which step starts my next chapter right at dawn?`,
   ];
   const cinemaHeroBeatsKn = [
-    `${sceneBeat.sceneTitle}: ಸಂಜೆಯ ಗಾಳಿ ಬಾಗಿಲನ್ನು ತಳ್ಳಿದಾಗಲೇ ಮನದೊಳಗಿನ ತುಮುಲ ಎದ್ದಿತು!`,
-    `ಒಂದು ನಿಮಿಷ ನಿಲ್ಲಿ ಗುರೂಜಿ—ಈ ಗ್ರಹಗತಿಗಳು ತಡೆಯಲ್ಲ, ಗುಪ್ತ ದಾರಿಯನ್ನು ತೋರುತ್ತಿವೆಯೇ?`,
-    `${sceneFactSummary} ಬೆಳಕಿನಲ್ಲಿ ಹಳೆಯ ನೆನಪೆಲ್ಲಾ ಈಗ ಸ್ಪಷ್ಟವಾಗುತ್ತಿದೆ!`,
-    `ಆಕಾಶದ ಈ ತಿರುವು ನಿಜಕ್ಕೂ ನಮ್ಮ ಒಳಗಿನ ಶಕ್ತಿಯನ್ನು ಎಚ್ಚರಿಸುತ್ತಿದೆಯಲ್ಲವೇ?`,
+    `${sceneBeat.sceneTitle}: ಸಂಜೆಯ ಗಾಳಿ ಮೇಜಿನ ಕಾಗದಗಳನ್ನು ಅಲುಗಾಡಿಸಿದಾಗ ಮನದಲ್ಲಿ ಈ ಕುತೂಹಲ ಎದ್ದಿತು!`,
+    `${sceneBeat.sceneTitle}: ಗುರೂಜಿ, ಇಂದಿನ ಗೋಚಾರ ಚಲನೆಗಳು ನನ್ನ ಹೆಜ್ಜೆಯನ್ನು ನಿಧಾನಗೊಳಿಸುತ್ತಿವೆಯೇ ಅಥವಾ ಸಜ್ಜುಗೊಳಿಸುತ್ತಿವೆಯೇ?`,
+    `${sceneBeat.sceneTitle}: ${sceneFactSummary} ನಕ್ಷತ್ರಾಕಾಶವನ್ನು ಕಂಡ ಕ್ಷಣ ಹಳೆಯ ಹಾದಿಯೆಲ್ಲಾ ಈಗ ಅರ್ಥವಾಗುತ್ತಿದೆ!`,
+    `${sceneBeat.sceneTitle}: ಬಾಲ್ಯದ ಸಂಸ್ಕಾರ ಮತ್ತು ತಾಯಿಯ ಮಡಿಲಿನ ಶಾಂತಿ ಇಂದಿಗೂ ಮನಸ್ಸನ್ನು ಹೇಗೆ ಕಾಯುತ್ತವೆ?`,
+    `${sceneBeat.sceneTitle}: ಕೆಲಸದಲ್ಲಿ ಎರಡರಷ್ಟು ಶ್ರಮ ಹಾಕಿದರೂ ಮನದೊಳಗೆ ಏಕೆ ಈ ತುರ್ತು ಹಾಗೂ ಕಾತರ?`,
+    `${sceneBeat.sceneTitle}: ಆಸ್ತಿ ಮತ್ತು ಉಳಿತಾಯದ ಮಾತು ಬಂದಾಗಲೆಲ್ಲಾ ದಾಖಲೆಗಳ ಬಗ್ಗೆ ಏಕೆ ಇಷ್ಟು ಜಾಗೃತಿ ಬೇಕು?`,
+    `${sceneBeat.sceneTitle}: ವೃತ್ತಿಯ ಒತ್ತಡವನ್ನು ಮನೆಯ ಸಂಜೆಯ ನಗುವಿನಿಂದ ದೂರವಿಡುವುದು ಹೇಗೆ?`,
+    `${sceneBeat.sceneTitle}: ಅಂದರೆ ಕಷ್ಟವೆಂದು ಕಂಡದ್ದೆಲ್ಲಾ ಒಳಗಿನ ಕವಚವನ್ನು ಗಟ್ಟಿಗೊಳಿಸಲು ಬಂದ ಪರೀಕ್ಷೆಯೇ!`,
+    `${sceneBeat.sceneTitle}: ಮುಂದಿನ ಐದು ವರ್ಷಗಳ ಏರಿಳಿತದಲ್ಲಿ ಯಾವ ವರ್ಷ ಜಾಣ್ಮೆ, ಯಾವ ವರ್ಷ ಧೈರ್ಯ ಬೇಕು?`,
+    `${sceneBeat.sceneTitle}: ನಾಳೆ ಸೂರ್ಯೋದಯದಿಂದಲೇ ಪ್ರತಿನಿತ್ಯ ಪಾಲಿಸಬಹುದಾದ ಸರಳ ನಿಯಮ ಯಾವುದು?`,
+    `${sceneBeat.sceneTitle}: ಮೊದಲ ಕವಲುದಾರಿಗೆ ಮರಳಿದಾಗ—ಸವಾಲು ಅದೇ ಇದ್ದರೂ ಈಗ ಮನದ ದೃಷ್ಟಿ ಸಂಪೂರ್ಣ ಸ್ಪಷ್ಟವಾಗಿದೆ!`,
   ];
   const cinemaPageBBeatsKn = [
-    `ಸರಿ, ಈಗಲೇ ಬದಲಾವಣೆ ತರಲು ನಾನು ಕೈಗೊಳ್ಳಬೇಕಾದ ನಿಖರ ಹೆಜ್ಜೆ ಯಾವುದು?`,
-    `ಈ ದೃಷ್ಟಾಂತದ ಆಳವೇನು—ಕಷ್ಟದ ಕ್ಷಣವೂ ಹೇಗೆ ಬಲವಾಗಿ ತಿರುಗುತ್ತದೆ?`,
-    `ಪ್ರತಿದಿನ ಶಾಂತವಾಗಿ ಉಳಿಸಿಕೊಳ್ಳಬಹುದಾದ ಸರಳ ನಿಯಮವನ್ನು ತೋರಿಸಿ.`,
-    `ಈಗ ದಿಗಂತ ಸ್ಪಷ್ಟವಾಗಿದೆ—ಮುಂದಿನ ಹೆಜ್ಜೆಗೆ ಯಾವ ಸಂಕಲ್ಪ ಬೇಕು?`,
+    `${sceneBeat.sceneTitle}: ಕಾರಣ ತಿಳಿದಾಯಿತು—ಈಗ ನಾಳೆಯ ಮೊದಲ ಕಾರ್ಯರೂಪದ ಹೆಜ್ಜೆ ಯಾವುದಿರಲಿ?`,
+    `${sceneBeat.sceneTitle}: ಈ ಗೋಚಾರ ತತ್ವವನ್ನು ಈ ವಾರದ ಒಂದು ಸ್ಪಷ್ಟ ನಿಯಮವನ್ನಾಗಿ ಸರಳವಾಗಿ ಹೇಳಿ!`,
+    `${sceneBeat.sceneTitle}: ಜನ್ಮ ಕುಂಡಲಿಯ ಶಕ್ತಿಯನ್ನು ನಿತ್ಯ ಜೀವನದ ಆತ್ಮವಿಶ್ವಾಸವನ್ನಾಗಿ ಬದಲಿಸುವ ಬಗೆ ಹೇಗೆ?`,
+    `${sceneBeat.sceneTitle}: ರಾತ್ರಿ ಮಲಗುವ ಮುನ್ನ ಮನದ ವೇಗವನ್ನು ಶಾಂತಗೊಳಿಸುವ ಸರಳ ಅಭ್ಯಾಸ ತೋರಿಸಿ.`,
+    `${sceneBeat.sceneTitle}: ೧೦-೧೧ನೇ ಮನೆಯ ಬಲಕ್ಕೆ ತಕ್ಕಂತೆ ವಾರದ ಕೆಲಸದ ಕ್ರಮ ಹೇಗಿರಬೇಕು?`,
+    `${sceneBeat.sceneTitle}: ಹಣಕಾಸು ಮತ್ತು ಭೂಮಿ-ಗೃಹ ವ್ಯವಹಾರದಲ್ಲಿ ಪಾಲಿಸಬೇಕಾದ ಲಿಖಿತ ನಿಯಮ ಯಾವುದು?`,
+    `${sceneBeat.sceneTitle}: ಕುಟುಂಬದವರೊಂದಿಗೆ ಪ್ರತಿದಿನ ೧೫ ನಿಮಿಷ ಶಾಂತ ಸಮಯ ಕಳೆಯುವುದರಿಂದ ಎಂಥ ಬದಲಾವಣೆ ಆಗುತ್ತದೆ?`,
+    `${sceneBeat.sceneTitle}: ಯಾವುದೇ ಭಯವಿಲ್ಲದೆ ಶಿಸ್ತಿನಿಂದ ಕಂಟಕ ಶನಿಯನ್ನೂ ಮಿತ್ರನನ್ನಾಗಿ ಮಾಡಿಕೊಳ್ಳುವುದು ಹೇಗೆ?`,
+    `${sceneBeat.sceneTitle}: ಸಂಯಮದ ವರ್ಷದಲ್ಲಿ ಉಳಿಸಿ ಶಿಖರದ ವರ್ಷದಲ್ಲಿ ಗೆಲ್ಲುವ ನಿಖರ ಯೋಜನೆ ಯಾವುದು?`,
+    `${sceneBeat.sceneTitle}: ಪ್ರತಿದಿನದ ಪ್ರಾಯೋಗಿಕ ಶಿಸ್ತಿನೊಂದಿಗೆ ಜೋಡಿಸಬೇಕಾದ ಸರಳ, ಶಾಂತ ಮಂತ್ರ ಯಾವುದು?`,
+    `${sceneBeat.sceneTitle}: ಯೋಗಿ ಕವಚದ ಬೆಳಕಿನಲ್ಲಿ ಇಂದಿನಿಂದಲೇ ಶುರುವಾಗುವ ಹೊಸ ಅಧ್ಯಾಯಕ್ಕೆ ಶುಭ ಸಂಕಲ್ಪ ನೀಡು!`,
   ];
-  const beatRot = (sceneBeat.sceneNumber - 1) % 4;
+  const beatRot = (sceneBeat.sceneNumber - 1) % cinemaHeroBeatsEn.length;
+  const beatRotB = (sceneBeat.sceneNumber - 1) % cinemaPageBBeatsEn.length;
   const uniqueHeroLine =
     lang === "en"
       ? cinemaHeroBeatsEn[beatRot]!
@@ -298,9 +334,9 @@ function buildFallbackSceneFromStoryboard(params: {
 
   const uniquePageBLine =
     lang === "en"
-      ? cinemaPageBBeatsEn[beatRot]!
+      ? cinemaPageBBeatsEn[beatRotB]!
       : lang === "kn"
-        ? cinemaPageBBeatsKn[beatRot]!
+        ? cinemaPageBBeatsKn[beatRotB]!
         : `${sceneBeat.sceneTitle}: ${ch.followUpQuestionPageB}`;
 
   const uniqueGurujiLine =
@@ -581,7 +617,7 @@ export async function generateThreeActFeatureScreenplay(params: {
 - Scene 9 (Unique 5-Year Roadmap 2026–2031): Dramatize ALL 5 distinct year scores (${ledger.futureHorizon.fiveYearForecast.map((f) => `${f.year}: ${f.score}%`).join(", ")}) with distinct yearly Dasha shifts (FIVE_YEAR_PEAKS Lore).
 - Scene 10 (Daily Mastery & Sacred Anchor): Practical morning habit + serene pilgrimage anchor (${ledger.futureHorizon.pilgrimage.primaryKshetra} & ${ledger.futureHorizon.pilgrimage.secondaryKshetra}).
 - Scene 11 (CLIMAX CALLBACK FINALE): Mirror Scene 1's crossroads with blazing motif ("${bible.recurringVisualMotif.act3ClimaxState}"), answering "${bible.centralDramaticQuestion}" armed with Yogi Shield (${ledger.powersAndTests.yogiPlanet}, ${ledger.powersAndTests.luckyColor}, ${ledger.powersAndTests.luckyDay}, ${ledger.powersAndTests.nakshatraTree}, ${ledger.powersAndTests.dailyMantra}).
-- Also emit persuasive, warm native ${langLabel} copy for Page 24: "backCoverUpsellHeadline", "backCoverUpsellBody", and "backCoverBundleOffer".`,
+- Also emit high-converting native ${langLabel} copy for Page 24 back cover explicitly inviting the reader to gift personalized ${editionPages}-Page Destiny Comic Books to Spouse, Parents & Children via Family Collector Bundle: "backCoverUpsellHeadline", "backCoverUpsellBody", and "backCoverBundleOffer".`,
         },
       ]
     : [

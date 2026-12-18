@@ -634,7 +634,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
           } ${className}`}
         >
           <img
-            src={comicArtUrl(`avatars/${heroEntry.id}/cover.webp`)}
+            src={comicArtUrl(`avatars/${heroEntry.id}/anjali.webp`)}
             alt={heroEntry.personaLabel}
             className={`h-full w-full object-cover object-[50%_14%] ${
               animated ? "comic-stage-kenburns" : ""
@@ -671,7 +671,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
           }}
         />
         <img
-          src={comicArtUrl(`avatars/${heroEntry.id}/super.webp`)}
+          src={comicArtUrl(`avatars/${heroEntry.id}/anjali.webp`)}
           alt={heroEntry.personaLabel}
           className={`relative z-10 max-h-[89%] max-w-[89%] h-auto w-auto object-contain object-center drop-shadow-[0_6px_16px_rgba(0,0,0,0.65)] ${
             animated ? "comic-hero-action" : ""
@@ -750,7 +750,7 @@ export const ComicMangaStage: React.FC<ComicMangaStageProps> = ({
   if (sceneMode === "parent-child" && childAvataraId) {
     const childEntry = getAvatara30ById(childAvataraId);
     const familyBgUrl = comicArtUrl("scenes/golden_gurukula.webp");
-    const childPoseFile = childEntry.index % 2 === 1 ? "anjali" : "super";
+    const childPoseFile = childEntry.index % 2 === 1 ? "anjali" : "thinking";
 
     return (
       <div className={`relative h-full w-full overflow-hidden bg-amber-950 ${className}`}>

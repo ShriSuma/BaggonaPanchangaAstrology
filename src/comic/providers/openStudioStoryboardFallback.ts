@@ -149,16 +149,28 @@ export function generateOpenSourceStoryboardBatch(params: {
     const concreteDomainHabitsKn = [
       "ನಾಳೆಯಿಂದಲೇ ಮೌಖಿಕ ಹಣಕಾಸಿನ ಖಾತ್ರಿ ನಿಲ್ಲಿಸಿ—ವಾರದ ೩ ಮುಖ್ಯ ಕೆಲಸಗಳನ್ನು ಬರೆದಿಟ್ಟು ಮುಗಿಸಿ.",
       "ಪ್ರತಿದಿನ ಸಂಜೆ ೧೦ ನಿಮಿಷ ಮೊಬೈಲ್ ಬದಿಗಿಟ್ಟು ಶಾಂತ ನಡಿಗೆ ನಡೆಸಿ; ಮನದ ವೇಗ ತಾನೇ ತಗ್ಗುತ್ತದೆ.",
-      "ಮನೆಯವರೊಂದಿಗೆ ದಿನಕ್ಕೆ ೧೫ ನಿಮಿಷ ಶಾಂತ ಮಾತುಕತೆ ಇಡಿ; ವೃತ್ತಿಯ ಒತ್ತಡವನ್ನು ಮನೆಗೆ ತರಬೇಡಿ.",
+      "ಪ್ರತಿ ಮುಂಜಾನೆ ೫ ನಿಮಿಷ ನಿನ್ನ ಜನ್ಮ ನಕ್ಷತ್ರ ಬಲ ನೆನೆದು ದಿನದ ಮೊದಲ ಗುರಿಯನ್ನು ಕಾಗದದಲ್ಲಿ ಬರೆಯಿರಿ.",
+      "ತಾಯಿಯ ಮಾತಿನ ಶಾಂತತೆ ಹಾಗೂ ಮನೆಯಲ್ಲಿ ೧ ದೀಪ ಹಚ್ಚುವ ಅಭ್ಯಾಸ ಮನದ ಚಂಚಲತೆಯನ್ನು ತಣಿಸುತ್ತದೆ.",
+      "ವೃತ್ತಿ ಕ್ಷೇತ್ರದಲ್ಲಿ ಪ್ರತಿ ಶುಕ್ರವಾರ ಲಿಖಿತ ಪ್ರಗತಿ ಪರಿಶೀಲನೆ ಇಡಿ—೧೦-೧೧ನೇ ಮನೆಯ ಬಲ ದುಪ್ಪಟ್ಟಾಗುತ್ತದೆ.",
+      "ಹೊಸ ಒಪ್ಪಂದ ಅಥವಾ ಹಣದ ತೀರ್ಮಾನಕ್ಕೆ ಕನಿಷ್ಠ ೨೪ ಗಂಟೆ ಕಾದು ದಾಖಲೆ ಓದಿದ ಮೇಲೆಯೇ ಸಹಿ ಹಾಕಿ.",
+      "ಸಂಜೆ ಊಟದ ವೇಳೆ ೧೫ ನಿಮಿಷ ಕೆಲಸದ ಮಾತು ಬಿಟ್ಟು ಮನೆಯವರೊಂದಿಗೆ ನಗು-ಮಾತು ಹಂಚಿಕೊಳ್ಳಿ.",
+      "ಕಂಟಕ ಶನಿ ಪರೀಕ್ಷೆ ಎದುರಿಸಲು ಶನಿವಾರ ೧೦ ನಿಮಿಷ ಅಚ್ಚುಕಟ್ಟಾದ ಯೋಜನೆ ಹಾಗೂ ಹಿರಿಯರ ಆಶೀರ್ವಾದ ಪಡೆಯಿರಿ.",
+      "ಮುಂದಿನ ೫ ವರ್ಷದ ಬಜೆಟ್ ಪುಸ್ತಕ ತೆರೆದು ಉಳಿತಾಯ ಮತ್ತು ಗುರಿಗಳನ್ನು ತಿಂಗಳಿಗೊಮ್ಮೆ ನವೀಕರಿಸಿ.",
       "ರಾತ್ರಿ ೧೦:೩೦ರೊಳಗೆ ದೀಪ ಆರಿಸಿ ನಿದ್ರೆಗೆ ಸಿದ್ಧರಾಗಿ—ಮರುದಿನ ಬೆಳಿಗ್ಗೆ ಶುಭ ನಿರ್ಧಾರ ಸ್ಪಷ್ಟವಾಗುತ್ತದೆ.",
-      "ಪ್ರತಿ ವಾರದ ಲೆಕ್ಕಪತ್ರವನ್ನು ಲಿಖಿತವಾಗಿ ಪರಿಶೀಲಿಸಿ—ಆಗ ಕಂಟಕ ಶನಿಯೂ ಸ್ಥಿರ ಆಸ್ತಿಯನ್ನು ಕಟ್ಟಿಕೊಡುತ್ತದೆ.",
+      "ಯೋಗಿ ಗ್ರಹದ ಶುಭ ದಿನದಂದು ಶುದ್ಧ ಸಂಕಲ್ಪದೊಂದಿಗೆ ಬಡವರಿಗೆ ಸಹಾಯ ಮಾಡಿ ಧೈರ್ಯದಿಂದ ಮುನ್ನಡೆಯಿರಿ.",
     ];
     const concreteDomainHabitsEn = [
       "Starting tomorrow, sign zero verbal financial guarantees—lock a written 3-priority weekly list.",
-      "Take a 10-minute silent sunset walk phone-free every evening so Moon-Rahu mental speed settles.",
-      "Protect a calm 15-minute dinner conversation without work tension so domestic Venus grace thrives.",
-      "Power down bright screens by 10 PM so 12th-house excess restlessly drains away before dawn.",
-      "Run a crisp Friday written money check—Yogakaraka Shani turns discipline into lasting property.",
+      "Track live transits calmly every Monday for five minutes before scheduling heavy commitments.",
+      "Anchor morning confidence by reviewing your natural Lagna-Nakshatra strengths in a 2-line journal.",
+      "Spend ten phone-free sunset minutes by calm water or outdoors so Moon-Rahu mental speed settles.",
+      "Run a crisp Friday written work audit so 10th-Lord leadership and 11th-house gains convert into offers.",
+      "Apply a 24-hour cooling pause before major spending or lending, keeping property records crystal clear.",
+      "Protect a calm 15-minute family dinner with zero work screens so domestic Venus harmony thrives.",
+      "Turn Kantaka Shani pressure into quiet craftsmanship—pair orderly weekly lists with brief temple reflection.",
+      "Assign separate calm savings vs investment buckets across your 5-year caution vs peak years.",
+      "Power down bright screens by 10 PM every night so 12th-house restlessness resets before sunrise.",
+      "Carry your Yogi Shield habits outdoors every morning—consistency turns insight into lasting destiny.",
     ];
     const dailyHabitTip =
       safeLang === "kn"
@@ -167,21 +179,35 @@ export function generateOpenSourceStoryboardBatch(params: {
 
     const midSceneOpenKn = [
       `ಸಂಜೆಯ ತಂಗಾಳಿ ಕಿಟಕಿಯನ್ನು ತಳ್ಳಿದಾಗ, ಕಡತಗಳ ನಡುವೆ ಕುಳಿತಿದ್ದ ${heroFirstName} ದೀರ್ಘ ನಿಟ್ಟುಸಿರು ಬಿಟ್ಟನು...`,
-      `ರಾತ್ರಿಯ ಮೌನದಲ್ಲಿ ನಕ್ಷತ್ರದ ಬೆಳಕು ಕಾಗದದ ಮೇಲೆ ಬಿದ್ದ ಕ್ಷಣ, ಹಳೆಯ ಸಂದೇಹಕ್ಕೆ ಉತ್ತರ ಹೊಳೆಯಿತು!`,
-      `ಮನೆಯ ಅಂಗಳದ ದೀಪ ಮಿಣುಕಿದಾಗಲೂ ${maha}-${bhukti} ದಶೆಯ ಒತ್ತಡ ಮನವನ್ನು ಕಾಡುತ್ತಿತ್ತು.`,
-      `ಮುಂಜಾನೆಯ ಕಡಲ ತೀರದ ಹೆಜ್ಜೆಗಳಲ್ಲಿ, ಈ ಶ್ರಮದ ಹಿಂದಿನ ನಿಜವಾದ ಕಾರಣ ಇಂದು ಗೋಚರಿಸಿತು!`,
+      `ನಕ್ಷತ್ರಗಳ ಚಲನೆ ಗಮನಿಸಿದಾಗ, ಈ ಕಾಲದ ನಿಧಾನಗತಿಯ ಹಿಂದೆ ದೊಡ್ಡ ತಯಾರಿ ಅಡಗಿರುವುದು ತಿಳಿಯಿತು!`,
+      `ಪ್ರಥಮ ಶ್ವಾಸದ ಆಕಾಶಪಟ ತೆರೆದ ಕ್ಷಣ, ಹಳೆಯ ಸಂದೇಹಕ್ಕೆ ಸ್ಪಷ್ಟ ಗಣಿತದ ಉತ್ತರ ಹೊಳೆಯಿತು!`,
+      `ತಾಯಿಯ ಅಂಗಳದ ದೀಪ ಮಿಣುಕಿದಾಗ ಪಂಚಭೂತಗಳ ಶಕ್ತಿ ಬಾಲ್ಯದಿಂದಲೇ ಹೇಗೆ ಕಾದಿದೆ ಎಂಬುದು ಕಂಡಿತು.`,
+      `ಕೆಲಸದ ಮೇಜಿನ ಮೇಲೆ ಕಾಗದಗಳ ರಾಶಿ ನಡುವೆ ೧೦-೧೧ನೇ ಮನೆಯ ಯಶಸ್ಸಿನ ಸೂತ್ರ ತೆರೆದುಕೊಂಡಿತು!`,
+      `ಸಂಪತ್ತು ಮತ್ತು ಭೂಮಿ-ಗೃಹ ಯೋಗದ ನಕ್ಷೆಯಲ್ಲಿ ಯೋಗಕಾರಕನ ನಿಜವಾದ ಬಲ ಇಂದು ಗೋಚರಿಸಿತು!`,
+      `ಮನೆಯವರ ನಗುವಿನ ನಡುವೆ ಬಾಂಧವ್ಯವನ್ನು ಕಾಪಾಡುವ ಶುಕ್ರನ ಮೃದು ಕಿರಣ ಮನಸ್ಸನ್ನು ತಣಿಸಿತು.`,
+      `ಕಂಟಕ ಶನಿ ಎಂಬ ಹೆಸರಿನ ಭಯ ಕರಗಿ, ಶಿಸ್ತಿನ ಗುರುವಿನಂತೆ ಅದು ಕಟ್ಟುವ ಕವಚ ಇಂದು ಪ್ರಕಟವಾಯಿತು!`,
+      `ಮುಂದಿನ ಐದು ವರ್ಷಗಳ ದಾರಿ ಮ್ಯಾಪ್ ಕಣ್ಣೆದುರು ಹೊಳೆದಾಗ, ಪ್ರತಿಯೊಂದು ವರ್ಷದ ಲಯ ಸ್ಪಷ್ಟವಾಯಿತು!`,
+      `ಮುಂಜಾನೆಯ ಕಡಲ ತೀರದ ಶಾಂತ ಹೆಜ್ಜೆಗಳಲ್ಲಿ, ನಾಳೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಪಾಲಿಸಬೇಕಾದ ಸರಳ ಸೂತ್ರ ಸಿಕ್ಕಿತು!`,
+      `ಮೊದಲ ಕವಲುದಾರಿಗೆ ಮರಳಿದಾಗ ಅದೇ ಗಾಳಿಯಲ್ಲೂ ಈಗ ಜಯದ ದಿಕ್ಕು ಗಟ್ಟಿಯಾಗಿ ಕಾಣಿಸಿತು!`,
     ];
     const midSceneOpenEn = [
       `Desk lamps glowed past midnight—why did ${chTitle} demand twice the effort without applause yet?`,
-      `As evening mist swept the quiet courtyard, the active planetary wheels suddenly caught golden light.`,
-      `Between spreadsheets and unspoken family duties, ${heroFirstName} noticed a clear shift in the air.`,
-      `Walking at sunrise, every test from ${lagna} Lagna suddenly looked less like delay and more like training.`,
+      `Tracking today's live transits across the temple courtyard revealed why momentum felt compressed.`,
+      `Under that first breath beneath ${lagna} Lagna, lifelong instincts suddenly made sharp sense.`,
+      `Twilight lamps beside coastal palms echoed a mother's calm voice steady beneath restless thought.`,
+      `Amidst proposals and unfinished files, 10th-house craftsmanship met 11th-house opportunity.`,
+      `Checking savings vs long-term assets, Yogakaraka structure stood clearer than temporary worry.`,
+      `Shared silence around a warm evening table showed how Venus grace restores trust at home.`,
+      `Walking rain-washed flagstones, every myth about tough transits gave way to clear reason.`,
+      `Mapping five consecutive forecast curves side by side turned uncertain years into a clear playbook.`,
+      `At sunrise steps facing the sea, wisdom distilled down to one serene tomorrow-morning routine.`,
+      `Returning to that opening crossroads, the horizon hadn't vanished—new strength filled the sky.`,
     ];
     const heroQuestionPageA = clampSentence(
       safeLang === "kn"
-        ? midSceneOpenKn[(chNum + variationStep) % midSceneOpenKn.length]!
+        ? midSceneOpenKn[(chNum - 1 + variationStep) % midSceneOpenKn.length]!
         : safeLang === "en"
-          ? midSceneOpenEn[(chNum + variationStep) % midSceneOpenEn.length]!
+          ? midSceneOpenEn[(chNum - 1 + variationStep) % midSceneOpenEn.length]!
           : pick7(
               {
                 kn: midSceneOpenKn[0]!,
@@ -194,63 +220,93 @@ export function generateOpenSourceStoryboardBatch(params: {
               },
               safeLang
             ),
-      96
+      175
     );
 
     const revelationCaptionPageA = clampSentence(
       safeLang === "kn"
-        ? `${tables.natalHouseByPlanet.Moon.lockStringNative} • ${shaniGochara?.localizedPlanet || "ಶನಿ"} ಗೋಚಾರ (${shaniGochara?.houseFromMoon || 4}ನೇ ಮನೆ).`
-        : `${lagna} • ${rashi} • ${maha}-${bhukti} (${tables.natalHouseByPlanet.Venus.lockStringNative})`,
+        ? `${chTitle}: ${tables.natalHouseByPlanet.Moon.lockStringNative} • ${shaniGochara?.localizedPlanet || "ಶನಿ"} ಗೋಚಾರ (${shaniGochara?.houseFromMoon || 4}ನೇ ಮನೆ).`
+        : `${chTitle}: ${lagna} • ${rashi} • ${maha}-${bhukti} (${tables.natalHouseByPlanet.Venus.lockStringNative})`,
       115
     );
 
+    const astroExplanationsKn = [
+      `${heroFirstName}, ಕಂಟಕ ಶನಿ ಎಂದರೆ ಚಂದ್ರನಿಂದ ೪ನೇ ಮನೆಯ ಶಿಸ್ತಿನ ಪರೀಕ್ಷೆ—ಅದು ತಡೆಯಲ್ಲ, ನಿನ್ನ ಭದ್ರ ಅಡಿಪಾಯ!`,
+      `${heroFirstName}, ದಶೆ-ಗೋಚಾರದ ಸಮಯವನ್ನು ಬಲವಾಗಿ ಬಳಸಲು ಶುಭ-ಮಧ್ಯಮ ತಿಂಗಳುಗಳ ಲಯ ಅರಿಯುವುದೇ ನಿಜವಾದ ಜಾಣ್ಮೆ.`,
+      `${heroFirstName}, ಜನ್ಮ ಲಗ್ನ ${lagna} ಮತ್ತು ${nakshatra} ನಕ್ಷತ್ರವು ನಿನಗೆ ಸ್ವಾಭಾವಿಕ ನಾಯಕತ್ವ ಹಾಗೂ ತೀವ್ರ ಅಂತಃಪ್ರಜ್ಞೆ ಕೊಟ್ಟಿದೆ.`,
+      `${heroFirstName}, ಮೂಲಾ ಚಂದ್ರ-ರಾಹು ಎಂದರೆ ವೇಗವಾಗಿ ಓಡುವ ಮನಸ್ಸು—ದಿನಕ್ಕೆ ೧೦ ನಿಮಿಷ ಮೌನ ಸಿಕ್ಕರೆ ಅದೇ ಅಪ್ರತಿಮ ಬುದ್ಧಿಶಕ್ತಿ!`,
+      `${heroFirstName}, ಲಗ್ನಾಧಿಪತಿ ಶುಕ್ರ ೧೦ನೇ ಕರ್ಕಟಕದಲ್ಲಿದ್ದು, ೧೧ನೇ ಸಿಂಹದ ಬುಧಾದಿತ್ಯ ಯೋಗ ವೃತ್ತಿ-ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿ ಗೌರವ ತರುತ್ತದೆ.`,
+      `${heroFirstName}, ಶಶ ಯೋಗವೆಂದರೆ ೪ನೇ ಮನೆಯಲ್ಲಿ ಯೋಗಕಾರಕ ಶನಿ ಕಟ್ಟುವ ಗಟ್ಟಿ ಭೂಮಿ-ಗೃಹ ಹಾಗೂ ದೀರ್ಘಕಾಲೀನ ಸ್ಥಿರತೆ.`,
+      `${heroFirstName}, ಬುಧಾದಿತ್ಯ ಮತ್ತು ಶುಕ್ರ ಬಲವು ಕುಟುಂಬದ ಮಾತುಕತೆಯಲ್ಲಿ ತಾಳ್ಮೆ ಇಟ್ಟಾಗ ಬಾಂಧವ್ಯವನ್ನು ಇನ್ನಷ್ಟು ಮಧುರವಾಗಿಸುತ್ತದೆ.`,
+      `${heroFirstName}, ತಿಥಿ ಶೂನ್ಯ ಎಂದರೆ ದೊಡ್ಡ ಕಾಗದಕ್ಕೆ ಸಹಿ ಹಾಕುವ ಮುನ್ನ ಒಮ್ಮೆ ಮರುಪರಿಶೀಲಿಸುವ ಸರಳ ಎಚ್ಚರಿಕೆ ಅಷ್ಟೇ—ಭಯವಲ್ಲ!`,
+      `${heroFirstName}, ೫ ವರ್ಷದ ಗ್ರಾಫ್‌ನಲ್ಲಿ ಪ್ರತಿಯೊಂದು ವರ್ಷದ ದಶೆ ಬೇರೆ—ಸಂಯಮದ ವರ್ಷದಲ್ಲಿ ಬುನಾದಿ, ಶಿಖರದ ವರ್ಷದಲ್ಲಿ ವಿಸ್ತರಣೆ!`,
+      `${heroFirstName}, ನಿತ್ಯ ಜೀವನದ ಶಿಸ್ತು ಮತ್ತು ${astrology.analysis.nakshatraTree} ಸಂಕಲ್ಪ ಸೇರಿದರೆ ಗ್ರಹಬಲ ದುಪ್ಪಟ್ಟಾಗುತ್ತದೆ.`,
+      `${heroFirstName}, ${yogi} ನಿನ್ನ ಯೋಗಿ ಗ್ರಹ—ಭಯಮುಕ್ತ ಶಾಂತ ಮನಸ್ಸು ಮತ್ತು ಸ್ಪಷ್ಟ ದಿನಚರಿಯೇ ನಿನ್ನ ಅಜೇಯ ಕವಚ!`,
+    ];
+    const astroExplanationsEn = [
+      `${heroFirstName}, Kantaka Shani simply means Shani transiting the 4th from Moon—a strict mentor refining foundations, never a curse.`,
+      `${heroFirstName}, live Gochara transits act like seasonal weather over your Dasha timetable—telling you when to build vs sprint.`,
+      `${heroFirstName}, ${lagna} Lagna with ${nakshatra} gives quick intuition and strong presence once channeled calmly.`,
+      `${heroFirstName}, Moon-Rahu in 3rd stimulates relentless thinking—calm evening quiet turns restlessness into sharp clarity.`,
+      `${heroFirstName}, ${drivers.lagnaLord.summaryEn} Paired with your 11th stellium, structured leadership brings steady recognition.`,
+      `${heroFirstName}, Shasha Yoga (Yogakaraka Shani in 4th) builds durable property and authority whenever verbal guarantees are skipped.`,
+      `${heroFirstName}, Budhaditya Yoga merges sharp Sun focus with Budha strategy—listening warmly at home turns pressure into harmony.`,
+      `${heroFirstName}, Tithi Shunya simply means double-checking major signatures and pausing twenty-four hours—calm caution, zero superstition.`,
+      `${heroFirstName}, each of the next five years shifts Dasha/Gochara gears—protect capital in steady years and scale in peak windows.`,
+      `${heroFirstName}, real astrology lives in tomorrow's breakfast habit paired gently with peaceful gratitude.`,
+      `${heroFirstName}, with ${yogi} as your Yogi Planet, grounded daily discipline turns every chart challenge into mastery.`,
+    ];
     const revelationDialoguePageA = clampSentence(
       safeLang === "kn"
-        ? (chNum % 3 === 0
-            ? drivers.moonRahuPsychology.summaryNative
-            : chNum % 3 === 1
-              ? drivers.yogakaraka.mentorFramingNative
-              : stellium0?.summaryNative || drivers.lagnaLord.summaryNative)
+        ? astroExplanationsKn[(chNum - 1) % astroExplanationsKn.length]!
         : safeLang === "en"
-          ? (chNum % 3 === 0
-              ? drivers.moonRahuPsychology.summaryEn
-              : chNum % 3 === 1
-                ? drivers.yogakaraka.mentorFramingEn
-                : stellium0?.summaryEn || drivers.lagnaLord.summaryEn)
+          ? astroExplanationsEn[(chNum - 1) % astroExplanationsEn.length]!
           : pick7(
               {
-                kn: drivers.yogakaraka.mentorFramingNative,
+                kn: astroExplanationsKn[0]!,
                 hi: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
                 mr: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
                 ta: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
                 te: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
                 ml: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
-                en: drivers.yogakaraka.mentorFramingEn,
+                en: astroExplanationsEn[0]!,
               },
               safeLang
             ),
-      98
+      175
     );
 
     const reactionVariantsKn = [
-      `ಅಂದರೆ ಕಂಟಕ ಶನಿಯೂ ನನ್ನ ಯೋಗಕಾರಕ ಗುರುವಾಗಿ ಆಸ್ತಿ-ಅಧಿಕಾರಕ್ಕೆ ಅಡಿಪಾಯ ಹಾಕುತ್ತಿದ್ದಾನೆಯೇ!`,
-      `ಮೂಲಾ ಚಂದ್ರ-ರಾಹುವಿನ ವೇಗ ಶಾಪವಲ್ಲ—ಸರಿಯಾದ ದಿಕ್ಕು ಸಿಕ್ಕರೆ ಅದೇ ನನ್ನ ಅಂತಃಪ್ರಜ್ಞೆಯ ಶಕ್ತಿ!`,
-      `${yrForChapter.yearLabel}ರಲ್ಲಿನ ದಶಾ ಬದಲಾವಣೆ ನನಗೆ ಇಷ್ಟೊಂದು ಸ್ಪಷ್ಟ ದಾರಿ ತೋರುತ್ತದೆಂದು ನಿರೀಕ್ಷಿಸಿರಲಿಲ್ಲ!`,
-      `${lagna} ಲಗ್ನದ ಶುಕ್ರ-ಗುರು ಬಲ ಈಗ ಕಣ್ಣೆದುರೇ ಬಂಗಾರದ ಬಾಗಿಲಂತೆ ತೆರೆದುಕೊಳ್ಳುತ್ತಿದೆ!`,
+      `ಅಂದರೆ ಈ ಕೆಲಸದ ಒತ್ತಡ ಶಾಪವಲ್ಲ—ನನ್ನ ೧೦-೧೧ನೇ ಮನೆ ಯಶಸ್ಸಿಗೆ ಶನಿ ಹಾಕುತ್ತಿರುವ ಭದ್ರ ಅಡಿಪಾಯವೇ!`,
+      `ಗೋಚಾರ ಎನ್ನುವುದು ಕಾಲಮಾನದ ಹವಾಮಾನದಂತೆ—ಯಾವಾಗ ತಾಳ್ಮೆ, ಯಾವಾಗ ವೇಗ ಎಂಬುದು ಸ್ಪಷ್ಟವಾಯಿತು!`,
+      `${lagna} ಲಗ್ನ ಮತ್ತು ${nakshatra}ದ ಗುಣ ನನ್ನದೇ ಕಥೆಯ ಕನ್ನಡಿಯಂತೆ ಕಾಣುತ್ತಿದೆ!`,
+      `ಮೂಲಾ ಚಂದ್ರ-ರಾಹುವಿನ ವೇಗಕ್ಕೆ ರಾತ್ರಿ ಮೌನ ನಡಿಗೆ ಸಿಕ್ಕರೆ ಅದೇ ನನ್ನ ಅಪ್ರತಿಮ ಅಂತಃಪ್ರಜ್ಞೆ!`,
+      `ಬುಧಾದಿತ್ಯ ಯೋಗ ಮತ್ತು ಶುಕ್ರ ಬಲವನ್ನು ಕಾಗದದ ಸ್ಪಷ್ಟ ಪಟ್ಟಿಯಿಂದ ದುಡಿಸಿಕೊಳ್ಳಲು ಈಗ ದಾರಿ ಸಿಕ್ಕಿತು!`,
+      `ಶಶ ಯೋಗದ ಆಸ್ತಿ-ಸ್ಥಿರತೆ ನನಗೆ ಆತುರದಲ್ಲಲ್ಲ, ಲಿಖಿತ ಶಿಸ್ತಿನಲ್ಲಿ ಸಿಗುತ್ತದೆಂದು ತಿಳಿದು ನಿರಾಳವಾಯಿತು!`,
+      `ಮನೆಯಲ್ಲಿ ೧೫ ನಿಮಿಷ ಶಾಂತ ಸಂಜೆ ಕಳೆದರೆ ಕೆಲಸದ ಆಯಾಸವೂ ಮಾಯವಾಗುತ್ತದೆಲ್ಲವೇ!`,
+      `ತಿಥಿ ಶೂನ್ಯವೆಂದರೆ ಭಯಪಡುವ ಮಾತಲ್ಲ, ಸಹಿ ಮಾಡುವ ಮುನ್ನ ಮರುಪರಿಶೀಲಿಸುವ ಜಾಣ್ಮೆ ಎಂದು ಈಗ ತಿಳಿಯಿತು!`,
+      `೨೦೨೬ರಿಂದ ೨೦೩೧ರವರೆಗೆ ಪ್ರತಿಯೊಂದು ವರ್ಷದ ವಿಭಿನ್ನ ದಶಾ ಲಯ ಕಂಡಾಗ ಭವಿಷ್ಯದ ಬಗ್ಗೆ ಭರವಸೆ ಮೂಡಿತು!`,
+      `ನಾಳೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಪಾಲಿಸಬಹುದಾದ ಈ ಸಣ್ಣ ಶಿಸ್ತು ಇಡೀ ದಿನದ ನೆಮ್ಮದಿಯನ್ನು ಬದಲಿಸುತ್ತದಲ್ಲವೇ!`,
+      `ಯೋಗಿ ಗ್ರಹ ${yogi}ಯ ಬಲ ಮತ್ತು ದೈನಂದಿನ ಅಭ್ಯಾಸ ಸೇರಿದರೆ ಯಾವ ಪರೀಕ್ಷೆಯೂ ದೊಡ್ಡದಲ್ಲ!`,
     ];
     const reactionVariantsEn = [
       `So Yogakaraka Shani isn't blocking me—it's pressure-testing my foundations for lasting stability!`,
-      `That explains why my mind races at night—my restless intuition just needs a steady daily channel!`,
-      `Seeing ${lagna} Lagna paired with ${maha}-${bhukti} turns vague worry into a crisp timetable!`,
-      `Once I compare natal strength against transit timing, every stalled door starts making sense!`,
+      `Seeing transit timing as clear weather forecasts replaces guesswork with calm weekly decisions!`,
+      `Hearing ${lagna} Lagna paired with ${nakshatra} feels like reading a mirror of my entire journey!`,
+      `That explains why my mind races at night—my restless intuition just needs a quiet sunset channel!`,
+      `With 10th Venus and the 11th stellium aligned cleanly, structured execution turns talent into reward!`,
+      `Knowing Shasha Yoga favors documented contracts over shortcuts takes the stress out of property choices!`,
+      `A protected phone-free dinner hour is such a simple, real shift that helps the whole house breathe!`,
+      `Treating Tithi Shunya as a calm double-check rule instead of superstition makes astrology genuinely practical!`,
+      `Seeing ${astrology.analysis.fiveYearForecast.length} distinct yearly Dasha gears turns 2026–2031 into an actionable blueprint!`,
+      `A concrete habit tomorrow morning plus a two-minute quiet prayer feels completely natural and sustainable!`,
+      `Once clarity replaces fear, every transit line in this birth chart reads like quiet wind at my back!`,
     ];
     const heroTwistReactionPageA = clampSentence(
       safeLang === "kn"
         ? reactionVariantsKn[(chNum - 1) % reactionVariantsKn.length]!
-        : safeLang === "en"
-          ? reactionVariantsEn[(chNum - 1) % reactionVariantsEn.length]!
-          : reactionVariantsKn[(chNum - 1) % reactionVariantsKn.length]!,
-      88
+        : reactionVariantsEn[(chNum - 1) % reactionVariantsEn.length]!,
+      170
     );
 
     const pageABridgeCaption = clampSentence(
@@ -264,64 +320,96 @@ export function generateOpenSourceStoryboardBatch(params: {
 
     const followUpVariantsKn = [
       `ಸರಿ ಗುರೂಜಿ—ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಕೆಲಸ ಶುರು ಮಾಡುವ ಮುನ್ನ ನಾನು ಅಳವಡಿಸಿಕೊಳ್ಳಬೇಕಾದ ನಿಖರ ನಿಯಮ ಯಾವುದು?`,
-      `ಈ ವೃತ್ತಿ ಮತ್ತು ಆರ್ಥಿಕ ಒತ್ತಡದ ನಡುವೆ ಕುಟುಂಬ ಹಾಗೂ ನಿದ್ರೆಯನ್ನು ಸಮತೋಲನದಲ್ಲಿಡುವುದು ಹೇಗೆ?`,
-      `${yrForChapter.year}ನೇ ವರ್ಷದ ಅವಕಾಶವನ್ನು ಕಳೆದುಕೊಳ್ಳದಿರಲು ನಾನು ಈ ವಾರ ಏನು ಸಿದ್ಧತೆ ಮಾಡಬೇಕು?`,
-      `ಮನದ ಅತಿ ಆಲೋಚನೆಯನ್ನು ಶಾಂತಗೊಳಿಸಲು ಸರಳ, ಭಯರಹಿತ ಆಧ್ಯಾತ್ಮಿಕ ಮಾರ್ಗ ಯಾವುದು?`,
+      `ಈ ವಾರದ ಪ್ರಮುಖ ಕೆಲಸಗಳನ್ನು ಗೋಚಾರದ ಲಯಕ್ಕೆ ತಕ್ಕಂತೆ ಹೇಗೆ ವಿಂಗಡಿಸಲಿ?`,
+      `ನನ್ನ ಜನ್ಮ ಕುಂಡಲಿಯ ಸಹಜ ಪ್ರತಿಭೆಯನ್ನು ನಿತ್ಯದ ಆತ್ಮವಿಶ್ವಾಸವಾಗಿ ಬದಲಿಸುವ ಸರಳ ಕ್ರಮ ಯಾವುದು?`,
+      `ಮನದ ಅತಿ ಆಲೋಚನೆಯನ್ನು ಶಾಂತಗೊಳಿಸಲು ಸಂಜೆಯ ನಡಿಗೆಯೊಂದಿಗೆ ಇನ್ಯಾವ ಅಭ್ಯಾಸ ಸೇರಿಸಲಿ?`,
+      `೧೦-೧೧ನೇ ಮನೆಯ ವೃತ್ತಿ ಅವಕಾಶಗಳನ್ನು ಕಳೆದುಕೊಳ್ಳದಿರಲು ಪ್ರತಿ ಶುಕ್ರವಾರ ಏನು ಮಾಡಬೇಕು?`,
+      `ಹಣಕಾಸು ಮತ್ತು ಭೂಮಿ-ಗೃಹ ಖರೀದಿಯಲ್ಲಿ ತಪ್ಪಾಗದಂತೆ ನೋಡಿಕೊಳ್ಳುವ ೨೪-ಗಂಟೆ ನಿಯಮ ಹೇಗಿರಬೇಕು?`,
+      `ವೃತ್ತಿಯ ಜವಾಬ್ದಾರಿಗಳ ಮಧ್ಯೆಯೂ ಸಂಗಾತಿ ಹಾಗೂ ಮನೆಯವರೊಂದಿಗೆ ಸಾಮರಸ್ಯ ಕಾಪಾಡುವ ದಾರಿ ಯಾವುದು?`,
+      `ಕಂಟಕ ಶನಿ ಹಾಗೂ ದೋಷಗಳ ಭಯವಿಲ್ಲದೆ ಶಾಂತ ಮನಸ್ಸಿನಿಂದ ಮುನ್ನಡೆಯುವ ಸರಳ ಆಧ್ಯಾತ್ಮಿಕ ಆಧಾರ ಯಾವುದು?`,
+      `${yrForChapter.year}ನೇ ವರ್ಷದ ಅವಕಾಶವನ್ನು ಕಳೆದುಕೊಳ್ಳದಿರಲು ಈ ತಿಂಗಳೇ ಯಾವ ಸಿದ್ಧತೆ ಮಾಡಬೇಕು?`,
+      `ದೈನಂದಿನ ಶಿಸ್ತು ಮತ್ತು ಭಕ್ತಿಪೂರ್ವಕ ಸಂಕಲ್ಪವನ್ನು ಒಟ್ಟಿಗೆ ನಿತ್ಯ ಜೀವನಕ್ಕೆ ಜೋಡಿಸುವುದು ಹೇಗೆ?`,
+      `ಯೋಗಿ ಕವಚದ ಪೂರ್ಣ ಶಕ್ತಿಯೊಂದಿಗೆ ಇಂದಿನಿಂದಲೇ ಹೊಸ ಅಧ್ಯಾಯವನ್ನು ಹೇಗೆ ಪ್ರಾರಂಭಿಸಲಿ?`,
     ];
     const followUpVariantsEn = [
       `What concrete real-world habit should I start tomorrow morning before opening my work?`,
-      `How do I protect family warmth and deep sleep while pushing through this growth phase?`,
-      `What specific step this week prepares me to capture ${yrForChapter.yearLabel}'s full upside?`,
-      `Which simple, fear-free spiritual anchor keeps my mind steady every single morning?`,
+      `How should I pace this week's big commitments cleanly around active planetary weather?`,
+      `What single morning practice turns my birth-chart potential into steady composure?`,
+      `Which evening wind-down settles Moon-Rahu mental overactivity before sleep?`,
+      `What weekly review discipline helps 10th-11th house momentum turn into tangible career gains?`,
+      `What exact contractual habit protects savings and property deals from impulse guarantees?`,
+      `How do I keep family warmth bright while balancing peak career duties?`,
+      `What calm spiritual anchor dissolves dosha fear while reinforcing steady action?`,
+      `What specific step prepares me smoothly across ${yrForChapter.yearLabel}'s shifting gear?`,
+      `How do I pair practical daily structure cleanly with tomorrow morning's quiet mantra?`,
+      `With my Yogi Shield ready, how do I walk back into life calm and decisive today?`,
     ];
     const followUpQuestionPageB = clampSentence(
       safeLang === "kn"
         ? followUpVariantsKn[(chNum - 1) % followUpVariantsKn.length]!
         : followUpVariantsEn[(chNum - 1) % followUpVariantsEn.length]!,
-      95
+      96
     );
 
     const parableTitlePageB = clampSentence(chTitle, 42);
     const parableNarrationPageB = clampSentence(parableFull, 112);
     const parableDialoguePageB = clampSentence(
       safeLang === "kn"
-        ? `${guruGochara?.localizedPlanet || "ಗುರು"} ಬಲ ಹಾಗೂ ${astrology.analysis.nakshatraTree} ಸಂಕಲ್ಪ ನಿನ್ನ ಏಕಾಗ್ರತೆ ಕಾಯುತ್ತವೆ.`
-        : `${guruGochara?.localizedPlanet || "Jupiter"} transit wisdom paired with ${yogi} focus turns patience into leverage.`,
+        ? `${chTitle}: ${guruGochara?.localizedPlanet || "ಗುರು"} ಬಲ ಹಾಗೂ ${astrology.analysis.nakshatraTree} ಸಂಕಲ್ಪ ನಿನ್ನ ಏಕಾಗ್ರತೆ ಕಾಯುತ್ತವೆ.`
+        : `${chTitle}: ${guruGochara?.localizedPlanet || "Jupiter"} transit wisdom paired with ${yogi} focus turns patience into leverage.`,
       98
     );
 
     const actionStepCaptionPageB = clampSentence(
       safeLang === "kn"
-        ? `ಕಾರ್ಯರೂಪದ ಪರಿಹಾರ (${yrForChapter.yearLabel}): ${dailyHabitTip}`
+        ? `ಕಾರ್ಯರೂಪದ ದಿಕ್ಕು (${yrForChapter.yearLabel} • ${chTitle}): ಸಣ್ಣ ದೈನಂದಿನ ಶಿಸ್ತು ದೀರ್ಘಕಾಲೀನ ನೆಮ್ಮದಿ ತರುತ್ತದೆ.`
         : safeLang === "en"
-          ? `Tomorrow Habit (${yrForChapter.yearLabel}): ${dailyHabitTip}`
+          ? `Action Strategy (${yrForChapter.yearLabel} • ${chTitle}): Quiet morning discipline shapes calm results.`
           : remedyLine,
       112
     );
+    const mantraForAction =
+      chNum === totalChapters || chNum >= 17
+        ? astrology.analysis.dailyMantra
+        : `${astrology.analysis.luckyDay}`;
     const actionStepDialoguePageB = clampSentence(
       safeLang === "kn"
-        ? `${heroFirstName}, ${dailyHabitTip} ಜೊತೆಗೆ "${astrology.analysis.dailyMantra}" ಶಾಂತ ಜಪವಿರಲಿ.`
-        : `${heroFirstName}, ${dailyHabitTip} Anchor it calmly with ${astrology.analysis.luckyDay} reflection.`,
-      98
+        ? `${heroFirstName} (${chTitle}): ${dailyHabitTip} ಜೊತೆಗೆ "${mantraForAction}" ಶಾಂತ ಸಂಕಲ್ಪವಿರಲಿ.`
+        : `${heroFirstName} (${chTitle}): ${dailyHabitTip} Anchor it calmly with ${mantraForAction} reflection.`,
+      175
     );
 
     const takeawayVariantsKn = [
-      `${yrForChapter.yearLabel}ರ ಸಿದ್ಧತೆ ನಾಳೆಯ ೩-ಅಂಶಗಳ ಪಟ್ಟಿಯಿಂದಲೇ ಶುರುವಾಗುತ್ತದೆ—ಇನ್ನು ಅನಿಶ್ಚಿತ ಭಯವಿಲ್ಲ!`,
-      `ಸಂಜೆ ೧೦ ನಿಮಿಷದ ಶಾಂತ ನಡಿಗೆ ಮತ್ತು ಶುಕ್ರವಾರದ ಲೆಕ್ಕಪತ್ರ—ಈಗ ದಾರಿ ಕನ್ನಡಿಯಂತೆ ಸ್ಪಷ್ಟವಾಗಿದೆ.`,
-      `ಭಯವಲ್ಲ, ಶಿಸ್ತೇ ನನ್ನ ಕವಚ—ಮನೆಯವರ ಶಾಂತಿಯೊಂದಿಗೆ ಗುರಿಯತ್ತ ದೃಢ ಹೆಜ್ಜೆ ಇಡುತ್ತೇನೆ!`,
-      `${yogi} ಬಲ ಮತ್ತು ನನ್ನ ದಿನಚರಿ ಸೇರಿದರೆ ಯಾವುದೇ ಗೋಚಾರವೂ ಗೆಲುವಿನ ಮೆಟ್ಟಿಲಾಗುತ್ತದೆ!`,
+      `ನಾಳೆ ಬೆಳಿಗ್ಗೆಯಿಂದಲೇ ೩-ಅಂಶಗಳ ಪಟ್ಟಿ ಮತ್ತು ಮೌಖಿಕ ಖಾತ್ರಿಗೆ ವಿದಾಯ—ಅನಿಶ್ಚಿತ ಭಯವಿಲ್ಲ!`,
+      `ಗೋಚಾರದ ಲಯ ತಿಳಿದ ಮೇಲೆ ಈ ವಾರದ ಪ್ರತಿ ನಿರ್ಧಾರವೂ ಸ್ಪಷ್ಟ ತೂಕದಿಂದ ಕೂಡಿದೆ!`,
+      `ಜನ್ಮ ನಕ್ಷತ್ರ ${nakshatra} ಮತ್ತು ${yogi} ಬಲ ನನ್ನ ದಿನಚರಿಗೆ ಹೊಸ ಆತ್ಮವಿಶ್ವಾಸ ತಂದಿವೆ.`,
+      `ಸಂಜೆ ೧೦ ನಿಮಿಷದ ಶಾಂತ ನಡಿಗೆ ಮನದ ವೇಗವನ್ನು ಸ್ಪಷ್ಟ ದೂರದೃಷ್ಟಿಯನ್ನಾಗಿ ಬದಲಿಸುತ್ತದೆ.`,
+      `ಶುಕ್ರವಾರದ ಲಿಖಿತ ಪರಿಶೀಲನೆಯೊಂದಿಗೆ ೧೦-೧೧ನೇ ಮನೆಯ ವೃತ್ತಿ ಶಕ್ತಿ ಈಗ ದೃಢವಾಗಿದೆ!`,
+      `೨೪-ಗಂಟೆ ಕಾಯುವ ನಿಯಮ ಮತ್ತು ದಾಖಲೆ ಶಿಸ್ತು ಆಸ್ತಿ-ಉಳಿತಾಯಕ್ಕೆ ಭದ್ರ ರಕ್ಷೆಯಾಗಿದೆ!`,
+      `ಮನೆಯ ೧೫ ನಿಮಿಷದ ಶಾಂತ ಸಂಜೆ ಬಾಂಧವ್ಯ ಹಾಗೂ ಮನಃಶಾಂತಿ ಎರಡನ್ನೂ ಕಾಯುತ್ತದೆ!`,
+      `ಭಯವಲ್ಲ, ಶಿಸ್ತೇ ನನ್ನ ಕವಚ—ಕಂಟಕ ಶನಿಯೂ ಈಗ ಶಾಂತ ಮಾರ್ಗದರ್ಶಕನಂತೆ ತೋರುತ್ತಿದೆ!`,
+      `೨೦೨೬–೨೦೩೧ರ ಪ್ರತಿಯೊಂದು ವರ್ಷದ ಲಯ ಸ್ಪಷ್ಟವಾದ್ದರಿಂದ ಗುರಿಯತ್ತ ದೃಢ ಹೆಜ್ಜೆ ಇಡುತ್ತೇನೆ!`,
+      `ದೈನಂದಿನ ಶಿಸ್ತು ಮತ್ತು ಶಾಂತ ಜಪದೊಂದಿಗೆ ನಾಳೆ ಸೂರ್ಯೋದಯದಿಂದಲೇ ಹೊಸ ಆರಂಭ!`,
+      `ಯೋಗಿ ಕವಚ ಮತ್ತು ಭಯಮುಕ್ತ ಸ್ಪಷ್ಟತೆಯೊಂದಿಗೆ ಜೀವನದ ಪಯಣಕ್ಕೆ ಸಿದ್ಧನಾಗಿದ್ದೇನೆ!`,
     ];
     const takeawayVariantsEn = [
       `My weekly 3-priority tracker and zero verbal guarantees start tomorrow morning—fear is gone!`,
+      `Every transit wave now reads cleanly like a weather map for smart weekly pacing!`,
+      `Understanding my Lagna and Nakshatra turns quiet gifts into reliable everyday poise.`,
       `Ten silent sunset minutes will turn restless nights into crisp intuitive strategy.`,
-      `Family warmth stays protected—discipline is my shield toward ${yrForChapter.yearLabel}'s wins.`,
-      `With clear timing and a calm daily anchor, every planet in this chart works for me!`,
+      `Structured Friday reviews align daily output directly with 11th-house career growth!`,
+      `A calm 24-hour review pause protects hard-earned savings and property decisions cleanly.`,
+      `Protected family evenings restore harmony at home no matter how busy the week runs!`,
+      `Shasha discipline is my shield—patience during testing transits builds lasting stability.`,
+      `With distinct goals mapped across peak vs caution years, the 5-year horizon is crystal clear!`,
+      `One small morning habit paired with a two-minute mantra locks in daily clarity!`,
+      `Armed with Yogi Shield and calm certainty, every step ahead begins fresh at sunrise!`,
     ];
     const empoweredTakeawayPageB = clampSentence(
       safeLang === "kn"
         ? takeawayVariantsKn[(chNum - 1) % takeawayVariantsKn.length]!
         : takeawayVariantsEn[(chNum - 1) % takeawayVariantsEn.length]!,
-      88
+      96
     );
 
     const finalPageNum = editionPages;

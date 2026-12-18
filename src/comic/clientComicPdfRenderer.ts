@@ -93,8 +93,9 @@ async function waitForImagesInContainer(container: HTMLElement): Promise<void> {
   ]);
 }
 
-function fitPageTextBeforeCapture(pageEl: HTMLElement, lang: SupportedComicLanguage): void {
-  const minFontPx = lang !== "en" ? 11.4 : 11.0;
+function fitPageTextBeforeCapture(pageEl: HTMLElement, _lang: SupportedComicLanguage): void {
+  const minFontPx = 12.26; // 9.2pt strict floor
+  const stepPx = 0.533;
   const headerTexts = Array.from(
     pageEl.querySelectorAll<HTMLElement>(".chapter-title-text, .act-label-badge")
   );
@@ -103,8 +104,8 @@ function fitPageTextBeforeCapture(pageEl: HTMLElement, lang: SupportedComicLangu
     let steps = 0;
     while (hEl.scrollWidth > hEl.clientWidth + 2 && steps < 6) {
       const fs = Number.parseFloat(getComputedStyle(hEl).fontSize || "13");
-      if (fs - 0.53 < 9.5) break;
-      hEl.style.fontSize = `${(fs - 0.53).toFixed(2)}px`;
+      if (fs - stepPx < 10.5) break;
+      hEl.style.fontSize = `${(fs - stepPx).toFixed(2)}px`;
       steps += 1;
     }
   }
@@ -117,14 +118,50 @@ function fitPageTextBeforeCapture(pageEl: HTMLElement, lang: SupportedComicLangu
     const target = el.querySelector<HTMLElement>(".speech-text") || el;
     let steps = 0;
     while (
-      (target.scrollHeight > target.clientHeight + 2 || target.scrollWidth > target.clientWidth + 2) &&
-      steps < 6
+      (target.scrollHeight > target.clientHeight + 1 || target.scrollWidth > target.clientWidth + 1) &&
+      steps < 8
     ) {
       const fs = Number.parseFloat(getComputedStyle(el).fontSize || "13");
-      if (fs - 0.53 < minFontPx) break;
-      el.style.fontSize = `${(fs - 0.53).toFixed(2)}px`;
-      el.style.padding = "4px 7px";
+      if (fs - stepPx < minFontPx) break;
+      el.style.fontSize = `${(fs - stepPx).toFixed(2)}px`;
+      el.style.padding = "3px 7px";
       steps += 1;
+    }
+  }
+
+  const panels = Array.from(pageEl.querySelectorAll<HTMLElement>(".comic-panel"));
+  for (const panel of panels) {
+    for (let healStep = 0; healStep < 8; healStep += 1) {
+      const panelRect = panel.getBoundingClientRect();
+      const items = Array.from(
+        panel.querySelectorAll<HTMLElement>(".speaker-badge, .speech-bubble, .narration-box, .sfx-burst")
+      );
+      const boxes = Array.from(
+        panel.querySelectorAll<HTMLElement>(".speech-bubble, .narration-box, .sfx-burst")
+      );
+      const needsHeal = items.some((item) => {
+        const r = item.getBoundingClientRect();
+        return r.top < panelRect.top + 2 || r.bottom > panelRect.bottom - 2 || r.left < panelRect.left + 2 || r.right > panelRect.right - 2;
+      });
+      if (!needsHeal) break;
+      for (const box of boxes) {
+        const fs = Number.parseFloat(getComputedStyle(box).fontSize || "13");
+        if (fs - stepPx >= minFontPx) {
+          box.style.fontSize = `${(fs - stepPx).toFixed(2)}px`;
+        }
+        box.style.padding = "3px 6px";
+        box.style.marginBottom = "3px";
+      }
+      const topDock = panel.querySelector<HTMLElement>(".panel-top-dock");
+      const bottomDock = panel.querySelector<HTMLElement>(".panel-bottom-dock");
+      if (topDock) {
+        topDock.style.padding = "2px 2px 0 2px";
+        topDock.style.gap = "3px";
+      }
+      if (bottomDock) {
+        bottomDock.style.padding = "2px 2px 2px 2px";
+        bottomDock.style.gap = "4px";
+      }
     }
   }
 }

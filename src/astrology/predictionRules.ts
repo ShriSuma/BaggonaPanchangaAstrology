@@ -522,76 +522,100 @@ const TRANSIT_TONE_7L: Record<
   SevenLang,
   {
     kantakaHeading: string;
+    consolidationHeading: string;
     shiftHeading: string;
+    steadyHeading: string;
     yogakarakaPeakHeading: string;
     labhaHeading: string;
     expansionHeading: string;
     shiftArrow: string;
+    fullYearLabel: string;
     yogakarakaTag: string;
   }
 > = {
   kn: {
     kantakaHeading: "ಕಂಟಕ ಶನಿ ಶಿಸ್ತು ಹಾಗೂ ಭದ್ರ ಬುನಾದಿ",
+    consolidationHeading: "ಸಂಯಮ, ದಾಖಲೆ ಪರಿಶೀಲನೆ ಹಾಗೂ ಭದ್ರ ಬುನಾದಿ",
     shiftHeading: "ದಶಾ ಸಂಧಿ ಹಾಗೂ ಹೊಸ ಅವಕಾಶಗಳ ದಿಕ್ಸೂಚಿ",
-    yogakarakaPeakHeading: "ಯೋಗಕಾರಕ ಶನಿ ಶಿಖರ ಹಾಗೂ ಸ್ಥಿರಾಸ್ತಿ ಯೋಗ",
+    steadyHeading: "ಸ್ಥಿರ ಪ್ರಗತಿ ಹಾಗೂ ಭವಿಷ್ಯದ ಬುನಾದಿ",
+    yogakarakaPeakHeading: "ಯೋಗಕಾರಕ ಶನಿ ಸುವರ್ಣ ಶಿಖರ ಹಾಗೂ ಸ್ಥಿರಾಸ್ತಿ",
     labhaHeading: "೧೧ನೇ ಲಾಭ ಸ್ಥಾನದ ಬುಧ-ಸೂರ್ಯ ಆದಾಯ ವಿಸ್ತರಣೆ",
     expansionHeading: "ಗುರುಬಲ ಹಾಗೂ ಕುಟುಂಬ-ವೃತ್ತಿ ಸುವರ್ಣ ಸಮತೋಲನ",
     shiftArrow: "→ ಭುಕ್ತಿ ಪರಿವರ್ತನೆ:",
-    yogakarakaTag: "[ಯೋಗಕಾರಕ ಶಿಖರ!]",
+    fullYearLabel: "ಪೂರ್ಣ ವರ್ಷ ಸ್ಥಿರ ಗತಿ",
+    yogakarakaTag: "ಯೋಗಕಾರಕ ಬಲ",
   },
   hi: {
     kantakaHeading: "कंटक शनि अनुशासन एवं सुदृढ़ नींव",
+    consolidationHeading: "संयम, दस्तावेज़ जांच एवं सुदृढ़ नींव",
     shiftHeading: "दशा-संधि एवं नवीन अवसरों की दिशा",
-    yogakarakaPeakHeading: "योगकारक राजयोग शिखर एवं भूमि-भवन लाभ",
+    steadyHeading: "निरंतर प्रगति एवं स्थायी निर्माण",
+    yogakarakaPeakHeading: "योगकारक स्वर्ण शिखर एवं भूमि-भवन लाभ",
     labhaHeading: "लाभ-भाव व बुद्धिमत्ता से आय विस्तार",
     expansionHeading: "गुरुबल एवं करियर-परिवार स्वर्ण संतुलन",
     shiftArrow: "→ भुक्ति परिवर्तन:",
-    yogakarakaTag: "[योगकारक शिखर!]",
+    fullYearLabel: "पूर्ण वर्ष निरंतर बल",
+    yogakarakaTag: "योगकारक बल",
   },
   mr: {
     kantakaHeading: "कंटक शनी शिस्त व मजबूत पायाभरणी",
+    consolidationHeading: "संयम, दक्षता व मजबूत पायाभरणी",
     shiftHeading: "दशा परिवर्तन व नव्या संधींची दिशा",
-    yogakarakaPeakHeading: "योगकारक शिखर व स्थिर मालमत्ता योग",
+    steadyHeading: "सातत्यपूर्ण प्रगती व स्थिर उभारणी",
+    yogakarakaPeakHeading: "योगकारक सुवर्ण शिखर व स्थिर मालमत्ता",
     labhaHeading: "लाभ स्थानातील बुद्धी व उत्पन्न विस्तार",
     expansionHeading: "गुरुबळ व करिअर-कुटुंब सुवर्ण समतोल",
     shiftArrow: "→ भुक्ती बदल:",
-    yogakarakaTag: "[योगकारक शिखर!]",
+    fullYearLabel: "पूर्ण वर्ष स्थिर गती",
+    yogakarakaTag: "योगकारक बळ",
   },
   ta: {
     kantakaHeading: "கண்டக சனி ஒழுங்கு மற்றும் உறுதியான அடித்தளம்",
+    consolidationHeading: "கவனமான திட்டமிடல் மற்றும் உறுதியான அடித்தளம்",
     shiftHeading: "புக்தி மாற்றம் மற்றும் புதிய வாய்ப்புகளின் திறப்பு",
-    yogakarakaPeakHeading: "யோககாரக உச்சம் மற்றும் சொத்து சேர்க்கை",
+    steadyHeading: "நிலையான வளர்ச்சி மற்றும் பொறுப்பு உயர்வு",
+    yogakarakaPeakHeading: "யோககாரக பொற்கால உச்சம் மற்றும் சொத்து",
     labhaHeading: "லாப ஸ்தான வளர்ச்சி மற்றும் வருமான பெருக்கம்",
     expansionHeading: "குரு பலம் மற்றும் குடும்ப-தொழில் சமநிலை",
     shiftArrow: "→ புக்தி மாற்றம்:",
-    yogakarakaTag: "[யோககாரக உச்சம்!]",
+    fullYearLabel: "முழு ஆண்டு நிலையான வேகம்",
+    yogakarakaTag: "யோககாரக பலம்",
   },
   te: {
     kantakaHeading: "కంటక శని క్రమశిక్షణ మరియు బలమైన పునాది",
+    consolidationHeading: "క్రమశిక్షణ మరియు బలమైన పునాది సంవత్సరం",
     shiftHeading: "భుక్తి మార్పు మరియు కొత్త అవకాశాల బాట",
-    yogakarakaPeakHeading: "యోగకారక శిఖరం మరియు ఆస్తి అభివృద్ధి",
+    steadyHeading: "స్థిరమైన పురోగతి మరియు ప్రణాళికా బలం",
+    yogakarakaPeakHeading: "యోగకారక స్వర్ణ శిఖరం మరియు ఆస్తి",
     labhaHeading: "లాభ స్థాన ఆదాయ విస్తరణ మరియు నెట్‌వర్క్",
     expansionHeading: "గురుబలం మరియు కుటుంబ-వృత్తి సమతౌల్యం",
     shiftArrow: "→ భుక్తి మార్పు:",
-    yogakarakaTag: "[యోగకారక శిఖరం!]",
+    fullYearLabel: "పూర్తి సంవత్సరం స్థిర గమనం",
+    yogakarakaTag: "యోగకారక బలం",
   },
   ml: {
     kantakaHeading: "കണ്ടക ശനി അച്ചടക്കവും ശക്തമായ അടിത്തറയും",
+    consolidationHeading: "കരുതലും ഉറച്ച അടിത്തറയും ഉള്ള വർഷം",
     shiftHeading: "ഭുക്തി മാറ്റവും പുതിയ അവസരങ്ങളുടെ തുടക്കവും",
-    yogakarakaPeakHeading: "യോഗകാരക ഉന്നതിയും വസ്തു ലാഭവും",
+    steadyHeading: "സ്ഥിരമായ വളർച്ചയും ഉത്തരവാദിത്ത നേട്ടവും",
+    yogakarakaPeakHeading: "യോഗകാരക സുവർണ്ണ ഉന്നതിയും വസ്തു ലാഭവും",
     labhaHeading: "ലാഭ സ്ഥാന വരുമാന വളർച്ചയും കരിയർ നേട്ടവും",
     expansionHeading: "ഗുരുബലവും കുടുംബ-തൊഴിൽ സമത്വവും",
     shiftArrow: "→ ഭുക്തി മാറ്റം:",
-    yogakarakaTag: "[യോഗകാരക ഉന്നതി!]",
+    fullYearLabel: "പൂർണ്ണ വർഷ സ്ഥിര വേഗം",
+    yogakarakaTag: "യോഗകാരക ബലം",
   },
   en: {
     kantakaHeading: "Kantaka Shani Discipline & Smart Foundation",
+    consolidationHeading: "Consolidation & Disciplined Caution Year",
     shiftHeading: "Bhukti Shift & Strategic Realignment",
-    yogakarakaPeakHeading: "Yogakaraka Authority Peak & Property Gains",
+    steadyHeading: "Steady Growth & Structural Momentum",
+    yogakarakaPeakHeading: "Yogakaraka Breakthrough Peak & Property Gains",
     labhaHeading: "11th-House Gains & Network Multiplication",
     expansionHeading: "Guru Bala Harvest & Family-Career Harmony",
     shiftArrow: "→ shifts to",
-    yogakarakaTag: "[Yogakaraka Peak!]",
+    fullYearLabel: "Full-Year Steady Momentum",
+    yogakarakaTag: "Yogakaraka Strength",
   },
 };
 
@@ -755,24 +779,30 @@ export function buildUniqueFiveYearRoadmap(params: {
       astrology.analysis.fiveYearForecast[i]?.samvatsara ||
       (lang === "en" ? samvatsaraMeta.samvatsaraEn : samvatsaraMeta.samvatsaraKn);
 
+    const isPeakTier = score >= 80;
+    const isCautionTier = score < 60;
+
     const activeDashaWindowEn = hasShift
-      ? `${yearLabel}: ${mahaLord}–${bhuktiStart} ${tCopy.shiftArrow} ${bhuktiEnd}${isYogakarakaPhase ? " [Yogakaraka]" : ""}`
-      : `${yearLabel}: ${mahaLord}–${bhuktiStart}${isYogakarakaPhase ? " [Yogakaraka Peak!]" : ""}`;
+      ? `${yearLabel}: ${mahaLord}–${bhuktiStart} ${tCopy.shiftArrow} ${bhuktiEnd}`
+      : `${yearLabel}: ${mahaLord}–${bhuktiStart} • ${tCopy.fullYearLabel}`;
 
     const activeDashaWindowNative = hasShift
-      ? `${yearLabel}: ${mahaLoc}–${bStartLoc} ${tCopy.shiftArrow} ${bEndLoc}${isYogakarakaPhase ? ` ${tCopy.yogakarakaTag}` : ""}`
-      : `${yearLabel}: ${mahaLoc}–${bStartLoc}${isYogakarakaPhase ? ` ${tCopy.yogakarakaTag}` : ""}`;
+      ? `${yearLabel}: ${mahaLoc}–${bStartLoc} ${tCopy.shiftArrow} ${bEndLoc}`
+      : `${yearLabel}: ${mahaLoc}–${bStartLoc} • ${tCopy.fullYearLabel}`;
 
-    const angleTag =
-      isKantaka && !hasShift
+    const angleTag = isCautionTier
+      ? isKantaka
         ? tCopy.kantakaHeading
-        : hasShift && i === 1
-          ? tCopy.shiftHeading
-          : isYogakarakaPhase
-            ? tCopy.yogakarakaPeakHeading
-            : i === 3 || bhuktiStart === PlanetName.Mercury || bhuktiEnd === PlanetName.Mercury
-              ? tCopy.labhaHeading
-              : tCopy.expansionHeading;
+        : tCopy.consolidationHeading
+      : hasShift && i === 1
+        ? tCopy.shiftHeading
+        : isPeakTier && isYogakarakaPhase
+          ? tCopy.yogakarakaPeakHeading
+          : i === 3 || bhuktiStart === PlanetName.Mercury || bhuktiEnd === PlanetName.Mercury
+            ? tCopy.labhaHeading
+            : score >= 80
+              ? tCopy.expansionHeading
+              : tCopy.steadyHeading;
 
     const theme = `${activeDashaWindowNative} • ${angleTag}`;
 
@@ -786,24 +816,54 @@ export function buildUniqueFiveYearRoadmap(params: {
         ml: `${guruRashiNative} വ്യാഴം (${guruHouse}-ആം ഭാവം) നൽകുന്ന കരിയർ വളർച്ചയും ഉറച്ച അടിത്തറയും.`,
         en: `${RASHI_7L[guruRashiIdx]?.en} Guru (${guruHouse}th from Moon) in ${mahaLord}–${bhuktiStart} sharpens long-term foundation and work quality.`,
       },
-      1: {
-        kn: `${bStartLoc}ದಿಂದ ${bEndLoc} ಭುಕ್ತಿಗೆ ಪರಿವರ್ತನೆ: ಸ್ಥಗಿತಗೊಂಡ ಕೆಲಸಗಳಿಗೆ ವೇಗ, ಹೊಸ ಹುದ್ದೆ ಮಾತುಕತೆ ಹಾಗೂ ಸಾಲ/ದಾಖಲೆ ಶುದ್ಧೀಕರಣ.`,
-        hi: `${bStartLoc} से ${bEndLoc} भुक्ति संधि में रुके कार्यों को गति, नई जिम्मेदारी के संकेत और आर्थिक व्यवस्था में सुधार।`,
-        mr: `${bStartLoc} मधून ${bEndLoc} भुक्तीत प्रवेश: रखडलेल्या कामांना गती, नव्या जबाबदारीची चर्चा व कागदपत्रांची पूर्णता.`,
-        ta: `${bStartLoc}லிருந்து ${bEndLoc} புக்தி மாற்றத்தில் தேங்கிய பணிகள் வேகமெடுத்து புதிய பொறுப்புகள் தேடி வரும்.`,
-        te: `${bStartLoc} నుండి ${bEndLoc} భుక్తి మలుపులో ఆగిపోయిన పనులకు వేగం మరియు కొత్త అవకాశాల సూచనలు.`,
-        ml: `${bStartLoc} ഭുക്തിയിൽ നിന്ന് ${bEndLoc} ഭുക്തിയിലേക്കുള്ള മാറ്റം മുടങ്ങിയ കാര്യങ്ങൾക്ക് വേഗത നൽകും.`,
-        en: `${bhuktiStart} shifting into ${bhuktiEnd} unblocks stalled agreements and opens fresh career lanes.`,
-      },
-      2: {
-        kn: `ಯೋಗಕಾರಕ ${drivers.yogakaraka.planet === PlanetName.Saturn ? "ಶನಿ" : bStartLoc} ಬಲದೊಂದಿಗೆ ${shaniRashiNative} ಶನಿ-${bStartLoc} ಫಲ: ಭೂಮಿ-ಗೃಹ ಖರೀದಿ, ಉನ್ನತ ಅಧಿಕಾರ ಹಾಗೂ ಪ್ರತಿಷ್ಠೆ ಶಿಖರ.`,
-        hi: `योगकारक ${bStartLoc} चरण में भूमि-भवन योग, वरिष्ठ नेतृत्व एवं दीर्घकालीन प्रतिष्ठा का शिखर।`,
-        mr: `योगकारक ${bStartLoc} काळात जमीन-घर खरेदी, उच्च नेतृत्व व दीर्घकालीन प्रतिष्ठेचे शिखर.`,
-        ta: `யோககாரக ${bStartLoc} பலத்தில் சொத்து சேர்க்கை, பதவி உயர்வு மற்றும் சமூக மதிப்பு உச்சம் பெறும்.`,
-        te: `యోగకారక ${bStartLoc} బలంలో స్థిరాస్తి కొనుగోలు, ఉన్నత అధికారం మరియు గౌరవ శిఖరం.`,
-        ml: `യോഗകാരക ${bStartLoc} കാലഘട്ടത്തിൽ വീട്, വസ്തു നേട്ടവും ഉന്നത നേതൃപദവിയും.`,
-        en: `Yogakaraka momentum unlocks real-estate/property closing, authoritative promotion, and public acclaim.`,
-      },
+      1: hasShift
+        ? {
+            kn: `${bStartLoc}ದಿಂದ ${bEndLoc} ಭುಕ್ತಿಗೆ ಪರಿವರ್ತನೆ: ಸ್ಥಗಿತಗೊಂಡ ಕೆಲಸಗಳಿಗೆ ವೇಗ, ಹೊಸ ಹುದ್ದೆ ಮಾತುಕತೆ ಹಾಗೂ ಸಾಲ/ದಾಖಲೆ ಶುದ್ಧೀಕರಣ.`,
+            hi: `${bStartLoc} से ${bEndLoc} भुक्ति संधि में रुके कार्यों को गति, नई जिम्मेदारी के संकेत और आर्थिक व्यवस्था में सुधार।`,
+            mr: `${bStartLoc} मधून ${bEndLoc} भुक्तीत प्रवेश: रखडलेल्या कामांना गती, नव्या जबाबदारीची चर्चा व कागदपत्रांची पूर्णता.`,
+            ta: `${bStartLoc}லிருந்து ${bEndLoc} புக்தி மாற்றத்தில் தேங்கிய பணிகள் வேகமெடுத்து புதிய பொறுப்புகள் தேடி வரும்.`,
+            te: `${bStartLoc} నుండి ${bEndLoc} భుక్తి మలుపులో ఆగిపోయిన పనులకు వేగం మరియు కొత్త అవకాశాల సూచనలు.`,
+            ml: `${bStartLoc} ഭുക്തിയിൽ നിന്ന് ${bEndLoc} ഭുക്തിയിലേക്കുള്ള മാറ്റം മുടങ്ങിയ കാര്യങ്ങൾക്ക് വേഗത നൽകും.`,
+            en: `From ${bhuktiStart} to ${bhuktiEnd} Bhukti shift unblocks stalled agreements and opens fresh career lanes.`,
+          }
+        : {
+            kn: `ಪೂರ್ಣ ವರ್ಷ ${bStartLoc} ಭುಕ್ತಿ ವೇಗ: ನಿರಂತರ ಪರಿಶ್ರಮದಿಂದ ಸ್ಥಗಿತಗೊಂಡ ಯೋಜನೆಗಳಿಗೆ ಚಾಲನೆ, ಹಣಕಾಸು ಶಿಸ್ತು ಹಾಗೂ ಸ್ಥಿರ ವೃತ್ತಿ ಮುನ್ನಡೆ.`,
+            hi: `पूर्ण वर्ष ${bStartLoc} भुक्ति का निरंतर संवेग: अटके कार्यों को गति, सुव्यवस्थित बजट और करियर में सधी हुई प्रगति।`,
+            mr: `संपूर्ण वर्ष ${bStartLoc} भुक्तीचा स्थिर वेग: रखडलेल्या कामांना गती, आर्थिक नियोजन व करिअरमध्ये भक्कम प्रगती.`,
+            ta: `முழு ஆண்டு ${bStartLoc} புக்தி வேகம்: தேங்கிய பணிகள் சீராகி நிலையான தொழில் முன்னேற்றம் தரும்.`,
+            te: `పూర్తి సంవత్సరం ${bStartLoc} భుక్తి గమనం: ఆగిన పనులు ముందుకు సాగి స్థిరమైన వృత్తి పురోగతి కలుగుతుంది.`,
+            ml: `പൂർണ്ണ വർഷ ${bStartLoc} ഭുക്തി പ്രവാഹം: മുടങ്ങിയ പദ്ധതികൾക്ക് തുടർച്ചയും കരിയർ പുരോഗതിയും നൽകും.`,
+            en: `Full-Year ${bhuktiStart} Bhukti Momentum: steady acceleration clears backlog and strengthens career positioning.`,
+          },
+      2: isCautionTier
+        ? {
+            kn: `${bStartLoc} ಭುಕ್ತಿಯು ನಿಮ್ಮ ೪ನೇ ಮನೆಯ ಯೋಗಕಾರಕ ಆಸ್ತಿ-ಸ್ಥಿರತೆ ಯೋಜನೆಗಳನ್ನು ತೆರೆಯುತ್ತದೆ; ಆದರೆ ${shaniRashiNative} ಸಂಚಾರದಲ್ಲಿ ಅತಿಯಾದ ಸಾಲ-ಹೂಡಿಕೆ ತಪ್ಪಿಸಿ ಹಂತ-ಹಂತವಾಗಿ ನಿರ್ಮಿಸಿ.`,
+            hi: `${bStartLoc} भुक्ति आपके भूमि-भवन व स्थिरता की नींव सक्रिय करती है, परंतु गोचर संयम के बीच बिना अधिक ऋण लिए सधे कदमों से आगे बढ़ें।`,
+            mr: `${bStartLoc} भुक्ती मालमत्ता व पायाभरणीच्या योजनांना चालना देते; गोचर दक्षतेत मोठे कर्ज टाळून टप्प्याटप्प्याने प्रगती साधा.`,
+            ta: `${bStartLoc} புக்தி வீடு-சொத்து அடித்தளத்தைத் திறக்கும்; ஆனால் கோசார எச்சரிக்கையால் அதிகக் கடன் தவிர்த்து நிதானமாகச் செயல்படுங்கள்.`,
+            te: `${bStartLoc} భుక్తి గృహ-స్థిరాస్తి ప్రణాళికలను కదిలిస్తుంది; గోచార జాగ్రత్త మధ్య అతి రుణాలు లేకుండా క్రమంగా నిర్మించండి.`,
+            ml: `${bStartLoc} ഭുക്തി വസ്തു-ഭവനം അടിത്തറയ്ക്ക് തുടക്കമിടും; എങ്കിലും ഗോചര കരുതലിൽ അധിക ബാധ്യതകളില്ലാതെ പടിപടിയായി മുന്നേറുക.`,
+            en: `${bhuktiStart} Bhukti activates Yogakaraka property & foundation plans, while cautious transit calls for disciplined pacing without over-leveraging.`,
+          }
+        : isPeakTier
+          ? {
+              kn: `ಯೋಗಕಾರಕ ${drivers.yogakaraka.planet === PlanetName.Saturn ? "ಶನಿ" : bStartLoc} ಬಲದೊಂದಿಗೆ ${shaniRashiNative} ಶನಿ-${bStartLoc} ಫಲ: ಭೂಮಿ-ಗೃಹ ಖರೀದಿ, ಉನ್ನತ ಅಧಿಕಾರ ಹಾಗೂ ಪ್ರತಿಷ್ಠೆಯ ಸುವರ್ಣ ಶಿಖರ.`,
+              hi: `योगकारक ${bStartLoc} चरण में भूमि-भवन योग, वरिष्ठ नेतृत्व एवं दीर्घकालीन प्रतिष्ठा का स्वर्ण शिखर।`,
+              mr: `योगकारक ${bStartLoc} काळात जमीन-घर खरेदी, उच्च नेतृत्व व दीर्घकालीन प्रतिष्ठेचे सुवर्ण शिखर.`,
+              ta: `யோககாரக ${bStartLoc} பலத்தில் சொத்து சேர்க்கை, பதவி உயர்வு மற்றும் சமூக மதிப்பு உச்சம் பெறும்.`,
+              te: `యోగకారక ${bStartLoc} బలంలో స్థిరాస్తి కొనుగోలు, ఉన్నత అధికారం మరియు గౌరవ స్వర్ణ శిఖరం.`,
+              ml: `യോഗകാരക ${bStartLoc} കാലഘട്ടത്തിൽ വീട്, വസ്തു നേട്ടവും ഉന്നത നേതൃപദവിയും.`,
+              en: `Yogakaraka breakthrough unlocks real-estate closing, authoritative promotion, and public acclaim.`,
+            }
+          : {
+              kn: `ಯೋಗಕಾರಕ ${drivers.yogakaraka.planet === PlanetName.Saturn ? "ಶನಿ" : bStartLoc} ಬೆಂಬಲದೊಂದಿಗೆ ಸ್ಥಿರಾಸ್ತಿ ಯೋಜನೆ, ಜವಾಬ್ದಾರಿ ಹೆಚ್ಚಳ ಹಾಗೂ ಹಂತ-ಹಂತದ ವೃತ್ತಿ ಪ್ರಗತಿ.`,
+              hi: `${bStartLoc} चरण में संपत्ति योजना, जिम्मेदारियों में वृद्धि और संतुलित व्यावसायिक प्रगति।`,
+              mr: `${bStartLoc} टप्प्यात मालमत्ता नियोजन, जबाबदारीत वाढ आणि स्थिर व्यावसायिक प्रगती.`,
+              ta: `${bStartLoc} காலத்தில் சொத்து திட்டமிடல், பொறுப்பு உயர்வு மற்றும் நிலையான வளர்ச்சி கிட்டும்.`,
+              te: `${bStartLoc} దశలో ఆస్తి ప్రణాళిక, బాధ్యతల పెరుగుదల మరియు నిలకడైన వృత్తి అభివృద్ధి.`,
+              ml: `${bStartLoc} ഘട്ടത്തിൽ വസ്തു ആസൂത്രണം, ഉത്തരവാദിത്ത വർദ്ധനവ്, സ്ഥിര പുരോഗതി.`,
+              en: `${bhuktiStart} phase supports structured property planning, growing authority, and steady career rise.`,
+            },
       3: {
         kn: `೧೧ನೇ ಮನೆಯ ${bEndLoc} ಮತ್ತು ${guruHouse}ನೇ ಗೋಚಾರ ಗುರುವಿನ ಅನುಗ್ರಹದಿಂದ ಆದಾಯ ಮೂಲಗಳ ಗುಣಾತ್ಮಕ ವೃದ್ಧಿ ಹಾಗೂ ಪ್ರಭಾವಿ ಮಿತ್ರರ ಸಹಕಾರ.`,
         hi: `एकादश-लाभ एवं ${bEndLoc} के संयोग से नए आय स्रोत, व्यापारिक साझेदारी व प्रतिष्ठित मित्रों का सहयोग।`,
@@ -850,7 +910,7 @@ export function buildUniqueFiveYearRoadmap(params: {
         ta: `பெரிய வெற்றிகளின் போது குடும்ப நேரத்தைத் தவறவிடாதீர்கள்; உடல் ஓய்வில் கவனம் தேவை.`,
         te: `ఆస్తి మరియు పదవి వేగంలో కుటుంబ సమయాన్ని నిర్లక్ష్యం చేయకండి; తగిన విశ్రాంతి తీసుకోండి.`,
         ml: `വലിയ നേട്ടങ്ങൾക്കിടയിൽ കുടുംബ സമയം നഷ്ടപ്പെടുത്തരുത്; മതിയായ വിശ്രമം ഉറപ്പാക്കുക.`,
-        en: `Do not let peak ambition crowd out family evenings or physical recovery rest.`,
+        en: `Do not let rapid ambition crowd out family evenings or physical recovery rest.`,
       },
       3: {
         kn: `ಆದಾಯ ಹೆಚ್ಚಿದಂತೆ ಅನಗತ್ಯ ವೈಭೋಗ ಅಥವಾ ಪರಿಚಿತರಿಗೆ ಅಪರಿಮಿತ ಸಾಲ ನೀಡುವುದನ್ನು ತಡೆಯಿರಿ; ತೆರಿಗೆ/ಬಜೆಟ್ ಪಾರದರ್ಶಕವಾಗಿಡಿ.`,

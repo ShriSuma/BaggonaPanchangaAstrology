@@ -327,13 +327,13 @@ const GURUJI_NAME_7L: Record<SevenLang, string> = {
 };
 
 const FAMILY_TEASER_DEFAULT_7L: Record<SevenLang, string> = {
-  kn: "✦ ನಿಮ್ಮ ಕುಟುಂಬದವರ ಹೆಸರಿನಲ್ಲೂ ಇದೇ ರೀತಿಯ ೩೭ ಪುಟಗಳ ಕಥಾ ಕಾಮಿಕ್ ಪುಸ್ತಕ ಪಡೆಯಲು ಪುಟ ೩೭ ನೋಡಿ!",
-  hi: "✦ अपने परिवार के हर सदस्य की अलग ३७-पृष्ठ हीरो कॉमिक बुक पाने के लिए पृष्ठ ३७ देखें!",
-  mr: "✦ आपल्या कुटुंबातील प्रत्येक सदस्याचे स्वतःचे ३७-पानांचे हिरो कॉमिक मिळवण्यासाठी पान ३७ पहा!",
-  te: "✦ మీ కుటుంబ సభ్యులందరికీ వారి స్వంత 37-పేజీల హీరో కామిక్ పుస్తకం పొందడానికి 37వ పేజీ చూడండి!",
-  ta: "✦ உங்கள் குடும்பத்தினருக்கும் தனிப்பயன் 37-பக்க ஹீரோ காமிக் புத்தகம் பெற பக்கம் 37-ஐப் பார்க்கவும்!",
-  ml: "✦ നിങ്ങളുടെ കുടുംബാംഗങ്ങൾക്കും സ്വന്തമായി 37-പേജ് ഹീറോ കോമിക് പുസ്തകം നേടാൻ പേജ് 37 കാണുക!",
-  en: "✦ Want your parent, spouse, or child to star in their own 37-page Hero Comic? Turn to Page 37!",
+  kn: "✦ ನಿಮ್ಮ ಸಂಗಾತಿ, ತಂದೆ-ತಾಯಿ & ಮಕ್ಕಳಿಗೂ ಅವರವರ ೨೪ ಪುಟಗಳ ದೈವಿಕ ಕಾಮಿಕ್ ಪುಸ್ತಕ ಉಡುಗೊರೆಯಾಗಿ ನೀಡಲು ಪುಟ ೨೪ ನೋಡಿ!",
+  hi: "✦ अपने जीवनसाथी, माता-पिता व बच्चों को उनकी अपनी २४-पृष्ठ हीरो कॉमिक बुक उपहार में देने के लिए पृष्ठ २४ देखें!",
+  mr: "✦ आपल्या जोडीदार, आई-वडील आणि मुलांसाठी त्यांचे स्वतःचे २४-पानांचे डेस्टिनी कॉमिक बुक तयार करण्यासाठी पान २४ पहा!",
+  te: "✦ మీ జీవిత భాగస్వామి, తల్లిదండ్రులు & పిల్లలకు వారి స్వంత 24-పేజీల డెస్టినీ కామిక్ పుస్తకం బహుమతిగా ఇవ్వడానికి 24వ పేజీ చూడండి!",
+  ta: "✦ உங்கள் துணை, பெற்றோர் மற்றும் குழந்தைகளுக்கும் தனிப்பயன் 24-பக்க விதி காமிக் புத்தகம் பரிசளிக்க பக்கம் 24-ஐப் பார்க்கவும்!",
+  ml: "✦ നിങ്ങളുടെ പങ്കാളിക്കും മാതാപിതാക്കൾക്കും മക്കൾക്കും അവരുടേതായ 24-പേജ് ഡെസ്റ്റിനി കോമിക് പുസ്തകം സമ്മാനിക്കാൻ പേജ് 24 കാണുക!",
+  en: "✦ Gift your Spouse, Parents & Children their own personalized 24-Page Destiny Comic Book — turn to Page 24!",
 };
 
 const BACK_COVER_COPY_7L: Record<
@@ -349,65 +349,65 @@ const BACK_COVER_COPY_7L: Record<
 > = {
   kn: {
     yogiShieldTitle: "ಪಾಕೆಟ್ ಯೋಗಿ ಕವಚ • ದೈನಂದಿನ ಶಕ್ತಿ ಕಾರ್ಡ್",
-    upsellHeadline: "ನಿಮ್ಮ ಕಥೆಯನ್ನು ಕುಟುಂಬದವರಿಗೂ ಉಡುಗೊರೆಯಾಗಿ ನೀಡಿ!",
+    upsellHeadline: "ನಿಮ್ಮ ಕುಟುಂಬದವರಿಗೂ ಉಡುಗೊರೆಯಾಗಿ ನೀಡಿ ೨೪ ಪುಟಗಳ ದೈವಿಕ ಕಾಮಿಕ್ ಪುಸ್ತಕ!",
     upsellBody:
-      "ನಿಮ್ಮ ಹೀರೋ ಪ್ರಯಾಣ ಪೂರ್ಣಗೊಂಡಿದೆ—ಈಗ ನಿಮ್ಮ ಸಂಗಾತಿ, ತಂದೆ-ತಾಯಿ ಮತ್ತು ಮಕ್ಕಳಿಗೆ ಅವರ ಜನ್ಮ ಕುಂಡಲಿ ಆಧಾರಿತ ೩೭ ಪುಟಗಳ ವೈಯಕ್ತಿಕ ಕಾಮಿಕ್ ಪುಸ್ತಕವನ್ನು ರಚಿಸಿ!",
-    bundleOffer: "ಕುಟುಂಬ ಪ್ಯಾಕ್ ವಿಶೇಷ: ೨+ ಕುಟುಂಬ ಸದಸ್ಯರ ಆರ್ಡರ್‌ಗಳ ಮೇಲೆ ವಿಶೇಷ ಬಂಡಲ್ ಉಳಿತಾಯ",
-    collectorStamp: "ಸಂಗ್ರಾಹಕ ಆವೃತ್ತಿ • ೩೭ ಪುಟಗಳು",
+      "ನಿಮ್ಮ ಹೀರೋ ಪ್ರಯಾಣ ಪೂರ್ಣಗೊಂಡಿದೆ—ಈಗ ನಿಮ್ಮ ಸಂಗಾತಿ, ತಂದೆ-ತಾಯಿ ಮತ್ತು ಮಕ್ಕಳಿಗೂ ಅವರವರ ಜನ್ಮ ಕುಂಡಲಿ ಆಧಾರಿತ ೨೪ ಪುಟಗಳ ವೈಯಕ್ತಿಕ ಹೀರೋ ಕಾಮಿಕ್ ಪುಸ್ತಕವನ್ನು ರಚಿಸಿ ಉಡುಗೊರೆ ನೀಡಿ!",
+    bundleOffer: "ಕುಟುಂಬ ಸಂಗ್ರಹ ಬಂಡಲ್: ಸಂಗಾತಿ, ತಂದೆ-ತಾಯಿ & ಮಕ್ಕಳಿಗಾಗಿ ೨+ ಕಾಮಿಕ್ ಪುಸ್ತಕ ಆರ್ಡರ್‌ಗಳ ಮೇಲೆ ವಿಶೇಷ ಉಳಿತಾಯ",
+    collectorStamp: "ಸಂಗ್ರಾಹಕ ಆವೃತ್ತಿ • ೨೪ ಪುಟಗಳು",
     masthead: "ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ಗ್ರಾಫಿಕ್ ನಾವೆಲ್",
   },
   hi: {
     yogiShieldTitle: "पॉकेट योगी कवच • दैनिक शक्ति कार्ड",
-    upsellHeadline: "यह दिव्य कॉमिक अपने परिवार को उपहार में दें!",
+    upsellHeadline: "अपने परिवार को भी उपहार दें २४ पृष्ठों की दिव्य डेस्टिनी कॉमिक बुक!",
     upsellBody:
-      "आपने अपनी हीरो यात्रा जी ली है—अब अपने जीवनसाथी, माता-पिता और बच्चों के लिए उनकी अपनी 37-पृष्ठ वैयक्तिकृत डेस्टिनी कॉमिक बुक बनवाएं!",
-    bundleOffer: "फैमिली बंडल ऑफर: २+ परिवार के सदस्यों के लिए विशेष कॉम्बो बचत",
-    collectorStamp: "कलेक्टर एडिशन • ३७ पृष्ठ",
+      "आपने अपनी हीरो यात्रा जी ली है—अब अपने जीवनसाथी, माता-पिता और बच्चों के लिए उनकी अपनी जन्म कुंडली पर आधारित २४-पृष्ठ वैयक्तिकृत हीरो कॉमिक बुक बनवाएं!",
+    bundleOffer: "फैमिली कलेक्टर बंडल: जीवनसाथी, माता-पिता व बच्चों की २+ कॉमिक बुक्स पर विशेष कॉम्बो बचत",
+    collectorStamp: "कलेक्टर एडिशन • २४ पृष्ठ",
     masthead: "बग्गोण पंचांग ग्राफिक नॉवेल",
   },
   mr: {
     yogiShieldTitle: "पॉकेट योगी कवच • दैनिक शक्ती कार्ड",
-    upsellHeadline: "हे खास कॉमिक आपल्या कुटुंबाला भेट द्या!",
+    upsellHeadline: "आपल्या कुटुंबालाही भेट द्या २४ पानांचे दिव्य डेस्टिनी कॉमिक बुक!",
     upsellBody:
-      "तुम्ही तुमचा हिरो प्रवास अनुभवला आहे—आता तुमच्या जोडीदार, आई-वडील आणि मुलांसाठी त्यांचे स्वतःचे ३७-पानांचे वैयक्तिकृत डेस्टिनी कॉमिक बुक तयार करा!",
-    bundleOffer: "फॅमिली बंडल ऑफर: २+ कुटुंब सदस्यांसाठी विशेष कॉम्बो सवलत",
-    collectorStamp: "कलेक्टर एडिशन • ३७ पाने",
+      "तुम्ही तुमचा हिरो प्रवास अनुभवला आहे—आता तुमच्या जोडीदार, आई-वडील आणि मुलांसाठी त्यांच्या जन्मकुंडलीवर आधारित २४-पानांचे वैयक्तिकृत हिरो कॉमिक बुक तयार करा!",
+    bundleOffer: "फॅमिली कलेक्टर बंडल: जोडीदार, पालक आणि मुलांसाठी २+ कॉमिक बुक्सवर विशेष सवलत",
+    collectorStamp: "कलेक्टर एडिशन • २४ पाने",
     masthead: "बग्गोण पंचांग ग्राफिक नॉव्हेल",
   },
   te: {
     yogiShieldTitle: "పాకెట్ యోగి కవచం • రోజువారీ శక్తి కార్డు",
-    upsellHeadline: "ఈ హీరో కామిక్ పుస్తకాన్ని మీ కుటుంబానికి బహుమతిగా ఇవ్వండి!",
+    upsellHeadline: "మీ కుటుంబానికి కూడా బహుమతిగా ఇవ్వండి 24 పేజీల దివ్య డెస్టినీ కామిక్ పుస్తకం!",
     upsellBody:
-      "మీ హీరో ప్రయాణం పూర్తిచేశారు—ఇప్పుడు మీ జీవిత భాగస్వామి, తల్లిదండ్రులు & పిల్లల కోసం వారి స్వంత 37-పేజీల వ్యక్తిగత డెస్టినీ కామిక్‌ను సృష్టించండి!",
-    bundleOffer: "ఫ్యామిలీ బండిల్ ఆఫర్: 2+ కుటుంబ సభ్యుల ఆర్డర్లపై ప్రత్యేక కాంబో రాయితీ",
-    collectorStamp: "కలెక్టర్ ఎడిషన్ • 37 పేజీలు",
+      "మీ హీరో ప్రయాణం పూర్తిచేశారు—ఇప్పుడు మీ జీవిత భాగస్వామి, తల్లిదండ్రులు & పిల్లల కోసం వారి జన్మకుండలి ఆధారంగా 24-పేజీల వ్యక్తిగత హీరో కామిక్ పుస్తకాన్ని సృష్టించండి!",
+    bundleOffer: "ఫ్యామిలీ కలెక్టర్ బండిల్: భాగస్వామి, తల్లిదండ్రులు & పిల్లల 2+ కామిక్ పుస్తకాలపై ప్రత్యేక రాయితీ",
+    collectorStamp: "కలెక్టర్ ఎడిషన్ • 24 పేజీలు",
     masthead: "బగ్గోణ పంచాంగ గ్రాఫిక్ నవల్",
   },
   ta: {
     yogiShieldTitle: "பாக்கெட் யோகி கவசம் • தினசரி சக்தி அட்டை",
-    upsellHeadline: "இந்த காமிக் புத்தகத்தை உங்கள் குடும்பத்திற்குப் பரிசளியுங்கள்!",
+    upsellHeadline: "உங்கள் குடும்பத்தினருக்கும் பரிசளியுங்கள் 24 பக்க விதி காமிக் புத்தகம்!",
     upsellBody:
-      "உங்கள் ஹீரோ பயணத்தை வாழ்ந்துவிட்டீர்கள்—இப்போது உங்கள் துணை, பெற்றோர் மற்றும் குழந்தைகளுக்கும் அவரவர் 37-பக்க தனிப்பயன் விதி காமிக் புத்தகத்தை உருவாக்குங்கள்!",
-    bundleOffer: "குடும்பத் தொகுப்பு சலுகை: 2+ குடும்ப உறுப்பினர் ஆர்டர்களுக்கு சிறப்புச் சேமிப்பு",
-    collectorStamp: "கலெக்டர் பதிப்பு • 37 பக்கங்கள்",
+      "உங்கள் ஹீரோ பயணத்தை வாழ்ந்துவிட்டீர்கள்—இப்போது உங்கள் துணை, பெற்றோர் மற்றும் குழந்தைகளுக்கும் அவரவர் ஜாதக அடிப்படையில் 24-பக்க தனிப்பயன் ஹீரோ காமிக் புத்தகத்தை உருவாக்குங்கள்!",
+    bundleOffer: "குடும்பத் தொகுப்பு சலுகை: துணை, பெற்றோர் & குழந்தைகளுக்கான 2+ காமிக் புத்தகங்களுக்குச் சிறப்புச் சேமிப்பு",
+    collectorStamp: "கலெக்டர் பதிப்பு • 24 பக்கங்கள்",
     masthead: "பக்கோண பஞ்சாங்க கிராபிக் நாவல்",
   },
   ml: {
     yogiShieldTitle: "പോക്കറ്റ് യോഗി കവചം • ദിനശക്തി കാർഡ്",
-    upsellHeadline: "ഈ കോമിക് പുസ്തകം നിങ്ങളുടെ കുടുംബത്തിന് സമ്മാനിക്കൂ!",
+    upsellHeadline: "നിങ്ങളുടെ കുടുംബത്തിനും സമ്മാനിക്കൂ 24 പേജുള്ള ഡെസ്റ്റിനി കോമിക് പുസ്തകം!",
     upsellBody:
-      "നിങ്ങളുടെ ഹീറോ യാത്ര പൂർത്തിയാക്കി—ഇനി ജീവിതപങ്കാളിക്കും മാതാപിതാക്കൾക്കും മക്കൾക്കും അവരുടേതായ 37-പേജ് വ്യക്തിഗത വിധി കോമിക് പുസ്തകം സൃഷ്ടിക്കൂ!",
-    bundleOffer: "ഫാമിലി ബണ്ടിൽ ഓഫർ: 2+ കുടുംബാംഗങ്ങൾക്കായി പ്രത്യേക കോംബോ ആനുകൂല്യം",
-    collectorStamp: "കളക്ടർ എഡിഷൻ • 37 പേജുകൾ",
+      "നിങ്ങളുടെ ഹീറോ യാത്ര പൂർത്തിയാക്കി—ഇനി ജീവിതപങ്കാളിക്കും മാതാപിതാക്കൾക്കും മക്കൾക്കും അവരുടെ ജാതകത്തെ അടിസ്ഥാനമാക്കി 24-പേജ് വ്യക്തിഗത ഹീറോ കോമിക് പുസ്തകം സൃഷ്ടിക്കൂ!",
+    bundleOffer: "ഫാമിലി കളക്ടർ ബണ്ടിൽ: പങ്കാളി, മാതാപിതാക്കൾ & മക്കൾക്കായി 2+ കോമിക് ബുക്കുകൾക്ക് പ്രത്യേക ആനുകൂല്യം",
+    collectorStamp: "കളക്ടർ എഡിഷൻ • 24 പേജുകൾ",
     masthead: "ബഗ്ഗോണ പഞ്ചാംഗ ഗ്രാഫിക് നോവൽ",
   },
   en: {
     yogiShieldTitle: "Pocket Yogi Shield • Daily Power Card",
-    upsellHeadline: "Gift This Destiny Comic to Your Family!",
+    upsellHeadline: "Gift Your Family Their Own 24-Page Destiny Comic Book!",
     upsellBody:
-      "You've lived your Hero's Journey—now gift your Spouse, Parents & Children their own personalized 37-Page Destiny Comic Book!",
-    bundleOffer: "Family Bundle Offer: Save on 2+ Family Member Editions",
-    collectorStamp: "Collector's Edition • 37 Pages",
+      "You've lived your Hero's Journey—now create personalized Janma Kundali 24-Page Destiny Comic Books for your Spouse, Parents & Children!",
+    bundleOffer: "Family Collector Bundle: Save on 2+ Personalized Family Comic Books (Spouse, Parents & Children)",
+    collectorStamp: "Collector's Edition • 24 Pages",
     masthead: "Baggona Panchanga Graphic Novel",
   },
 };
@@ -599,11 +599,11 @@ function clampComicText(raw: string, maxChars: number): string {
 }
 
 function bubbleCapForLang(lang: SupportedComicLanguage): number {
-  return lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 106 : 122;
+  return lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 185 : 195;
 }
 
 function narrationCapForLang(lang: SupportedComicLanguage): number {
-  return lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 122 : 136;
+  return lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 210 : 220;
 }
 
 const NATIVE_ACT_LABELS_7L: Record<1 | 2 | 3 | 4, Record<SevenLang, string>> = {
@@ -1323,7 +1323,7 @@ function buildPanelsForLayout(params: {
           {
             speaker: guruName,
             speakerRole: "guruji",
-            text: bText(isPageB ? batchItem.actionStepDialoguePageB : batchItem.pageABridgeCaption),
+            text: bText(isPageB ? batchItem.actionStepDialoguePageB : batchItem.parableDialoguePageB),
             bubbleType: "speech",
             position: "top-left",
             tailDirection: "down-left",
@@ -2141,11 +2141,22 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
   const editionDigits = toNativeDigits7L(editionPages, lang);
   const backLocale = {
     ...backLocaleRaw,
-    upsellBody: backLocaleRaw.upsellBody.replace(/37|೩೭|३७/g, editionDigits),
-    collectorStamp: backLocaleRaw.collectorStamp.replace(/37|೩೭|३७/g, editionDigits),
+    upsellHeadline: backLocaleRaw.upsellHeadline.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits),
+    upsellBody: backLocaleRaw.upsellBody.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits),
+    collectorStamp: backLocaleRaw.collectorStamp.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits),
   };
   const issueInt = (Math.abs(sessionEntropySeed.split("").reduce((a, c) => a * 31 + c.charCodeAt(0), 108)) % 899) + 100;
   const issueNum = `#${toNativeDigits7L(issueInt, lang)}`;
+  const teaserText = FAMILY_TEASER_DEFAULT_7L[lang].replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits);
+  const hasComicBundleFocus = (s: string) =>
+    /(comic|ಕಾಮಿಕ್|कॉमिक|कॉम‍िक|காமிக்|కామిక్|കോമിക്)/i.test(s);
+  const finalBackHeadline = hasComicBundleFocus(backHeadline)
+    ? backHeadline.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits)
+    : backLocale.upsellHeadline;
+  const finalBackBody = hasComicBundleFocus(backBody)
+    ? backBody.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits)
+    : backLocale.upsellBody;
+  const finalBackBundle = hasComicBundleFocus(backBundle) ? backBundle : backLocale.bundleOffer;
   const refHeroToken =
     params.referralHeroId ||
     Buffer.from(`${astrology.user.rawName}|${astrology.user.birthDate}`, "utf8")
@@ -2214,7 +2225,7 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
       ? COMPACT_24_SCENE_INDICES.map((origCh, idx) => ({ sceneNum: idx + 1, topicCh: origCh }))
       : CHAPTER_TOPICS.map((t) => ({ sceneNum: t.chapterNumber, topicCh: t.chapterNumber }));
 
-  const teaserText = FAMILY_TEASER_DEFAULT_7L[lang].replace(/37|೩೭|३७/g, editionDigits);
+  const teaserTextNormalized = teaserText;
   let nextPageNum = 2;
   for (let idx = 0; idx < sceneChapterIndices.length; idx += 1) {
     const { sceneNum, topicCh } = sceneChapterIndices[idx]!;
@@ -2253,7 +2264,7 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
       layoutTemplate: resolvedPageALayout,
       panels: pageAPanels,
       familyTeaserRibbon: meta.isFamilyChapter
-        ? chData.familyTeaserRibbon || teaserText
+        ? chData.familyTeaserRibbon || teaserTextNormalized
         : undefined,
     });
 
@@ -2286,7 +2297,7 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
             ? buildLoreVisual(meta.loreKind, astrology, chData.chapterTitle)
             : undefined,
         familyTeaserRibbon: meta.isFamilyChapter
-          ? chData.familyTeaserRibbon || teaserText
+          ? chData.familyTeaserRibbon || teaserTextNormalized
           : undefined,
         pageTurnHook: chData.nextChapterHookPageB,
       });
@@ -2311,9 +2322,9 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
       luckyDay: astrology.analysis.luckyDay,
       nakshatraTree: astrology.analysis.nakshatraTree,
       dailyMantra: astrology.analysis.dailyMantra,
-      familyUpsellHeadline: backHeadline || backLocale.upsellHeadline,
-      familyUpsellBody: backBody || backLocale.upsellBody,
-      familyBundleOffer: backBundle || backLocale.bundleOffer,
+      familyUpsellHeadline: finalBackHeadline,
+      familyUpsellBody: finalBackBody,
+      familyBundleOffer: finalBackBundle,
       qrTargetUrl,
     },
   });
@@ -2555,8 +2566,9 @@ Return ONLY valid JSON:
   const backLocaleRaw = BACK_COVER_COPY_7L[lang];
   const backLocale = {
     ...backLocaleRaw,
-    upsellBody: backLocaleRaw.upsellBody.replace(/37|೩೭|३७/g, editionDigits),
-    collectorStamp: backLocaleRaw.collectorStamp.replace(/37|೩೭|३७/g, editionDigits),
+    upsellHeadline: backLocaleRaw.upsellHeadline.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits),
+    upsellBody: backLocaleRaw.upsellBody.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits),
+    collectorStamp: backLocaleRaw.collectorStamp.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits),
   };
   const issueNum = `#${toNativeDigits7L(108, lang)}`;
   const refHeroToken = Buffer.from(`${astrology.user.rawName}|${astrology.user.birthDate}`, "utf8")
@@ -2700,9 +2712,18 @@ Return ONLY valid JSON:
       luckyDay: astrology.analysis.luckyDay,
       nakshatraTree: astrology.analysis.nakshatraTree,
       dailyMantra: astrology.analysis.dailyMantra,
-      familyUpsellHeadline: resp.backCoverUpsellHeadline || backLocale.upsellHeadline,
-      familyUpsellBody: resp.backCoverUpsellBody || backLocale.upsellBody,
-      familyBundleOffer: resp.backCoverBundleOffer || backLocale.bundleOffer,
+      familyUpsellHeadline:
+        resp.backCoverUpsellHeadline && /(comic|ಕಾಮಿಕ್|कॉमिक|कॉम‍िक|காமிக்|కామిక్|കോമിക്)/i.test(resp.backCoverUpsellHeadline)
+          ? resp.backCoverUpsellHeadline.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits)
+          : backLocale.upsellHeadline,
+      familyUpsellBody:
+        resp.backCoverUpsellBody && /(comic|ಕಾಮಿಕ್|कॉमिक|कॉम‍िक|காமிக்|కామిక్|കോമിക്)/i.test(resp.backCoverUpsellBody)
+          ? resp.backCoverUpsellBody.replace(/24|೨೪|२४|37|೩೭|३७/g, editionDigits)
+          : backLocale.upsellBody,
+      familyBundleOffer:
+        resp.backCoverBundleOffer && /(comic|ಕಾಮಿಕ್|कॉमिक|कॉम‍िक|காமிக்|కామిక్|കോമിക്)/i.test(resp.backCoverBundleOffer)
+          ? resp.backCoverBundleOffer
+          : backLocale.bundleOffer,
       qrTargetUrl,
     },
   });
@@ -2739,17 +2760,39 @@ const CHAPTER_TRANSITION_PREFIX_7L: Record<
   en: { deepenStep: "Going deeper:", takeaway: "Resolved:", nextLead: "Next chapter" },
 };
 
+function wordJaccard(a: string, b: string): number {
+  const tok = (s: string) =>
+    new Set(
+      s
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]/gu, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 2)
+    );
+  const s1 = tok(a);
+  const s2 = tok(b);
+  if (s1.size === 0 || s2.size === 0) return 0;
+  let inter = 0;
+  for (const w of s1) if (s2.has(w)) inter += 1;
+  return inter / (s1.size + s2.size - inter);
+}
+
 /**
- * Deterministic guard ensuring zero verbatim dialogue/caption repetition between Page A & Page B
- * of the same chapter, and accurate Next-Chapter cliffhanger transitions across Chapters 1..17.
+ * Deterministic guard ensuring zero verbatim/near-duplicate dialogue/caption repetition across Page A & Page B
+ * AND across all chapters of the book (< 0.60 similarity), plus accurate Next-Chapter cliffhanger transitions.
  */
 function enforceChapterDistinctnessAndTransitions(
   chaptersMap: Map<number, StoryboardBatchResponse["chapters"][number]>,
   lang: SevenLang
 ): void {
   const tr = CHAPTER_TRANSITION_PREFIX_7L[lang];
+  const globalSeenLines: string[] = [];
+  const totalCh = Math.max(1, chaptersMap.size);
+  const sortedKeys = Array.from(chaptersMap.keys()).sort((a, b) => a - b);
+  const maxPreFiveYearCh = totalCh <= 12 ? 7 : 12;
 
-  for (const [chNum, ch] of chaptersMap.entries()) {
+  for (const chNum of sortedKeys) {
+    const ch = chaptersMap.get(chNum)!;
     const pageASet = new Set([
       ch.heroQuestionPageA.trim(),
       ch.revelationCaptionPageA.trim(),
@@ -2771,7 +2814,30 @@ function enforceChapterDistinctnessAndTransitions(
       ch.empoweredTakeawayPageB = clampComicText(`${tr.takeaway} ${ch.empoweredTakeawayPageB}`, bubbleCapForLang(lang));
     }
 
-    if (chNum < 13 && /(5\s*year|five\s*year|೫\s*ವರ್ಷ|5\s*ವರ್ಷ|5\s*साल|5\s*वर्ष|5\s*సంవత్సర|5\s*ஆண்ட|5\s*വർഷ)/i.test(ch.nextChapterHookPageB)) {
+    const ensureGlobalUnique = (val: string, label: string, cap: number): string => {
+      const collides = globalSeenLines.some((prev) => wordJaccard(val, prev) >= 0.6);
+      if (!collides) {
+        globalSeenLines.push(val);
+        return val;
+      }
+      const differentiated = clampComicText(
+        `${ch.chapterTitle} (${label}): ${val.replace(/^[^:]+:\s*/, "")}`,
+        cap
+      );
+      globalSeenLines.push(differentiated);
+      return differentiated;
+    };
+
+    const chDigits = toNativeDigits7L(chNum, lang);
+    ch.heroQuestionPageA = ensureGlobalUnique(ch.heroQuestionPageA, `${UI_LABELS_7L[lang].chapterPrefix} ${chDigits}A`, bubbleCapForLang(lang));
+    ch.revelationDialoguePageA = ensureGlobalUnique(ch.revelationDialoguePageA, `${UI_LABELS_7L[lang].chapterPrefix} ${chDigits}R`, bubbleCapForLang(lang));
+    ch.heroTwistReactionPageA = ensureGlobalUnique(ch.heroTwistReactionPageA, `${UI_LABELS_7L[lang].chapterPrefix} ${chDigits}T`, bubbleCapForLang(lang));
+    ch.followUpQuestionPageB = ensureGlobalUnique(ch.followUpQuestionPageB, `${UI_LABELS_7L[lang].chapterPrefix} ${chDigits}B`, bubbleCapForLang(lang));
+    ch.parableDialoguePageB = ensureGlobalUnique(ch.parableDialoguePageB, `${ch.parableTitlePageB}`, bubbleCapForLang(lang));
+    ch.actionStepDialoguePageB = ensureGlobalUnique(ch.actionStepDialoguePageB, tr.deepenStep, bubbleCapForLang(lang));
+    ch.empoweredTakeawayPageB = ensureGlobalUnique(ch.empoweredTakeawayPageB, tr.takeaway, bubbleCapForLang(lang));
+
+    if (chNum <= maxPreFiveYearCh && /(5\s*year|five\s*year|೫\s*ವರ್ಷ|5\s*ವರ್ಷ|5\s*साल|5\s*वर्ष|5\s*సంవత్సర|5\s*ஆண்ட|5\s*വർഷ)/i.test(ch.nextChapterHookPageB)) {
       const nextCh = chaptersMap.get(chNum + 1);
       if (nextCh?.chapterTitle) {
         ch.nextChapterHookPageB = clampComicText(`${tr.nextLead}: ${nextCh.chapterTitle}`, narrationCapForLang(lang));

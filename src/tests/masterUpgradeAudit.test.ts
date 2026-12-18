@@ -33,9 +33,13 @@ import type { MasterReferenceBundle } from "../comic/characterSheetService";
 import {
   exportComicBookPdfAndShareCard,
   isPlaywrightBrowserAvailable,
+  launchPlaywrightBrowser,
+  lockPlaywrightPageNetwork,
   renderComicHtmlDocument,
 } from "../comic/pdfExportService";
 import { renderOpenStudioComicPanel } from "../comic/providers/openStudioFallbackRenderer";
+import { getImageProviderStartupDiagnostics } from "../comic/providers/imageRouter";
+import { computePanelDHash64, computePanelSha256, hammingDistance64 } from "../comic/uniquenessGuard";
 import { handleGenerateComicPdfRequest } from "../comic/comicPipelineServer";
 import {
   computeComicDailyCapacitySummary,
@@ -210,22 +214,51 @@ describe("Phase 5 Master Upgrade Pre-PDF QA Gate (Vinayak KN + EN)", () => {
     const age35Pool = resolvePaintedAvatarAssetDir(35, "male", "vinayak_seed");
     expect(["ava_19_gents_surya", "ava_20_gents_agni", "ava_ya_m3"]).toContain(age35Pool.avatarDir);
 
-    // Zero zodiac_scene.webp double-Guruji backdrop in openStudioFallbackRenderer.ts
+    // Zero zodiac_scene.webp double-Guruji, zero sprite cutouts, zero angry lightning-punch "super", zero flat circle orbs
     const rendererSource = fs.readFileSync(
       path.join(process.cwd(), "src/comic/providers/openStudioFallbackRenderer.ts"),
       "utf8"
     );
+    const mangaStageSource = fs.readFileSync(
+      path.join(process.cwd(), "src/features/comic/components/ComicMangaStage.tsx"),
+      "utf8"
+    );
+    const rosterSource = fs.readFileSync(
+      path.join(process.cwd(), "src/features/comic/avataraRoster30.ts"),
+      "utf8"
+    );
     expect(rendererSource).not.toContain('"scenes/zodiac_scene.webp"');
     expect(rendererSource).not.toContain('"pandit/zodiac_scene.webp"');
-    // Face-protection lock: never overlay createAtmosphericOverlayPng across characters in duo or cover paths
     expect(rendererSource).not.toContain("function createAtmosphericOverlayPng");
+    expect(rendererSource).not.toContain("buildSoftEdgeFeatherMaskSvg");
+    expect(rendererSource).not.toContain("planetOrb");
+    expect(rendererSource).not.toContain('return "super"');
+    expect(rendererSource).not.toContain('"super"');
+    expect(rendererSource).not.toMatch(/positivePool\s*=\s*\[[^\]]*"cover"/);
+    expect(rendererSource).not.toContain("dual_victory");
+    expect(mangaStageSource).not.toContain("super.webp");
+    expect(mangaStageSource).not.toContain("cover.webp");
+    expect(rosterSource).not.toContain('return "super"');
+
+    // Explicit Provider Health & Diagnostic Guard lists exact missing env vars
+    const prevCfId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const prevCfTok = process.env.CLOUDFLARE_API_TOKEN;
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    delete process.env.CLOUDFLARE_API_TOKEN;
+    const diagMissing = getImageProviderStartupDiagnostics();
+    expect(diagMissing.cloudflareConfigured).toBe(false);
+    expect(diagMissing.missingPrimaryVars).toContain("CLOUDFLARE_ACCOUNT_ID");
+    expect(diagMissing.missingPrimaryVars).toContain("CLOUDFLARE_API_TOKEN");
+    expect(diagMissing.warningMessage).toContain("CLOUDFLARE_ACCOUNT_ID");
+    if (prevCfId !== undefined) process.env.CLOUDFLARE_ACCOUNT_ID = prevCfId;
+    if (prevCfTok !== undefined) process.env.CLOUDFLARE_API_TOKEN = prevCfTok;
   });
 
   it("2b. Cover image & server quota_status preserve razor-sharp faces and expose per-model complete comic book capacity", async () => {
     // Compare Page 1 Splash Cover center face region against its exact source avatar file (must stay sharp & unblurred, zero orb/circle overlay)
     const pickedAvatar = resolvePaintedAvatarAssetDir(35, "male", "face-clarity-check");
     const variant = 13; // page 1 * 13 + panel 0 * 7
-    const orderedCoverPoses = ["super", "anjali", "curious", "cover"];
+    const orderedCoverPoses = ["anjali", "curious", "thinking"];
     const poseName = orderedCoverPoses[variant % orderedCoverPoses.length]!;
     const avatarRaw = fs.readFileSync(
       path.join(process.cwd(), "public/comic_art/avatars", pickedAvatar.avatarDir, `${poseName}.webp`)
@@ -369,7 +402,22 @@ describe("Phase 5 Master Upgrade Pre-PDF QA Gate (Vinayak KN + EN)", () => {
       expect(reAudit.report.wrongHeroNameLeakCount, `${label} wrongHeroNameLeakCount`).toBe(0);
       expect(reAudit.report.speakerRoleDirectionViolations, `${label} speakerRoleDirectionViolations`).toBe(0);
       expect(reAudit.report.narrationCopiedIntoDialogueCount, `${label} narrationCopiedIntoDialogueCount`).toBe(0);
+      expect(reAudit.report.narrationFirstPersonLeaks, `${label} narrationFirstPersonLeaks`).toBe(0);
+      expect(reAudit.report.crossPageDuplicateDialogues, `${label} crossPageDuplicateDialogues`).toBe(0);
+      expect(reAudit.report.cliffhangerMismatchCount, `${label} cliffhangerMismatchCount`).toBe(0);
       expect(reAudit.report.brokenIndicFragmentCount, `${label} brokenIndicFragmentCount`).toBe(0);
+
+      // Verify 5-Year forecast cards: 0 self-transitions, 0 raw bracket tags, 0 score-vs-Peak contradictions
+      for (const yr of ast.analysis.fiveYearForecast) {
+        const yrText = `${yr.theme} ${yr.keyOpportunity} ${yr.caution}`;
+        expect(yrText, `${label} ${yr.year} brackets`).not.toMatch(/\[[^\]]+\]/);
+        expect(yrText, `${label} ${yr.year} self-transition`).not.toMatch(
+          /(?:^|[\s–-])([A-Za-z]+|[\u0C80-\u0CFF]+(?:\s*\([^\)]+\))?)(?:\s*ದಿಂದ|\s+to)\s+\1(?=$|[\s,.!?;:])/i
+        );
+        if (yr.score < 60) {
+          expect(yrText, `${label} ${yr.year} <60 Peak contradiction`).not.toMatch(/ಶಿಖರ|\bPeak\b/i);
+        }
+      }
 
       // Choreographer compliance
       const choreo = auditChoreographerCompliance(pkg.script.pages);
@@ -439,29 +487,65 @@ describe("Phase 5 Master Upgrade Pre-PDF QA Gate (Vinayak KN + EN)", () => {
     expect(imgSummary.uniquenessAudit.perceptualNearCloneCollisions).toBe(0);
     expect(imgSummary.uniquenessAudit.uniqueSha256Count).toBe(imgSummary.totalPanelsRendered);
 
-    // HTML DOM check: Speaker dock binding, Panchabhuta icons, unclipped 5-year cards
+    // Specifically verify Page 20 has 3 completely distinct scenes (SHA-256 unique + dHash distance > 12)
+    const p20 = pkg24Kn.script.pages.find((p) => p.pageNumber === 20)!;
+    expect(p20.panels.length).toBeGreaterThanOrEqual(3);
+    const p20Hashes: Array<{ sha: string; dh: bigint }> = [];
+    for (const panel of p20.panels) {
+      const b64 = (panel.artImageDataUrl || "").replace(/^data:image\/[^;]+;base64,/, "");
+      const buf = Buffer.from(b64, "base64");
+      p20Hashes.push({ sha: computePanelSha256(buf), dh: await computePanelDHash64(buf) });
+    }
+    expect(new Set(p20Hashes.map((h) => h.sha)).size).toBe(p20.panels.length);
+    for (let i = 0; i < p20Hashes.length; i += 1) {
+      for (let j = i + 1; j < p20Hashes.length; j += 1) {
+        expect(hammingDistance64(p20Hashes[i]!.dh, p20Hashes[j]!.dh)).toBeGreaterThan(12);
+      }
+    }
+
+    // HTML DOM check: Speaker dock binding, Panchabhuta icons, Ketu mantra completeness, Page 24 Family Comic Back Cover
     const html24 = renderComicHtmlDocument({ script: pkg24Kn.script, astrology: astrologyKn });
     expect(html24).toContain('aria-label="fire"');
     expect(html24).toContain('aria-label="earth"');
     expect(html24).toContain('aria-label="air"');
     expect(html24).toContain('aria-label="water"');
     expect(html24).toContain("five-year-card");
-    // Ensure speech bubbles never drop speaker-role or bubble-pos metadata in rendered HTML
     expect(html24).toContain("data-speaker-role=");
     expect(html24).toContain("data-bubble-pos=");
+    expect(html24).toContain("speaker-badge");
+    expect(html24).toContain("ಓಂ ಸ್ರಾಂ ಸ್ರೀಂ ಸ್ರೌಂ ಸಃ ಕೇತವೇ ನಮಃ");
+    expect(html24).not.toContain("ಬೃಹಸ್ಪತಿಪೂರ್ಣ");
+    // Ensure zero speech bubbles truncate mid-sentence with ellipsis "..."
+    const bubbleTexts = html24.match(/class="speech-text indic-safe"[^>]*>([^<]+)</g) || [];
+    expect(bubbleTexts.filter((b) => b.includes("…")).length).toBe(0);
+    // Page 24 Family 24-Page Comic Book Upsell Back Cover verification
+    const backMeta24 = pkg24Kn.script.pages[23]!.backCoverMetadata!;
+    expect(backMeta24.familyUpsellHeadline).toContain("ಕುಟುಂಬ");
+    expect(backMeta24.familyUpsellHeadline).toContain("೨೪");
+    expect(backMeta24.familyUpsellHeadline).toContain("ಕಾಮಿಕ್");
+    expect(backMeta24.familyUpsellBody).toContain("ಸಂಗಾತಿ");
+    expect(backMeta24.familyUpsellBody).toContain("ತಂದೆ-ತಾಯಿ");
+    expect(backMeta24.familyUpsellBody).toContain("ಮಕ್ಕಳಿಗೂ");
+    expect(backMeta24.familyUpsellBody).toContain("೨೪");
+    expect(backMeta24.familyBundleOffer).toContain("ಕುಟುಂಬ");
+    expect(pkg24En.script.pages[23]!.backCoverMetadata!.familyUpsellHeadline).toContain("24-Page Destiny Comic Book");
 
-    // Run real Playwright PDF Export + DOM Layout Guard & save Proof PDF if Playwright is available
+    // Run real Playwright PDF Export + DOM Layout Guard & save Proof PDF + key inspection PNGs
     const pwAvailable = await isPlaywrightBrowserAvailable();
     expect(pwAvailable).toBe(true);
     const pdfRes = await exportComicBookPdfAndShareCard({
       script: pkg24Kn.script,
       astrology: astrologyKn,
       strictLayoutGuard: true,
+      capturePageScreenshots: [1, 3, 12, 13, 16, 18, 19, 20, 21, 22, 24],
     });
 
     expect(pdfRes.pageCount).toBe(24);
     expect(pdfRes.layoutGuard.remainingOverlaps).toBe(0);
     expect(pdfRes.layoutGuard.remainingClippedElements).toBe(0);
+    expect(pdfRes.layoutGuard.topClip).toBe(0);
+    expect(pdfRes.layoutGuard.bottomClip).toBe(0);
+    expect(pdfRes.layoutGuard.leftRightClip).toBe(0);
     expect(pdfRes.layoutGuard.truncatedEllipsisCards).toBe(0);
     expect(pdfRes.layoutGuard.headerEllipsisTruncations).toBe(0);
     expect(pdfRes.pdfBuffer.subarray(0, 5).toString("utf8")).toBe("%PDF-");
@@ -471,5 +555,53 @@ describe("Phase 5 Master Upgrade Pre-PDF QA Gate (Vinayak KN + EN)", () => {
     const proofPdfPath = path.join(proofDir, "Vinayak_Keremarkande_24Page_Proof_KN.pdf");
     fs.writeFileSync(proofPdfPath, pdfRes.pdfBuffer);
     expect(fs.statSync(proofPdfPath).size).toBeGreaterThan(50_000);
+    for (const shot of pdfRes.pageScreenshots || []) {
+      fs.writeFileSync(path.join(proofDir, `page_${shot.pageNumber}.png`), shot.pngBuffer);
+    }
+
+    // FIX 3 Playwright DOM + per-word glyph bounding box verification on Page 24 dailyMantra
+    const browser = await launchPlaywrightBrowser();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1240, height: 1754 } });
+      await lockPlaywrightPageNetwork(page);
+      await page.setContent(html24, { waitUntil: "load" });
+      const mantraGlyphCheck = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const el = document.querySelector('[data-testid="back-cover-daily-mantra"]');
+        if (!el || !el.firstChild) {
+          return { found: false, text: "", wordBoxes: [] as Array<{ word: string; width: number; height: number }> };
+        }
+        const fullText = (el.textContent || "").trim();
+        const textNode = el.firstChild;
+        const wordBoxes: Array<{ word: string; width: number; height: number }> = [];
+        const rx = /\S+/g;
+        let match: RegExpExecArray | null;
+        while ((match = rx.exec(fullText)) !== null) {
+          const range = document.createRange();
+          range.setStart(textNode, match.index);
+          range.setEnd(textNode, match.index + match[0].length);
+          const rect = range.getBoundingClientRect();
+          wordBoxes.push({ word: match[0], width: rect.width, height: rect.height });
+        }
+        return { found: true, text: fullText, wordBoxes };
+      });
+      expect(mantraGlyphCheck.found).toBe(true);
+      expect(mantraGlyphCheck.text).toBe("ಓಂ ಸ್ರಾಂ ಸ್ರೀಂ ಸ್ರೌಂ ಸಃ ಕೇತವೇ ನಮಃ");
+      expect(mantraGlyphCheck.wordBoxes.map((w) => w.word)).toEqual([
+        "ಓಂ",
+        "ಸ್ರಾಂ",
+        "ಸ್ರೀಂ",
+        "ಸ್ರೌಂ",
+        "ಸಃ",
+        "ಕೇತವೇ",
+        "ನಮಃ",
+      ]);
+      for (const box of mantraGlyphCheck.wordBoxes) {
+        expect(box.width, `mantra word "${box.word}" width`).toBeGreaterThan(0);
+        expect(box.height, `mantra word "${box.word}" height`).toBeGreaterThan(0);
+      }
+    } finally {
+      await browser.close();
+    }
   }, 60_000);
 });
