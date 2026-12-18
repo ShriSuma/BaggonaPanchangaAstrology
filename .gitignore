@@ -17,3 +17,4 @@ scratch/
 *.mjs
 !lib/*.mjs
 !api/*.mjs
+!scripts/build-comic-server.mjs
