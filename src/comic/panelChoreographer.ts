@@ -201,13 +201,13 @@ export function enforcePanelSpeakerAndSentimentSync(
 }
 
 /**
- * Enforces strict Thought-Bubble quota (max 3 genuine internal monologues across all 37 pages)
+ * Enforces strict Thought-Bubble quota (max 3 genuine internal monologues across all interior pages)
  * and runs speaker/tail/sentiment sync across all pages.
  */
 export function applyPanelChoreographerAcrossBook(pages: ComicBookPage[]): void {
   let thoughtCount = 0;
   for (const page of pages) {
-    if (page.pageNumber === 1 || page.pageNumber === 37) continue;
+    if (page.layoutTemplate === "splash_cover" || page.layoutTemplate === "back_cover_upsell" || page.pageNumber === 1) continue;
     page.panels = page.panels.map((p) => {
       const synced = enforcePanelSpeakerAndSentimentSync(p, page.pageNumber);
       synced.dialogues = synced.dialogues.map((d) => {
@@ -241,7 +241,7 @@ export function auditChoreographerCompliance(pages: ComicBookPage[]): Choreograp
   const violations: string[] = [];
 
   for (const page of pages) {
-    if (page.pageNumber === 1 || page.pageNumber === 37) continue;
+    if (page.layoutTemplate === "splash_cover" || page.layoutTemplate === "back_cover_upsell" || page.pageNumber === 1) continue;
     for (const p of page.panels) {
       const hasHero =
         p.featuredSubjects.includes("hero") ||

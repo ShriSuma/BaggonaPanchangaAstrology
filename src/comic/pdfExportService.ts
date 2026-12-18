@@ -27,6 +27,7 @@ export interface ComicLayoutGuardReport {
   overflowFixesApplied: number;
   overlapFixesApplied: number;
   headerEllipsisTruncations: number;
+  truncatedEllipsisCards: number;
   remainingOverlaps: number;
   remainingClippedElements: number;
   diagnostics: string[];
@@ -438,9 +439,19 @@ export async function runComicLayoutGuard(
     // Pass 3: Strict final verification across all pages & panels
     const pages = Array.from(document.querySelectorAll<HTMLElement>(".comic-page"));
     let headerEllipsisTruncations = 0;
+    let truncatedEllipsisCards = 0;
     let remainingOverlaps = 0;
     let remainingClippedElements = 0;
     const diagnostics: string[] = [];
+
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(".five-year-card"));
+    for (const c of cards) {
+      const txt = c.textContent || "";
+      if (txt.includes("…") || txt.trim().endsWith("...") || c.scrollHeight > c.clientHeight + 2) {
+        truncatedEllipsisCards += 1;
+        diagnostics.push(`5-year forecast card truncated or overflowed: "${txt.slice(0, 48)}"`);
+      }
+    }
 
     for (let pIdx = 0; pIdx < pages.length; pIdx += 1) {
       const pageEl = pages[pIdx]!;
@@ -515,6 +526,7 @@ export async function runComicLayoutGuard(
       overflowFixesApplied,
       overlapFixesApplied,
       headerEllipsisTruncations,
+      truncatedEllipsisCards,
       remainingOverlaps,
       remainingClippedElements,
       diagnostics,
@@ -569,7 +581,8 @@ export async function exportComicBookPdfAndShareCard(params: {
       params.strictLayoutGuard !== false &&
       (layoutGuard.remainingOverlaps > 0 ||
         layoutGuard.remainingClippedElements > 0 ||
-        layoutGuard.headerEllipsisTruncations > 0)
+        layoutGuard.headerEllipsisTruncations > 0 ||
+        layoutGuard.truncatedEllipsisCards > 0)
     ) {
       throw new Error(
         `Comic Layout Guard failed (${layoutGuard.remainingOverlaps} overlaps, ${layoutGuard.remainingClippedElements} clipped): ${layoutGuard.diagnostics.join(" | ")}`

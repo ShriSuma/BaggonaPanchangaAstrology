@@ -92,8 +92,10 @@ function buildHeroVisualProfile(
     const isMatureMidlife = roundedAge >= 38;
     const beardDesc = isMatureMidlife
       ? "age-appropriate neatly trimmed salt-and-pepper beard and mustache, subtle silver at the temples"
-      : "neat short-trimmed dark beard or clean tailored jawline, thick dark hair";
-    const wardrobe = `Dignified tailored Nehru jacket in ${accentPalette} layered over crisp ivory kurta, subtle rudraksha bracelet on wrist`;
+      : "clean black hair with zero grey/silver strands, neat light short beard/stubble, fresh youthful thirties jawline";
+    const wardrobe = isMatureMidlife
+      ? `Dignified tailored Nehru jacket in ${accentPalette} layered over crisp ivory kurta, subtle rudraksha bracelet on wrist`
+      : `Modern smart-casual tailored linen blazer or crisp bandhgala kurta in ${accentPalette}, clean watch, energetic poise`;
     const face = `Dignified ${roundedAge}-year-old Indian man, ${beardDesc}, warm intelligent eyes, calm steady posture`;
     return {
       heroVisualDescription: `${face}, wearing ${wardrobe}.`,
@@ -242,7 +244,7 @@ export function resolvePaintedAvatarAssetDir(
     const dir = pool[hash % pool.length]!;
     return { avatarDir: dir, hasPrebakedBackdrop: !isFemale };
   }
-  if (ageYears <= 25) {
+  if (ageYears <= 37) {
     const pool = isFemale
       ? ["ava_23_lady_mahashakti", "ava_24_lady_lakshmi", "ava_ya_f3"]
       : ["ava_19_gents_surya", "ava_20_gents_agni", "ava_ya_m3"];

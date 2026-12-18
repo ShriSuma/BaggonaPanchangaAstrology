@@ -1,4 +1,5 @@
 import { GRAHA_7L, pick7, type SevenLang } from "../services/sampoornaMaster25Locale7L";
+import { countFearMongeringTerms, sanitizeFearMongeringText } from "../astrology/sacredTables7L";
 import type { AstrologyDataJSON, ComicBookScript, SupportedComicLanguage } from "./schemas";
 
 export interface ScriptPurityAuditReport {
@@ -6,6 +7,9 @@ export interface ScriptPurityAuditReport {
   totalStringsScanned: number;
   foreignScriptLeakCount: number;
   unlocalizedEnglishLeakCount: number;
+  bannedPlaceholderNameCount: number;
+  fearMongeringTermCount: number;
+  brokenIndicFragmentCount: number;
   diagnostics: string[];
 }
 
@@ -164,9 +168,63 @@ function buildForeignScriptRegex(lang: SupportedComicLanguage): RegExp | null {
   return null;
 }
 
+const PLACEHOLDER_NAMES_MAP: Array<{ name: string; rx: RegExp }> = [
+  { name: "Arun", rx: /(?:^|[^\p{L}])(?:Arun|ಅರುಣ್|ಅರುಣ|अरुण|അരുൺ|அருண்|అరుణ్)(?=$|[^\p{L}])/gu },
+  { name: "Ravi", rx: /(?:^|[^\p{L}])(?:Ravi|ರವಿ|रवि|രവി|ரவி|రవి)(?=$|[^\p{L}])/gu },
+  { name: "Ramesh", rx: /(?:^|[^\p{L}])(?:Ramesh|ರಮೇಶ್|ರಮೇಶ|रमेश|രമേശ്|ரமேஷ்|రమేష్)(?=$|[^\p{L}])/gu },
+  { name: "Suresh", rx: /(?:^|[^\p{L}])(?:Suresh|ಸುರೇಶ್|ಸುರೇಶ|सुरेश)(?=$|[^\p{L}])/gu },
+];
+
+export function validateAndRepairHeroName(
+  text: string,
+  realHeroFirstName: string,
+  realFullName?: string
+): { repaired: string; leakedNames: string[] } {
+  let out = String(text || "");
+  const cleanHero = String(realHeroFirstName || "").trim() || "Hero";
+  const allowCheck = `${cleanHero} ${realFullName || ""}`.toLowerCase();
+  const leakedNames: string[] = [];
+
+  out = out.replace(/\{\{\s*HERO_NAME\s*\}\}/gi, cleanHero);
+
+  for (const item of PLACEHOLDER_NAMES_MAP) {
+    if (allowCheck.includes(item.name.toLowerCase())) continue;
+    const rx = new RegExp(item.rx.source, item.rx.flags);
+    if (rx.test(out)) {
+      leakedNames.push(item.name);
+      out = out.replace(new RegExp(item.rx.source, item.rx.flags), (full) => {
+        const leading = full[0] && !/[\p{L}]/u.test(full[0]) ? full[0] : "";
+        return `${leading}${cleanHero}`;
+      });
+    }
+  }
+
+  return { repaired: out.replace(/\s{2,}/g, " ").trim(), leakedNames };
+}
+
+export const BROKEN_INDIC_FRAGMENT_RX =
+  /(?:^|\s)(?:ಗಳನ್ನು|ವನ್ನು|ಯಲ್ಲಿ|ದಲ್ಲಿ|ನಿಂದ|ಗಳಲ್ಲಿ|ಠಗಳನ್ನು|ನಿಜವಾದ\s+ವನ್ನು)(?=\s|$|[.,!?;:])/g;
+
+export function cleanBrokenIndicFragments(raw: string, lang: SupportedComicLanguage): string {
+  let out = String(raw || "");
+  if (lang === "kn") {
+    out = out
+      .replace(/(^|\s)ನಿಜವಾದ\s+ವನ್ನು(?=\s|$|[.,!?;:])/g, "$1ನಿಜವಾದ ಮಾರ್ಗವನ್ನು")
+      .replace(/(^|\s)[^\s]{0,2}(?:ಗಳನ್ನು|ವನ್ನು|ಯಲ್ಲಿ|ದಲ್ಲಿ|ನಿಂದ|ಗಳಲ್ಲಿ)(?=\s|$|[.,!?;:])/g, (m, lead, offset, fullStr) => {
+        const token = m.trim();
+        // If standalone or single broken consonant + suffix, remove cleanly
+        if (/^(?:ಗಳನ್ನು|ವನ್ನು|ಯಲ್ಲಿ|ದಲ್ಲಿ|ನಿಂದ|ಗಳಲ್ಲಿ)$/.test(token) || /^[\u0C80-\u0CFF]\u0CCD?(?:ಗಳನ್ನು|ವನ್ನು|ಯಲ್ಲಿ|ದಲ್ಲಿ)$/.test(token)) {
+          return lead;
+        }
+        return m;
+      });
+  }
+  return out.replace(/\s{2,}/g, " ").trim();
+}
+
 /**
  * Cleans parenthetical English clutter, common English planet/status words,
- * stray Latin tokens, and foreign Indic glyphs from non-English UI/story text.
+ * stray Latin tokens, orphaned Indic suffixes, and foreign Indic glyphs from non-English UI/story text.
  */
 export function sanitizeIndicString(raw: string, lang: SupportedComicLanguage): string {
   let out = String(raw || "").trim();
@@ -183,14 +241,16 @@ export function sanitizeIndicString(raw: string, lang: SupportedComicLanguage): 
     out = out.replace(foreignRx, " ");
   }
 
-  // Strip any leftover English words or stray single Latin letters (e.g. " D ", "Sandhi")
+  // Strip leftover Latin words TOGETHER with any directly-attached orphaned Indic case suffix
+  // so words like "Pathಗಳನ್ನು" or "Nodeವನ್ನು" never leave floating " ಗಳನ್ನು" / " ವನ್ನು"
   out = out
-    .replace(/\b[A-Za-z]+\b/g, " ")
+    .replace(/\b[A-Za-z]+(?:ಗಳನ್ನು|ವನ್ನು|ಯಲ್ಲಿ|ದಲ್ಲಿ|ನಿಂದ|ಗಳಲ್ಲಿ|ಗಳಿಗೆ|ಗಳ|ಕ್ಕೆ|ಗೆ|ನ)?/g, " ")
     .replace(/[()[\]]+\s*[()[\]]+/g, "")
     .replace(/\(\s*\)/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 
+  out = cleanBrokenIndicFragments(out, lang);
   return out;
 }
 
@@ -256,12 +316,14 @@ function collectScannableText(script: ComicBookScript): Array<{ location: string
  */
 export function sanitizeScriptLocalization7L(script: ComicBookScript, astrology?: AstrologyDataJSON): void {
   const lang = script.language;
-  if (lang === "en") return;
-
-  const clean = (val: string | undefined, fallback = ""): string => {
-    const res = sanitizeIndicString(val || "", lang);
+  const heroFirst = (script.heroName || astrology?.user.name || "").split(/\s+/)[0] || script.heroName;
+  const cleanAll = (val: string | undefined, fallback = ""): string => {
+    const repaired = validateAndRepairHeroName(sanitizeFearMongeringText(val || "", lang), heroFirst, astrology?.user.rawName).repaired;
+    if (lang === "en") return repaired || fallback;
+    const res = sanitizeIndicString(repaired, lang);
     return res || fallback;
   };
+  const clean = cleanAll;
 
   script.subtitle = clean(script.subtitle, `${astrology?.kundali.lagna || ""} • ${astrology?.kundali.chandraRashi || ""}`);
   script.heroTitle = clean(script.heroTitle, script.heroName);
@@ -303,7 +365,7 @@ export function sanitizeScriptLocalization7L(script: ComicBookScript, astrology?
         panel.narrationBox.text = clean(panel.narrationBox.text, panel.narrationBox.text);
       }
       if (panel.sfxText) {
-        panel.sfxText = sanitizeSfxForLang(panel.sfxText, lang, page.pageNumber + panel.panelIndex);
+        panel.sfxText = lang === "en" ? panel.sfxText : sanitizeSfxForLang(panel.sfxText, lang, page.pageNumber + panel.panelIndex);
       }
       panel.dialogues = panel.dialogues.map((d) => ({
         ...d,
@@ -318,39 +380,53 @@ export function sanitizeScriptLocalization7L(script: ComicBookScript, astrology?
  * Audits all script text nodes before Playwright export to verify:
  * - `foreignScriptLeakCount === 0`
  * - `unlocalizedEnglishLeakCount === 0`
+ * - `bannedPlaceholderNameCount === 0`
+ * - `fearMongeringTermCount === 0`
+ * - `brokenIndicFragmentCount === 0`
  */
 export function auditScriptPurity7L(script: ComicBookScript): ScriptPurityAuditReport {
   const lang = script.language;
   const rows = collectScannableText(script);
   let foreignScriptLeakCount = 0;
   let unlocalizedEnglishLeakCount = 0;
+  let bannedPlaceholderNameCount = 0;
+  let fearMongeringTermCount = 0;
+  let brokenIndicFragmentCount = 0;
   const diagnostics: string[] = [];
 
-  if (lang === "en") {
-    return {
-      language: lang,
-      totalStringsScanned: rows.length,
-      foreignScriptLeakCount: 0,
-      unlocalizedEnglishLeakCount: 0,
-      diagnostics,
-    };
-  }
-
-  const foreignRxRaw = buildForeignScriptRegex(lang);
+  const heroFirst = (script.heroName || "").split(/\s+/)[0] || "";
+  const foreignRxRaw = lang === "en" ? null : buildForeignScriptRegex(lang);
 
   for (const row of rows) {
     const sample = row.isMantra ? row.text.replace(/\u0950/g, "") : row.text;
-    if (foreignRxRaw) {
-      const mForeign = sample.match(new RegExp(foreignRxRaw.source));
-      if (mForeign) {
-        foreignScriptLeakCount += 1;
-        diagnostics.push(`${row.location}: foreign script "${mForeign[0]}" in "${row.text.slice(0, 60)}"`);
-      }
+    const heroCheck = validateAndRepairHeroName(sample, heroFirst, script.heroName);
+    if (heroCheck.leakedNames.length > 0) {
+      bannedPlaceholderNameCount += heroCheck.leakedNames.length;
+      diagnostics.push(`${row.location}: banned placeholder hero name "${heroCheck.leakedNames.join(",")}"`);
     }
-    const mEng = sample.match(/\b[A-Za-z]+\b/);
-    if (mEng) {
-      unlocalizedEnglishLeakCount += 1;
-      diagnostics.push(`${row.location}: unlocalized ASCII "${mEng[0]}" in "${row.text.slice(0, 60)}"`);
+    const fearHits = countFearMongeringTerms(sample);
+    if (fearHits.length > 0) {
+      fearMongeringTermCount += fearHits.length;
+      diagnostics.push(`${row.location}: banned fear phrase "${fearHits.join(",")}"`);
+    }
+    if (lang !== "en") {
+      const brokenHits = sample.match(BROKEN_INDIC_FRAGMENT_RX);
+      if (brokenHits && brokenHits.length > 0) {
+        brokenIndicFragmentCount += brokenHits.length;
+        diagnostics.push(`${row.location}: broken Indic fragment "${brokenHits[0]}"`);
+      }
+      if (foreignRxRaw) {
+        const mForeign = sample.match(new RegExp(foreignRxRaw.source));
+        if (mForeign) {
+          foreignScriptLeakCount += 1;
+          diagnostics.push(`${row.location}: foreign script "${mForeign[0]}" in "${row.text.slice(0, 60)}"`);
+        }
+      }
+      const mEng = sample.match(/\b[A-Za-z]+\b/);
+      if (mEng) {
+        unlocalizedEnglishLeakCount += 1;
+        diagnostics.push(`${row.location}: unlocalized ASCII "${mEng[0]}" in "${row.text.slice(0, 60)}"`);
+      }
     }
   }
 
@@ -359,6 +435,9 @@ export function auditScriptPurity7L(script: ComicBookScript): ScriptPurityAuditR
     totalStringsScanned: rows.length,
     foreignScriptLeakCount,
     unlocalizedEnglishLeakCount,
+    bannedPlaceholderNameCount,
+    fearMongeringTermCount,
+    brokenIndicFragmentCount,
     diagnostics,
   };
 }

@@ -26,6 +26,8 @@ async function loadComicFontsForLanguage(lang: SupportedComicLanguage): Promise<
         ? [
             import("@fontsource/noto-sans-kannada/400.css"),
             import("@fontsource/noto-sans-kannada/700.css"),
+            import("@fontsource/noto-sans-kannada/800.css"),
+            import("@fontsource/noto-sans-kannada/900.css"),
             import("@fontsource/noto-serif-kannada/400.css"),
             import("@fontsource/noto-serif-kannada/700.css"),
           ]

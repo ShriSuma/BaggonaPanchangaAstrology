@@ -3,7 +3,24 @@ import { CosmicInteractionModeSchema, NavagrahaKeySchema } from "./cosmicAstroVi
 import { ComicEmotionSchema } from "./emotionActingEngine";
 
 /**
- * Supported 7 languages for the 37-Page Collector's Graphic Novel Edition.
+ * Supported edition page lengths: 24-Page High-Density Collector's Edition (default)
+ * and 37-Page Deluxe Edition.
+ */
+export type ComicEditionPages = 24 | 37;
+export const DEFAULT_COMIC_EDITION_PAGES: ComicEditionPages = 24;
+
+export function resolveComicEditionPages(requested?: number | null, pageFilter?: number[]): ComicEditionPages {
+  if (requested === 37) return 37;
+  if (requested === 24) return 24;
+  if (Array.isArray(pageFilter) && pageFilter.some((p) => p > 24)) return 37;
+  const envVal = typeof process !== "undefined" ? Number(process.env.COMIC_EDITION_PAGES) : NaN;
+  if (envVal === 37) return 37;
+  if (envVal === 24) return 24;
+  return DEFAULT_COMIC_EDITION_PAGES;
+}
+
+/**
+ * Supported 7 languages for Baggona Collector's Graphic Novel Editions.
  */
 export const SupportedComicLanguageSchema = z.enum([
   "kn",
@@ -384,6 +401,7 @@ export const ComicBookScriptSchema = z.object({
   scriptId: z.string().min(1),
   sessionEntropySeed: z.string().min(4),
   language: SupportedComicLanguageSchema,
+  editionPages: z.union([z.literal(24), z.literal(37)]).optional(),
   issueNumber: z.string().min(1),
   seriesTitle: z.string().min(1),
   subtitle: z.string().min(1),
@@ -392,7 +410,11 @@ export const ComicBookScriptSchema = z.object({
   heroAlias: z.string().optional(),
   heroTitle: z.string().min(1),
   characterDNA: CharacterDNASchema,
-  pages: z.array(ComicBookPageSchema).length(37),
+  pages: z
+    .array(ComicBookPageSchema)
+    .refine((arr) => arr.length === 24 || arr.length === 37, {
+      message: "Comic book script must contain 24 (High-Density Collector) or 37 (Deluxe) pages.",
+    }),
 });
 export type ComicBookScript = z.infer<typeof ComicBookScriptSchema>;
 

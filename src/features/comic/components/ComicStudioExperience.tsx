@@ -260,10 +260,11 @@ export const ComicStudioExperience: React.FC<ComicStudioExperienceProps> = ({
 
       const safeSlug =
         astrology.user.name.replace(/[^a-zA-Z0-9\u0900-\u0D7F]+/g, "_").replace(/^_|_$/g, "") || "Hero";
+      const resolvedPages = finalResult.pageCount || finalResult.clientRenderScript?.pages?.length || 24;
       triggerBase64Download(
         finalResult.pdfBase64,
         "application/pdf",
-        `${safeSlug}_37Page_Vedic_Comic_${safeLang.toUpperCase()}.pdf`
+        `${safeSlug}_${resolvedPages}Page_Vedic_Comic_${safeLang.toUpperCase()}.pdf`
       );
 
       setLoaderOpen(false);

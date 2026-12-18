@@ -33,6 +33,7 @@ import { findBhuktiAtAge } from "../../core/DashaBhuktiEngine";
 import { getTransitsForDate } from "../../core/BaggonaPredictionEngine";
 import { getSamvatsaraMetadata } from "../../core/BaggonaUniversalBookEngine";
 import { ageDecimalYearsAt } from "../../core/birthTime";
+import { NAKSHATRA_SACRED_TREES_27_7L } from "../../astrology/sacredTables7L";
 import {
   type SixLang,
   pick6,
@@ -1179,51 +1180,138 @@ export function detectDoubleTransit(
 }
 
 /**
- * 5. Sacred Nakshatra Vriksha (Sacred Tree) Lookup
+ * 5. Sacred Nakshatra Vriksha (Sacred Tree) Lookup across all 27 Nakshatras
  */
 export function getNakshatraVriksha(nakshatraIdx: number, lang: SixLang): { vrikshaName: string; bijaMantra: string; aradhanaProtocol: string } {
-  const trees: Array<Record<SixLang, { v: string; m: string; p: string }>> = [
-    { // 0: Ashwini
-      kn: { v: "ಕಾಸರಕ ವೃಕ್ಷ (Strychnos)", m: "ಓಂ ಹ್ರೀಂ ಅಶ್ವಿನೀಕುಮಾರಾಭ್ಯಾಂ ನಮಃ", p: "ಕಾಸರಕ ಗಿಡಕ್ಕೆ ಜಲಾರ್ಪಣೆ ಹಾಗೂ ನಮಸ್ಕಾರ ಶುಭಪ್ರದ." },
-      mr: { v: "कुचला वृक्ष", m: "ॐ ह्रीं अश्विनीकुमाराभ्यां नमः", p: "वृक्षाला जलार्पण व नमन आरोग्यदायी ठरेल." },
-      hi: { v: "कुचला वृक्ष", m: "ॐ ह्रीं अश्विनीकुमाराभ्यां नमः", p: "वृक्ष को जलार्पण एवं नमन स्वास्थ्यवर्धक है।" },
-      te: { v: "విషముష్టి చెట్టు", m: "ఓం హ్రీం అశ్వినీకుమారాభ్యాం నమః", p: "చెట్టుకు నీరు సమర్పించడం ఆరోగ్యకరం." },
-      ta: { v: "எட்டி மரம்", m: "ஓம் ஹ்ரீம் அஸ்வினி குமாராய நமஹ", p: "மரத்திற்கு நீர் ஊற்றி வணங்குவது ஆரோக்கியம் தரும்." },
-      en: { v: "Strychnos nux-vomica (Kasaraka)", m: "Om Hreem Ashwini Kumarabhyam Namaha", p: "Offering morning water to the sacred tree invokes vitality." }
+  const safeIdx = ((Math.floor(nakshatraIdx) % 27) + 27) % 27;
+  const canonicalRow = NAKSHATRA_SACRED_TREES_27_7L[safeIdx]!;
+  const resolvedTreeName = canonicalRow[lang] || canonicalRow.en;
+
+  const NAKSHATRA_DEITY_MANTRA_4_SAMPLES: Record<number, Record<SixLang, { m: string; p: string }>> = {
+    0: {
+      kn: { m: "ಓಂ ಹ್ರೀಂ ಅಶ್ವಿನೀಕುಮಾರಾಭ್ಯಾಂ ನಮಃ", p: "ಕಾಸರಕ ಗಿಡಕ್ಕೆ ಜಲಾರ್ಪಣೆ ಹಾಗೂ ನಮಸ್ಕಾರ ಶುಭಪ್ರದ." },
+      mr: { m: "ॐ ह्रीं अश्विनीकुमाराभ्यां नमः", p: "वृक्षाला जलार्पण व नमन आरोग्यदायी ठरेल." },
+      hi: { m: "ॐ ह्रीं अश्विनीकुमाराभ्यां नमः", p: "वृक्ष को जलार्पण एवं नमन स्वास्थ्यवर्धक है।" },
+      te: { m: "ఓం హ్రీం అశ్వినీకుమారాభ్యాం నమః", p: "చెట్టుకు నీరు సమర్పించడం ఆరోగ్యకరం." },
+      ta: { m: "ஓம் ஹ்ரீம் அஸ்வினி குமாராய நமஹ", p: "மரத்திற்கு நீர் ஊற்றி வணங்குவது ஆரோக்கியம் தரும்." },
+      en: { m: "Om Hreem Ashwini Kumarabhyam Namaha", p: "Offering morning water to the sacred tree invokes vitality." }
     },
-    { // 1: Bharani
-      kn: { v: "ನೆಲ್ಲಿ ವೃಕ್ಷ (Amla Tree)", m: "ಓಂ ಯಮಾಯ ನಮಃ", p: "ನೆಲ್ಲಿ ಮರಕ್ಕೆ ಪ್ರದಕ್ಷಿಣೆ ಹಾಕುವುದು ದೀರ್ಘಾಯುಷ್ಯ ತರುತ್ತದೆ." },
-      mr: { v: "आवळा वृक्ष", m: "ॐ यमाय नमः", p: "आवळ्याच्या वृक्षाला प्रदक्षिणा घालणे आयुष्यवर्धक आहे." },
-      hi: { v: "आँवला वृक्ष", m: "ॐ यमाय नमः", p: "आँवला वृक्ष की परिक्रमा दीर्घायु प्रदान करती है।" },
-      te: { v: "ఉసిరి చెట్టు", m: "ఓం యమాయ నమః", p: "ఉసిరి చెట్టుకు ప్రదక్షిణలు చేయడం ఆయుర్వర్ధకం." },
-      ta: { v: "நெல்லி மரம்", m: "ஓம் யமாய நமஹ", p: "நெல்லி மரத்தை வலம் வருவது தீர்க்காயுள் தரும்." },
-      en: { v: "Phyllanthus emblica (Amla)", m: "Om Yamaya Namaha", p: "Circumambulating the Amla tree bestows radiant health and longevity." }
+    1: {
+      kn: { m: "ಓಂ ಯಮಾಯ ನಮಃ", p: "ನೆಲ್ಲಿ ಮರಕ್ಕೆ ಪ್ರದಕ್ಷಿಣೆ ಹಾಕುವುದು ದೀರ್ಘಾಯುಷ್ಯ ತರುತ್ತದೆ." },
+      mr: { m: "ॐ यमाय नमः", p: "आवळ्याच्या वृक्षाला प्रदक्षिणा घालणे आयुष्यवर्धक आहे." },
+      hi: { m: "ॐ यमाय नमः", p: "आँवला वृक्ष की परिक्रमा दीर्घायु प्रदान करती है।" },
+      te: { m: "ఓం యమాయ నమః", p: "ఉసిరి చెట్టుకు ప్రదక్షిణలు చేయడం ఆయుర్వర్ధకం." },
+      ta: { m: "ஓம் யமாய நமஹ", p: "நெல்லி மரத்தை வலம் வருவது தீர்க்காயுள் தரும்." },
+      en: { m: "Om Yamaya Namaha", p: "Circumambulating the Amla tree bestows radiant health and longevity." }
     },
-    { // 2: Krittika
-      kn: { v: "ಅತ್ತಿ ವೃಕ್ಷ (Ficus glomerata)", m: "ಓಂ ಅಗ್ನಯೇ ನಮಃ", p: "ಅತ್ತಿ ಮರದ ಕೆಳಗೆ ತುಪ್ಪದ ದೀಪ ಬೆಳಗುವುದು ತೇಜಸ್ಸು ನೀಡುತ್ತದೆ." },
-      mr: { v: "उंबर वृक्ष", m: "ॐ अग्नये नमः", p: "उंबराच्या झाडाखाली तुपाचा दिवा लावणे तेजस्विता देणारे आहे." },
-      hi: { v: "गूलर वृक्ष", m: "ॐ अग्नये नमः", p: "गूलर वृक्ष के नीचे घृत दीप प्रज्वलित करना तेजस्विता वर्धक है।" },
-      te: { v: "మేడి చెట్టు", m: "ఓం అగ్నయే నమః", p: "మేడి చెట్టు కింద నెయ్యి దీపం వెలిగించడం శుభకరం." },
-      ta: { v: "அத்தி மரம்", m: "ஓம் அக்னயே நமஹ", p: "அத்தி மரத்தின் கீழ் நெய் தீபம் ஏற்றுவது தேஜஸ் தரும்." },
-      en: { v: "Ficus racemosa (Gular / Atti)", m: "Om Agnaye Namaha", p: "Lighting a ghee lamp near the sacred fig tree fuels inner vitality." }
+    2: {
+      kn: { m: "ಓಂ ಅಗ್ನಯೇ ನಮಃ", p: "ಅತ್ತಿ ಮರದ ಕೆಳಗೆ ತುಪ್ಪದ ದೀಪ ಬೆಳಗುವುದು ತೇಜಸ್ಸು ನೀಡುತ್ತದೆ." },
+      mr: { m: "ॐ अग्नये नमः", p: "उंबराच्या झाडाखाली तुपाचा दिवा लावणे तेजस्विता देणारे आहे." },
+      hi: { m: "ॐ अग्नये नमः", p: "गूलर वृक्ष के नीचे घृत दीप प्रज्वलित करना तेजस्विता वर्धक है।" },
+      te: { m: "ఓం అగ్నయే నమః", p: "మేడి చెట్టు కింద నెయ్యి దీపం వెలిగించడం శుభకరం." },
+      ta: { m: "ஓம் அக்னயே நமஹ", p: "அத்தி மரத்தின் கீழ் நெய் தீபம் ஏற்றுவது தேஜஸ் தரும்." },
+      en: { m: "Om Agnaye Namaha", p: "Lighting a ghee lamp near the sacred fig tree fuels inner vitality." }
     },
-    { // 3: Rohini
-      kn: { v: "ನೇರಳೆ ವೃಕ್ಷ (Jamun Tree)", m: "ಓಂ ಪ್ರಜಾಪತಯೇ ನಮಃ", p: "ನೇರಳೆ ವೃಕ್ಷಕ್ಕೆ ಜಲ ಸಮರ್ಪಣೆ ಮನಃಶಾಂತಿ ನೀಡುತ್ತದೆ." },
-      mr: { v: "जांभूळ वृक्ष", m: "ॐ प्रजापतये नमः", p: "जांभळाच्या झाडाला पाणी घालणे मनःशांती देईल." },
-      hi: { v: "जामुन वृक्ष", m: "ॐ प्रजापतये नमः", p: "जामुन वृक्ष को जल देना मानसिक शांति प्रदायक है।" },
-      te: { v: "నేరేడు చెట్టు", m: "ఓం ప్రజాపతయే నమః", p: "నేరేడు చెట్టుకు జలార్పణ మనశ్శాంతిని ఇస్తుంది." },
-      ta: { v: "நாவல் மரம்", m: "ஓம் பிரஜாபதயே நமஹ", p: "நாவல் மரத்திற்கு நீர் ஊற்றுவது மன அமைதியைத் தரும்." },
-      en: { v: "Syzygium cumini (Jamun)", m: "Om Prajapataye Namaha", p: "Watering the sacred Jamun tree anchors serene emotional composure." }
-    }
+    3: {
+      kn: { m: "ಓಂ ಪ್ರಜಾಪತಯೇ ನಮಃ", p: "ನೇರಳೆ ವೃಕ್ಷಕ್ಕೆ ಜಲ ಸಮರ್ಪಣೆ ಮನಃಶಾಂತಿ ನೀಡುತ್ತದೆ." },
+      mr: { m: "ॐ प्रजापतये नमः", p: "जांभळाच्या झाडाला पाणी घालणे मनःशांती देईल." },
+      hi: { m: "ॐ प्रजापतये नमः", p: "जामुन वृक्ष को जल देना मानसिक शांति प्रदायक है।" },
+      te: { m: "ఓం ప్రజాపతయే నమః", p: "నేరేడు చెట్టుకు జలార్పణ మనశ్శాంతిని ఇస్తుంది." },
+      ta: { m: "ஓம் பிரஜாபதயே நமஹ", p: "நாவல் மரத்திற்கு நீர் ஊற்றுவது மன அமைதியைத் தரும்." },
+      en: { m: "Om Prajapataye Namaha", p: "Watering the sacred Jamun tree anchors serene emotional composure." }
+    },
+    18: {
+      kn: { m: "ಓಂ ನಿರ್ಋತಯೇ ನಮಃ • ಓಂ ಸ್ರಾಂ ಸ್ರೀಂ ಸ್ರೌಂ ಸಃ ಕೇತವೇ ನಮಃ", p: "ಮೂಲಾ ನಕ್ಷತ್ರದ ಸಾಲ/ಧೂಪದ ವೃಕ್ಷಕ್ಕೆ ಶುದ್ಧ ಜಲಾರ್ಪಣೆ ಹಾಗೂ ಧ್ಯಾನದಿಂದ ಆಂತರಿಕ ಸ್ಥೈರ್ಯ ಲಭಿಸುತ್ತದೆ." },
+      mr: { m: "ॐ निर्ऋतये नमः • ॐ स्रां स्रीं स्रौं सः केतवे नमः", p: "साल वृक्षास जलार्पण व शांत ध्यान केल्यास मानसिक स्थैर्य लाभते." },
+      hi: { m: "ॐ निर्ऋतये नमः • ॐ स्रां स्रीं स्रौं सः केतवे नमः", p: "साल वृक्ष को जल अर्पित करने व शांत ध्यान से मानसिक संतुलन मिलता है।" },
+      te: { m: "ఓం నిర్ఋతయే నమః • ఓం స్రాం స్రీం స్రౌం సః కేతవే నమః", p: "సాల వృక్షానికి జలార్పణ మరియు ధ్యానం వల్ల మానసిక స్థైర్యం లభిస్తుంది." },
+      ta: { m: "ஓம் நிர்ருதயே நமஹ • ஓம் ஸ்ராம் ஸ்ரீம் ஸ்ரௌம் ச: கேதவே நம:", p: "மரா/சால மரத்திற்கு நீர் வார்த்து தியானிப்பது மன அமைதியைத் தரும்." },
+      en: { m: "Om Nirritye Namah • Om Sram Sreem Sraum Sah Ketave Namah", p: "Mindful water offering near the Sala (Raala) tree calms restless thoughts and anchors clarity." }
+    },
+  };
+
+  const lordMantrasByNakModulo9: Array<Record<SixLang, { m: string; p: string }>> = [
+    { // 0, 9, 18 -> Ketu
+      kn: { m: "ಓಂ ಸ್ರಾಂ ಸ್ರೀಂ ಸ್ರೌಂ ಸಃ ಕೇತವೇ ನಮಃ", p: `${resolvedTreeName}ಕ್ಕೆ ಬೆಳಿಗ್ಗೆ ಶುದ್ಧ ಜಲಾರ್ಪಣೆ ಮತ್ತು ಪ್ರದಕ್ಷಿಣೆ ಶಾಂತಿ-ಸ್ಥೈರ್ಯ ನೀಡುತ್ತದೆ.` },
+      mr: { m: "ॐ स्रां स्रीं स्रौं सः केतवे नमः", p: `${resolvedTreeName} ला सकाळी जलार्पण करणे मनःशांती देईल.` },
+      hi: { m: "ॐ स्रां स्रीं स्रौं सः केतवे नमः", p: `${resolvedTreeName} को प्रातः जल अर्पण करना शुभ और शांतिदायक है।` },
+      te: { m: "ఓం స్రాం స్రీం స్రౌం సః కేతవే నమః", p: `${resolvedTreeName}కు ఉదయం జలార్పణ చేయడం మనశ్శాంతిని ఇస్తుంది.` },
+      ta: { m: "ஓம் ஸ்ராம் ஸ்ரீம் ஸ்ரௌம் ச: கேதவே நம:", p: `${resolvedTreeName} மரத்திற்கு நீர் ஊற்றி வணங்குவது அமைதி தரும்.` },
+      en: { m: "Om Sram Sreem Sraum Sah Ketave Namah", p: `Offering morning water and calm gratitude near the ${resolvedTreeName} stabilizes insight.` }
+    },
+    { // 1, 10, 19 -> Venus
+      kn: { m: "ಓಂ ದ್ರಾಂ ದ್ರೀಂ ದ್ರೌಂ ಸಃ ಶುಕ್ರಾಯ ನಮಃ", p: `${resolvedTreeName}ಕ್ಕೆ ನಮಸ್ಕಾರ ಮತ್ತು ಶುಕ್ರವಾರ ದೀಪಾರಾಧನೆ ಸೌಭಾಗ್ಯ ತರುತ್ತದೆ.` },
+      mr: { m: "ॐ द्रां द्रीं द्रौं सः शुक्राय नमः", p: `${resolvedTreeName} ला वंदन केल्याने सौख्य वाढते.` },
+      hi: { m: "ॐ द्रां द्रीं द्रौं सः शुक्राय नमः", p: `${resolvedTreeName} की वंदना सुख एवं सौहार्द बढ़ाती है।` },
+      te: { m: "ఓం ద్రాం ద్రీం ద్రౌం సః శుక్రాయ నమః", p: `${resolvedTreeName}ను పూజించడం వల్ల సౌభాగ్యం కలుగుతుంది.` },
+      ta: { m: "ஓம் த்ராம் த்ரீம் த்ரௌம் ச: சுக்ராய நம:", p: `${resolvedTreeName} வணங்குவதால் குடும்ப நலம் பெருகும்.` },
+      en: { m: "Om Dram Dreem Draum Sah Shukraya Namah", p: `Tending or honoring the ${resolvedTreeName} deepens warmth, poise, and creative abundance.` }
+    },
+    { // 2, 11, 20 -> Sun
+      kn: { m: "ಓಂ ಹ್ರಾಂ ಹ್ರೀಂ ಹ್ರೌಂ ಸಃ ಸೂರ್ಯಾಯ ನಮಃ", p: `${resolvedTreeName} ಸನ್ನಿಧಿಯಲ್ಲಿ ಸೂರ್ಯ ನಮಸ್ಕಾರವು ತೇಜಸ್ಸು ನೀಡುತ್ತದೆ.` },
+      mr: { m: "ॐ ह्रां ह्रीं ह्रौं सः सूर्याय नमः", p: `${resolvedTreeName} जवळ सूर्यप्रार्थना केल्याने तेज वाढते.` },
+      hi: { m: "ॐ ह्रां ह्रीं ह्रौं सः सूर्याय नमः", p: `${resolvedTreeName} के सान्निध्य में सूर्य ध्यान तेज व आत्मबल बढ़ाता है।` },
+      te: { m: "ఓం హ్రాం హ్రీం హ్రౌం సః సూర్యాయ నమః", p: `${resolvedTreeName} వద్ద సూర్య ధ్యానం తేజస్సును ఇస్తుంది.` },
+      ta: { m: "ஓம் ஹ்ராம் ஹ்ரீம் ஹ்ரௌம் ச: சூர்யாய நம:", p: `${resolvedTreeName} அருகில் சூர்ய தியானம் ஆற்றலைத் தரும்.` },
+      en: { m: "Om Hram Hreem Hraum Sah Suryaya Namah", p: `Honoring the ${resolvedTreeName} at sunrise radiates leadership vitality and confidence.` }
+    },
+    { // 3, 12, 21 -> Moon
+      kn: { m: "ಓಂ ಶ್ರಾಂ ಶ್ರೀಂ ಶ್ರೌಂ ಸಃ ಚಂದ್ರಮಸೇ ನಮಃ", p: `${resolvedTreeName}ಕ್ಕೆ ಸೋಮವಾರ ಜಲಾರ್ಪಣೆ ಮನಸ್ಸಿಗೆ ಶಾಂತಿ ನೀಡುತ್ತದೆ.` },
+      mr: { m: "ॐ श्रां श्रीं श्रौं सः चंद्रमसे नमः", p: `${resolvedTreeName} ला सोमवारी जलार्पण केल्याने मन प्रसन्न राहते.` },
+      hi: { m: "ॐ श्रां श्रीं श्रौं सः चंद्रमसे नमः", p: `${resolvedTreeName} को सोमवार जलार्पण मानसिक शीतलता प्रदान करता है।` },
+      te: { m: "ఓం శ్రాం శ్రీం శ్రౌం సః చంద్రమసే నమః", p: `${resolvedTreeName}కు సోమవారం నీరు పోయడం వల్ల మనస్సు ప్రశాంతంగా ఉంటుంది.` },
+      ta: { m: "ஓம் ச்ராம் ச்ரீம் ச்ரௌம் ச: சந்திரமசே நம:", p: `${resolvedTreeName} மரத்திற்கு திங்கட்கிழமை நீர் வார்ப்பது மன அமைதி தரும்.` },
+      en: { m: "Om Shram Shreem Shraum Sah Chandramase Namah", p: `Watering the ${resolvedTreeName} fosters serene emotional balance and restful focus.` }
+    },
+    { // 4, 13, 22 -> Mars
+      kn: { m: "ಓಂ ಕ್ರಾಂ ಕ್ರೀಂ ಕ್ರೌಂ ಸಃ ಭೌಮಾಯ ನಮಃ", p: `${resolvedTreeName} ದರ್ಶನದಿಂದ ಧೈರ್ಯ ಮತ್ತು ದೃಢ ಸಂಕಲ್ಪ ಬೆಳೆಯುತ್ತದೆ.` },
+      mr: { m: "ॐ क्रां क्रीं क्रौं सः भौमाय नमः", p: `${resolvedTreeName} च्या दर्शनाने धैर्य आणि आत्मबल वाढते.` },
+      hi: { m: "ॐ क्रां क्रीं क्रौं सः भौमाय नमः", p: `${resolvedTreeName} के दर्शन से साहस व दृढ़ संकल्प बलवान होते हैं।` },
+      te: { m: "ఓం క్రాం క్రీం క్రౌం సః భౌమాయ నమః", p: `${resolvedTreeName} దర్శనంతో ధైర్యం మరియు సంకల్ప బలం పెరుగుతాయి.` },
+      ta: { m: "ஓம் க்ராம் க்ரீம் க்ரௌம் ச: பௌமாய நம:", p: `${resolvedTreeName} தரிசனம் தைரியத்தையும் உறுதியையும் வளர்க்கும்.` },
+      en: { m: "Om Kram Kreem Kraum Sah Bhaumaya Namah", p: `Planting or caring for the ${resolvedTreeName} channels courage into steady action.` }
+    },
+    { // 5, 14, 23 -> Rahu
+      kn: { m: "ಓಂ ಭ್ರಾಂ ಭ್ರೀಂ ಭ್ರೌಂ ಸಃ ರಾಹವೇ ನಮಃ", p: `${resolvedTreeName} ಸಮೀಪ ಶಾಂತ ಧ್ಯಾನವು ಮನಸ್ಸಿನ ಗೊಂದಲವನ್ನು ದೂರ ಮಾಡುತ್ತದೆ.` },
+      mr: { m: "ॐ भ्रां भ्रीं भ्रौं सः राहवे नमः", p: `${resolvedTreeName} जवळ शांत ध्यान केल्याने मनाची अस्वस्थता कमी होते.` },
+      hi: { m: "ॐ भ्रां भ्रीं भ्रौं सः राहवे नमः", p: `${resolvedTreeName} के पास शांत ध्यान मानसिक स्पष्टता प्रदान करता है।` },
+      te: { m: "ఓం భ్రాం భ్రీం భ్రౌం సః రాహవే నమః", p: `${resolvedTreeName} వద్ద శాంత ధ్యానం వల్ల ఆలోచనలలో స్పష్టత వస్తుంది.` },
+      ta: { m: "ஓம் ப்ராம் ப்ரீம் ப்ரௌம் ச: ராகவே நம:", p: `${resolvedTreeName} அருகில் தியானம் செய்வது மனத் தெளிவைத் தரும்.` },
+      en: { m: "Om Bhram Bhreem Bhraum Sah Rahave Namah", p: `Silent breathwork beside the ${resolvedTreeName} turns restless ideas into insight.` }
+    },
+    { // 6, 15, 24 -> Jupiter
+      kn: { m: "ಓಂ ಗ್ರಾಂ ಗ್ರೀಂ ಗ್ರೌಂ ಸಃ ಗುರವೇ ನಮಃ", p: `${resolvedTreeName}ಕ್ಕೆ ಗುರುವಾರ ನಮಸ್ಕಾರವು ಜ್ಞಾನ ಮತ್ತು ಸನ್ಮಾರ್ಗ ನೀಡುತ್ತದೆ.` },
+      mr: { m: "ॐ ग्रां ग्रीं ग्रौं सः गुरवे नमः", p: `${resolvedTreeName} ला गुरुवारी वंदन केल्याने सद्बुद्धी प्राप्त होते.` },
+      hi: { m: "ॐ ग्रां ग्रीं ग्रौं सः गुरवे नमः", p: `${resolvedTreeName} को गुरुवार वंदन करने से विवेक एवं सौभाग्य बढ़ता है।` },
+      te: { m: "ఓం గ్రాం గ్రీం గ్రౌం సః గురవే నమః", p: `${resolvedTreeName}కు గురువారం నమస్కరించడం వివేకాన్ని ఇస్తుంది.` },
+      ta: { m: "ஓம் க்ராம் க்ரீம் க்ரௌம் ச: குரவே நம:", p: `${resolvedTreeName} மரத்தை வியாழக்கிழமை வணங்குவது ஞானத்தைத் தரும்.` },
+      en: { m: "Om Gram Greem Graum Sah Gurave Namah", p: `Respecting the sacred ${resolvedTreeName} opens wisdom, mentorship, and auspicious timing.` }
+    },
+    { // 7, 16, 25 -> Saturn
+      kn: { m: "ಓಂ ಪ್ರಾಂ ಪ್ರೀಂ ಪ್ರೌಂ ಸಃ ಶನೈಶ್ಚರಾಯ ನಮಃ", p: `${resolvedTreeName}ಕ್ಕೆ ಶನಿವಾರ ಜಲಾರ್ಪಣೆ ಶಿಸ್ತು ಹಾಗೂ ಸ್ಥಿರತೆಯನ್ನು ಕೊಡುತ್ತದೆ.` },
+      mr: { m: "ॐ प्रां प्रीं प्रौं सः शनैश्चराय नमः", p: `${resolvedTreeName} ला शनिवारी जलार्पण केल्याने स्थैर्य लाभते.` },
+      hi: { m: "ॐ प्रां प्रीं प्रौं सः शनैश्चराय नमः", p: `${resolvedTreeName} को शनिवार जलार्पण करने से धैर्य व स्थायित्व प्राप्त होता है।` },
+      te: { m: "ఓం ప్రాం ప్రీం ప్రౌం సః శనైశ్చరాయ నమః", p: `${resolvedTreeName}కు శనివారం నీరు సమర్పించడం వల్ల స్థిరత్వం కలుగుతుంది.` },
+      ta: { m: "ஓம் ப்ராம் ப்ரீம் ப்ரௌம் ச: சனைச்சராய நம:", p: `${resolvedTreeName} மரத்திற்கு சனிக்கிழமை நீர் ஊற்றுவது நிலைத்தன்மை தரும்.` },
+      en: { m: "Om Pram Preem Praum Sah Shanaischaraya Namah", p: `Care for the sacred ${resolvedTreeName} anchors steady endurance and long-horizon stability.` }
+    },
+    { // 8, 17, 26 -> Mercury
+      kn: { m: "ಓಂ ಬ್ರಾಂ ಬ್ರೀಂ ಬ್ರೌಂ ಸಃ ಬುಧಾಯ ನಮಃ", p: `${resolvedTreeName} ಪರಿಸರದಲ್ಲಿ ಅಧ್ಯಯನ ಹಾಗೂ ಮಂತ್ರ ಪಠಣ ಬುದ್ಧಿಬಲವನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ.` },
+      mr: { m: "ॐ ब्रां ब्रीं ब्रौं सः बुधाय नमः", p: `${resolvedTreeName} सान्निध्यात अध्ययन केल्याने बुद्धी तल्लख होते.` },
+      hi: { m: "ॐ ब्रां ब्रीं ब्रौं सः बुधाय नमः", p: `${resolvedTreeName} के सान्निध्य में स्वाध्याय करने से बुद्धि प्रखर होती है।` },
+      te: { m: "ఓం బ్రాం బ్రీం బ్రౌం సః బుధాయ నమః", p: `${resolvedTreeName} వద్ద అధ్యయనం చేయడం వల్ల బుద్ధి వికాసం కలుగుతుంది.` },
+      ta: { m: "ஓம் ப்ராம் ப்ரீம் ப்ரௌம் ச: புதாய நம:", p: `${resolvedTreeName} நிழலில் வாசிப்பதும் சிந்திப்பதும் அறிவுத்திறனை வளர்க்கும்.` },
+      en: { m: "Om Bram Breem Braum Sah Budhaya Namah", p: `Quiet study and mindful journaling near the ${resolvedTreeName} sharpens clarity.` }
+    },
   ];
 
-  // Map 0..26 safely
-  const idx = Math.min(nakshatraIdx, 26);
-  const data = trees[idx % trees.length][lang] || trees[0][lang];
+  const override = NAKSHATRA_DEITY_MANTRA_4_SAMPLES[safeIdx];
+  const fallbackMeta = lordMantrasByNakModulo9[safeIdx % 9]!;
+  const mAndP = (override?.[lang] || override?.en) || (fallbackMeta[lang] || fallbackMeta.en);
   return {
-    vrikshaName: data.v,
-    bijaMantra: data.m,
-    aradhanaProtocol: data.p
+    vrikshaName: resolvedTreeName,
+    bijaMantra: mAndP.m,
+    aradhanaProtocol: mAndP.p,
   };
 }
 
@@ -5694,8 +5782,19 @@ export function compute5YearMasterPrediction(
       (shaniSign + 9) % 12
     ].includes(moonIdx);
 
-    // Classical Bandhana Yoga (Confinement / Judicial Scrutiny / Restriction of Liberty - 12th House Vyaya/Bandhana)
-    const isBandhanaRisk = munthaHouse === 12 &&
+    // Classical Bandhana Yoga check — shield when chart holds Yogakaraka Swakshetra Saturn (Shasha Yoga) + supportive Dasha without Sade Sati
+    const natalSatPos = kundli.planets.find(p => p.name === PlanetName.Saturn);
+    const natalSatHouseFromLagna = natalSatPos ? (((natalSatPos.rashi.index - lagnaIdx + 12) % 12) + 1) : 0;
+    const isYogakarakaShashaShielded = Boolean(
+      (lagnaIdx === 6 || lagnaIdx === 1) &&
+      natalSatPos &&
+      [9, 10, 6].includes(natalSatPos.rashi.index) &&
+      [1, 4, 7, 10].includes(natalSatHouseFromLagna) &&
+      !isSadeSati
+    );
+    const isBandhanaRisk =
+      !isYogakarakaShashaShielded &&
+      munthaHouse === 12 &&
       (isSaturnConjunctSun || isSaturnAspectingSun || isSaturnAspectingLagna || isSaturnAspectingMoon || isSadeSati);
 
     // Classical Shatru Vijaya Yoga (Victory over competitors / adversaries in 6th house when Guru Bala or Subha Shani is present)
@@ -5748,14 +5847,19 @@ export function compute5YearMasterPrediction(
       else score -= 14;  // Shatru / Vivada / Litigation friction
     }
     else if (munthaHouse === 8) score -= 16;  // Randhra / Acute Vulnerability / Sudden Fall
-    else if (munthaHouse === 12) score -= 18; // Vyaya / Bandhana / Detention / Loss of Liberty
+    else if (munthaHouse === 12) score -= isYogakarakaShashaShielded ? 4 : 18; // Vyaya / Spiritual Planning vs heavy strain
 
     // Specific Yoga Penalties / Bonuses:
     if (isBandhanaRisk) score -= 16;
     if (isArishtaRisk) score -= 14;
     if (isRajaYogaPeak) score += 10;
 
-    score = Math.max(30, Math.min(98, score));
+    if (isYogakarakaShashaShielded) {
+      // Calibrated Foundation & Smart Caution range (55..68+ when Kantaka + supportive Dasha)
+      score = Math.max(58, Math.min(95, score));
+    } else {
+      score = Math.max(30, Math.min(98, score));
+    }
 
     if (score > peakScore) {
       peakScore = score;
@@ -6412,62 +6516,94 @@ export function compute5YearMasterPrediction(
                 : `Maintain balanced diet, joint mobility routines, and regular blood pressure checks.`;
 
     } else {
-      // Adult (23 - 55) - Tailored for Married vs Unmarried
-      headline = targetLang === "kn" ? `${gregorianRange}: ಉದ್ಯೋಗ ಪ್ರಗತಿ, ಆರ್ಥಿಕ ಸ್ಥಿರತೆ ಹಾಗೂ ಮಹತ್ವದ ಜೀವನ ತಿರುವು`
-        : targetLang === "hi" ? `${gregorianRange}: करियर उन्नति, आर्थिक सुदृढ़ता एवं जीवन का महत्वपूर्ण मोड़`
-          : targetLang === "mr" ? `${gregorianRange}: करिअरमध्ये मोठी भरारी, आर्थिक स्थैर्य व महत्त्वाचे यश`
-            : targetLang === "te" ? `${gregorianRange}: ఉద్యోగాభివృద్ధి, ఆర్థిక స్థిరత్వం & కీలక జీవిత మలుపు`
-              : targetLang === "ta" ? `${gregorianRange}: தொழில் முன்னேற்றம், நிதி நிலைத்தன்மை & முக்கிய திருப்புமுனை`
-                : `${gregorianRange}: Career Expansion, Financial Consolidation & Breakthrough`;
+      // Adult (23 - 55) - Year-by-year distinct Dasha/Bhukti + Muntha + Gochara synthesis (never copy-pasted across years)
+      const angleByYearIdx: Array<Record<SixLang, { tag: string; oppFocus: string; habitWarn: string; seasonNote: string }>> = [
+        {
+          kn: { tag: "ಭದ್ರ ಬುನಾದಿ ಹಾಗೂ ದಾಖಲೆ ಶಿಸ್ತು", oppFocus: "ಮೂಲಭೂತ ವೃತ್ತಿ ವ್ಯವಸ್ಥೆ ಮತ್ತು ದೀರ್ಘಕಾಲೀನ ಆಸ್ತಿ ಯೋಜನೆಗೆ ಚಾಲನೆ", habitWarn: "ಮೌಖಿಕ ಆರ್ಥಿಕ ಖಾತ್ರಿ ನೀಡಬೇಡಿ; ವಾರದ ೩ ಆದ್ಯತೆಗಳ ಪಟ್ಟಿ ಇಡಿ", seasonNote: "ಕಾರ್ತಿಕ-ಮಾರ್ಗಶಿರ ಮಾಸ (ದಾಖಲೆ ಶುದ್ಧತೆ ಮತ್ತು ಯೋಜನಾ ಸ್ಥಿರತೆ)" },
+          hi: { tag: "सुदृढ़ नींव एवं कार्य अनुशासन", oppFocus: "करियर व्यवस्था व दीर्घकालीन संपत्ति योजना की शुरुआत", habitWarn: "मौखिक वित्तीय गारंटी न दें; साप्ताहिक 3-लक्ष्य सूची बनाएं", seasonNote: "कार्तिक-मार्गशीर्ष मास (कागज़ी स्पष्टता व नई पहल)" },
+          mr: { tag: "मजबूत पायाभरणी व कार्यशिस्त", oppFocus: "करिअर नियोजन व दीर्घकालीन मालमत्ता पायाभरणी", habitWarn: "तोंडी आर्थिक हमी टाळा; साप्ताहिक ३ प्राधान्यांची नोंद ठेवा", seasonNote: "कार्तिक-मार्गशीर्ष मास (कागदपत्रे व करिअर स्थैर्य)" },
+          te: { tag: "బలమైన పునాది మరియు పని క్రమశిక్షణ", oppFocus: "కెరీర్ ప్రణాళిక మరియు దీర్ఘకాలిక ఆస్తి ప్రణాళిక ఆరంభం", habitWarn: "రాతపూర్వక హామీ లేకుండా ఆర్థిక బాధ్యతలు తీసుకోవద్దు", seasonNote: "కార్తిక-మార్గశిర మాసం (కీలక ప్రణాళిక మలుపు)" },
+          ta: { tag: "உறுதியான அடித்தளம் மற்றும் பணி ஒழுங்கு", oppFocus: "தொழில் திட்டமிடல் மற்றும் சொத்து அடித்தளம் அமைத்தல்", habitWarn: "எழுத்துப்பூர்வ ஆவணமின்றி உத்தரவாதம் தர வேண்டாம்", seasonNote: "கார்த்திகை-மார்கழி மாதம் (திட்டமிடல் திருப்புமுனை)" },
+          en: { tag: "Foundation Consolidation & Smart Caution", oppFocus: "tightening career systems and preparing long-term asset groundwork", habitWarn: "Sign zero verbal financial guarantees; track a written 3-priority weekly list", seasonNote: "Autumn quarter (systemizing agreements & work discipline)" }
+        },
+        {
+          kn: { tag: "ದಶಾ ಸಂಧಿ ಹಾಗೂ ಹೊಸ ಅವಕಾಶಗಳ ದಿಕ್ಸೂಚಿ", oppFocus: "ಹಳೆಯ ಬಾಕಿ ಇತ್ಯರ್ಥ, ವೃತ್ತಿಪರ ಕೌಶಲ ವಿಸ್ತರಣೆ ಮತ್ತು ಹೊಸ ಒಪ್ಪಂದಗಳು", habitWarn: "ಅವಸರದ ಉದ್ಯೋಗ ಬದಲಾವಣೆ ಬೇಡ; ನಿದ್ರೆಗೆ ಮೊದಲು ೧೦ ನಿಮಿಷ ಶಾಂತ ವಾಕಿಂಗ್", seasonNote: "ಪುಷ್ಯ-ಮಾಘ ಮಾಸ (ಹೊಸ ಜವಾಬ್ದಾರಿ ಮತ್ತು ಬಡ್ತಿ ಮಾತುಕತೆ)" },
+          hi: { tag: "दशा संधि एवं नवीन अवसर", oppFocus: "रुके कार्यों का निपटारा व नए व्यावसायिक अनुबंधों का निर्माण", habitWarn: "जल्दबाज़ी में नौकरी या बड़ा निवेश न बदलें; नींद नियमित रखें", seasonNote: "पौष-माघ मास (पदोन्नति व नए दायित्व की चर्चा)" },
+          mr: { tag: "दशा परिवर्तन व नव्या संधी", oppFocus: "प्रलंबित कामे पूर्ण होऊन नवीन करार व संधींचा आरंभ", habitWarn: "घाईने नोकरी बदल टाळा; शांत संवादावर भर द्या", seasonNote: "पौष-माघ मास (नवीन जबाबदारी व प्रगतीचा टप्पा)" },
+          te: { tag: "భుక్తి మలుపు మరియు నూతన అవకాశాలు", oppFocus: "ఆగిపోయిన పనుల పూర్తి మరియు కొత్త వృత్తిపరమైన ఒప్పందాలు", habitWarn: "తొందరపాటుతో ఉద్యోగ మార్పు చేయవద్దు; ప్రశాంతంగా నిర్ణయించండి", seasonNote: "పుష్య-మాఘ మాసం (పదోన్నతి మరియు కొత్త బాధ్యతలు)" },
+          ta: { tag: "புக்தி மாற்றம் மற்றும் புதிய வாய்ப்புகள்", oppFocus: "நிலுவைப் பணிகள் முடிந்து புதிய ஒப்பந்தங்கள் கைகூடுதல்", habitWarn: "அவசரமாக வேலை மாற்ற வேண்டாம்; சிந்தனை அமைதியை காக்கவும்", seasonNote: "தை-மாசி மாதம் (புதிய பொறுப்புகள்)" },
+          en: { tag: "Dasha Transition & Fresh Opportunity Pivot", oppFocus: "clearing stalled bottlenecks and opening next-stage vocational contracts", habitWarn: "Avoid impulsive role switches mid-transition; stabilize mental overthinking", seasonNote: "Winter equinox cycle (role upgrades & negotiation breakthroughs)" }
+        },
+        {
+          kn: { tag: "ಯೋಗಕಾರಕ ಬಲ ಹಾಗೂ ಸ್ಥಿರಾಸ್ತಿ-ಅಧಿಕಾರ ವೃದ್ಧಿ", oppFocus: "ಭೂಮಿ-ಮನೆ ಖರೀದಿ, ಉನ್ನತ ನಾಯಕತ್ವ ಹಾಗೂ ಸಮಾಜದಲ್ಲಿ ಗೌರವ ವೃದ್ಧಿ", habitWarn: "ಅಧಿಕಾರದ ವೇಗದಲ್ಲಿ ಕುಟುಂಬ ಸಮಯ ಕಡಿಮೆ ಮಾಡಬೇಡಿ; ವಿಶ್ರಾಂತಿ ಪಾಲಿಸಿ", seasonNote: "ಚೈತ್ರ-ವೈಶಾಖ ಮಾಸ (ಸ್ಥಿರಾಸ್ತಿ ಮತ್ತು ನಾಯಕತ್ವ ಶಿಖರ)" },
+          hi: { tag: "योगकारक बल एवं संपत्ति-प्रतिष्ठा शिखर", oppFocus: "गृह-भूमि अधिग्रहण, उच्च पदोन्नति व स्थायी प्रतिष्ठा", habitWarn: "सफलता की व्यस्तता में परिवार और विश्राम को न भूलें", seasonNote: "चैत्र-वैशाख मास (संपत्ति व अधिकार प्राप्ति)" },
+          mr: { tag: "योगकारक बळ व मालमत्ता-अधिकार शिखर", oppFocus: "घर-जागा खरेदी, मोठे नेतृत्व व सामाजिक प्रतिष्ठा", habitWarn: "कामाच्या ओघात कुटुंब व विश्रांतीकडे दुर्लक्ष करू नका", seasonNote: "चैत्र-वैशाख मास (गृह-मालमत्ता व पदोन्नती)" },
+          te: { tag: "యోగకారక బలం మరియు ఆస్తి-అధికార శిఖరం", oppFocus: "ఇల్లు, స్థలం కొనుగోలు మరియు ఉన్నత నాయకత్వ గుర్తింపు", habitWarn: "పని ఒత్తిడిలో కుటుంబ సమయాన్ని మరియు విశ్రాంతిని వదలకండి", seasonNote: "చైత్ర-వైశాఖ మాసం (ఆస్తి మరియు పదవీ ఉన్నతి)" },
+          ta: { tag: "யோககாரக பலம் மற்றும் சொத்து-பதவி உயர்வு", oppFocus: "வீடு-நிலம் சேர்க்கை மற்றும் உயர்ந்த தலைமைப் பொறுப்பு", habitWarn: "வெற்றி வேகத்தில் குடும்ப நேரத்தையும் ஓய்வையும் தவறவிடாதீர்கள்", seasonNote: "சித்திரை-வைகாசி மாதம் (சொத்து மற்றும் பதவி உயர்வு)" },
+          en: { tag: "Yogakaraka Momentum & Property-Authority Peak", oppFocus: "advancing real-estate ownership, executive authority, and lasting legacy assets", habitWarn: "Balance peak career execution with protected family evenings and joint recovery", seasonNote: "Spring quarter (property closings & executive ascension)" }
+        },
+        {
+          kn: { tag: "ಲಾಭ ಸ್ಥಾನದ ಆದಾಯ ಗುಣಾಕಾರ ಹಾಗೂ ನೆಟ್‌ವರ್ಕ್ ವಿಸ್ತರಣೆ", oppFocus: "ಹೊಸ ಆದಾಯ ಮೂಲಗಳ ಆರಂಭ, ಪ್ರಭಾವಿ ಮಿತ್ರರ ಸಹಕಾರ ಹಾಗೂ ಉಳಿತಾಯ", habitWarn: "ಅಪರಿಚಿತ ಹೂಡಿಕೆ ಹಾಗೂ ಅನಗತ್ಯ ವೈಭೋಗದ ಖರ್ಚುಗಳನ್ನು ನಿಯಂತ್ರಿಸಿ", seasonNote: "ಶ್ರಾವಣ-ಭಾದ್ರಪದ ಮಾಸ (ಬಹುಮುಖ ಆದಾಯ ಮತ್ತು ಹೂಡಿಕೆ ಫಲ)" },
+          hi: { tag: "लाभ वृद्धि एवं नेटवर्क विस्तार वर्ष", oppFocus: "आय के नए स्रोत, विश्वसनीय साझेदारी व संचित पूंजी में वृद्धि", habitWarn: "अनावश्यक दिखावे व बिना जांच उधार देने से बचें", seasonNote: "श्रावण-भाद्रपद मास (आर्थिक विस्तार व साझेदारी लाभ)" },
+          mr: { tag: "लाभ वाढ व प्रभावी नेटवर्क विस्तार", oppFocus: "नवीन उत्पन्न स्रोत, विश्वासू भागीदारी व मोठी आर्थिक बचत", habitWarn: "अनावश्यक खर्च व विनाचौकशी कर्ज देणे टाळा", seasonNote: "श्रावण-भाद्रपद मास (उत्पन्न वाढ व भागीदारी यश)" },
+          te: { tag: "లాభ వృద్ధి మరియు నెట్‌వర్క్ విస్తరణ", oppFocus: "కొత్త ఆదాయ మార్గాలు, నమ్మకమైన భాగస్వామ్యం మరియు పొదుపు వృద్ధి", habitWarn: "అనవసర ఆడంబర ఖర్చులు మరియు అపరిచితులకు అప్పులు ఇవ్వడం ఆపండి", seasonNote: "శ్రావణ-భాద్రపద మాసం (ఆర్థిక విస్తరణ)" },
+          ta: { tag: "லாப வளர்ச்சி மற்றும் தொழில் நட்பு விரிவாக்கம்", oppFocus: "புதிய வருமான வழிகள், நம்பகமான கூட்டாண்மை மற்றும் சேமிப்பு உயர்வு", habitWarn: "ஆடம்பர செலவுகளையும் கடன் கொடுப்பதையும் கட்டுப்படுத்துங்கள்", seasonNote: "ஆவணி-புரட்டாசி மாதம் (பொருளாதார விரிவாக்கம்)" },
+          en: { tag: "Abundant Income Gains & Strategic Network Expansion", oppFocus: "scaling multiple income channels, trusted alliances, and liquid reserves", habitWarn: "Prevent lifestyle creep and avoid lending to unvetted acquaintances", seasonNote: "Monsoon-autumn transition (multi-stream income gains)" }
+        },
+        {
+          kn: { tag: "ಪಂಚವರ್ಷದ ಸಮೃದ್ಧ ಫಲ ಹಾಗೂ ಕುಟುಂಬ-ಆರೋಗ್ಯ ಸಮತೋಲನ", oppFocus: "೫ ವರ್ಷದ ಸಾಧನೆಯ ಸಾರ್ವಭೌಮ ಫಲ, ಕುಟುಂಬ ಸಂಭ್ರಮ ಹಾಗೂ ಶಾಂತ ಹೂಡಿಕೆ", habitWarn: "ಸ್ಥಿರತೆ ಬಂದ ನಂತರ ಜಡತ್ವ ಬೇಡ; ನಿಯಮಿತ ಧ್ಯಾನ ಹಾಗೂ ಆರೋಗ್ಯ ತಪಾಸಣೆ ಇಡಿ", seasonNote: "ಮಾರ್ಗಶಿರ-ಫಾಲ್ಗುಣ ಮಾಸ (ಸಮಗ್ರ ಯಶಸ್ಸು ಮತ್ತು ಕುಟುಂಬ ತೃಪ್ತಿ)" },
+          hi: { tag: "पंचवर्षीय परिश्रम का पूर्ण फल एवं पारिवारिक संतुलन", oppFocus: "पांच वर्ष की मेहनत की परिपक्व उपलब्धि, पारिवारिक उत्सव व स्वास्थ्य शांति", habitWarn: "सफलता के बाद आलस्य न लाएं; नियमित ध्यान व स्वास्थ्य नियम निभाएं", seasonNote: "मार्गशीर्ष-फाल्गुन मास (संपूर्ण संतोष व स्थिरता)" },
+          mr: { tag: "पंचवार्षिक यशस्वी फळ व कौटुंबिक समाधान", oppFocus: "पाच वर्षांच्या कष्टाचे स्थिर फळ, कौटुंबिक सोहळे व शांत जीवनशैली", habitWarn: "यशानंतर आळस टाळा; नियमित ध्यान व आरोग्य तपासणी सुरू ठेवा", seasonNote: "मार्गशीर्ष-फाल्गुन मास (पूर्ण यश व कौटुंबिक शांतता)" },
+          te: { tag: "ఐదేళ్ల శ్రమకు సంపూర్ణ ఫలం మరియు కుటుంబ సంతృప్తి", oppFocus: "ఐదేళ్ల లక్ష్యాల సాధన, కుటుంబ వేడుకలు మరియు శాంతియుత పెట్టుబడి", habitWarn: "విజయం తర్వాత బద్ధకం వద్దు; ధ్యానం మరియు ఆరోగ్య నియమాలు కొనసాగించండి", seasonNote: "మార్గశిర-ఫాల్గుణ మాసం (పూర్తి సఫలత)" },
+          ta: { tag: "ஐந்தாண்டு சாதனை பலன் மற்றும் குடும்ப நிறைவு", oppFocus: "ஐந்தாண்டு உழைப்பின் முழு அறுவடை, குடும்ப சுபநிகழ்வுகள் மற்றும் மன அமைதி", habitWarn: "வெற்றிக்குப் பின் சோம்பல் வேண்டாம்; தியானமும் உடல் பயிற்சியும் தொடரவும்", seasonNote: "மார்கழி-பங்குனி மாதம் (முழுமையான நிறைவு)" },
+          en: { tag: "Five-Year Harvest, Serene Mastery & Family Fulfillment", oppFocus: "reaping the full compound yield of 5-year focus alongside serene home milestones", habitWarn: "Sustain morning meditation and preventive health discipline beyond major wins", seasonNote: "Closing winter-spring window (harvesting long-horizon stability)" }
+        }
+      ];
+      const yrAngleMap = angleByYearIdx[i % angleByYearIdx.length]!;
+      const yrAngle = yrAngleMap[targetLang as keyof typeof yrAngleMap] ?? yrAngleMap.en;
+
+      headline = targetLang === "kn" ? `${gregorianRange}: ${dashaText} — ${yrAngle.tag}`
+        : targetLang === "hi" ? `${gregorianRange}: ${dashaText} — ${yrAngle.tag}`
+          : targetLang === "mr" ? `${gregorianRange}: ${dashaText} — ${yrAngle.tag}`
+            : targetLang === "te" ? `${gregorianRange}: ${dashaText} — ${yrAngle.tag}`
+              : targetLang === "ta" ? `${gregorianRange}: ${dashaText} — ${yrAngle.tag}`
+                : `${gregorianRange}: ${dashaText} — ${yrAngle.tag}`;
 
       whatToExpect = [
-        targetLang === "kn" ? `ವೃತ್ತಿಯಲ್ಲಿ ಬಡ್ತಿ, ಮಹತ್ವದ ಪ್ರಾಜೆಕ್ಟ್ ಜವಾಬ್ದಾರಿ ಅಥವಾ ಹೊಸ ಆದಾಯ ಮೂಲಗಳ ಆರಂಭ.`
-          : targetLang === "hi" ? `नौकरी में पदोन्नति, व्यापार विस्तार अथवा आय के नवीन स्रोतों का सृजन।`
-            : targetLang === "mr" ? `नोकरीत पदोन्नती, व्यवसायाचा विस्तार किंवा उत्पन्नाचे नवीन स्थिर स्रोत निर्माण होणे.`
-              : targetLang === "te" ? `ఉద్యోగంలో ప్రమోషన్, కొత్త ప్రాజెక్ట్ బాధ్యతలు లేదా ఆదాయ మార్గాల విస్తరణ.`
-                : targetLang === "ta" ? `வேலையில் பதவி உயர்வு, புதிய வருமான வாய்ப்புகள் உருவாதல்.`
-                  : `Substantial career promotion, business scalability, or creation of secondary revenue streams.`,
-        targetLang === "kn" ? `ಸ್ವಂತ ಮನೆ, ನಿವೇಶನ ಅಥವಾ ಸ್ಥಿರಾಸ್ತಿ ಹೂಡಿಕೆಯಲ್ಲಿ ಧನಾತ್ಮಕ ಮುನ್ನಡೆ.`
-          : targetLang === "hi" ? `भूमि, भवन, वाहन अथवा दीर्घकालीन निवेश में सकारात्मक प्रगति।`
-            : targetLang === "mr" ? `स्वतःचे घर, जागा, वाहन किंवा दीर्घकालीन गुंतवणुकीत उत्तम लाभ.`
-              : targetLang === "te" ? `సొంత ఇల్లు, స్థలం లేదా దీర్ఘకాలిక పెట్టుబడులలో గణనీయ పురోగతి.`
-                : targetLang === "ta" ? `சொந்த வீடு, மனை அல்லது வாகன சேர்க்கையில் நல்ல முன்னேற்றம்.`
-                  : `Concrete forward momentum in real estate acquisition, home ownership, or asset portfolio.`,
+        yrAngle.oppFocus,
+        targetLang === "kn" ? `ಮುಂಥಾ ಫಲ (${munthaTheme}): ${guruText}`
+          : targetLang === "hi" ? `मुंथा फल (${munthaTheme}): ${guruText}`
+            : targetLang === "mr" ? `मुंथा फळ (${munthaTheme}): ${guruText}`
+              : targetLang === "te" ? `ముంథా ఫలం (${munthaTheme}): ${guruText}`
+                : targetLang === "ta" ? `முந்தா பலன் (${munthaTheme}): ${guruText}`
+                  : `Year Focus (${munthaTheme}): ${guruText}`,
         isMarried
-          ? (targetLang === "kn" ? `ದಾಂಪತ್ಯ ಸಾಮರಸ್ಯ ವೃದ್ಧಿ, ಸಂಗಾತಿಯೊಂದಿಗಿನ ಸುಖಮಯ ಜೀವನ ಹಾಗೂ ಕೌಟುಂಬಿಕ ಸಮೃದ್ಧಿ.`
-            : targetLang === "hi" ? `दांपत्य सामंजस्य, जीवनसाथी का पूर्ण सहयोग एवं पारिवारिक सुख-शांति।`
-              : targetLang === "mr" ? `वैवाहिक जीवनात आनंद, जोडीदाराची उत्तम साथ व कौटुंबिक सौख्य.`
-                : targetLang === "te" ? `దాంపత్య సామరస్యం, జీవిత భాగస్వామి సహకారం & కుటుంబ సౌఖ్యం.`
-                  : targetLang === "ta" ? `தம்பதியர் ஒற்றுமை, இல்லற மகிழ்ச்சி மற்றும் குடும்ப சுபிக்ஷம்.`
-                    : `Matrimonial companionship, spousal camaraderie, and domestic tranquility.`)
-          : (targetLang === "kn" ? `ಅವಿವಾಹಿತರಿಗೆ ಯೋಗ್ಯ ಕಂಕಣ ಭಾಗ್ಯ ಕೂಡಿಬರುವಿಕೆ ಹಾಗೂ ಕೌಟುಂಬಿಕ ಶುಭ ಸಮಾರಂಭ.`
-            : targetLang === "hi" ? `अविवाहितों हेतु विवाह के मांगलिक प्रसंग एवं शुभ समारोह।`
-              : targetLang === "mr" ? `अविवाहितांसाठी विवाहाचे अत्यंत शुभ योग व मंगलकार्याची सिद्धी.`
-                : targetLang === "te" ? `అవివాహితులకు శీఘ్ర వివాహ ప్రాప్తి & కుటుంబంలో శుభకార్యాలు.`
-                  : targetLang === "ta" ? `திருமணமாகாதவர்களுக்கு சுப விவாஹ யோகம் & குடும்ப சுப நிகழ்வுகள்.`
-                    : `Matrimonial alliances and auspicious family milestone celebrations.`)
+          ? (targetLang === "kn" ? `${shaniText} ದಾಂಪತ್ಯ ಸಂವಾದ ಹಾಗೂ ಕುಟುಂಬ ಸಹಕಾರ ಬಲಗೊಳ್ಳುತ್ತದೆ.`
+            : targetLang === "hi" ? `${shaniText} दांपत्य सामंजस्य और पारिवारिक सहयोग मजबूत होगा।`
+              : targetLang === "mr" ? `${shaniText} वैवाहिक सौख्य व कौटुंबिक सहकार्य दृढ होईल.`
+                : targetLang === "te" ? `${shaniText} దాంపత్య సామరస్యం మరియు కుటుంబ సహకారం బలపడతాయి.`
+                  : targetLang === "ta" ? `${shaniText} குடும்ப ஒற்றுமையும் துணைவரின் ஆதரவும் கூடும்.`
+                    : `${shaniText} Spousal harmony and steady domestic teamwork deepen.`)
+          : (targetLang === "kn" ? `${shaniText} ಶುಭ ಸಂಬಂಧಗಳು ಮತ್ತು ಸ್ವಾವಲಂಬಿ ಪ್ರಗತಿ ಸಿದ್ಧಿಸುತ್ತದೆ.`
+            : targetLang === "hi" ? `${shaniText} शुभ संबंध व आत्मनिर्भर प्रगति होगी।`
+              : targetLang === "mr" ? `${shaniText} उत्तम कौटुंबिक योग व प्रगती घडेल.`
+                : targetLang === "te" ? `${shaniText} శుభ సంబంధాలు మరియు స్వావలంబన అభివృద్ధి కలుగుతాయి.`
+                  : targetLang === "ta" ? `${shaniText} சுப நிகழ்வுகளும் தன்னிறைவு வளர்ச்சியும் கூடும்.`
+                    : `${shaniText} Meaningful alliances and independent breakthroughs unfold.`)
       ];
 
-      turningPoint = targetLang === "kn" ? `ವರ್ಷದ ಕಾರ್ತಿಕ ಅಥವಾ ಮಾಘ ಮಾಸ (ವೃತ್ತಿ ಮತ್ತು ಆರ್ಥಿಕ ನಿರ್ಧಾರಗಳ ಸುವರ್ಣ ತಿರುವು).`
-        : targetLang === "hi" ? `वर्ष के कार्तिक अथवा माघ मास (करियर व आर्थिक निर्णयों का निर्णायक मोड़)।`
-          : targetLang === "mr" ? `वर्षातील कार्तिक किंवा माघ मास (करिअर व आर्थिक निर्णयांतील सुवर्ण वळण).`
-            : targetLang === "te" ? `కార్తిక లేదా మాఘ మాసం (ఉద్యోగ మరియు ఆర్థిక నిర్ణయాల స్వర్ణ మలుపు).`
-              : targetLang === "ta" ? `கார்த்திகை அல்லது மாசி மாதம் (தொழில் & நிதி முடிவுகளின் பொற்காலம்).`
-                : `Mid-year autumn/winter cycle (defining commercial breakthroughs and leadership promotions).`;
+      turningPoint = yrAngle.seasonNote;
 
-      goldenWindow = targetLang === "kn" ? `ಗುರುಬಲದ ಅವಧಿಯಲ್ಲಿ ಹೊಸ ವ್ಯಾಪಾರ, ಹೂಡಿಕೆ ಹಾಗೂ ಗೃಹಪ್ರವೇಶಕ್ಕೆ ಪೂರ್ಣ ಅನುಕೂಲ.`
-        : targetLang === "hi" ? `गुरु के अनुकूल गोचर में नवीन व्यापार, निवेश एवं गृह प्रवेश हेतु अत्यंत शुभ।`
-          : targetLang === "mr" ? `गुरूच्या शुभ गोचरात नवीन व्यवसाय, मोठी गुंतवणूक व गृहप्रवेशासाठी सर्वोत्तम काळ.`
-            : targetLang === "te" ? `గురుబలంతో కొత్త వ్యాపారం, పెట్టుబడులు మరియు గృహప్రవేశానికి అనుకూలం.`
-              : targetLang === "ta" ? `குரு பலனால் புதிய தொழில், முதலீடு மற்றும் கிரகப்பிரவேசத்திற்கு உகந்தது.`
-                : `Guru Bala months represent the highest yield window for investments and contracts.`;
+      goldenWindow = isGuruBala
+        ? (targetLang === "kn" ? `ಪೂರ್ಣ ಗುರುಬಲ (${formatNumber6L(guruHouse, "kn")}ನೇ ಮನೆ): ${yrAngle.oppFocus}`
+          : targetLang === "hi" ? `पूर्ण गुरुबल (${formatNumber6L(guruHouse, "hi")}वां भाव): ${yrAngle.oppFocus}`
+            : targetLang === "mr" ? `पूर्ण गुरुबळ (${formatNumber6L(guruHouse, "mr")}वे स्थान): ${yrAngle.oppFocus}`
+              : targetLang === "te" ? `సంపూర్ణ గురుబలం (${formatNumber6L(guruHouse, "te")}వ ఇల్లు): ${yrAngle.oppFocus}`
+                : targetLang === "ta" ? `முழு குரு பலம் (${formatNumber6L(guruHouse, "ta")}ம் வீடு): ${yrAngle.oppFocus}`
+                  : `Peak Guru Bala (House ${guruHouse}): ${yrAngle.oppFocus}`)
+        : `${dashaText} • ${yrAngle.seasonNote}`;
 
-      caution = targetLang === "kn" ? `ಅತಿಯಾದ ಕೆಲಸದ ಒತ್ತಡದಿಂದ ನಿದ್ರಾಹೀನತೆ ಉಂಟಾಗದಂತೆ ಎಚ್ಚರ ವಹಿಸಿ; ಅಪರಿಚಿತರಿಗೆ ಸಾಲ ನೀಡಬೇಡಿ.`
-        : targetLang === "hi" ? `अत्यधिक कार्यभार से तनाव न लें; अजनबियों को धन उधार देने से बचें।`
-          : targetLang === "mr" ? `कामाच्या अतिताणाने आरोग्यावर परिणाम होऊ देऊ नका; कोणालाही विनाचौकशी उसने पैसे देऊ नका.`
-            : targetLang === "te" ? `పని ఒత్తిడితో నిద్రలేమి రాకుండా చూసుకోండి; అపరిచితులకు అప్పులు ఇవ్వవద్దు.`
-              : targetLang === "ta" ? `வேலைப்பளுவால் மன அழுத்தம் வராமல் பார்த்துக் கொள்ளுங்கள்; கடன் கொடுக்க வேண்டாம்.`
-                : `Avoid speculative lending to acquaintances and balance demanding work hours with restorative sleep.`;
+      caution = yrAngle.habitWarn;
     }
 
     const seasons = generateAnnualQuarters(i, startY, ageCategory, vitalityCategory, targetLang);

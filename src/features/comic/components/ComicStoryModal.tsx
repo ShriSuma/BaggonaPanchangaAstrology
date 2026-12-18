@@ -329,10 +329,11 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
       setLoaderState({ progress: 100, phase: "done", stage: loaderPack.completeStage });
       const localizedName = resolveLocalizedComicDevoteeName(input.name, safeLang);
       const cleanName = localizedName.replace(/[^a-zA-Z0-9_\u0900-\u0D7F]/g, "_") || "Hero";
+      const resolvedPages = finalResult.pageCount || finalResult.clientRenderScript?.pages?.length || 24;
       triggerBase64Download(
         finalResult.pdfBase64,
         "application/pdf",
-        `Baggona_37Page_Comic_${safeLang.toUpperCase()}_${cleanName}.pdf`
+        `Baggona_${resolvedPages}Page_Comic_${safeLang.toUpperCase()}_${cleanName}.pdf`
       );
       setLoaderOpen(false);
       if (shareAfterComplete) {
@@ -342,6 +343,7 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
           heroTitle: finalResult.scriptMetadata.heroTitle,
           qrTargetUrl: finalResult.qrTargetUrl,
           language: safeLang,
+          pageCount: resolvedPages,
         });
       }
       setUpsellOpen(true);

@@ -1947,7 +1947,14 @@ describe("Baggona Collector Graphic Novel & Hybrid Comic Suite", () => {
       <ComicPreviewFlipCard astrology={astrology} language="en" isPaywallLocked={true} />
     );
     fireEvent.click(screen.getByRole("button", { name: /Page 2: Chapter 1 Teaser/i }));
-    expect(previewDom.textContent).toContain("Unlock All 37 Collector's Pages");
+    expect(previewDom.textContent).toContain("Unlock All 24 Collector's Pages");
+
+    const { container: deluxePreviewDom } = render(
+      <ComicPreviewFlipCard astrology={astrology} language="en" isPaywallLocked={true} editionPages={37} />
+    );
+    const teaserBtns = screen.getAllByRole("button", { name: /Page 2: Chapter 1 Teaser/i });
+    fireEvent.click(teaserBtns[teaserBtns.length - 1]!);
+    expect(deluxePreviewDom.textContent).toContain("Unlock All 37 Collector's Pages");
   });
 
   it("enforces 25 dignified emotions, 9 chart-accurate Navagraha visuals, choreography diversity, and dHash uniqueness auto-heal", async () => {

@@ -11,6 +11,10 @@ import {
   type StoryboardBatchResponse,
   type SupportedComicLanguage,
 } from "../schemas";
+import {
+  analyzeTopFourChartDrivers,
+  buildStrictHouseAndRetrogradeTables,
+} from "../../astrology/predictionRules";
 
 const CHAPTER_TITLES_7L: Record<number, Record<SevenLang, string>> = {
   1: { kn: "ವರ್ತಮಾನ ಕ್ಷಣ", hi: "वर्तमान क्षण", mr: "वर्तमान क्षण", ta: "நிகழ்கால தருணம்", te: "వర్తమాన క్షణం", ml: "വർത്തമാന നിമിഷം", en: "Present Crossroads" },
@@ -70,8 +74,10 @@ export function generateOpenSourceStoryboardBatch(params: {
   astrology: AstrologyDataJSON;
   heroFirstName: string;
   sessionEntropySeed?: string;
+  totalChapters?: number;
+  editionPages?: 24 | 37;
 }): StoryboardBatchResponse {
-  const { expectedChapters, lang, astrology } = params;
+  const { expectedChapters, lang, astrology, totalChapters = 18, editionPages = 37 } = params;
   const heroFirstName =
     String(astrology.user.name || params.heroFirstName || "Hero")
       .replace(/\s+/g, " ")
@@ -89,12 +95,18 @@ export function generateOpenSourceStoryboardBatch(params: {
   const lagna = astrology.kundali.lagna;
   const rashi = astrology.kundali.chandraRashi;
   const nakshatra = astrology.kundali.nakshatra;
+  const tables = buildStrictHouseAndRetrogradeTables({ astrology });
+  const drivers = analyzeTopFourChartDrivers(astrology, tables);
   const gochara0 = astrology.timing.gochara[0];
-  const peakYr = [...astrology.analysis.fiveYearForecast].sort((a, b) => b.score - a.score)[0] || astrology.analysis.fiveYearForecast[0];
-  const cautionYr = [...astrology.analysis.fiveYearForecast].sort((a, b) => a.score - b.score)[0] || astrology.analysis.fiveYearForecast[0];
+  const shaniGochara = astrology.timing.gochara.find((g) => g.planet === "Saturn") || gochara0;
+  const guruGochara = astrology.timing.gochara.find((g) => g.planet === "Jupiter") || gochara0;
+  const forecastRows = astrology.analysis.fiveYearForecast;
+  const peakYr = [...forecastRows].sort((a, b) => b.score - a.score)[0] || forecastRows[0]!;
+  const cautionYr = [...forecastRows].sort((a, b) => a.score - b.score)[0] || forecastRows[0]!;
   const firstYoga = astrology.analysis.yogas[0]?.name || yogi;
   const firstDosha = astrology.analysis.doshas[0]?.name || yogi;
   const remedyLine = astrology.analysis.doshas[0]?.practicalRemedy || astrology.analysis.dailyMantra;
+  const stellium0 = drivers.stelliums[0];
 
   const openPlan = buildOpenSourceStoryboardPlan({
     ageYears: age,
@@ -119,8 +131,9 @@ export function generateOpenSourceStoryboardBatch(params: {
     const chTitle = pick7(CHAPTER_TITLES_7L[chNum] || CHAPTER_TITLES_7L[1]!, safeLang);
     const actNum = resolveActForChapter(chNum);
     const actLabel = pick7(ACT_LABELS_7L[actNum], safeLang);
-    const nextTitle = chNum < 18 ? pick7(CHAPTER_TITLES_7L[chNum + 1] || CHAPTER_TITLES_7L[18]!, safeLang) : chTitle;
+    const nextTitle = chNum < totalChapters ? pick7(CHAPTER_TITLES_7L[chNum + 1] || CHAPTER_TITLES_7L[18]!, safeLang) : chTitle;
     const inkDir = openPlan.chapterDirections.get(chNum);
+    const yrForChapter = forecastRows[(chNum - 1) % forecastRows.length] || peakYr;
 
     const parableFull = synthesizeFreshExampleReplacement7L({
       lang: safeLang,
@@ -133,185 +146,225 @@ export function generateOpenSourceStoryboardBatch(params: {
     });
 
     const stageCue = inkDir?.stageBeatNote || chTitle;
-    const topicStageCue = isMinor
-      ? pick7({ kn: "ವಿದ್ಯಾಭ್ಯಾಸ ಹಾಗೂ ಏಕಾಗ್ರತೆ", hi: "अध्ययन और एकाग्रता", mr: "अभ्यास आणि एकाग्रता", ta: "கல்வி மற்றும் கவனம்", te: "చదువు మరియు ఏకాగ్రత", ml: "പഠനവും ഏകാഗ്രതയും", en: "study and joyful focus" }, safeLang)
-      : isElder
-        ? pick7({ kn: "ಶಾಂತಿ ಹಾಗೂ ಅನುಭವ", hi: "शांति और अनुभव", mr: "शांतता आणि अनुभव", ta: "அமைதி மற்றும் அனுபவம்", te: "శాంతి మరియు అనుభవం", ml: "സമാധാനവും അനുഭവവും", en: "peaceful wisdom" }, safeLang)
-        : pick7({ kn: "ಜೀವನ ಗುರಿ ಮತ್ತು ಧೈರ್ಯ", hi: "जीवन लक्ष्य और साहस", mr: "जीवन ध्येय आणि धैर्य", ta: "வாழ்க்கை இலக்கும் துணிவும்", te: "జీవిత లక్ష్యం మరియు ధైర్యం", ml: "ജീവിത ലക്ഷ്യവും ധൈര്യവും", en: "purpose and steady action" }, safeLang);
+    const concreteDomainHabitsKn = [
+      "ನಾಳೆಯಿಂದಲೇ ಮೌಖಿಕ ಹಣಕಾಸಿನ ಖಾತ್ರಿ ನಿಲ್ಲಿಸಿ—ವಾರದ ೩ ಮುಖ್ಯ ಕೆಲಸಗಳನ್ನು ಬರೆದಿಟ್ಟು ಮುಗಿಸಿ.",
+      "ಪ್ರತಿದಿನ ಸಂಜೆ ೧೦ ನಿಮಿಷ ಮೊಬೈಲ್ ಬದಿಗಿಟ್ಟು ಶಾಂತ ನಡಿಗೆ ನಡೆಸಿ; ಮನದ ವೇಗ ತಾನೇ ತಗ್ಗುತ್ತದೆ.",
+      "ಮನೆಯವರೊಂದಿಗೆ ದಿನಕ್ಕೆ ೧೫ ನಿಮಿಷ ಶಾಂತ ಮಾತುಕತೆ ಇಡಿ; ವೃತ್ತಿಯ ಒತ್ತಡವನ್ನು ಮನೆಗೆ ತರಬೇಡಿ.",
+      "ರಾತ್ರಿ ೧೦:೩೦ರೊಳಗೆ ದೀಪ ಆರಿಸಿ ನಿದ್ರೆಗೆ ಸಿದ್ಧರಾಗಿ—ಮರುದಿನ ಬೆಳಿಗ್ಗೆ ಶುಭ ನಿರ್ಧಾರ ಸ್ಪಷ್ಟವಾಗುತ್ತದೆ.",
+      "ಪ್ರತಿ ವಾರದ ಲೆಕ್ಕಪತ್ರವನ್ನು ಲಿಖಿತವಾಗಿ ಪರಿಶೀಲಿಸಿ—ಆಗ ಕಂಟಕ ಶನಿಯೂ ಸ್ಥಿರ ಆಸ್ತಿಯನ್ನು ಕಟ್ಟಿಕೊಡುತ್ತದೆ.",
+    ];
+    const concreteDomainHabitsEn = [
+      "Starting tomorrow, sign zero verbal financial guarantees—lock a written 3-priority weekly list.",
+      "Take a 10-minute silent sunset walk phone-free every evening so Moon-Rahu mental speed settles.",
+      "Protect a calm 15-minute dinner conversation without work tension so domestic Venus grace thrives.",
+      "Power down bright screens by 10 PM so 12th-house excess restlessly drains away before dawn.",
+      "Run a crisp Friday written money check—Yogakaraka Shani turns discipline into lasting property.",
+    ];
+    const dailyHabitTip =
+      safeLang === "kn"
+        ? concreteDomainHabitsKn[(chNum - 1) % concreteDomainHabitsKn.length]!
+        : concreteDomainHabitsEn[(chNum - 1) % concreteDomainHabitsEn.length]!;
 
+    const midSceneOpenKn = [
+      `ಸಂಜೆಯ ತಂಗಾಳಿ ಕಿಟಕಿಯನ್ನು ತಳ್ಳಿದಾಗ, ಕಡತಗಳ ನಡುವೆ ಕುಳಿತಿದ್ದ ${heroFirstName} ದೀರ್ಘ ನಿಟ್ಟುಸಿರು ಬಿಟ್ಟನು...`,
+      `ರಾತ್ರಿಯ ಮೌನದಲ್ಲಿ ನಕ್ಷತ್ರದ ಬೆಳಕು ಕಾಗದದ ಮೇಲೆ ಬಿದ್ದ ಕ್ಷಣ, ಹಳೆಯ ಸಂದೇಹಕ್ಕೆ ಉತ್ತರ ಹೊಳೆಯಿತು!`,
+      `ಮನೆಯ ಅಂಗಳದ ದೀಪ ಮಿಣುಕಿದಾಗಲೂ ${maha}-${bhukti} ದಶೆಯ ಒತ್ತಡ ಮನವನ್ನು ಕಾಡುತ್ತಿತ್ತು.`,
+      `ಮುಂಜಾನೆಯ ಕಡಲ ತೀರದ ಹೆಜ್ಜೆಗಳಲ್ಲಿ, ಈ ಶ್ರಮದ ಹಿಂದಿನ ನಿಜವಾದ ಕಾರಣ ಇಂದು ಗೋಚರಿಸಿತು!`,
+    ];
+    const midSceneOpenEn = [
+      `Desk lamps glowed past midnight—why did ${chTitle} demand twice the effort without applause yet?`,
+      `As evening mist swept the quiet courtyard, the active planetary wheels suddenly caught golden light.`,
+      `Between spreadsheets and unspoken family duties, ${heroFirstName} noticed a clear shift in the air.`,
+      `Walking at sunrise, every test from ${lagna} Lagna suddenly looked less like delay and more like training.`,
+    ];
     const heroQuestionPageA = clampSentence(
-      pick7(
-        {
-          kn: `ಗುರೂಜಿ, ${chTitle} ಕುರಿತು ನನ್ನ ಮನಸ್ಸಿನಲ್ಲಿರುವ ಸಂದೇಹಕ್ಕೆ ಉತ್ತರವೇನು?`,
-          hi: `गुरुजी, ${chTitle} के इस मोड़ पर मुझे आगे क्या दिशा अपनानी चाहिए?`,
-          mr: `गुरुजी, ${chTitle} बाबत माझ्या मनातील प्रश्नाचे उत्तर काय आहे?`,
-          ta: `குருஜி, ${chTitle} குறித்து என் மனதில் எழும் கேள்விக்கு வழிகாட்டுங்கள்!`,
-          te: `గురూజీ, ${chTitle} విషయంలో నా తదుపరి అడుగు ఎలా ఉండాలి?`,
-          ml: `ഗുരൂജി, ${chTitle} സംബന്ധിച്ച് എനിക്ക് ഏത് വഴിയാണ് ഉത്തമം?`,
-          en: `Guruji, what clear truth does my chart reveal about ${chTitle} right now?`,
-        },
-        safeLang
-      ),
-      95
+      safeLang === "kn"
+        ? midSceneOpenKn[(chNum + variationStep) % midSceneOpenKn.length]!
+        : safeLang === "en"
+          ? midSceneOpenEn[(chNum + variationStep) % midSceneOpenEn.length]!
+          : pick7(
+              {
+                kn: midSceneOpenKn[0]!,
+                hi: `ढलती शाम और काम की मेज़ के बीच ${chTitle} की उलझन मन को झकझोर रही थी...`,
+                mr: `संध्याकाळच्या शांततेत कामाचे कागद तपासताना ${chTitle} चे कोडे अधिक गहिरे वाटत होते...`,
+                ta: `மாலை மங்கும் வேளையில் கோப்புகளுக்கு நடுவே ${chTitle} குறித்த சிந்தனை மனதை உலுக்கியது...`,
+                te: `సాయంత్రం దీపాల వెలుగులో ${chTitle} బరువు మనసులో కొత్త ప్రశ్నలను రేపింది...`,
+                ml: `സന്ധ്യാദീപത്തിന് മുന്നിൽ ${chTitle} എന്ന കടമ്പ മനസ്സിനെ ആഴത്തിൽ ചിന്തിപ്പിച്ചു...`,
+                en: midSceneOpenEn[0]!,
+              },
+              safeLang
+            ),
+      96
     );
 
     const revelationCaptionPageA = clampSentence(
-      pick7(
-        {
-          kn: `${lagna} ಲಗ್ನ, ${rashi} ರಾಶಿ ಹಾಗೂ ${maha}-${bhukti} ದಶೆ ದಾರಿ ಬೆಳಗುತ್ತಿವೆ.`,
-          hi: `${lagna} लग्न, ${rashi} राशि व ${maha}-${bhukti} दशा नई रोशनी दिखा रहे हैं।`,
-          mr: `${lagna} लग्न, ${rashi} रास आणि ${maha}-${bhukti} दशा मार्ग दाखवत आहेत.`,
-          ta: `${lagna} லக்னம், ${rashi} ராசி மற்றும் ${maha}-${bhukti} தசை ஒளி தருகின்றன.`,
-          te: `${lagna} లగ్నం, ${rashi} రాశి మరియు ${maha}-${bhukti} దశ కొత్త వెలుగు ఇస్తున్నాయి.`,
-          ml: `${lagna} ലഗ്നം, ${rashi} രാശി, ${maha}-${bhukti} ദശ എന്നിവ വഴി തെളിക്കുന്നു.`,
-          en: `${lagna} Ascendant and ${maha}-${bhukti} Dasha unlock hidden momentum here.`,
-        },
-        safeLang
-      ),
+      safeLang === "kn"
+        ? `${tables.natalHouseByPlanet.Moon.lockStringNative} • ${shaniGochara?.localizedPlanet || "ಶನಿ"} ಗೋಚಾರ (${shaniGochara?.houseFromMoon || 4}ನೇ ಮನೆ).`
+        : `${lagna} • ${rashi} • ${maha}-${bhukti} (${tables.natalHouseByPlanet.Venus.lockStringNative})`,
       115
     );
 
-    const chartDetailText =
-      chNum === 11
-        ? firstYoga
-        : chNum === 12
-          ? firstDosha
-          : chNum >= 14 && chNum <= 16
-            ? `${toNativeDigits7L(peakYr.year, safeLang)} (${toNativeDigits7L(peakYr.score, safeLang)}%)`
-            : `${nakshatra} • ${yogi}`;
-
     const revelationDialoguePageA = clampSentence(
-      pick7(
-        {
-          kn: `ಭಯ ಬೇಡ ${heroFirstName}! ${chartDetailText} ನಿನಗೆ ${topicStageCue}ದಲ್ಲಿ ಶಕ್ತಿ ನೀಡುತ್ತದೆ.`,
-          hi: `चिंता छोड़ो ${heroFirstName}! ${chartDetailText} तुम्हें ${topicStageCue} में बल देगा।`,
-          mr: `काळजी नको ${heroFirstName}! ${chartDetailText} तुला ${topicStageCue} मध्ये बळ देईल.`,
-          ta: `அஞ்சாதே ${heroFirstName}! ${chartDetailText} உனக்கு ${topicStageCue} பலம் தரும்.`,
-          te: `భయపడకు ${heroFirstName}! ${chartDetailText} నీకు ${topicStageCue}లో బలాన్ని ఇస్తుంది.`,
-          ml: `ഭയപ്പെടേണ്ട ${heroFirstName}! ${chartDetailText} നിനക്ക് ${topicStageCue} കരുത്തേകും.`,
-          en: `Have no fear! ${chartDetailText} strengthens your ${topicStageCue} with calm timing.`,
-        },
-        safeLang
-      ),
+      safeLang === "kn"
+        ? (chNum % 3 === 0
+            ? drivers.moonRahuPsychology.summaryNative
+            : chNum % 3 === 1
+              ? drivers.yogakaraka.mentorFramingNative
+              : stellium0?.summaryNative || drivers.lagnaLord.summaryNative)
+        : safeLang === "en"
+          ? (chNum % 3 === 0
+              ? drivers.moonRahuPsychology.summaryEn
+              : chNum % 3 === 1
+                ? drivers.yogakaraka.mentorFramingEn
+                : stellium0?.summaryEn || drivers.lagnaLord.summaryEn)
+          : pick7(
+              {
+                kn: drivers.yogakaraka.mentorFramingNative,
+                hi: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
+                mr: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
+                ta: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
+                te: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
+                ml: `${heroFirstName}, ${drivers.yogakaraka.mentorFramingNative}`,
+                en: drivers.yogakaraka.mentorFramingEn,
+              },
+              safeLang
+            ),
       98
     );
 
+    const reactionVariantsKn = [
+      `ಅಂದರೆ ಕಂಟಕ ಶನಿಯೂ ನನ್ನ ಯೋಗಕಾರಕ ಗುರುವಾಗಿ ಆಸ್ತಿ-ಅಧಿಕಾರಕ್ಕೆ ಅಡಿಪಾಯ ಹಾಕುತ್ತಿದ್ದಾನೆಯೇ!`,
+      `ಮೂಲಾ ಚಂದ್ರ-ರಾಹುವಿನ ವೇಗ ಶಾಪವಲ್ಲ—ಸರಿಯಾದ ದಿಕ್ಕು ಸಿಕ್ಕರೆ ಅದೇ ನನ್ನ ಅಂತಃಪ್ರಜ್ಞೆಯ ಶಕ್ತಿ!`,
+      `${yrForChapter.yearLabel}ರಲ್ಲಿನ ದಶಾ ಬದಲಾವಣೆ ನನಗೆ ಇಷ್ಟೊಂದು ಸ್ಪಷ್ಟ ದಾರಿ ತೋರುತ್ತದೆಂದು ನಿರೀಕ್ಷಿಸಿರಲಿಲ್ಲ!`,
+      `${lagna} ಲಗ್ನದ ಶುಕ್ರ-ಗುರು ಬಲ ಈಗ ಕಣ್ಣೆದುರೇ ಬಂಗಾರದ ಬಾಗಿಲಂತೆ ತೆರೆದುಕೊಳ್ಳುತ್ತಿದೆ!`,
+    ];
+    const reactionVariantsEn = [
+      `So Yogakaraka Shani isn't blocking me—it's pressure-testing my foundations for lasting stability!`,
+      `That explains why my mind races at night—my restless intuition just needs a steady daily channel!`,
+      `Seeing ${lagna} Lagna paired with ${maha}-${bhukti} turns vague worry into a crisp timetable!`,
+      `Once I compare natal strength against transit timing, every stalled door starts making sense!`,
+    ];
     const heroTwistReactionPageA = clampSentence(
-      pick7(
-        {
-          kn: `ಅಚ್ಚರಿಯಾಗಿದೆ ಗುರೂಜಿ! ಈಗ ${chTitle} ಬಗ್ಗೆ ನನಗೆ ಸ್ಪಷ್ಟ ನಂಬಿಕೆ ಬಂದಿತು.`,
-          hi: `अद्भुत गुरुजी! अब ${chTitle} को लेकर मेरा मन बिल्कुल स्पष्ट है।`,
-          mr: `खरेच गुरुजी! आता ${chTitle} बद्दल माझा आत्मविश्वास दुणावला आहे.`,
-          ta: `வியப்பாக உள்ளது குருஜி! இப்போது ${chTitle} பற்றி தெளிவு பிறந்துவிட்டது.`,
-          te: `నిజమేనా గురూజీ! ఇప్పుడు ${chTitle} పై నాకు స్పష్టమైన ధైర్యం వచ్చింది.`,
-          ml: `അത്ഭുതം തന്നെ ഗുരൂജി! ഇപ്പോൾ ${chTitle} കാര്യത്തിൽ എനിക്ക് വ്യക്തത ലഭിച്ചു.`,
-          en: `That reframes everything, Guruji—now I see the deeper purpose!`,
-        },
-        safeLang
-      ),
+      safeLang === "kn"
+        ? reactionVariantsKn[(chNum - 1) % reactionVariantsKn.length]!
+        : safeLang === "en"
+          ? reactionVariantsEn[(chNum - 1) % reactionVariantsEn.length]!
+          : reactionVariantsKn[(chNum - 1) % reactionVariantsKn.length]!,
       88
     );
 
-    const pageABridgeCaption = clampSentence(stageCue, 110);
+    const pageABridgeCaption = clampSentence(
+      safeLang === "kn"
+        ? `${chTitle}: ಕಾರಣ ತಿಳಿದ ಮೇಲೆ ಈಗ ನಾಳೆ ಬೆಳಿಗ್ಗೆಯಿಂದಲೇ ಮಾಡಬೇಕಾದ ಕಾರ್ಯರೂಪದ ನಿಯಮ...`
+        : safeLang === "en"
+          ? `${chTitle}: Understanding the root chart signal unlocks a clear tomorrow-morning shift.`
+          : stageCue,
+      110
+    );
 
+    const followUpVariantsKn = [
+      `ಸರಿ ಗುರೂಜಿ—ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಕೆಲಸ ಶುರು ಮಾಡುವ ಮುನ್ನ ನಾನು ಅಳವಡಿಸಿಕೊಳ್ಳಬೇಕಾದ ನಿಖರ ನಿಯಮ ಯಾವುದು?`,
+      `ಈ ವೃತ್ತಿ ಮತ್ತು ಆರ್ಥಿಕ ಒತ್ತಡದ ನಡುವೆ ಕುಟುಂಬ ಹಾಗೂ ನಿದ್ರೆಯನ್ನು ಸಮತೋಲನದಲ್ಲಿಡುವುದು ಹೇಗೆ?`,
+      `${yrForChapter.year}ನೇ ವರ್ಷದ ಅವಕಾಶವನ್ನು ಕಳೆದುಕೊಳ್ಳದಿರಲು ನಾನು ಈ ವಾರ ಏನು ಸಿದ್ಧತೆ ಮಾಡಬೇಕು?`,
+      `ಮನದ ಅತಿ ಆಲೋಚನೆಯನ್ನು ಶಾಂತಗೊಳಿಸಲು ಸರಳ, ಭಯರಹಿತ ಆಧ್ಯಾತ್ಮಿಕ ಮಾರ್ಗ ಯಾವುದು?`,
+    ];
+    const followUpVariantsEn = [
+      `What concrete real-world habit should I start tomorrow morning before opening my work?`,
+      `How do I protect family warmth and deep sleep while pushing through this growth phase?`,
+      `What specific step this week prepares me to capture ${yrForChapter.yearLabel}'s full upside?`,
+      `Which simple, fear-free spiritual anchor keeps my mind steady every single morning?`,
+    ];
     const followUpQuestionPageB = clampSentence(
-      pick7(
-        {
-          kn: `ಈ ಶುಭ ಶಕ್ತಿಯನ್ನು ಉಳಿಸಿಕೊಳ್ಳಲು ನಾನು ಇಂದಿನಿಂದ ಯಾವ ಅಭ್ಯಾಸ ಮಾಡಬೇಕು?`,
-          hi: `इस शुभ ऊर्जा को स्थायी बनाने के लिए आज से कौन-सा सरल अभ्यास करूँ?`,
-          mr: `ही शुभ ऊर्जा टिकवून ठेवण्यासाठी मी आजपासून कोणता नियम पाळावा?`,
-          ta: `இந்த நற்பலனை நிலைநிறुத்த நான் இன்று முதல் என்ன பழக்கத்தை பின்பற்ற வேண்டும்?`,
-          te: `ఈ శుభ ఫలితాలను పెంచుకోవడానికి నేను రోజూ ఏ అలవాటు పాటించాలి?`,
-          ml: `ഈ ശുഭഫലം നിലനിർത്താൻ ഞാൻ ഇന്നു മുതൽ എന്ത് ശീലം തുടങ്ങണം?`,
-          en: `What daily habit keeps this planetary grace strong in everyday life?`,
-        },
-        safeLang
-      ),
+      safeLang === "kn"
+        ? followUpVariantsKn[(chNum - 1) % followUpVariantsKn.length]!
+        : followUpVariantsEn[(chNum - 1) % followUpVariantsEn.length]!,
       95
     );
 
     const parableTitlePageB = clampSentence(chTitle, 42);
     const parableNarrationPageB = clampSentence(parableFull, 112);
     const parableDialoguePageB = clampSentence(
-      pick7(
-        {
-          kn: `ನಿತ್ಯದ ಸಣ್ಣ ಶ್ರದ್ಧೆ ಹಾಗೂ ${yogi} ಕೃಪೆ ದೊಡ್ಡ ಸವಾಲನ್ನೂ ಸುಲಭವಾಗಿಸುತ್ತದೆ.`,
-          hi: `नित्य छोटी साधना और ${yogi} की कृपा बड़ी बाधा को भी सरल बना देती है।`,
-          mr: `दररोजची शांत निष्ठा आणि ${yogi} कृपा मोठ्या अडचणीवर मात करते.`,
-          ta: `தினசரி சிறிய ஒழுங்கும் ${yogi} அருளும் பெரிய தடையையும் எளிதாக்கும்.`,
-          te: `రోజువారీ చిన్న క్రమశిక్షణ మరియు ${yogi} కృప పెద్ద అడ్డంకిని దాటిస్తాయి.`,
-          ml: `ദിവസേനയുള്ള ചെറിയ ചിട്ടയും ${yogi} അനുഗ്രഹവും വലിയ തടസ്സവും നീക്കും.`,
-          en: `Steady daily craft paired with ${yogi} wisdom turns patience into strength.`,
-        },
-        safeLang
-      ),
+      safeLang === "kn"
+        ? `${guruGochara?.localizedPlanet || "ಗುರು"} ಬಲ ಹಾಗೂ ${astrology.analysis.nakshatraTree} ಸಂಕಲ್ಪ ನಿನ್ನ ಏಕಾಗ್ರತೆ ಕಾಯುತ್ತವೆ.`
+        : `${guruGochara?.localizedPlanet || "Jupiter"} transit wisdom paired with ${yogi} focus turns patience into leverage.`,
       98
     );
 
-    const actionStepCaptionPageB = clampSentence(remedyLine, 112);
-    const cautionDisplay = `${toNativeDigits7L(cautionYr.year, safeLang)} (${toNativeDigits7L(cautionYr.score, safeLang)}%)`;
+    const actionStepCaptionPageB = clampSentence(
+      safeLang === "kn"
+        ? `ಕಾರ್ಯರೂಪದ ಪರಿಹಾರ (${yrForChapter.yearLabel}): ${dailyHabitTip}`
+        : safeLang === "en"
+          ? `Tomorrow Habit (${yrForChapter.yearLabel}): ${dailyHabitTip}`
+          : remedyLine,
+      112
+    );
     const actionStepDialoguePageB = clampSentence(
-      pick7(
-        {
-          kn: `${heroFirstName}, ಬೆಳಗಿನ ಪ್ರಾರ್ಥನೆ ಹಾಗೂ ಶಿಸ್ತು ${cautionDisplay} ನಂತಹ ಪರೀಕ್ಷೆಯಲ್ಲೂ ಕಾಯುತ್ತದೆ.`,
-          hi: `${heroFirstName}, प्रातः संकल्प और नियम ${cautionDisplay} जैसे समय में भी रक्षा करते हैं।`,
-          mr: `${heroFirstName}, सकाळचा संकल्प व नियम ${cautionDisplay} काळातही स्थिर ठेवतात.`,
-          ta: `${heroFirstName}, காலை ஒழுங்கும் பிரார்த்தனையும் ${cautionDisplay} காலத்திலும் காக்கும்.`,
-          te: `${heroFirstName}, ఉదయపు ధ్యానం మరియు నియమం ${cautionDisplay} సమయంలోనూ రక్షిస్తాయి.`,
-          ml: `${heroFirstName}, പ്രഭാത പ്രാർത്ഥനയും ചിട്ടയും ${cautionDisplay} ഘട്ടത്തിലും കാക്കും.`,
-          en: `Keep your daily anchor calm—steady habits protect you through ${cautionDisplay}.`,
-        },
-        safeLang
-      ),
+      safeLang === "kn"
+        ? `${heroFirstName}, ${dailyHabitTip} ಜೊತೆಗೆ "${astrology.analysis.dailyMantra}" ಶಾಂತ ಜಪವಿರಲಿ.`
+        : `${heroFirstName}, ${dailyHabitTip} Anchor it calmly with ${astrology.analysis.luckyDay} reflection.`,
       98
     );
 
+    const takeawayVariantsKn = [
+      `${yrForChapter.yearLabel}ರ ಸಿದ್ಧತೆ ನಾಳೆಯ ೩-ಅಂಶಗಳ ಪಟ್ಟಿಯಿಂದಲೇ ಶುರುವಾಗುತ್ತದೆ—ಇನ್ನು ಅನಿಶ್ಚಿತ ಭಯವಿಲ್ಲ!`,
+      `ಸಂಜೆ ೧೦ ನಿಮಿಷದ ಶಾಂತ ನಡಿಗೆ ಮತ್ತು ಶುಕ್ರವಾರದ ಲೆಕ್ಕಪತ್ರ—ಈಗ ದಾರಿ ಕನ್ನಡಿಯಂತೆ ಸ್ಪಷ್ಟವಾಗಿದೆ.`,
+      `ಭಯವಲ್ಲ, ಶಿಸ್ತೇ ನನ್ನ ಕವಚ—ಮನೆಯವರ ಶಾಂತಿಯೊಂದಿಗೆ ಗುರಿಯತ್ತ ದೃಢ ಹೆಜ್ಜೆ ಇಡುತ್ತೇನೆ!`,
+      `${yogi} ಬಲ ಮತ್ತು ನನ್ನ ದಿನಚರಿ ಸೇರಿದರೆ ಯಾವುದೇ ಗೋಚಾರವೂ ಗೆಲುವಿನ ಮೆಟ್ಟಿಲಾಗುತ್ತದೆ!`,
+    ];
+    const takeawayVariantsEn = [
+      `My weekly 3-priority tracker and zero verbal guarantees start tomorrow morning—fear is gone!`,
+      `Ten silent sunset minutes will turn restless nights into crisp intuitive strategy.`,
+      `Family warmth stays protected—discipline is my shield toward ${yrForChapter.yearLabel}'s wins.`,
+      `With clear timing and a calm daily anchor, every planet in this chart works for me!`,
+    ];
     const empoweredTakeawayPageB = clampSentence(
-      pick7(
-        {
-          kn: `ಖಂಡಿತ ಗುರೂಜಿ! ಇಂದಿನಿಂದ ಶಾಂತಿ ಹಾಗೂ ಉತ್ಸಾಹದಿಂದ ಮುನ್ನಡೆಯುತ್ತೇನೆ.`,
-          hi: `अवश्य गुरुजी! आज से मैं शांति और पूरे उत्साह से आगे बढूँगा।`,
-          mr: `नक्कीच गुरुजी! आजपासून मी शांतपणे आणि उत्साहाने पाऊल टाकीन.`,
-          ta: `நிச்சயமாக குருஜி! இன்று முதல் அமைதியுடனும் துணிவுடனும் செயல்படுவேன்.`,
-          te: `తప్పకుండా గురూజీ! ఈ రోజు నుండే ప్రశాంతంగా ముందడుగు వేస్తాను.`,
-          ml: `തീർച്ചയായും ഗുരൂജി! ഇന്നു മുതൽ ഞാൻ ആത്മവിശ്വാസത്തോടെ മുന്നേറും.`,
-          en: `Thank you, Guruji—I step forward today with calm confidence!`,
-        },
-        safeLang
-      ),
+      safeLang === "kn"
+        ? takeawayVariantsKn[(chNum - 1) % takeawayVariantsKn.length]!
+        : takeawayVariantsEn[(chNum - 1) % takeawayVariantsEn.length]!,
       88
     );
 
+    const finalPageNum = editionPages;
     const nextChapterHookPageB = clampSentence(
-      chNum < 18
+      chNum < totalChapters
         ? pick7(
             {
-              kn: `ಮುಂದಿನ ಅಧ್ಯಾಯ: ${nextTitle} ರಹಸ್ಯ ತೆರೆದುಕೊಳ್ಳಲಿದೆ!`,
-              hi: `अगला अध्याय: ${nextTitle} का रहस्य खुलने वाला है!`,
-              mr: `पुढील अध्याय: ${nextTitle} चे गुपित उलगडणार आहे!`,
-              ta: `அடுத்த அத்தியாயம்: ${nextTitle} ரகசியம் காத்திருக்கிறது!`,
-              te: `తదుపరి అధ్యాయం: ${nextTitle} విశేషాలు చూడండి!`,
-              ml: `അടുത്ത അധ്യായം: ${nextTitle} രഹസ്യം തുറക്കുന്നു!`,
-              en: `Next chapter: uncovering the turning point of ${nextTitle}!`,
+              kn: `ಮುಂದಿನ ಅಧ್ಯಾಯ: ${nextTitle} — ನಿಜಜೀವನದ ಕಾರ್ಯಯೋಜನೆ ತೆರೆದುಕೊಳ್ಳಲಿದೆ!`,
+              hi: `अगला अध्याय: ${nextTitle} की व्यावहारिक रणनीति खुलने वाली है!`,
+              mr: `पुढील अध्याय: ${nextTitle} ची अचूक कृती योजना उलगडणार आहे!`,
+              ta: `அடுத்த அத்தியாயம்: ${nextTitle} செயல் திட்டம் காத்திருக்கிறது!`,
+              te: `తదుపరి అధ్యాయం: ${nextTitle} కార్యాచరణ చూడండి!`,
+              ml: `അടുത്ത അധ്യായം: ${nextTitle} കർമ്മപദ്ധതി തുറക്കുന്നു!`,
+              en: `Next chapter: concrete daily strategy for ${nextTitle}!`,
             },
             safeLang
           )
         : pick7(
             {
-              kn: `ಪುಟ ೩೭ರ ಪಾಕೆಟ್ ಯೋಗಿ ಕವಚ ಸದಾ ನಿನ್ನ ಜೊತೆಗಿರಲಿದೆ!`,
-              hi: `पृष्ठ ३७ का पॉकेट योगी कवच सदा तुम्हारा मार्गदर्शन करेगा!`,
-              mr: `पान ३७ चे पॉकेट योगी कवच सदैव सोबत राहील!`,
-              ta: `பக்கம் 37 பாக்கெட் யோகி கவசம் எப்போதும் துணை நிற்கும்!`,
-              te: `పేజీ 37 పాకెట్ యోగి కవచం ఎల్లప్పుడూ తోడుంటుంది!`,
-              ml: `പേജ് 37 പോക്കറ്റ് യോഗി കവചം എപ്പോഴും തുണയാകും!`,
-              en: `Turn to Page 37 for your lifelong Pocket Yogi Shield!`,
+              kn: `ಪುಟ ${toNativeDigits7L(finalPageNum, "kn")}ರ ಪಾಕೆಟ್ ಯೋಗಿ ಕವಚ ಸದಾ ನಿನ್ನ ಜೊತೆಗಿರಲಿದೆ!`,
+              hi: `पृष्ठ ${toNativeDigits7L(finalPageNum, "hi")} का पॉकेट योगी कवच सदा तुम्हारा मार्गदर्शन करेगा!`,
+              mr: `पान ${toNativeDigits7L(finalPageNum, "mr")} चे पॉकेट योगी कवच सदैव सोबत राहील!`,
+              ta: `பக்கம் ${finalPageNum} பாக்கெட் யோகி கவசம் எப்போதும் துணை நிற்கும்!`,
+              te: `పేజీ ${finalPageNum} పాకెట్ యోగి కవచం ఎల్లప్పుడూ తోడుంటుంది!`,
+              ml: `പേജ് ${finalPageNum} പോക്കറ്റ് യോഗി കവചം എപ്പോഴും തുണയാകും!`,
+              en: `Turn to Page ${finalPageNum} for your lifelong Pocket Yogi Shield!`,
             },
             safeLang
           ),
       92
     );
 
-    const promptPlanet = gochara0?.planet || "Jupiter";
+    const sceneEnvByCh = [
+      "Misty twilight Gokarna coastline with warm lanterns reflecting on dark waves",
+      "Late-night study desk overlooking rain-streaked glass while glowing sapphire rings of Shani swirl softly outside",
+      "Reflective moonlit backwater lagoon where silvery Moon-Rahu mist clears under Guruji's golden lantern",
+      "Sunrise stone bridge opening toward three glowing golden doorways under golden Guru and emerald Budha light",
+      "Warm South Indian family dining courtyard bathed in serene rose-gold Venus lantern light",
+    ];
+    const activeSceneEnv = sceneEnvByCh[(chNum - 1) % sceneEnvByCh.length]!;
+    const activePlanetsCycle = ["Saturn", "Moon", "Jupiter", "Venus", "Sun", "Mercury", "Rahu"];
+    const promptPlanet = activePlanetsCycle[(chNum - 1) % activePlanetsCycle.length] || gochara0?.planet || "Jupiter";
+    const secondPlanet = activePlanetsCycle[(chNum + 2) % activePlanetsCycle.length] || "Moon";
     return {
       chapterNumber: chNum,
       chapterTitle: clampSentence(chTitle, 28),
@@ -336,16 +389,16 @@ export function generateOpenSourceStoryboardBatch(params: {
           cameraAngle: "wide-establishing",
           heroEmotion: "curious_wonder",
           gurujiEmotion: null,
-          settingEnvironment: "Golden morning courtyard of an ancient South Indian temple",
-          physicalAction: "Hero looking thoughtfully across the sunlit courtyard toward the horizon",
-          lightingMood: "Warm dawn amber rim light",
+          settingEnvironment: activeSceneEnv,
+          physicalAction: "Hero pausing amid real-world duties as celestial planet aura rises over the scene",
+          lightingMood: "Cinematic indigo twilight and golden rim light",
           astroVisuals: {
             hasCosmicManifestation: true,
-            activeGrahas: [promptPlanet],
+            activeGrahas: [promptPlanet, secondPlanet],
             interactionMode: "nakshatra_constellation_projection",
-            lifeImpactVisual: `${promptPlanet} constellation light shimmering in clear sky.`,
+            lifeImpactVisual: `Living glowing ${promptPlanet} light reflecting realistically across the environment.`,
           },
-          visualPrompt: `Temple morning courtyard scene for ${chTitle}. NO TEXT IN IMAGE.`,
+          visualPrompt: `Atmospheric real-world comic scene: ${activeSceneEnv} with subtle luminous ${promptPlanet} celestial aura in upper sky. NO TEXT IN IMAGE.`,
         },
         {
           storyBeat: "twist",

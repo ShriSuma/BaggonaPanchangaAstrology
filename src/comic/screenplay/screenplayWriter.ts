@@ -12,11 +12,14 @@ import {
 import type { UserPiiProfile } from "../security/piiScrubber";
 import {
   CinemaActLabelSchema,
+  COMPACT_24_SCENE_INDICES,
   resolveCinemaDirectingTone,
   type AstrologyFactLedger,
   type CinemaStoryBible,
   type SceneBeatEntry,
 } from "./storyBibleEngine";
+import { validateAndRepairHeroName } from "../localizationGuard";
+import { sanitizeFearMongeringText } from "../../astrology/sacredTables7L";
 
 export const ScreenplayPanelDirectionSchema = z.object({
   storyBeat: z.string().optional(),
@@ -92,7 +95,7 @@ export const FeatureScreenplayJSONSchema = z.object({
   backCoverUpsellHeadline: z.string().optional(),
   backCoverUpsellBody: z.string().optional(),
   backCoverBundleOffer: z.string().optional(),
-  scenes: z.array(ScreenplaySceneSchema).length(18),
+  scenes: z.array(ScreenplaySceneSchema).min(11).max(18),
   providersUsed: z.array(z.string()),
 });
 export type FeatureScreenplayJSON = z.infer<typeof FeatureScreenplayJSONSchema>;
@@ -153,12 +156,14 @@ export function buildScreenplayDirectorSystemPrompt(params: {
   targetLanguage: SupportedComicLanguage;
   age: number;
   gender: string;
+  editionPages?: 24 | 37;
 }): string {
   const targetLangName = LANG_FULL_LABEL[params.targetLanguage];
+  const editionPages = params.editionPages ?? 37;
   const tone = resolveCinemaDirectingTone(params.age, params.gender);
 
   return `You are an acclaimed Indian cinema screenwriter and visionary film director (blending the emotional depth of classic Indian cinema, the mythological grandeur of Amar Chitra Katha, and the razor-sharp pacing of Studio Ghibli / Nolan / top Anime).
-You are writing ${params.actName} of a continuous 37-page feature-film graphic novel natively in ${targetLangName} (Kannada, Hindi, English, Tamil, Telugu, Malayalam, or Marathi).
+You are writing ${params.actName} of a continuous ${editionPages}-page feature-film graphic novel natively in ${targetLangName} (Kannada, Hindi, English, Tamil, Telugu, Malayalam, or Marathi).
 
 SCREENWRITING & DIRECTING LAWS (STRICT):
 1. ZERO TEXTBOOK LECTURES & ZERO REPETITIVE Q&A:
@@ -326,7 +331,7 @@ function buildFallbackSceneFromStoryboard(params: {
       actionStepNarration: cleanFieldForLang(ch.actionStepCaptionPageB, lang, ch.actionStepCaptionPageB).slice(0, 420),
       gurujiActionDialogue: cleanFieldForLang(ch.actionStepDialoguePageB, lang, ch.actionStepDialoguePageB).slice(0, 360),
       closingTakeawayLine: cleanFieldForLang(
-        sceneBeat.sceneNumber === 18 ? `${ch.empoweredTakeawayPageB} (${motifName})` : ch.empoweredTakeawayPageB,
+        !nextBeat ? `${ch.empoweredTakeawayPageB} (${motifName})` : ch.empoweredTakeawayPageB,
         lang,
         ch.empoweredTakeawayPageB
       ).slice(0, 360),
@@ -377,12 +382,13 @@ function normalizeScenesFromPass(params: {
   const { rawObj, expectedSceneNums, bible, ledger, astrology, heroFirstName, sessionEntropySeed } = params;
   const obj = rawObj && typeof rawObj === "object" ? { ...(rawObj as Record<string, unknown>) } : {};
   const rawScenes = Array.isArray(obj.scenes) ? obj.scenes : [];
+  const maxScenes = bible.sceneBeatSheet.length;
   const byNum = new Map<number, Record<string, unknown>>();
   rawScenes.forEach((sc, idx) => {
     if (sc && typeof sc === "object") {
       const rec = sc as Record<string, unknown>;
       const num = Number(rec.sceneNumber || expectedSceneNums[idx] || 0);
-      if (num >= 1 && num <= 18) byNum.set(num, rec);
+      if (num >= 1 && num <= maxScenes) byNum.set(num, rec);
     }
   });
 
@@ -397,7 +403,7 @@ function normalizeScenesFromPass(params: {
     .filter((num) => expectedSet.has(num))
     .map((num) => {
     const beat = bible.sceneBeatSheet[num - 1]!;
-    const nextBeat = num < 18 ? bible.sceneBeatSheet[num] : undefined;
+    const nextBeat = num < maxScenes ? bible.sceneBeatSheet[num] : undefined;
     const fb = buildFallbackSceneFromStoryboard({
       sceneBeat: beat,
       nextBeat,
@@ -516,6 +522,7 @@ export async function generateThreeActFeatureScreenplay(params: {
   heroFirstName: string;
   userPiiProfile?: UserPiiProfile;
   sessionEntropySeed: string;
+  editionPages?: 24 | 37;
   apiKey?: string;
   geminiClientOverride?: GoogleGenAI | null;
   fetchImpl?: typeof fetch;
@@ -537,50 +544,84 @@ export async function generateThreeActFeatureScreenplay(params: {
   const { astrology, ledger, bible, heroFirstName, sessionEntropySeed } = params;
   const lang = astrology.user.language;
   const langLabel = LANG_FULL_LABEL[lang];
+  const totalScenes = bible.sceneBeatSheet.length;
+  const editionPages: 24 | 37 = params.editionPages ?? (totalScenes <= 11 ? 24 : 37);
 
   const actPasses: Array<{
     actNumber: 1 | 2 | 3;
     actName: string;
     sceneNums: number[];
     actFocusNote: string;
-  }> = [
-    {
-      actNumber: 1,
-      actName: "ACT I — THE CROSSROADS & TIME-PORTAL",
-      sceneNums: [1, 2, 3, 4],
-      actFocusNote: `ACT I GOALS:
+  }> = editionPages === 24 || totalScenes <= 11
+    ? [
+        {
+          actNumber: 1,
+          actName: "ACT I — THE CROSSROADS & ORIGINS (Scenes 1–4)",
+          sceneNums: [1, 2, 3, 4].filter((n) => n <= totalScenes),
+          actFocusNote: `ACT I GOALS (24-PAGE HIGH-DENSITY EDITION):
+- Scene 1 (Cold Open / In Medias Res): Open mid-emotion inside {{HERO_NAME}}'s real life under live Dasha (${ledger.timeArc.exactPeriodDates}). Introduce motif "${bible.recurringVisualMotif.symbolName}" ("${bible.recurringVisualMotif.act1State}") & Question ("${bible.centralDramaticQuestion}").
+- Scene 2 (Inciting Encounter): Guruji names exact Gochara + Dasha-Bhukti reality (DASHA_WHEEL Lore).
+- Scene 3 (Plot Point 1): Janma Kundali origin reveal (${ledger.birthSky.lagna}, ${ledger.birthSky.chandraRashi}, ${ledger.birthSky.nakshatra} Pada ${ledger.birthSky.pada}, JANMA_KUNDALI Lore).
+- Scene 4 (Roots & Element Sanctuary): Panchabhuta balance (${ledger.birthSky.panchanga.elementBalance.dominantElement}) & emotional grounding (PANCHABHUTA Lore).`,
+        },
+        {
+          actNumber: 2,
+          actName: "ACT II — CRUCIBLE, TWIST & YOGAKARAKA SHIELD (Scenes 5–8)",
+          sceneNums: [5, 6, 7, 8].filter((n) => n <= totalScenes),
+          actFocusNote: `ACT II GOALS (24-PAGE HIGH-DENSITY EDITION):
+- Scenes 5–6 (Career, Wealth & Home): Highlight ${ledger.strictRuleLocks?.top4ChartDrivers?.[0] || ledger.powersAndTests.yogiPlanet}, Yogakaraka / Stellium strengths, property & family harmony calibrated to age ${Math.round(ledger.identity.age)}.
+- Scene 7 (MIDPOINT TWIST): Deliver the mathematical chart revelation ("${bible.midpointTwist}") turning perceived pressure into strategy. Motif ignites: "${bible.recurringVisualMotif.act2MidpointState}".
+- Scene 8 (Fear-Free Dosha & Shani Shield): Calmly explain Kantaka Shani / Doshas without fear, pairing concrete weekly habits + optional temple peace (DOSHA_SHIELD Lore).`,
+        },
+        {
+          actNumber: 3,
+          actName: "ACT III — 5-YEAR ROADMAP & CLIMAX FINALE (Scenes 9–11)",
+          sceneNums: [9, 10, 11].filter((n) => n <= totalScenes),
+          actFocusNote: `ACT III GOALS (24-PAGE HIGH-DENSITY EDITION):
+- Scene 9 (Unique 5-Year Roadmap 2026–2031): Dramatize ALL 5 distinct year scores (${ledger.futureHorizon.fiveYearForecast.map((f) => `${f.year}: ${f.score}%`).join(", ")}) with distinct yearly Dasha shifts (FIVE_YEAR_PEAKS Lore).
+- Scene 10 (Daily Mastery & Sacred Anchor): Practical morning habit + serene pilgrimage anchor (${ledger.futureHorizon.pilgrimage.primaryKshetra} & ${ledger.futureHorizon.pilgrimage.secondaryKshetra}).
+- Scene 11 (CLIMAX CALLBACK FINALE): Mirror Scene 1's crossroads with blazing motif ("${bible.recurringVisualMotif.act3ClimaxState}"), answering "${bible.centralDramaticQuestion}" armed with Yogi Shield (${ledger.powersAndTests.yogiPlanet}, ${ledger.powersAndTests.luckyColor}, ${ledger.powersAndTests.luckyDay}, ${ledger.powersAndTests.nakshatraTree}, ${ledger.powersAndTests.dailyMantra}).
+- Also emit persuasive, warm native ${langLabel} copy for Page 24: "backCoverUpsellHeadline", "backCoverUpsellBody", and "backCoverBundleOffer".`,
+        },
+      ]
+    : [
+        {
+          actNumber: 1,
+          actName: "ACT I — THE CROSSROADS & TIME-PORTAL",
+          sceneNums: [1, 2, 3, 4],
+          actFocusNote: `ACT I GOALS:
 - Scene 1 (Cold Open / In Medias Res): Open mid-emotion inside {{HERO_NAME}}'s real life under live Dasha (${ledger.timeArc.exactPeriodDates}). Introduce visual motif "${bible.recurringVisualMotif.symbolName}" in state: "${bible.recurringVisualMotif.act1State}". Spark the Central Dramatic Question ("${bible.centralDramaticQuestion}").
 - Scene 2 (Inciting Encounter): Guruji stuns {{HERO_NAME}} by naming active Gochara + Mahadasha-Bhukti pressure (paired with DASHA_WHEEL Lore).
 - Scene 3 (Plot Point 1 - Night of First Breath): Reveal Janma Kundali, Lagna (${ledger.birthSky.lagna}), Moon (${ledger.birthSky.chandraRashi}), Nakshatra (${ledger.birthSky.nakshatra}, Pada ${ledger.birthSky.pada}) as a luminous origin myth (paired with JANMA_KUNDALI Lore).
 - Scene 4 (Roots & Element Sanctuary): Childhood anchor, family warmth, Panchanga & Element Balance (${ledger.birthSky.panchanga.elementBalance.dominantElement}) (paired with PANCHABHUTA Lore).`,
-    },
-    {
-      actNumber: 2,
-      actName: "ACT II-A — FORGED IN FIRE & MIDPOINT TWIST (Scenes 5–8)",
-      sceneNums: [5, 6, 7, 8],
-      actFocusNote: `ACT II-A GOALS:
+        },
+        {
+          actNumber: 2,
+          actName: "ACT II-A — FORGED IN FIRE & MIDPOINT TWIST (Scenes 5–8)",
+          sceneNums: [5, 6, 7, 8],
+          actFocusNote: `ACT II-A GOALS:
 - Scenes 5–7 (Forged in Fire): Trace past Mahadashas (${ledger.timeArc.pastMahadashas.map((d) => d.localizedPlanet).join(", ") || "early cycles"}), key house placements, discipline & home foundations for age ${Math.round(ledger.identity.age)}.
 - Scene 8 (THE MIDPOINT TWIST): Deliver the jaw-dropping mathematical twist ("${bible.midpointTwist}") turning perceived friction into awakening fuel. Motif ignites: "${bible.recurringVisualMotif.act2MidpointState}".`,
-    },
-    {
-      actNumber: 2,
-      actName: "ACT II-B — RAJA YOGAS & DARK NIGHT SHIELD (Scenes 9–13)",
-      sceneNums: [9, 10, 11, 12, 13],
-      actFocusNote: `ACT II-B GOALS:
+        },
+        {
+          actNumber: 2,
+          actName: "ACT II-B — RAJA YOGAS & DARK NIGHT SHIELD (Scenes 9–13)",
+          sceneNums: [9, 10, 11, 12, 13],
+          actFocusNote: `ACT II-B GOALS:
 - Scenes 9–11 (Midpoint Fallout, Arenas & Raja Yogas): Real-life vitality & awakening Raja Yogas (${ledger.powersAndTests.rajaYogas.map((y) => y.name).join(", ") || ledger.powersAndTests.yogiPlanet}).
 - Scenes 12–13 (DARK NIGHT OF THE SOUL & ANCESTRAL ANCHOR): Confront active Doshas/Gochara fearlessly via Dosha Shield (Scene 12 paired with DOSHA_SHIELD Lore) and honor Ancestors/Pitru 9th-house strength in Scene 13.`,
-    },
-    {
-      actNumber: 3,
-      actName: "ACT III — THE 5-YEAR RISE & FULL-CIRCLE CALLBACK FINALE (Scenes 14–18)",
-      sceneNums: [14, 15, 16, 17, 18],
-      actFocusNote: `ACT III GOALS:
+        },
+        {
+          actNumber: 3,
+          actName: "ACT III — THE 5-YEAR RISE & FULL-CIRCLE CALLBACK FINALE (Scenes 14–18)",
+          sceneNums: [14, 15, 16, 17, 18],
+          actFocusNote: `ACT III GOALS:
 - Scenes 14–16 (The Next 5 Years Strategy): Dramatize ALL 5 forecast years & exact % scores (${ledger.futureHorizon.fiveYearForecast.map((f) => `${f.year}: ${f.score}%`).join(", ")}). Show WHY ${ledger.futureHorizon.cautionYear.year} (${ledger.futureHorizon.cautionYear.score}%) builds composure and HOW ${ledger.futureHorizon.peakYear.year} (${ledger.futureHorizon.peakYear.score}%) delivers the Golden Peak.
 - Scene 17 (Sacred Anchor): Auspicious Muhurtha windows + Pilgrimage (${ledger.futureHorizon.pilgrimage.primaryKshetra} & ${ledger.futureHorizon.pilgrimage.secondaryKshetra}).
 - Scene 18 (CLIMAX CALLBACK FINALE): Mirror Scene 1's Cold Open crossroads! Motif now radiant ("${bible.recurringVisualMotif.act3ClimaxState}"), answering "${bible.centralDramaticQuestion}" armed with Yogi Shield (${ledger.powersAndTests.yogiPlanet}, ${ledger.powersAndTests.luckyColor}, ${ledger.powersAndTests.luckyDirection}, ${ledger.powersAndTests.luckyDay}, ${ledger.powersAndTests.nakshatraTree}, ${ledger.powersAndTests.dailyMantra}).
 - Also emit persuasive, warm native ${langLabel} copy for Page 37: "backCoverUpsellHeadline", "backCoverUpsellBody", and "backCoverBundleOffer".`,
-    },
-  ];
+        },
+      ];
 
   const allScenes: ScreenplayScene[] = [];
   const providersUsed = new Set<string>();
@@ -596,14 +637,14 @@ export async function generateThreeActFeatureScreenplay(params: {
 
     const beatLines = passBeats
       .map((beat) => {
-        const nextBeat = beat.sceneNumber < 18 ? bible.sceneBeatSheet[beat.sceneNumber] : undefined;
+        const nextBeat = beat.sceneNumber < totalScenes ? bible.sceneBeatSheet[beat.sceneNumber] : undefined;
         const isFamily = [4, 5, 8, 9].includes(beat.sceneNumber);
         return `- Scene ${beat.sceneNumber} (${beat.act}) Title: "${beat.sceneTitle}"
   Causal Transition from Previous: ${beat.causalLinkFromPrevious}
   Emotional Arc: ${beat.emotionalStart} -> ${beat.emotionalShift}
   Lore Spread on Page B: ${beat.loreSpreadType}${isFamily ? " [Include tactile 1-line familyTeaserRibbon]" : ""}
   Mandatory Facts: ${beat.assignedFactIds.join(", ")}
-  Dramatic Cliffhanger Target: ${nextBeat ? `Tease the stakes awaiting in Scene ${nextBeat.sceneNumber} ("${nextBeat.sceneTitle}") in natural dramatic dialogue/narration (do NOT echo this prompt instruction).` : "Point proudly into Page 37 Collector Yogi Shield Back Cover."}`;
+  Dramatic Cliffhanger Target: ${nextBeat ? `Tease the stakes awaiting in Scene ${nextBeat.sceneNumber} ("${nextBeat.sceneTitle}") in natural dramatic dialogue/narration (do NOT echo this prompt instruction).` : `Point proudly into Page ${editionPages} Collector Yogi Shield Back Cover.`}`;
       })
       .join("\n");
 
@@ -612,6 +653,7 @@ export async function generateThreeActFeatureScreenplay(params: {
       targetLanguage: lang,
       age: ledger.identity.age,
       gender: ledger.identity.gender,
+      editionPages,
     });
 
     const userPrompt = `Session Seed: ${sessionEntropySeed} | ${pass.actName}
@@ -719,7 +761,7 @@ Return ONLY valid JSON:
           scenes: pass.sceneNums.map((n) =>
             buildFallbackSceneFromStoryboard({
               sceneBeat: bible.sceneBeatSheet[n - 1]!,
-              nextBeat: n < 18 ? bible.sceneBeatSheet[n] : undefined,
+              nextBeat: n < totalScenes ? bible.sceneBeatSheet[n] : undefined,
               astrology,
               ledger,
               bible,
@@ -751,7 +793,7 @@ Return ONLY valid JSON:
       if (lang === "en") return sc;
       const fb = buildFallbackSceneFromStoryboard({
         sceneBeat: bible.sceneBeatSheet[sc.sceneNumber - 1]!,
-        nextBeat: sc.sceneNumber < 18 ? bible.sceneBeatSheet[sc.sceneNumber] : undefined,
+        nextBeat: sc.sceneNumber < totalScenes ? bible.sceneBeatSheet[sc.sceneNumber] : undefined,
         astrology,
         ledger,
         bible,
@@ -794,7 +836,7 @@ Return ONLY valid JSON:
       actNumber: pass.actNumber,
       actTitle: pass.actName,
       scenesWritten: allScenes.length,
-      totalScenes: 18,
+      totalScenes,
       sceneTitles: sanitizedScenes.map((s) => s.sceneTitle),
       heroOpeningLines: sanitizedScenes.map((s) => s.pageA.heroOpeningLine),
       cliffhangers: sanitizedScenes.map((s) => s.pageB.sceneCliffhanger),
@@ -836,13 +878,14 @@ export async function regenerateSingleScreenplayScene(params: {
   const { sceneNumber, issueReasons, astrology, ledger, bible, heroFirstName, sessionEntropySeed } = params;
   const lang = astrology.user.language;
   const beat = bible.sceneBeatSheet[sceneNumber - 1]!;
-  const nextBeat = sceneNumber < 18 ? bible.sceneBeatSheet[sceneNumber] : undefined;
+  const nextBeat = sceneNumber < bible.sceneBeatSheet.length ? bible.sceneBeatSheet[sceneNumber] : undefined;
 
   const systemInstruction = buildScreenplayDirectorSystemPrompt({
     actName: `SCENE ${sceneNumber} TARGETED POLISH`,
     targetLanguage: lang,
     age: ledger.identity.age,
     gender: ledger.identity.gender,
+    editionPages: bible.sceneBeatSheet.length <= 11 ? 24 : 37,
   });
 
   const prompt = `Rewrite ONLY Scene ${sceneNumber} ("${beat.sceneTitle}") in pure native ${LANG_FULL_LABEL[lang]}.

@@ -12,6 +12,11 @@ import { sanitizeIndicString } from "../localizationGuard";
 import { generateValidatedJsonWithFailover, type StoryProviderId } from "../providers/storyRouter";
 import { SupportedComicLanguageSchema, type AstrologyDataJSON, type SupportedComicLanguage } from "../schemas";
 import type { UserPiiProfile } from "../security/piiScrubber";
+import {
+  analyzeTopFourChartDrivers,
+  buildAgeCalibratedLifeDomainsGuide,
+  buildStrictHouseAndRetrogradeTables,
+} from "../../astrology/predictionRules";
 
 export const CinemaActLabelSchema = z.enum([
   "ACT_1",
@@ -262,6 +267,15 @@ export const AstrologyFactLedgerSchema = z.object({
       sankalpaNote: z.string(),
     }),
   }),
+  strictRuleLocks: z
+    .object({
+      natalHouseTableLock: z.array(z.string()),
+      moonTransitTableLock: z.array(z.string()),
+      retrogradePlanetsOnly: z.array(z.string()),
+      top4ChartDrivers: z.array(z.string()),
+      ageLifeDomainsGuide: z.array(z.string()),
+    })
+    .optional(),
   facts: z.array(LedgerFactItemSchema).min(10),
 });
 export type AstrologyFactLedger = z.infer<typeof AstrologyFactLedgerSchema>;
@@ -454,6 +468,22 @@ export function buildAstrologyFactLedger(astrology: AstrologyDataJSON): Astrolog
     },
   ];
 
+  const tables = buildStrictHouseAndRetrogradeTables({ astrology });
+  const drivers = analyzeTopFourChartDrivers(astrology, tables);
+  const ageDomains = buildAgeCalibratedLifeDomainsGuide(astrology.user.age);
+  const strictRuleLocks = {
+    natalHouseTableLock: tables.natalPlacementsLockStrings,
+    moonTransitTableLock: tables.transitPlacementsLockStrings,
+    retrogradePlanetsOnly: tables.retrogradePlanets.map((p) => String(p)),
+    top4ChartDrivers: [
+      `Lagna Lord: ${drivers.lagnaLord.summaryEn}`,
+      `Yogakaraka: ${drivers.yogakaraka.mentorFramingEn}`,
+      ...drivers.stelliums.map((s) => `Stellium: ${s.summaryEn}`),
+      `Moon-Rahu/Nakshatra Psychology: ${drivers.moonRahuPsychology.summaryEn}`,
+    ],
+    ageLifeDomainsGuide: ageDomains,
+  };
+
   return AstrologyFactLedgerSchema.parse({
     identity: {
       heroToken: "{{HERO_NAME}}",
@@ -535,6 +565,7 @@ export function buildAstrologyFactLedger(astrology: AstrologyDataJSON): Astrolog
       shubhaMuhurtha: astrology.analysis.muhurtha,
       pilgrimage: astrology.analysis.pilgrimage,
     },
+    strictRuleLocks,
     facts,
   });
 }
@@ -568,9 +599,28 @@ export const CinemaStoryBibleSchema = z.object({
   openingToEndingCallback: z.string().min(12).max(360),
   coverSubtitle: z.string().min(4).max(140).optional(),
   heroTitle: z.string().min(2).max(110).optional(),
-  sceneBeatSheet: z.array(SceneBeatEntrySchema).length(18),
+  sceneBeatSheet: z.array(SceneBeatEntrySchema).min(11).max(18),
 });
 export type CinemaStoryBible = z.infer<typeof CinemaStoryBibleSchema>;
+
+export const COMPACT_24_SCENE_INDICES = [1, 2, 3, 4, 6, 7, 8, 12, 14, 17, 18] as const;
+
+export function getStructuralScenePlan(editionPages: 24 | 37 = 37) {
+  if (editionPages === 24) {
+    return COMPACT_24_SCENE_INDICES.map((origScene, idx) => {
+      const base = STRUCTURAL_SCENE_PLAN[origScene - 1]!;
+      return {
+        ...base,
+        sceneNumber: idx + 1,
+        originalChapterNumber: origScene,
+      };
+    });
+  }
+  return STRUCTURAL_SCENE_PLAN.map((base) => ({
+    ...base,
+    originalChapterNumber: base.sceneNumber,
+  }));
+}
 
 export interface GenerateStoryBibleResult {
   ledger: AstrologyFactLedger;
@@ -823,8 +873,9 @@ const STORY_BIBLE_DEFAULTS_7L: Record<
 function buildDeterministicFallbackStoryBible(params: {
   ledger: AstrologyFactLedger;
   heroDisplayName: string;
+  editionPages?: 24 | 37;
 }): CinemaStoryBible {
-  const { ledger, heroDisplayName } = params;
+  const { ledger, heroDisplayName, editionPages = 37 } = params;
   const lang = ledger.identity.targetLanguage;
   const titles = SCENE_TITLES_7L[lang];
   const d = STORY_BIBLE_DEFAULTS_7L[lang];
@@ -836,6 +887,7 @@ function buildDeterministicFallbackStoryBible(params: {
   const peakYr = ledger.futureHorizon.peakYear;
   const topYoga = ledger.powersAndTests.rajaYogas[0]?.localizedName || ledger.powersAndTests.yogiPlanet;
   const topDosha = ledger.powersAndTests.activeDoshas.find((x) => x.present)?.localizedName || ledger.powersAndTests.yogiPlanet;
+  const planRows = getStructuralScenePlan(editionPages);
 
   const logline =
     lang === "en"
@@ -861,10 +913,11 @@ function buildDeterministicFallbackStoryBible(params: {
           lang
         );
 
-  const sceneBeatSheet: SceneBeatEntry[] = STRUCTURAL_SCENE_PLAN.map((plan, idx) => {
-    const title = titles[idx] || titles[0]!;
-    const nextTitle = titles[idx + 1] || ledger.powersAndTests.yogiPlanet;
-    const isPivot = idx === 1 || idx === 7 || idx === 11 || idx === 13;
+  const sceneBeatSheet: SceneBeatEntry[] = planRows.map((plan, idx) => {
+    const title = titles[(plan.originalChapterNumber - 1) % titles.length] || titles[0]!;
+    const nextPlan = planRows[idx + 1];
+    const nextTitle = nextPlan ? titles[(nextPlan.originalChapterNumber - 1) % titles.length] || ledger.powersAndTests.yogiPlanet : ledger.powersAndTests.yogiPlanet;
+    const isPivot = idx === 1 || idx === Math.floor(planRows.length / 2) || idx === planRows.length - 3;
     const causal =
       idx === 0
         ? `${d.butPrefix} ${title}`
@@ -881,7 +934,7 @@ function buildDeterministicFallbackStoryBible(params: {
       assignedFactIds: plan.defaultFacts,
       loreSpreadType: plan.loreSpreadType,
       sceneCliffhanger:
-        idx < 17
+        idx < planRows.length - 1
           ? `${d.thereforePrefix} ${nextTitle}`
           : `${ledger.powersAndTests.yogiPlanet} • ${ledger.powersAndTests.luckyDay}`,
     };
@@ -950,6 +1003,7 @@ export async function generateCinemaStoryBible(params: {
   heroFirstName: string;
   userPiiProfile?: UserPiiProfile;
   sessionEntropySeed: string;
+  editionPages?: 24 | 37;
   apiKey?: string;
   geminiClientOverride?: GoogleGenAI | null;
   fetchImpl?: typeof fetch;
@@ -959,10 +1013,12 @@ export async function generateCinemaStoryBible(params: {
     userPrompt: string;
   }) => void;
 }): Promise<GenerateStoryBibleResult> {
-  const { astrology, heroFirstName, sessionEntropySeed } = params;
+  const { astrology, heroFirstName, sessionEntropySeed, editionPages = 37 } = params;
   const lang = astrology.user.language;
   const ledger = params.ledger || buildAstrologyFactLedger(astrology);
   const tone = resolveCinemaDirectingTone(astrology.user.age, astrology.user.gender);
+  const planRows = getStructuralScenePlan(editionPages);
+  const totalScenes = planRows.length;
 
   const langNames: Record<SevenLang, string> = {
     kn: "Kannada (ಕನ್ನಡ)",
@@ -975,17 +1031,18 @@ export async function generateCinemaStoryBible(params: {
   };
 
   const systemInstruction = `You are an Award-Winning Indian Feature-Film Screenplay Showrunner & Master Vedic Astrologer.
-Craft the Cinema Story Bible for a 37-page graphic novel natively in ${langNames[lang]}.
+Craft the Cinema Story Bible for a ${editionPages}-page graphic novel natively in ${langNames[lang]}.
 
 RULES:
-1. USE "{{HERO_NAME}}" TOKEN CAREFULLY: Refer to the protagonist as "{{HERO_NAME}}" AT MOST ONCE per string (use natural pronouns afterward — NEVER repeat "{{HERO_NAME}}" consecutively!). Our server substitutes the localized first name safely.
+1. USE "{{HERO_NAME}}" TOKEN ONLY: Refer to the protagonist ONLY as "{{HERO_NAME}}" (NEVER invent placeholder names like Arun/ಅರುಣ್/Ravi/Ramesh/Devotee!). Use at most ONCE per string.
 2. ZERO ROBOTIC Q&A: Never pitch scenes as "Hero asks Guruji about X -> Guruji explains". Every beat uses cinema causality ("THEREFORE..." or "BUT SUDDENLY..." expressed naturally in ${langNames[lang]}).
-3. 100% ASTROLOGICAL LOCK: Every scene must honor the exact AstronomyFactLedger facts verbatim (no invented signs, years, scores, or planets).
-4. AGE-CALIBRATED GENRE:
+3. STRICT NATAL vs TRANSIT LOCK: NEVER compute house numbers yourself. Strictly quote the pre-computed natalHouseFromLagna vs transitHouseFromMoon tables and ONLY mark planets in retrogradePlanetsOnly as Vakri/Retrograde.
+4. BAN FEAR-MONGERING & CURSES: Strictly FORBID alarmist words like imprisonment/jail/ಬಂಧನ ಭೀತಿ/fatal accident/curse/total ruin. Frame Yogakaraka & Kantaka transits calmly as strength-forging discipline + practical solutions.
+5. AGE-CALIBRATED GENRE:
    - Genre: ${tone.genreLabel}
    - Register: ${tone.emotionalRegister}
    - Forbidden: ${tone.forbiddenAngles}
-5. PURE NATIVE SCRIPT: For non-English languages, write ALL narrative strings strictly in pure native ${langNames[lang]} script with ZERO raw English words or parentheticals.`;
+6. PURE NATIVE SCRIPT: For non-English languages, write ALL narrative strings strictly in pure native ${langNames[lang]} script with ZERO raw English words or parentheticals.`;
 
   const compactLedger = {
     identity: ledger.identity,
@@ -1004,6 +1061,7 @@ RULES:
     },
     powersAndTests: ledger.powersAndTests,
     futureHorizon: ledger.futureHorizon,
+    strictRuleLocks: ledger.strictRuleLocks,
     factIds: ledger.facts.map((f) => ({ factId: f.factId, summary: f.summary })),
   };
 
@@ -1011,7 +1069,10 @@ RULES:
 Locked AstrologyFactLedger:
 ${JSON.stringify(compactLedger, null, 2)}
 
-Design the CinemaStoryBible JSON in ${langNames[lang]} with ALL 18 linked scenes (sceneNumber 1..18):
+Mandatory Age-Calibrated Life Domains to cover across ${totalScenes} scenes:
+${(ledger.strictRuleLocks?.ageLifeDomainsGuide || []).join("\n")}
+
+Design the CinemaStoryBible JSON in ${langNames[lang]} with ALL ${totalScenes} linked scenes (sceneNumber 1..${totalScenes}):
 - Scene 1: Cold Open right now (introduces Central Dramatic Question & Recurring Visual Motif).
 - Scene 2: Inciting Encounter & Dasha Time-Portal (loreSpreadType: "DASHA_WHEEL").
 - Scene 3: Plot Point 1 — Birth Sky Origin Flashback (loreSpreadType: "JANMA_KUNDALI").
@@ -1062,6 +1123,7 @@ Return ONLY valid JSON:
     const fallback = buildDeterministicFallbackStoryBible({
       ledger,
       heroDisplayName: "{{HERO_NAME}}",
+      editionPages,
     });
     const rawBeats = Array.isArray(obj.sceneBeatSheet) ? obj.sceneBeatSheet : [];
     const byNum = new Map<number, Record<string, unknown>>();
@@ -1069,14 +1131,14 @@ Return ONLY valid JSON:
       if (b && typeof b === "object") {
         const rec = b as Record<string, unknown>;
         const n = Number(rec.sceneNumber || idx + 1);
-        if (n >= 1 && n <= 18) byNum.set(n, rec);
+        if (n >= 1 && n <= totalScenes) byNum.set(n, rec);
       }
     });
 
     const validFactSet = new Set(ledger.facts.map((f) => f.factId));
     const coveredFacts = new Set<string>();
 
-    const normalizedBeats = STRUCTURAL_SCENE_PLAN.map((plan, idx) => {
+    const normalizedBeats = planRows.map((plan, idx) => {
       const fbBeat = fallback.sceneBeatSheet[idx]!;
       const raw = byNum.get(plan.sceneNumber) || {};
       const parsedStart = ComicEmotionSchema.safeParse(raw.emotionalStart);
@@ -1109,7 +1171,7 @@ Return ONLY valid JSON:
     // Ensure 100% of ledger factIds appear in at least one scene
     for (const fact of ledger.facts) {
       if (!coveredFacts.has(fact.factId)) {
-        normalizedBeats[17]!.assignedFactIds.push(fact.factId);
+        normalizedBeats[normalizedBeats.length - 1]!.assignedFactIds.push(fact.factId);
       }
     }
 
@@ -1178,7 +1240,7 @@ Return ONLY valid JSON:
     normalizeRaw: normalizeBiblePayload,
     systemInstruction,
     prompt,
-    expectedLabel: "CinemaStoryBible (18 linked scenes)",
+    expectedLabel: `CinemaStoryBible (${totalScenes} linked scenes)`,
     lang,
     heroFirstName,
     userPiiProfile: params.userPiiProfile,
@@ -1187,7 +1249,7 @@ Return ONLY valid JSON:
     fetchImpl: params.fetchImpl,
     onOutboundAnonymized: params.onOutboundAnonymized,
     fallbackFn: (trace) => ({
-      data: buildDeterministicFallbackStoryBible({ ledger, heroDisplayName: heroFirstName }),
+      data: buildDeterministicFallbackStoryBible({ ledger, heroDisplayName: heroFirstName, editionPages }),
       providerId: "internal:open-storyboard",
       modelUsed: "open-source:story-bible-7l",
       failoverTrace: [...trace, "internal:open-storyboard:bible_ok"],

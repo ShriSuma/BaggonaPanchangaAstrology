@@ -184,14 +184,14 @@ export function triggerBase64Download(base64OrDataUrl: string, mimeType: string,
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-const WHATSAPP_SHARE_TEXT_7L: Record<SevenLang, (heroTitle: string, url: string) => string> = {
-  kn: (title, url) => `✨ ನನ್ನ 37-ಪುಟಗಳ ವೇದ ಜ್ಯೋತಿಷ್ಯ ಗ್ರಾಫಿಕ್ ಕಾದಂಬರಿ "${title}" ಸಿದ್ಧವಾಗಿದೆ! ನಿಮ್ಮ ಕುಟುಂಬಕ್ಕೂ ನಿರ್ಮಿಸಿ: ${url}`,
-  hi: (title, url) => `✨ मेरी 37-पृष्ठ की वैदिक ज्योतिष ग्राफ़िक कथा "${title}" तैयार है! अपने परिवार के लिए बनाएं: ${url}`,
-  mr: (title, url) => `✨ माझी ३७ पानांची वैदिक ज्योतिष चित्रकथा "${title}" तयार आहे! तुमच्या कुटुंबासाठी बनवा: ${url}`,
-  ta: (title, url) => `✨ என் 37-பக்க வேத ஜோதிட சித்திரக் கதை "${title}" தயார்! உங்கள் குடும்பத்திற்கும் உருவாக்கவும்: ${url}`,
-  te: (title, url) => `✨ నా 37-పేజీల వేద జ్యోతిష్య చిత్రకథ "${title}" సిద్ధమైంది! మీ కుటుంబం కోసం పొందండి: ${url}`,
-  ml: (title, url) => `✨ എന്റെ 37-പേജ് വേദ ജ്യോതിഷ ചിത്രകഥ "${title}" തയ്യാർ! കുടുംബത്തിനായി നിർമ്മിക്കൂ: ${url}`,
-  en: (title, url) => `✨ My 37-Page Vedic Astrology Collector's Comic "${title}" is ready! Unlock your family's Hero Comic: ${url}`,
+const WHATSAPP_SHARE_TEXT_7L: Record<SevenLang, (heroTitle: string, url: string, pages?: number) => string> = {
+  kn: (title, url, pages = 24) => `✨ ನನ್ನ ${pages}-ಪುಟಗಳ ವೇದ ಜ್ಯೋತಿಷ್ಯ ಗ್ರಾಫಿಕ್ ಕಾದಂಬರಿ "${title}" ಸಿದ್ಧವಾಗಿದೆ! ನಿಮ್ಮ ಕುಟುಂಬಕ್ಕೂ ನಿರ್ಮಿಸಿ: ${url}`,
+  hi: (title, url, pages = 24) => `✨ मेरी ${pages}-पृष्ठ की वैदिक ज्योतिष ग्राफ़िक कथा "${title}" तैयार है! अपने परिवार के लिए बनाएं: ${url}`,
+  mr: (title, url, pages = 24) => `✨ माझी ${pages} पानांची वैदिक ज्योतिष चित्रकथा "${title}" तयार आहे! तुमच्या कुटुंबासाठी बनवा: ${url}`,
+  ta: (title, url, pages = 24) => `✨ என் ${pages}-பக்க வேத ஜோதிட சித்திரக் கதை "${title}" தயார்! உங்கள் குடும்பத்திற்கும் உருவாக்கவும்: ${url}`,
+  te: (title, url, pages = 24) => `✨ నా ${pages}-పేజీల వేద జ్యోతిష్య చిత్రకథ "${title}" సిద్ధమైంది! మీ కుటుంబం కోసం పొందండి: ${url}`,
+  ml: (title, url, pages = 24) => `✨ എന്റെ ${pages}-പേജ് വേദ ജ്യോതിഷ ചിത്രകഥ "${title}" തയ്യാർ! കുടുംബത്തിനായി നിർമ്മിക്കൂ: ${url}`,
+  en: (title, url, pages = 24) => `✨ My ${pages}-Page Vedic Astrology Collector's Comic "${title}" is ready! Unlock your family's Hero Comic: ${url}`,
 };
 
 export async function shareCoverOnWhatsApp(params: {
@@ -200,10 +200,15 @@ export async function shareCoverOnWhatsApp(params: {
   heroTitle: string;
   qrTargetUrl: string;
   language: SupportedComicLanguage;
+  pageCount?: number;
 }): Promise<"native_shared" | "whatsapp_fallback"> {
   const safeSlug = params.heroName.replace(/[^a-zA-Z0-9\u0900-\u0D7F]+/g, "_").replace(/^_|_$/g, "") || "Hero";
   const filename = `${safeSlug}_Destiny_Comic_Cover.png`;
-  const shareText = pick7(WHATSAPP_SHARE_TEXT_7L, params.language)(params.heroTitle, params.qrTargetUrl);
+  const shareText = pick7(WHATSAPP_SHARE_TEXT_7L, params.language)(
+    params.heroTitle,
+    params.qrTargetUrl,
+    params.pageCount || 24
+  );
 
   const blob = base64ToBlob(params.shareCardBase64, "image/png");
   const file = typeof File !== "undefined" ? new File([blob], filename, { type: "image/png" }) : null;
@@ -282,6 +287,7 @@ export async function streamComicPdfGeneration(params: {
   apiKey?: string;
   appBaseUrl?: string;
   referralHeroId?: string;
+  editionPages?: 24 | 37;
   onEvent: (event: ComicStreamEvent) => void;
   signal?: AbortSignal;
 }): Promise<ComicCompleteEvent> {
@@ -296,6 +302,7 @@ export async function streamComicPdfGeneration(params: {
       action: "generate_pdf",
       stream: true,
       astrology: params.astrology,
+      editionPages: params.editionPages,
       appBaseUrl:
         params.appBaseUrl ||
         (typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : undefined),

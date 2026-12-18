@@ -14,7 +14,7 @@ import {
   exportComicBookPdfAndShareCard,
   isPlaywrightBrowserAvailable,
 } from "./pdfExportService";
-import { AstrologyDataJSONSchema, type AstrologyDataJSON, type ComicBookScript } from "./schemas";
+import { AstrologyDataJSONSchema, resolveComicEditionPages, type AstrologyDataJSON, type ComicBookScript, type ComicEditionPages } from "./schemas";
 import {
   readVerifiedSignedArtifact,
   saveSignedArtifact,
@@ -35,6 +35,7 @@ export interface ComicPdfRequestPayload {
   appBaseUrl?: string;
   referralHeroId?: string;
   pageFilter?: number[];
+  editionPages?: ComicEditionPages;
   fastSmokeMode?: boolean;
   artifactId?: string;
   downloadToken?: string;
@@ -67,6 +68,7 @@ const ComicRequestEnvelopeSchema = z.object({
   appBaseUrl: z.string().max(260).optional(),
   referralHeroId: z.string().max(64).optional(),
   pageFilter: z.array(z.number().int().min(1).max(37)).max(37).optional(),
+  editionPages: z.union([z.literal(24), z.literal(37)]).optional(),
   fastSmokeMode: z.boolean().optional(),
   artifactId: z.string().max(64).optional(),
   downloadToken: z.string().max(160).optional(),
@@ -593,17 +595,23 @@ export async function handleGenerateComicPdfRequest(
     const collectedQuestions: string[] = [];
     const collectedHooks: string[] = [];
 
+    const targetEditionPages = resolveComicEditionPages(body.editionPages, body.pageFilter);
+    const totalExpectedChapters = targetEditionPages === 24 ? 11 : 18;
     const script = body.fastSmokeMode
       ? await generatePartialSmokeTestScript({
           astrology,
           appBaseUrl,
           userPiiProfile: piiProfile,
+          editionPages: targetEditionPages,
+          pageFilter: body.pageFilter,
         })
       : await generateStoryboardScript({
           astrology,
           appBaseUrl,
           referralHeroId,
           userPiiProfile: piiProfile,
+          editionPages: targetEditionPages,
+          pageFilter: body.pageFilter,
           onStoryBibleReady: (bibleInfo) => {
             emit("story_bible", {
               ...bibleInfo,
@@ -623,13 +631,13 @@ export async function handleGenerateComicPdfRequest(
             }
             emit("storyboard", {
               completedChapters: collectedQuestions.length,
-              totalChapters: 18,
+              totalChapters: totalExpectedChapters,
               batchNumber: batch.batchNumber,
               totalBatches: batch.totalBatches,
               heroQuestions: batch.chapters.map((c) => c.heroQuestion),
               cliffhangers: batch.chapters.map((c) => c.pageTurnHook),
               chapterTitles: batch.chapters.map((c) => c.chapterTitle),
-              message: `Scripting Scene ${collectedQuestions.length}/18 in native idiom...`,
+              message: `Scripting Scene ${collectedQuestions.length}/${totalExpectedChapters} in native idiom...`,
             });
           },
         });
@@ -637,8 +645,8 @@ export async function handleGenerateComicPdfRequest(
     if (body.fastSmokeMode) {
       const p2 = script.pages.find((p) => p.pageNumber === 2);
       emit("storyboard", {
-        completedChapters: 18,
-        totalChapters: 18,
+        completedChapters: totalExpectedChapters,
+        totalChapters: totalExpectedChapters,
         batchNumber: 1,
         totalBatches: 1,
         heroQuestions: [p2?.panels[0]?.dialogues[0]?.text || ""].filter(Boolean),
@@ -656,7 +664,7 @@ export async function handleGenerateComicPdfRequest(
       maxHordeWaitMs: isServerlessRuntime ? 8_000 : undefined,
       deadlineAtMs: isServerlessRuntime ? requestStartedAt + 42_000 : undefined,
       onPanelComplete: (progress) => {
-        const totalTargetPages = body.pageFilter ? body.pageFilter.length : 37;
+        const totalTargetPages = body.pageFilter ? body.pageFilter.length : script.pages.length;
         emit("inking", {
           completedPanels: progress.completedPanels,
           totalPanels: progress.totalPanels,
@@ -679,7 +687,7 @@ export async function handleGenerateComicPdfRequest(
     const playwrightReady = await isPlaywrightBrowserAvailable();
     const bindingMsg = playwrightReady
       ? `Running Zero-Overlap Layout Guard & exporting 300-DPI A4 Collector's PDF (${astrology.user.language.toUpperCase()})...`
-      : `Preparing 37-Page Illustrated Collector's Edition & QR Bundle (${astrology.user.language.toUpperCase()})...`;
+      : `Preparing ${script.pages.length}-Page Illustrated Collector's Edition & QR Bundle (${astrology.user.language.toUpperCase()})...`;
     emit("binding", { message: bindingMsg });
     emit("packaging", { message: bindingMsg });
 

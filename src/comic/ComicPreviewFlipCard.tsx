@@ -4,8 +4,8 @@ import { buildAstrologyDataJSON } from "./astrologyEngineWrapper";
 import { buildCharacterDNA, resolvePaintedAvatarAssetDir } from "./characterDna";
 import { deriveKundaliHeroIdentity } from "./heroIdentityService";
 import { fetchComicPreviewCover, type ComicCoverPreviewResult } from "./comicStreamClient";
-import type { AstrologyDataJSON, SupportedComicLanguage } from "./schemas";
-import { pick7, type SevenLang } from "../services/sampoornaMaster25Locale7L";
+import { DEFAULT_COMIC_EDITION_PAGES, type AstrologyDataJSON, type ComicEditionPages, type SupportedComicLanguage } from "./schemas";
+import { pick7, toNativeDigits7L, type SevenLang } from "../services/sampoornaMaster25Locale7L";
 
 const PREVIEW_COPY_7L: Record<
   SevenLang,
@@ -95,6 +95,7 @@ export interface ComicPreviewFlipCardProps {
   isPaywallLocked?: boolean;
   onUnlockClick?: () => void;
   compact?: boolean;
+  editionPages?: ComicEditionPages;
 }
 
 export const ComicPreviewFlipCard: React.FC<ComicPreviewFlipCardProps> = ({
@@ -108,9 +109,16 @@ export const ComicPreviewFlipCard: React.FC<ComicPreviewFlipCardProps> = ({
   isPaywallLocked = true,
   onUnlockClick,
   compact = false,
+  editionPages = DEFAULT_COMIC_EDITION_PAGES,
 }) => {
   const safeLang = (["kn", "hi", "en", "ta", "te", "ml", "mr"].includes(language) ? language : "en") as SupportedComicLanguage;
-  const copy = pick7(PREVIEW_COPY_7L, safeLang);
+  const copyRaw = pick7(PREVIEW_COPY_7L, safeLang);
+  const nativePages = toNativeDigits7L(editionPages, safeLang);
+  const copy = {
+    ...copyRaw,
+    badge: copyRaw.badge.replace(/37|೩೭|३७/g, nativePages),
+    lockedTitle: copyRaw.lockedTitle.replace(/37|೩೭|३७/g, nativePages),
+  };
   const [activeSide, setActiveSide] = useState<"cover" | "page2">("cover");
   const [livePreview, setLivePreview] = useState<ComicCoverPreviewResult | null>(null);
 

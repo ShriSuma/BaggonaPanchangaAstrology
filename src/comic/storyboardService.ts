@@ -41,6 +41,7 @@ import {
 } from "./screenplay/screenplayWriter";
 import {
   buildAstrologyFactLedger,
+  COMPACT_24_SCENE_INDICES,
   generateCinemaStoryBible,
   type AstrologyFactLedger,
   type CinemaStoryBible,
@@ -51,12 +52,14 @@ import {
   CameraShotSchema,
   ComicBookScriptSchema,
   FeaturedSubject,
+  resolveComicEditionPages,
   StoryBeat,
   StoryBeatSchema,
   type AstrologyDataJSON,
   type CameraAngle,
   type ComicBookPage,
   type ComicBookScript,
+  type ComicEditionPages,
   type ComicLayoutTemplate,
   type ComicPanel,
   type LoreVisual,
@@ -119,7 +122,7 @@ const CHAPTER_TOPICS: Array<{
   pageBLayout: ComicLayoutTemplate;
   loreKind?: LoreVisual["kind"];
 }> = [
-  // ACT 1 — THE COLD OPEN: "RIGHT NOW" (Pages 2–5)
+  // ACT 1 — THE COLD OPEN: "RIGHT NOW" (All interior story pages strictly 3-4 cinema panels!)
   {
     chapterNumber: 1,
     actNumber: 1,
@@ -128,7 +131,7 @@ const CHAPTER_TOPICS: Array<{
     elderTopic: "ACT 1 COLD OPEN RIGHT NOW: Present Quiet Reflections, Active Dasha Grace & New Inner Turning Point",
     isFamilyChapter: false,
     pageALayout: "three_panel_cinematic",
-    pageBLayout: "two_panel_duet",
+    pageBLayout: "four_panel_grid",
   },
   {
     chapterNumber: 2,
@@ -137,11 +140,11 @@ const CHAPTER_TOPICS: Array<{
     minorTopic: "ACT 1 TIME-PORTAL BRIDGE: Today's Planetary Sky Weather & Launching Back to Birth Sky",
     elderTopic: "ACT 1 TIME-PORTAL BRIDGE: Present Transit Harmony & Stepping Through Time Portal to Origins",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
+    pageALayout: "three_panel_cinematic",
     pageBLayout: "kundali_lore_page",
     loreKind: "dasha_timeline",
   },
-  // ACT 2 — THE ORIGIN FLASHBACK: "CHILDHOOD TO PRESENT" (Pages 6–11)
+  // ACT 2 — THE ORIGIN FLASHBACK: "CHILDHOOD TO PRESENT"
   {
     chapterNumber: 3,
     actNumber: 2,
@@ -150,7 +153,7 @@ const CHAPTER_TOPICS: Array<{
     minorTopic: "ACT 2 FLASHBACK ORIGIN: Birth Sky Wonder — Lagna, Moon Nakshatra & Superpower Seed",
     elderTopic: "ACT 2 FLASHBACK ORIGIN: Birth Sky Foundation — Sacred Lagna, Nakshatra & Panchanga Blessing",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
+    pageALayout: "four_panel_grid",
     pageBLayout: "kundali_lore_page",
     loreKind: "rashi_kundali",
   },
@@ -158,11 +161,11 @@ const CHAPTER_TOPICS: Array<{
     chapterNumber: 4,
     actNumber: 2,
     isFlashback: true,
-    adultTopic: "ACT 2 FLASHBACK CHILDHOOD & MOTHER: Early Childhood Mahadasha Rhythm, Mother (Matru) Sanctuary & Panchabhuta Element Temperament",
+    adultTopic: "ACT 2 FLASHBACK CHILDHOOD & MOTHER: Early Childhood Mahadasha Rhythm, Mother (Matru) Sanctuary, Moon-Rahu Roots & Panchabhuta Element Temperament",
     minorTopic: "ACT 2 FLASHBACK CHILDHOOD & MOTHER: Mother's Care, Cozy Home & Panchabhuta Element Superpowers",
     elderTopic: "ACT 2 FLASHBACK ROOTS & MOTHER: Maternal Values, Childhood Peace & Elemental Harmony",
     isFamilyChapter: true,
-    pageALayout: "full_splash_panel",
+    pageALayout: "three_panel_cinematic",
     pageBLayout: "kundali_lore_page",
     loreKind: "element_panchanga",
   },
@@ -174,39 +177,39 @@ const CHAPTER_TOPICS: Array<{
     minorTopic: "ACT 2 FLASHBACK SCHOOL & FATHER: Father's Pride, Sharp Memory, Play & Formative Grit",
     elderTopic: "ACT 2 FLASHBACK YOUTH & FATHER: Paternal Heritage, Mentors & Early Decades of Resilience",
     isFamilyChapter: true,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "two_panel_duet",
+    pageALayout: "four_panel_grid",
+    pageBLayout: "three_panel_cinematic",
   },
-  // ACT 3 — PRESENT REVELATION: "THE REAL REASON & COSMIC ARMOR" (Pages 12–27)
+  // ACT 3 — PRESENT REVELATION: "THE REAL REASON & COSMIC ARMOR"
   {
     chapterNumber: 6,
     actNumber: 3,
-    adultTopic: "ACT 3 PRESENT SNAPBACK — CAREER & KARMA: Real Reason Behind Current Work Momentum (10th House & Saturn)",
+    adultTopic: "ACT 3 PRESENT SNAPBACK — CAREER & LEADERSHIP STRATEGY: Lagna Lord 10th House & 11th Stellium Momentum + Written Weekly Priority Action",
     minorTopic: "ACT 3 PRESENT FOCUS — DISCIPLINE & PLAY: Turning Daily Routine & Talents into Joyful Strength",
     elderTopic: "ACT 3 PRESENT PURPOSE — MENTORSHIP & RESPECT: Dignified Wisdom & Guiding Younger Generations",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "four_panel_grid",
+    pageBLayout: "three_panel_cinematic",
   },
   {
     chapterNumber: 7,
     actNumber: 3,
-    adultTopic: "ACT 3 PRESENT ASSETS — WEALTH & PROPERTY: Real Estate, Savings Strategy & Sustaining Prosperity (2nd, 11th & 4th Houses)",
+    adultTopic: "ACT 3 PRESENT ASSETS — WEALTH, SAVINGS & PROPERTY TIMING: Yogakaraka Shasha Yoga, 2nd/4th/11th Houses & No Verbal Guarantees Rule",
     minorTopic: "ACT 3 PRESENT FAMILY — SIBLING BONDS & COURAGE: Sharing Loyalty & Protective Joy at Home",
     elderTopic: "ACT 3 PRESENT STEWARDSHIP — STABILITY & GENEROSITY: Guarding Family Security & Graceful Abundance",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "three_panel_cinematic",
+    pageBLayout: "four_panel_grid",
   },
   {
     chapterNumber: 8,
     actNumber: 3,
-    adultTopic: "ACT 3 PRESENT HEART — MARRIAGE & PARTNERSHIP: Emotional Teamwork, Understanding & Harmony (7th House & Venus)",
+    adultTopic: "ACT 3 PRESENT HEART — MARRIAGE, PARTNER HARMONY & FAMILY PEACE: Venus Grace, Emotional Teamwork & Raja Yoga Awakening",
     minorTopic: "ACT 3 PRESENT FRIENDSHIP — TRUST & KINDNESS: Choosing Uplifting Friendships & True Character",
     elderTopic: "ACT 3 PRESENT COMPANIONSHIP — DEVOTION & GRACE: Shared Gratitude & Lifelong Partnership Harmony",
     isFamilyChapter: true,
-    pageALayout: "two_panel_duet",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "four_panel_grid",
+    pageBLayout: "three_panel_cinematic",
   },
   {
     chapterNumber: 9,
@@ -215,18 +218,18 @@ const CHAPTER_TOPICS: Array<{
     minorTopic: "ACT 3 PRESENT SPARK — CREATIVITY & FESTIVALS: Artistic Curiosity, Family Celebrations & Confidence",
     elderTopic: "ACT 3 PRESENT BLESSINGS — GRANDCHILDREN & HERITAGE: Sacred Family Gatherings & Living Pride",
     isFamilyChapter: true,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "three_panel_cinematic",
+    pageBLayout: "four_panel_grid",
   },
   {
     chapterNumber: 10,
     actNumber: 3,
-    adultTopic: "ACT 3 PRESENT VITALITY — HEALTH & ENERGY BALANCE: Preventive Wellness, Calm Sleep & Stamina (1st, 6th & 8th Houses)",
+    adultTopic: "ACT 3 PRESENT VITALITY — MENTAL PEACE, SLEEP & HEALTH BALANCE: Cooling Moon-Rahu Overthinking & 12th Mars Evening Reset",
     minorTopic: "ACT 3 PRESENT VITALITY — REST, FOOD & PLAY: Joyful Energy, Morning Clarity & Outdoor Rhythm",
     elderTopic: "ACT 3 PRESENT VITALITY — PEACEFUL LONGEVITY: Mindful Breathing, Balanced Pace & Deep Calm",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "two_panel_duet",
+    pageALayout: "three_panel_cinematic",
+    pageBLayout: "four_panel_grid",
   },
   {
     chapterNumber: 11,
@@ -235,51 +238,51 @@ const CHAPTER_TOPICS: Array<{
     minorTopic: "ACT 3 DORMANT SUPERPOWERS — NATURAL YOGAS: Bright Innate Gifts Ready to Shine",
     elderTopic: "ACT 3 LUMINOUS YOGAS: Enduring Spiritual & Dharmic Blessings Bearing Golden Fruit",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "four_panel_grid",
+    pageBLayout: "three_panel_cinematic",
   },
   {
     chapterNumber: 12,
     actNumber: 3,
-    adultTopic: "ACT 3 HERO'S ARMOR — DOSHAS & MANDI (ZERO FEAR): Reframing Every Dosha as a Tactical Cosmic Shield & Practical Remedy",
+    adultTopic: "ACT 3 HERO'S ARMOR — FEAR-FREE DOSHA & KANTAKA SHANI SHIELD: Turning Pressure Into Mentor Strength With Daily Habits",
     minorTopic: "ACT 3 HERO'S ARMOR — PATIENCE SHIELD: Calmly Handling Distractions & Frustrations with Joy",
     elderTopic: "ACT 3 HERO'S ARMOR — SERENE PROTECTION: Transforming Karmic Tests into Fear-Free Peace",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
+    pageALayout: "three_panel_cinematic",
     pageBLayout: "kundali_lore_page",
     loreKind: "dosha_shield",
   },
   {
     chapterNumber: 13,
     actNumber: 3,
-    adultTopic: "ACT 3 PITRU & ANCESTORS' PATH: 9th House & Paternal/Ancestral Lineage Dharma, Blessings & Living Values (STRICTLY stay on Ancestors & Pitru blessings)",
-    minorTopic: "ACT 3 ANCESTORS' PATH & FAMILY ROOTS: Proud Grandparents, 9th-House Lineage Strength, Honoring Traditions & Inner Courage (NEVER discuss food/diet here; NEVER tease next 5 years prematurely until Ch 14 transition)",
+    adultTopic: "ACT 3 PITRU & ANCESTORS' PATH: 9th House & Paternal/Ancestral Lineage Dharma, Blessings & Living Values",
+    minorTopic: "ACT 3 ANCESTORS' PATH & FAMILY ROOTS: Proud Grandparents, 9th-House Lineage Strength, Honoring Traditions & Inner Courage",
     elderTopic: "ACT 3 ANCESTRAL BLESSINGS & LINEAGE DHARMA: Honoring Forebears, 9th-House Grace & Passing Torch of Integrity",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "four_panel_grid",
+    pageBLayout: "three_panel_cinematic",
   },
-  // ACT 4 — THE NEXT 5 YEARS & GRAND FINALE: "THE RISE" (Pages 28–36)
+  // ACT 4 — THE NEXT 5 YEARS & GRAND FINALE: "THE RISE"
   {
     chapterNumber: 14,
     actNumber: 4,
-    adultTopic: "ACT 4 THE RISE — NEXT 5 YEARS TRAJECTORY: Exact % Scores, Crowned Golden Peak Year & Navigating Caution Year",
+    adultTopic: "ACT 4 THE RISE — UNIQUE 5-YEAR STRATEGIC ROADMAP (2026-2031): Distinct Dasha/Bhukti Shifts, Yogakaraka Peak Year & Action Rules",
     minorTopic: "ACT 4 THE RISE — NEXT 5 BRIGHT YEARS: Exact Rising Confidence Scores & Peak Milestones Ahead",
     elderTopic: "ACT 4 THE RISE — NEXT 5 SERENE YEARS: Yearly Harmony Outlook, Peak Windows & Steady Joy",
     isFamilyChapter: false,
-    pageALayout: "two_panel_duet",
+    pageALayout: "four_panel_grid",
     pageBLayout: "kundali_lore_page",
     loreKind: "five_year_forecast",
   },
   {
     chapterNumber: 15,
     actNumber: 4,
-    adultTopic: "ACT 4 GOLDEN PEAK BREAKTHROUGH (Years 1–3): Timing Bold Career/Life Moves During Highest Destiny Surge (strictly 5-year surge & timing—never recycle food/health habits)",
-    minorTopic: "ACT 4 HIGHER LEARNING & MASTERY LEAP (Years 1–3): Deep Academic Focus, Reading Habit & Skill Building (Age 6+: focus on school/arts/curiosity—NEVER toddler first-letters 'Aksharabhyasa' and NEVER diet/junk food)",
+    adultTopic: "ACT 4 GOLDEN PEAK BREAKTHROUGH (Years 1–3): Timing Bold Career/Property Moves During Highest Destiny Surge",
+    minorTopic: "ACT 4 HIGHER LEARNING & MASTERY LEAP (Years 1–3): Deep Academic Focus, Reading Habit & Skill Building",
     elderTopic: "ACT 4 GOLDEN GRACE (Years 1–3): Fulfilling Cherished Family Wishes & Sacred Projects",
     isFamilyChapter: false,
-    pageALayout: "two_panel_duet",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "three_panel_cinematic",
+    pageBLayout: "four_panel_grid",
   },
   {
     chapterNumber: 16,
@@ -288,23 +291,23 @@ const CHAPTER_TOPICS: Array<{
     minorTopic: "ACT 4 CALM STEWARDSHIP (Years 4–5): Steady Habits Through Any Quiz or Change Ahead",
     elderTopic: "ACT 4 PEACEFUL HARVEST (Years 4–5): Deep Serenity, Wise Conservation & Family Warmth",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "four_panel_grid",
+    pageBLayout: "three_panel_cinematic",
   },
   {
     chapterNumber: 17,
     actNumber: 4,
-    adultTopic: "ACT 4 SACRED COMPASS — MUHURTHA, PILGRIMAGE & SANKALPA: Exact Auspicious Windows, Temple Kshetra & Simple Daily Habits",
+    adultTopic: "ACT 4 SACRED COMPASS — PRACTICAL DAILY MASTERY & PILGRIMAGE ANCHOR: Tomorrow's Routine + Optional Temple Sankalpa",
     minorTopic: "ACT 4 SACRED COMPASS — LUCKY DAYS, TEMPLE VISITS & GRATITUDE: Joyful Family Traditions & Focus Ritual",
     elderTopic: "ACT 4 SACRED COMPASS — KSHETRA YATRA & MUHURTHA: Serene Pilgrimage & Auspicious Family Dates",
     isFamilyChapter: false,
-    pageALayout: "full_splash_panel",
-    pageBLayout: "full_splash_panel",
+    pageALayout: "three_panel_cinematic",
+    pageBLayout: "four_panel_grid",
   },
   {
     chapterNumber: 18,
     actNumber: 4,
-    adultTopic: "ACT 4 CLIMAX FINALE: Hero Stepping Into Dawn Armed With Yogi Shield & Guruji's Grand Ashirvada",
+    adultTopic: "ACT 4 CLIMAX FULL-CIRCLE CALLBACK FINALE: Returning Empowered to Scene 1 Real Life With Yogi Shield & Calm Mastery",
     minorTopic: "ACT 4 CLIMAX FINALE: Young Hero Shining With Yogi Shield & Guruji's Joyful Blessing",
     elderTopic: "ACT 4 CLIMAX FINALE: Luminous Elder Standing in Peace Armed With Yogi Shield & Ashirvada",
     isFamilyChapter: false,
@@ -1320,7 +1323,7 @@ function buildPanelsForLayout(params: {
           {
             speaker: guruName,
             speakerRole: "guruji",
-            text: bText(isPageB ? batchItem.actionStepDialoguePageB : batchItem.revelationCaptionPageA),
+            text: bText(isPageB ? batchItem.actionStepDialoguePageB : batchItem.pageABridgeCaption),
             bubbleType: "speech",
             position: "top-left",
             tailDirection: "down-left",
@@ -1686,22 +1689,32 @@ function buildPanelsForLayout(params: {
         astrology,
         heroDesc,
         guruDesc,
-        speakerRoleHint: "hero",
-        forcedHeroEmotion: isPageB ? "radiant_smile" : "eager_spark",
+        speakerRoleHint: isPageB ? "hero" : "guruji",
+        forcedHeroEmotion: isPageB ? "radiant_smile" : undefined,
+        forcedGuruEmotion: isPageB ? undefined : "warm_compassion",
         forcedCosmic: true,
         narrationBox: {
           text: nText(isPageB ? batchItem.nextChapterHookPageB : batchItem.pageABridgeCaption),
           position: "bottom",
         },
         dialogues: [
-          {
-            speaker: heroName,
-            speakerRole: "hero",
-            text: bText(isPageB ? batchItem.empoweredTakeawayPageB : batchItem.revelationDialoguePageA),
-            bubbleType: "speech",
-            position: "top-right",
-            tailDirection: "down-right",
-          },
+          isPageB
+            ? {
+                speaker: heroName,
+                speakerRole: "hero",
+                text: bText(batchItem.empoweredTakeawayPageB),
+                bubbleType: "speech",
+                position: "top-right",
+                tailDirection: "down-right",
+              }
+            : {
+                speaker: guruName,
+                speakerRole: "guruji",
+                text: bText(batchItem.parableDialoguePageB),
+                bubbleType: "speech",
+                position: "top-left",
+                tailDirection: "down-left",
+              },
         ],
       }),
     ];
@@ -1791,7 +1804,7 @@ function buildPanelsForLayout(params: {
         {
           speaker: guruName,
           speakerRole: "guruji",
-          text: bText(isPageB ? batchItem.actionStepDialoguePageB : batchItem.revelationCaptionPageA),
+          text: bText(isPageB ? batchItem.actionStepDialoguePageB : batchItem.parableDialoguePageB),
           bubbleType: "speech",
           position: "top-left",
           tailDirection: "down-left",
@@ -1884,7 +1897,7 @@ export function enforceBookChoreographyDiversity(
   const chapterPagesMap = new Map<number, ComicBookPage[]>();
 
   for (const page of pages) {
-    if (page.pageNumber === 1 || page.pageNumber === 37) continue;
+    if (page.layoutTemplate === "splash_cover" || page.layoutTemplate === "back_cover_upsell" || page.pageNumber === 1) continue;
 
     if (page.chapterNumber) {
       const arr = chapterPagesMap.get(page.chapterNumber) || [];
@@ -2002,6 +2015,8 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
   referralHeroId?: string;
   userPiiProfile?: UserPiiProfile;
   allowLlmSceneRepair?: boolean;
+  editionPages?: ComicEditionPages;
+  pageFilter?: number[];
   onStoryBibleReady?: (info: {
     logline: string;
     centralDramaticQuestion: string;
@@ -2026,11 +2041,12 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
   onOutboundAnonymized?: (info: { providerId: string; systemPrompt: string; userPrompt: string }) => void;
 }): Promise<AuditedCinemaScreenplayPackage> {
   const { astrology, appBaseUrl = "https://baggonapanchanga.com", onBatchComplete } = params;
+  const editionPages = resolveComicEditionPages(params.editionPages, params.pageFilter);
 
   const lang = astrology.user.language;
   const langNative = LANG_NATIVE_NAMES[lang];
   const sessionEntropySeed = createSessionEntropySeed();
-  const worldIdx = Number.parseInt(sessionEntropySeed.slice(-2), 16) % CREATIVE_WORLDS.length;
+  const worldIdx = Math.abs(sessionEntropySeed.split("").reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % CREATIVE_WORLDS.length;
   const worldSetting = CREATIVE_WORLDS[worldIdx]!;
 
   const heroIdentity = deriveKundaliHeroIdentity(astrology);
@@ -2052,6 +2068,7 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
     heroFirstName,
     userPiiProfile: piiProfile,
     sessionEntropySeed,
+    editionPages,
     apiKey: params.apiKey,
     onOutboundAnonymized: params.onOutboundAnonymized,
   });
@@ -2072,6 +2089,7 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
     heroFirstName,
     userPiiProfile: piiProfile,
     sessionEntropySeed,
+    editionPages,
     apiKey: params.apiKey,
     onOutboundAnonymized: params.onOutboundAnonymized,
     onActComplete: (actInfo) => {
@@ -2119,8 +2137,15 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
     sessionEntropySeed,
   });
 
-  const backLocale = BACK_COVER_COPY_7L[lang];
-  const issueNum = `#${toNativeDigits7L((Number.parseInt(sessionEntropySeed.slice(-3), 16) % 899) + 100, lang)}`;
+  const backLocaleRaw = BACK_COVER_COPY_7L[lang];
+  const editionDigits = toNativeDigits7L(editionPages, lang);
+  const backLocale = {
+    ...backLocaleRaw,
+    upsellBody: backLocaleRaw.upsellBody.replace(/37|೩೭|३७/g, editionDigits),
+    collectorStamp: backLocaleRaw.collectorStamp.replace(/37|೩೭|३७/g, editionDigits),
+  };
+  const issueInt = (Math.abs(sessionEntropySeed.split("").reduce((a, c) => a * 31 + c.charCodeAt(0), 108)) % 899) + 100;
+  const issueNum = `#${toNativeDigits7L(issueInt, lang)}`;
   const refHeroToken =
     params.referralHeroId ||
     Buffer.from(`${astrology.user.rawName}|${astrology.user.birthDate}`, "utf8")
@@ -2182,34 +2207,36 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
 
   enforceChapterDistinctnessAndTransitions(allChapters, lang);
 
-  // Pages 2..35 (Chapters 1..17, 2 pages per chapter) + Page 36 (Chapter 18 Finale)
+  // Assemble either 24-page Collector's Edition (11 scenes x 2 pages = Pages 2..23 + Page 24 back cover)
+  // OR 37-page Deluxe Edition (Chapters 1..17 x 2 pages + Chapter 18 Page 36 + Page 37 back cover)
+  const sceneChapterIndices =
+    editionPages === 24
+      ? COMPACT_24_SCENE_INDICES.map((origCh, idx) => ({ sceneNum: idx + 1, topicCh: origCh }))
+      : CHAPTER_TOPICS.map((t) => ({ sceneNum: t.chapterNumber, topicCh: t.chapterNumber }));
+
+  const teaserText = FAMILY_TEASER_DEFAULT_7L[lang].replace(/37|೩೭|३७/g, editionDigits);
   let nextPageNum = 2;
-  for (let chNum = 1; chNum <= 18; chNum += 1) {
-    const meta = CHAPTER_TOPICS[chNum - 1]!;
-    const fallbackDonor =
-      allChapters.get(chNum - 1) ||
-      allChapters.get(chNum + 1) ||
-      Array.from(allChapters.values())[0];
+  for (let idx = 0; idx < sceneChapterIndices.length; idx += 1) {
+    const { sceneNum, topicCh } = sceneChapterIndices[idx]!;
+    const meta = CHAPTER_TOPICS[topicCh - 1]!;
+    const isLastScene = idx === sceneChapterIndices.length - 1;
     const rawChData =
-      allChapters.get(chNum) ||
-      (fallbackDonor
-        ? {
-            ...fallbackDonor,
-            chapterNumber: chNum,
-            chapterTitle: `${UI_LABELS_7L[lang].chapterPrefix} ${toNativeDigits7L(chNum, lang)}`,
-          }
-        : undefined);
+      allChapters.get(sceneNum) ||
+      allChapters.get(sceneNum - 1) ||
+      Array.from(allChapters.values())[0];
     if (!rawChData) {
-      throw new Error(`Storyboard missing Chapter ${chNum} across all LLM tiers`);
+      throw new Error(`Storyboard missing Scene ${sceneNum} across all LLM tiers`);
     }
     const cleanActLabel = normalizeActLabel7L(rawChData.actLabel, meta.actNumber, lang);
     const chData = { ...rawChData, actLabel: cleanActLabel };
 
+    const resolvedPageALayout =
+      isLastScene && editionPages === 24 ? ("three_panel_cinematic" as const) : meta.pageALayout;
     const pageANum = nextPageNum++;
     const pageAPanels = buildPanelsForLayout({
-      layoutTemplate: meta.pageALayout,
+      layoutTemplate: resolvedPageALayout,
       pageNumber: pageANum,
-      chapterNumber: chNum,
+      chapterNumber: sceneNum,
       batchItem: chData,
       isPageB: false,
       astrology,
@@ -2219,23 +2246,26 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
 
     pages.push({
       pageNumber: pageANum,
-      chapterNumber: chNum,
+      chapterNumber: sceneNum,
       chapterTitle: chData.chapterTitle,
       actLabel: cleanActLabel,
       isFlashback: Boolean(meta.isFlashback),
-      layoutTemplate: meta.pageALayout,
+      layoutTemplate: resolvedPageALayout,
       panels: pageAPanels,
       familyTeaserRibbon: meta.isFamilyChapter
-        ? chData.familyTeaserRibbon || FAMILY_TEASER_DEFAULT_7L[lang]
+        ? chData.familyTeaserRibbon || teaserText
         : undefined,
     });
 
-    if (chNum < 18) {
+    const emitSecondPage = editionPages === 24 || !isLastScene;
+    if (emitSecondPage) {
       const pageBNum = nextPageNum++;
+      const resolvedPageBLayout =
+        isLastScene && editionPages === 24 ? ("dramatic_reveal_splash" as const) : meta.pageBLayout;
       const pageBPanels = buildPanelsForLayout({
-        layoutTemplate: meta.pageBLayout,
+        layoutTemplate: resolvedPageBLayout,
         pageNumber: pageBNum,
-        chapterNumber: chNum,
+        chapterNumber: sceneNum,
         batchItem: chData,
         isPageB: true,
         astrology,
@@ -2245,18 +2275,18 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
 
       pages.push({
         pageNumber: pageBNum,
-        chapterNumber: chNum,
+        chapterNumber: sceneNum,
         chapterTitle: chData.chapterTitle,
         actLabel: cleanActLabel,
         isFlashback: Boolean(meta.isFlashback),
-        layoutTemplate: meta.pageBLayout,
+        layoutTemplate: resolvedPageBLayout,
         panels: pageBPanels,
         loreVisual:
-          meta.pageBLayout === "kundali_lore_page" && meta.loreKind
+          resolvedPageBLayout === "kundali_lore_page" && meta.loreKind
             ? buildLoreVisual(meta.loreKind, astrology, chData.chapterTitle)
             : undefined,
         familyTeaserRibbon: meta.isFamilyChapter
-          ? chData.familyTeaserRibbon || FAMILY_TEASER_DEFAULT_7L[lang]
+          ? chData.familyTeaserRibbon || teaserText
           : undefined,
         pageTurnHook: chData.nextChapterHookPageB,
       });
@@ -2267,9 +2297,9 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
   enforceBookChoreographyDiversity(pages, astrology);
   applyPanelChoreographerAcrossBook(pages);
 
-  // Page 37 — Collector's Back Cover: Pocket Yogi Shield + Viral Family Revenue Engine QR
+  // Final Back Cover (Page 24 in Default Collector's Edition or Page 37 in Deluxe Edition)
   pages.push({
-    pageNumber: 37,
+    pageNumber: editionPages,
     layoutTemplate: "back_cover_upsell",
     panels: [],
     backCoverMetadata: {
@@ -2289,9 +2319,10 @@ export async function generateAuditedCinemaScreenplayPackage(params: {
   });
 
   const script: ComicBookScript = {
-    scriptId: `comic-37-${sessionEntropySeed}`,
+    scriptId: `comic-${editionPages}-${sessionEntropySeed}`,
     sessionEntropySeed,
     language: lang,
+    editionPages,
     issueNumber: issueNum,
     seriesTitle: backLocale.masthead,
     subtitle: coverSubtitle || `${astrology.kundali.lagna} • ${astrology.kundali.chandraRashi}`,
@@ -2329,6 +2360,8 @@ export async function generateStoryboardScript(params: {
   appBaseUrl?: string;
   referralHeroId?: string;
   userPiiProfile?: UserPiiProfile;
+  editionPages?: ComicEditionPages;
+  pageFilter?: number[];
   onStoryBibleReady?: (info: {
     logline: string;
     centralDramaticQuestion: string;
@@ -2357,16 +2390,18 @@ export async function generateStoryboardScript(params: {
 
 /**
  * Generates a fast partial script for specific target chapters/pages (used by the
- * 2-page paid preview OR the Phase 8 Page 1 + Pages 2-3 + Page 37 smoke test)
- * without calling all 3 batches unnecessarily.
+ * 2-page paid preview OR the smoke test) without calling all 3 batches unnecessarily.
  */
 export async function generatePartialSmokeTestScript(params: {
   astrology: AstrologyDataJSON;
   apiKey?: string;
   appBaseUrl?: string;
   userPiiProfile?: UserPiiProfile;
+  editionPages?: ComicEditionPages;
+  pageFilter?: number[];
 }): Promise<ComicBookScript> {
   const { astrology, appBaseUrl = "https://baggonapanchanga.com" } = params;
+  const editionPages = resolveComicEditionPages(params.editionPages, params.pageFilter);
 
   const lang = astrology.user.language;
   const langName = LANG_ENGLISH_NAMES[lang];
@@ -2516,7 +2551,13 @@ Return ONLY valid JSON:
   }
   const fallbackCh = resp.chapters[0]!;
   const characterDNA = buildCharacterDNA({ astrology, heroTitle: heroIdentity.heroAlias, sessionEntropySeed });
-  const backLocale = BACK_COVER_COPY_7L[lang];
+  const editionDigits = toNativeDigits7L(editionPages, lang);
+  const backLocaleRaw = BACK_COVER_COPY_7L[lang];
+  const backLocale = {
+    ...backLocaleRaw,
+    upsellBody: backLocaleRaw.upsellBody.replace(/37|೩೭|३७/g, editionDigits),
+    collectorStamp: backLocaleRaw.collectorStamp.replace(/37|೩೭|३७/g, editionDigits),
+  };
   const issueNum = `#${toNativeDigits7L(108, lang)}`;
   const refHeroToken = Buffer.from(`${astrology.user.rawName}|${astrology.user.birthDate}`, "utf8")
     .toString("base64url")
@@ -2574,28 +2615,38 @@ Return ONLY valid JSON:
 
   enforceChapterDistinctnessAndTransitions(byNum, lang);
 
+  const sceneChapterIndices =
+    editionPages === 24
+      ? COMPACT_24_SCENE_INDICES.map((origCh, idx) => ({ sceneNum: idx + 1, topicCh: origCh }))
+      : CHAPTER_TOPICS.map((t) => ({ sceneNum: t.chapterNumber, topicCh: t.chapterNumber }));
+
   let nextPage = 2;
-  for (let chNum = 1; chNum <= 18; chNum += 1) {
-    const meta = CHAPTER_TOPICS[chNum - 1]!;
+  for (let idx = 0; idx < sceneChapterIndices.length; idx += 1) {
+    const { sceneNum, topicCh } = sceneChapterIndices[idx]!;
+    const meta = CHAPTER_TOPICS[topicCh - 1]!;
+    const isLastScene = idx === sceneChapterIndices.length - 1;
     const rawSourceItem =
-      byNum.get(chNum) ||
-      (chNum <= 2 ? byNum.get(1) : chNum <= 5 ? byNum.get(3) : chNum >= 14 ? byNum.get(14) : byNum.get(12)) ||
+      byNum.get(topicCh) ||
+      byNum.get(sceneNum) ||
+      (topicCh <= 2 ? byNum.get(1) : topicCh <= 5 ? byNum.get(3) : topicCh >= 14 ? byNum.get(14) : byNum.get(12)) ||
       fallbackCh;
     const cleanActLabel = normalizeActLabel7L(rawSourceItem.actLabel, meta.actNumber, lang);
     const sourceItem = { ...rawSourceItem, actLabel: cleanActLabel };
 
+    const resolvedPageALayout =
+      isLastScene && editionPages === 24 ? ("three_panel_cinematic" as const) : meta.pageALayout;
     const pANum = nextPage++;
     pages.push({
       pageNumber: pANum,
-      chapterNumber: chNum,
+      chapterNumber: sceneNum,
       chapterTitle: sourceItem.chapterTitle,
       actLabel: cleanActLabel,
       isFlashback: Boolean(meta.isFlashback),
-      layoutTemplate: meta.pageALayout,
+      layoutTemplate: resolvedPageALayout,
       panels: buildPanelsForLayout({
-        layoutTemplate: meta.pageALayout,
+        layoutTemplate: resolvedPageALayout,
         pageNumber: pANum,
-        chapterNumber: chNum,
+        chapterNumber: sceneNum,
         batchItem: sourceItem,
         isPageB: false,
         astrology,
@@ -2603,19 +2654,21 @@ Return ONLY valid JSON:
         guruDesc: characterDNA.gurujiVisualDescription,
       }),
     });
-    if (chNum < 18) {
+    if (editionPages === 24 || !isLastScene) {
       const pBNum = nextPage++;
+      const resolvedPageBLayout =
+        isLastScene && editionPages === 24 ? ("dramatic_reveal_splash" as const) : meta.pageBLayout;
       pages.push({
         pageNumber: pBNum,
-        chapterNumber: chNum,
+        chapterNumber: sceneNum,
         chapterTitle: sourceItem.chapterTitle,
         actLabel: cleanActLabel,
         isFlashback: Boolean(meta.isFlashback),
-        layoutTemplate: meta.pageBLayout,
+        layoutTemplate: resolvedPageBLayout,
         panels: buildPanelsForLayout({
-          layoutTemplate: meta.pageBLayout,
+          layoutTemplate: resolvedPageBLayout,
           pageNumber: pBNum,
-          chapterNumber: chNum,
+          chapterNumber: sceneNum,
           batchItem: sourceItem,
           isPageB: true,
           astrology,
@@ -2623,7 +2676,7 @@ Return ONLY valid JSON:
           guruDesc: characterDNA.gurujiVisualDescription,
         }),
         loreVisual:
-          meta.pageBLayout === "kundali_lore_page" && meta.loreKind
+          resolvedPageBLayout === "kundali_lore_page" && meta.loreKind
             ? buildLoreVisual(meta.loreKind, astrology, sourceItem.chapterTitle)
             : undefined,
         pageTurnHook: sourceItem.nextChapterHookPageB,
@@ -2635,7 +2688,7 @@ Return ONLY valid JSON:
   applyPanelChoreographerAcrossBook(pages);
 
   pages.push({
-    pageNumber: 37,
+    pageNumber: editionPages,
     layoutTemplate: "back_cover_upsell",
     panels: [],
     backCoverMetadata: {
@@ -2655,9 +2708,10 @@ Return ONLY valid JSON:
   });
 
   const smokeScript: ComicBookScript = {
-    scriptId: `comic-smoke-${sessionEntropySeed}`,
+    scriptId: `comic-smoke-${editionPages}-${sessionEntropySeed}`,
     sessionEntropySeed,
     language: lang,
+    editionPages,
     issueNumber: issueNum,
     seriesTitle: backLocale.masthead,
     subtitle: resp.coverSubtitle || `${astrology.kundali.lagna} • ${astrology.kundali.chandraRashi}`,

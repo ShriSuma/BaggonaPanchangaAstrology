@@ -332,6 +332,35 @@ const VectorSpeechBubble: React.FC<{
  * Top Safe-Zone Dock + Bottom Safe-Zone Dock sit inside Flexbox columns over
  * the full-bleed background illustration so siblings NEVER overlap or clip faces.
  */
+const PanchabhutaIcon: React.FC<{ el: "fire" | "earth" | "air" | "water"; color: string }> = ({ el, color }) => {
+  if (el === "fire") {
+    return (
+      <svg width="13" height="13" viewBox="0 0 24 24" aria-label="fire" style={{ flexShrink: 0 }}>
+        <path d="M12 2C9.5 6 7 8.5 7 13a5 5 0 0 0 10 0c0-3-1.5-5.5-3-7 0 2-1.2 3-2 3 0-2 .8-4.2 0-7z" fill={color} stroke="#FFFBEB" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (el === "earth") {
+    return (
+      <svg width="13" height="13" viewBox="0 0 24 24" aria-label="earth" style={{ flexShrink: 0 }}>
+        <polygon points="3,19 10,6 15,14 18,10 22,19" fill={color} stroke="#FFFBEB" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (el === "air") {
+    return (
+      <svg width="13" height="13" viewBox="0 0 24 24" aria-label="air" style={{ flexShrink: 0 }}>
+        <path d="M3 9h12a3 3 0 1 0-3-3M3 14h15a2.5 2.5 0 1 1-2.5 2.5M4 18h8" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" aria-label="water" style={{ flexShrink: 0 }}>
+      <path d="M12 3C9 8 6 11.5 6 15a6 6 0 0 0 12 0c0-3.5-3-7-6-12z" fill={color} stroke="#FFFBEB" strokeWidth="1.2" />
+    </svg>
+  );
+};
+
 const ComicPanelFrame: React.FC<{
   panel: ComicPanel;
   lang: SupportedComicLanguage;
@@ -342,23 +371,44 @@ const ComicPanelFrame: React.FC<{
 }> = ({ panel, lang, bodyFont, displayFont, compactPanel = false, style }) => {
   const showTopNarration = Boolean(panel.narrationBox && panel.narrationBox.position === "top");
   const showBottomNarration = Boolean(panel.narrationBox && panel.narrationBox.position === "bottom");
-  // Sort dual dialogues spatially so top-left sits left and top-right sits right (matching subjectLayout)
-  const sortedBubbles = [...panel.dialogues.slice(0, 3)].sort((a, b) => {
+
+  // Hard Speaker-Bubble Ownership Lock (Phase 2 Rule 2):
+  // NEVER assign dialogues blindly by array index. Lock speaker side & tail direction
+  // strictly to `panel.subjectLayout` so Hero & Guruji tails ALWAYS point to their own dock.
+  const layout = panel.subjectLayout || "hero_left_guruji_right";
+  const isDuoDock = layout === "hero_left_guruji_right" || layout === "guruji_left_hero_right";
+
+  const alignedBubbles = panel.dialogues.slice(0, 3).map((b) => {
+    if (layout === "guruji_left_hero_right") {
+      return b.speakerRole === "guruji"
+        ? { ...b, position: "top-left" as const, tailDirection: "down-left" as const }
+        : { ...b, position: "top-right" as const, tailDirection: "down-right" as const };
+    }
+    if (layout === "hero_left_guruji_right") {
+      return b.speakerRole === "hero"
+        ? { ...b, position: "top-left" as const, tailDirection: "down-left" as const }
+        : { ...b, position: "top-right" as const, tailDirection: "down-right" as const };
+    }
+    return { ...b, position: "top-center" as const, tailDirection: "down-center" as const };
+  });
+
+  const topBubbles = [...alignedBubbles].sort((a, b) => {
     const rank = (pos: ComicDialogueBubble["position"]) =>
       pos.endsWith("left") ? 0 : pos.endsWith("center") ? 1 : 2;
     return rank(a.position) - rank(b.position);
   });
-  const topBubbles = sortedBubbles;
-  const bubbleCols =
-    topBubbles.length >= 2
+
+  const bubbleCols = isDuoDock
+    ? "minmax(0, 1fr) minmax(0, 1fr)"
+    : topBubbles.length >= 2
       ? `repeat(${Math.min(topBubbles.length, 3)}, minmax(0, 1fr))`
-      : "minmax(0, 0.8fr)";
-  const singleBubblePos = topBubbles[0]?.position || "top-left";
-  const singleJustify =
-    topBubbles.length === 1
-      ? singleBubblePos.endsWith("right")
+      : "minmax(0, 0.85fr)";
+  const singleJustify = isDuoDock
+    ? "stretch"
+    : topBubbles.length === 1
+      ? topBubbles[0]!.position.endsWith("right")
         ? "end"
-        : singleBubblePos.endsWith("center")
+        : topBubbles[0]!.position.endsWith("center")
           ? "center"
           : "start"
       : "stretch";
@@ -427,7 +477,19 @@ const ComicPanelFrame: React.FC<{
             }}
           >
             {topBubbles.map((bubble, idx) => (
-              <VectorSpeechBubble key={idx} bubble={bubble} bodyFont={bodyFont} />
+              <div
+                key={idx}
+                style={{
+                  gridColumn: isDuoDock
+                    ? bubble.position === "top-right"
+                      ? 2
+                      : 1
+                    : undefined,
+                  minWidth: 0,
+                }}
+              >
+                <VectorSpeechBubble bubble={bubble} bodyFont={bodyFont} />
+              </div>
             ))}
           </div>
         )}
@@ -843,6 +905,7 @@ const SacredLoreScroll: React.FC<{
               return (
                 <div
                   key={yr.year}
+                  className="five-year-card"
                   style={{
                     border: `1.5px solid ${isPeak ? "#FACC15" : isCaution ? "#FDBA74" : "#64748B"}`,
                     background: "rgba(15,23,42,0.88)",
@@ -853,26 +916,26 @@ const SacredLoreScroll: React.FC<{
                     minWidth: 0,
                   }}
                 >
-                  <div className="indic-safe" style={{ fontSize: "8.2pt", fontWeight: 900, color: "#FEF08A" }}>
-                    {toNativeDigits7L(yr.year, lang)}
+                  <div className="indic-safe" style={{ fontSize: "7.8pt", fontWeight: 900, color: "#FEF08A" }}>
+                    {toNativeDigits7L(yr.yearLabel || yr.year, lang)}
                   </div>
                   <div
                     className="indic-safe"
                     style={{
                       background: isPeak ? "#FACC15" : isCaution ? "#FDBA74" : "#38BDF8",
                       color: "#141414",
-                      fontSize: "6.6pt",
+                      fontSize: "6.4pt",
                       fontWeight: 900,
                       padding: "1px 3px",
                     }}
                   >
-                    {tagLabel}
+                    {tagLabel} • {toNativeDigits7L(yr.score, lang)}%
                   </div>
-                  <div className="indic-safe" style={{ fontSize: "7pt", fontWeight: 700, color: "#FFFBEB", lineHeight: 1.25 }}>
+                  <div className="indic-safe" style={{ fontSize: "6.6pt", fontWeight: 700, color: "#FFFBEB", lineHeight: 1.22, overflowWrap: "anywhere" }}>
                     {toNativeDigits7L(yr.theme, lang)}
                   </div>
-                  <div className="indic-safe" style={{ fontSize: "6.5pt", fontWeight: 600, color: "#CBD5E1", lineHeight: 1.22 }}>
-                    {trimAtWordBoundary(toNativeDigits7L(tipText, lang), 72)}
+                  <div className="indic-safe" style={{ fontSize: "6.2pt", fontWeight: 600, color: "#CBD5E1", lineHeight: 1.2, overflowWrap: "anywhere" }}>
+                    {toNativeDigits7L(tipText, lang)}
                   </div>
                 </div>
               );
@@ -885,12 +948,14 @@ const SacredLoreScroll: React.FC<{
       {lore.kind === "element_panchanga" && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", alignContent: "center", minHeight: 0 }}>
           {(["fire", "earth", "air", "water"] as const).map((el) => {
-            const icon = el === "fire" ? "🔥" : el === "earth" ? "⛰" : el === "air" ? "🌬" : "💧";
             const accent = el === "fire" ? "#FB923C" : el === "earth" ? "#FBBF24" : el === "air" ? "#38BDF8" : "#818CF8";
             return (
               <div key={el} style={{ border: "2px solid #FACC15", background: "rgba(15,23,42,0.85)", padding: "8px 10px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: "8.8pt", color: "#FFFBEB" }}>
-                  <span className="indic-safe">{icon} {ELEMENT_NAMES_7L[el][lang]}</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 900, fontSize: "8.8pt", color: "#FFFBEB", gap: "4px" }}>
+                  <span className="indic-safe" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                    <PanchabhutaIcon el={el} color={accent} />
+                    <span>{ELEMENT_NAMES_7L[el][lang]}</span>
+                  </span>
                   <span style={{ color: accent }}>{toNativeDigits7L(astrology.panchanga.elementBalance[el], lang)}%</span>
                 </div>
                 <div style={{ height: "10px", border: "1.5px solid #141414", background: "#1E293B", marginTop: "5px" }}>
@@ -925,7 +990,8 @@ const PageHeaderStrip: React.FC<{
   lang: SupportedComicLanguage;
   bodyFont: string;
   displayFont: string;
-}> = ({ page, lang, bodyFont, displayFont }) => (
+  totalPages: number;
+}> = ({ page, lang, bodyFont, displayFont, totalPages }) => (
   <div
     className="chapter-header"
     style={{
@@ -1020,7 +1086,7 @@ const PageHeaderStrip: React.FC<{
           display: "inline-block",
         }}
       >
-        {toNativeDigits7L(page.pageNumber, lang)} / {toNativeDigits7L(37, lang)}
+        {toNativeDigits7L(page.pageNumber, lang)} / {toNativeDigits7L(totalPages, lang)}
       </span>
     </div>
   </div>
@@ -1327,6 +1393,7 @@ export const ComicBookRenderer: React.FC<{
                 lang={script.language}
                 bodyFont={bodyFont}
                 displayFont={displayFont}
+                totalPages={script.pages.length}
               />
 
               <div
@@ -1516,7 +1583,7 @@ export const ComicBookRenderer: React.FC<{
             data-lang={script.language}
             className={`comic-a4-page comic-page${page.isFlashback ? " comic-flashback" : ""}`}
           >
-            <PageHeaderStrip page={page} lang={script.language} bodyFont={bodyFont} displayFont={displayFont} />
+            <PageHeaderStrip page={page} lang={script.language} bodyFont={bodyFont} displayFont={displayFont} totalPages={script.pages.length} />
 
             {/* 0a. full_splash_panel (High-impact full A4 comic illustration splash) */}
             {page.layoutTemplate === "full_splash_panel" && (

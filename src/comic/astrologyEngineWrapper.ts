@@ -34,6 +34,12 @@ import {
 import { resolveDevoteeDisplayName } from "../utils/transliterator";
 import { sanitizeIndicString, stripEnglishParentheticalsInIndic } from "./localizationGuard";
 import { AstrologyDataJSONSchema, type AstrologyDataJSON, type ComicGender, type SupportedComicLanguage } from "./schemas";
+import {
+  NAVAGRAHA_BEEJA_MANTRAS_7L,
+  getVerifiedNakshatraTree,
+  sanitizeFearMongeringText,
+  buildUniqueFiveYearRoadmap,
+} from "../astrology/predictionRules";
 
 export interface BuildAstrologyDataInput {
   input: KundliInput;
@@ -300,6 +306,8 @@ const YOGA_PLANETS_MAP: Record<string, string[]> = {
   ruchaka: ["Mars"],
   bhadra: ["Mercury"],
   sasa: ["Saturn"],
+  sasha: ["Saturn"],
+  shasha: ["Saturn"],
   viparita: ["Saturn", "Mars"],
   dharmakarma: ["Jupiter", "Saturn"],
 };
@@ -592,14 +600,18 @@ export function buildAstrologyDataJSON(params: BuildAstrologyDataInput): Astrolo
         name: safeName,
         severity: d.severity,
         severityLabel: localizeSeverity7L(d.severity, lang),
-        fearFreeMeaning:
+        fearFreeMeaning: sanitizeFearMongeringText(
           (lang === "en" ? rawMeaning : sanitizeIndicString(rawMeaning, lang) || PILGRIMAGE_DEFAULT_7L[lang].sankalpa)
             .slice(0, 220)
             .trim(),
-        practicalRemedy:
+          lang
+        ),
+        practicalRemedy: sanitizeFearMongeringText(
           (lang === "en" ? rawRemedy : sanitizeIndicString(rawRemedy, lang) || PILGRIMAGE_DEFAULT_7L[lang].sankalpa)
             .slice(0, 180)
             .trim(),
+          lang
+        ),
       };
     });
 
@@ -823,17 +835,30 @@ export function buildAstrologyDataJSON(params: BuildAstrologyDataInput): Astrolo
       luckyColorHex: YOGI_HEX_MAP[yogiKey] || "#D97706",
       luckyDirection,
       luckyDay,
-      nakshatraTree:
-        (lang === "en"
-          ? fiveYear.nakshatraVriksha?.vrikshaName || NAKSHATRA_SACRED_TREES_7L[nakIdx % 27]!.en
-          : sanitizeIndicString(fiveYear.nakshatraVriksha?.vrikshaName || "", lang) ||
-            NAKSHATRA_SACRED_TREES_7L[nakIdx % 27]![lang]) || NAKSHATRA_SACRED_TREES_7L[nakIdx % 27]![lang],
+      nakshatraTree: getVerifiedNakshatraTree(nakIdx, lang),
       dailyMantra:
+        NAVAGRAHA_BEEJA_MANTRAS_7L[yogiKey]?.[lang] ||
         PLANET_MANTRA_7L[yogiKey]?.[lang] ||
-        fiveYear.personalizedDynamicShloka?.sanskritVerse ||
-        "Om Gam Ganapataye Namah",
+        NAVAGRAHA_BEEJA_MANTRAS_7L.Jupiter![lang],
     },
   };
+
+  // Phase 1 Rule 4: Upgrade 5-Year Forecast via strict Dasha/Bhukti transitions, calibrated caution scoring & <40% uniqueness guarantee
+  const uniqueRoadmap = buildUniqueFiveYearRoadmap({
+    astrology: assembled,
+    kundli,
+    baseYear: now.getFullYear(),
+    ayanamsaModel,
+  });
+  assembled.analysis.fiveYearForecast = uniqueRoadmap.map((yr, idx) => ({
+    year: yr.year,
+    yearLabel: yr.yearLabel,
+    samvatsara: assembled.analysis.fiveYearForecast[idx]?.samvatsara || yr.samvatsara,
+    score: yr.score,
+    theme: lang === "en" ? yr.theme : sanitizeIndicString(yr.theme, lang) || yr.theme,
+    keyOpportunity: lang === "en" ? yr.keyOpportunity : sanitizeIndicString(yr.keyOpportunity, lang) || yr.keyOpportunity,
+    caution: lang === "en" ? yr.caution : sanitizeIndicString(yr.caution, lang) || yr.caution,
+  }));
 
   return AstrologyDataJSONSchema.parse(assembled);
 }

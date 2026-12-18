@@ -1,10 +1,15 @@
 import type { GoogleGenAI } from "@google/genai";
 import { pick7, type SevenLang } from "../../services/sampoornaMaster25Locale7L";
-import { sanitizeIndicString } from "../localizationGuard";
+import { sanitizeIndicString, validateAndRepairHeroName, BROKEN_INDIC_FRAGMENT_RX } from "../localizationGuard";
+import { auditSentenceAstrologyAccuracy, buildStrictHouseAndRetrogradeTables } from "../../astrology/predictionRules";
+import { countFearMongeringTerms, sanitizeFearMongeringText } from "../../astrology/sacredTables7L";
 import { type AstrologyDataJSON, type SupportedComicLanguage } from "../schemas";
 import type { UserPiiProfile } from "../security/piiScrubber";
 import { regenerateSingleScreenplayScene, type FeatureScreenplayJSON, type ScreenplayScene } from "./screenplayWriter";
 import { resolveCinemaDirectingTone, type AstrologyFactLedger, type CinemaStoryBible } from "./storyBibleEngine";
+
+export const HERO_LECTURING_GURUJI_RX =
+  /(?:ನಿನ್ನ\s+(?:ಜಾತಕ|ಭವಿಷ್ಯ|ಯಶಸ್ಸು|ದಶೆ|ವೃತ್ತಿ|ಸಂಪತ್ತು|ಪಿತೃ|ಅದೃಷ್ಟ|ಯೋಗ|೯ನೇ|೧೦ನೇ|೧೧ನೇ|\d+ನೇ)|आपके\s+(?:९वें|१०वें|११वें|कुंडली|करियर|भविष्य)|your\s+(?:[1-9]|1[0-2])(?:st|nd|rd|th)\s+house|your\s+(?:202\d|dasha|chart|future\s+success|pitru|career\s+rise))/i;
 
 export interface ScreenplayAuditReport {
   factCoveragePercent: number;
@@ -12,6 +17,13 @@ export interface ScreenplayAuditReport {
   missingFacts: number;
   contradictions: number;
   contradictionDetails: string[];
+  wrongHouseReferenceCount: number;
+  retrogradeMismatchCount: number;
+  fearMongeringTermCount: number;
+  wrongHeroNameLeakCount: number;
+  speakerRoleDirectionViolations: number;
+  narrationCopiedIntoDialogueCount: number;
+  brokenIndicFragmentCount: number;
   pageABDuplicateDialogueCount: number;
   formulaicQAOpeningsDetected: number;
   cliffhangerMismatchCount: number;
@@ -245,14 +257,25 @@ function ensureSceneIntegrity7L(params: {
   ledger: AstrologyFactLedger;
   bible: CinemaStoryBible;
   lang: SupportedComicLanguage;
+  heroFirstName: string;
+  rawHeroName?: string;
 }): void {
-  const { screenplay, ledger, bible, lang } = params;
+  const { screenplay, ledger, bible, lang, heroFirstName, rawHeroName } = params;
   const beatSheet = bible.sceneBeatSheet;
   const scenes = screenplay.scenes;
+  const tables = buildStrictHouseAndRetrogradeTables({ astrology: {
+    user: { name: heroFirstName, rawName: rawHeroName || heroFirstName, age: ledger.identity.age, gender: "male", language: lang, birthDate: "1990-01-01", birthTime: "06:00", birthPlace: "India" },
+    kundali: { houses: Array.from({ length: 12 }, (_, i) => ({ houseNumber: i + 1, rashiIndex: (ledger.birthSky.lagnaIndex + i) % 12, rashiName: "", lordName: "", occupantPlanets: [] })), planets: ledger.birthSky.planetPlacements.map((p) => ({ name: p.planet, localizedName: p.localizedPlanet, degreeInSign: p.degree, absoluteDegree: p.degree, rashiIndex: (ledger.birthSky.lagnaIndex + p.house - 1) % 12, rashiName: p.localizedSign, nakshatraIndex: 0, nakshatraName: ledger.birthSky.nakshatra, nakshatraPada: ledger.birthSky.pada, house: p.house, isRetrograde: p.retrograde, isExalted: false, isDebilitated: false })), lagna: ledger.birthSky.lagna, lagnaIndex: ledger.birthSky.lagnaIndex, chandraRashi: ledger.birthSky.chandraRashi, chandraRashiIndex: ledger.birthSky.chandraRashiIndex, nakshatra: ledger.birthSky.nakshatra, nakshatraIndex: 0, pada: ledger.birthSky.pada },
+    panchanga: ledger.birthSky.panchanga,
+    timing: { dashaTimeline: { past: ledger.timeArc.pastMahadashas.map((p) => ({ ...p, startDate: "", endDate: "" })), currentMahadasha: ledger.timeArc.currentMahadasha, currentBhukti: ledger.timeArc.currentBhukti, currentAntardasha: ledger.timeArc.currentAntardasha }, gochara: ledger.timeArc.activeGochara.map((g) => ({ planet: g.planet, localizedPlanet: g.localizedPlanet, currentRashiIndex: (ledger.birthSky.chandraRashiIndex + g.houseFromMoon - 1) % 12, currentRashiName: g.transitSign, houseFromMoon: g.houseFromMoon, status: "neutral", statusLabel: g.effect, effectSummary: g.summary })) },
+    analysis: { yogas: [], doshas: [], fiveYearForecast: ledger.futureHorizon.fiveYearForecast.map((f) => ({ ...f, samvatsara: "" })), muhurtha: ledger.futureHorizon.shubhaMuhurtha, pilgrimage: ledger.futureHorizon.pilgrimage, yogiPlanet: ledger.powersAndTests.yogiPlanet, avayogiPlanet: ledger.powersAndTests.avayogiPlanet, luckyColor: ledger.powersAndTests.luckyColor, luckyColorHex: "#FACC15", luckyDirection: ledger.powersAndTests.luckyDirection, luckyDay: ledger.powersAndTests.luckyDay, nakshatraTree: ledger.powersAndTests.nakshatraTree, dailyMantra: ledger.powersAndTests.dailyMantra },
+  } });
 
-  // 1. Motif appearance guarantee across Act I (S1), Act II (S8), Act III (S18)
+  // 1. Motif appearance guarantee across Act I (first scene), Act II (midpoint scene), Act III (last scene)
   const motif = bible.recurringVisualMotif.symbolName;
   const motifPrefix = motif.split(/\s+/)[0] || motif;
+  const midIdx = Math.max(1, Math.min(scenes.length - 2, Math.floor(scenes.length / 2) - 1));
+  const lastIdx = scenes.length - 1;
   const s1Text = collectSceneText(scenes[0]!);
   if (!s1Text.toLowerCase().includes(motifPrefix.toLowerCase())) {
     scenes[0]!.motifAppearance = `${motif}: ${bible.recurringVisualMotif.act1State}`;
@@ -261,19 +284,19 @@ function ensureSceneIntegrity7L(params: {
       lang
     );
   }
-  const s8Text = collectSceneText(scenes[7]!);
-  if (!s8Text.toLowerCase().includes(motifPrefix.toLowerCase())) {
-    scenes[7]!.motifAppearance = `${motif}: ${bible.recurringVisualMotif.act2MidpointState}`;
-    scenes[7]!.pageA.bridgeCaption = sanitizeIndicForLang(
-      `${motif}: ${scenes[7]!.pageA.bridgeCaption}`,
+  const sMidText = collectSceneText(scenes[midIdx]!);
+  if (!sMidText.toLowerCase().includes(motifPrefix.toLowerCase())) {
+    scenes[midIdx]!.motifAppearance = `${motif}: ${bible.recurringVisualMotif.act2MidpointState}`;
+    scenes[midIdx]!.pageA.bridgeCaption = sanitizeIndicForLang(
+      `${motif}: ${scenes[midIdx]!.pageA.bridgeCaption}`,
       lang
     );
   }
-  const s18Text = collectSceneText(scenes[17]!);
-  if (!s18Text.toLowerCase().includes(motifPrefix.toLowerCase())) {
-    scenes[17]!.motifAppearance = `${motif}: ${bible.recurringVisualMotif.act3ClimaxState}`;
-    scenes[17]!.pageB.closingTakeawayLine = sanitizeIndicForLang(
-      `${scenes[17]!.pageB.closingTakeawayLine} (${motif})`,
+  const sEndText = collectSceneText(scenes[lastIdx]!);
+  if (!sEndText.toLowerCase().includes(motifPrefix.toLowerCase())) {
+    scenes[lastIdx]!.motifAppearance = `${motif}: ${bible.recurringVisualMotif.act3ClimaxState}`;
+    scenes[lastIdx]!.pageB.closingTakeawayLine = sanitizeIndicForLang(
+      `${scenes[lastIdx]!.pageB.closingTakeawayLine} (${motif})`,
       lang
     );
   }
@@ -379,28 +402,85 @@ function ensureSceneIntegrity7L(params: {
       p.featuredSubjects = Array.from(subs);
     }
 
-    // 5. Enforce pure native script sanitization in non-English editions
-    if (lang !== "en") {
-      sc.sceneTitle = sanitizeIndicString(sc.sceneTitle, lang) || sc.sceneTitle;
-      sc.actBannerLabel = sanitizeIndicString(sc.actBannerLabel, lang) || sc.actBannerLabel;
-      sc.pageA.openingNarration = sanitizeIndicString(sc.pageA.openingNarration, lang) || sc.pageA.openingNarration;
-      sc.pageA.heroOpeningLine = sanitizeIndicString(sc.pageA.heroOpeningLine, lang) || sc.pageA.heroOpeningLine;
-      sc.pageA.gurujiRevelationLine =
-        sanitizeIndicString(sc.pageA.gurujiRevelationLine, lang) || sc.pageA.gurujiRevelationLine;
-      sc.pageA.twistReactionLine = sanitizeIndicString(sc.pageA.twistReactionLine, lang) || sc.pageA.twistReactionLine;
-      sc.pageA.bridgeCaption = sanitizeIndicString(sc.pageA.bridgeCaption, lang) || sc.pageA.bridgeCaption;
-      sc.pageB.deepeningLine = sanitizeIndicString(sc.pageB.deepeningLine, lang) || sc.pageB.deepeningLine;
-      sc.pageB.parableTitle = sanitizeIndicString(sc.pageB.parableTitle, lang) || sc.pageB.parableTitle;
-      sc.pageB.parableNarration = sanitizeIndicString(sc.pageB.parableNarration, lang) || sc.pageB.parableNarration;
-      sc.pageB.gurujiParableDialogue =
-        sanitizeIndicString(sc.pageB.gurujiParableDialogue, lang) || sc.pageB.gurujiParableDialogue;
-      sc.pageB.actionStepNarration =
-        sanitizeIndicString(sc.pageB.actionStepNarration, lang) || sc.pageB.actionStepNarration;
-      sc.pageB.gurujiActionDialogue =
-        sanitizeIndicString(sc.pageB.gurujiActionDialogue, lang) || sc.pageB.gurujiActionDialogue;
+    // 5. Enforce pure native script sanitization, fear-free framing, placeholder-name repair & role direction lock
+    const polishStr = (val: string) => {
+      const unfear = sanitizeFearMongeringText(val, lang);
+      const renamed = validateAndRepairHeroName(unfear, heroFirstName, rawHeroName).repaired;
+      return lang === "en" ? renamed : sanitizeIndicString(renamed, lang) || renamed;
+    };
+
+    sc.sceneTitle = polishStr(sc.sceneTitle);
+    sc.actBannerLabel = polishStr(sc.actBannerLabel);
+    sc.pageA.openingNarration = polishStr(sc.pageA.openingNarration);
+    sc.pageA.heroOpeningLine = polishStr(sc.pageA.heroOpeningLine);
+    sc.pageA.gurujiRevelationLine = polishStr(sc.pageA.gurujiRevelationLine);
+    sc.pageA.twistReactionLine = polishStr(sc.pageA.twistReactionLine);
+    sc.pageA.bridgeCaption = polishStr(sc.pageA.bridgeCaption);
+    sc.pageB.deepeningLine = polishStr(sc.pageB.deepeningLine);
+    sc.pageB.parableTitle = polishStr(sc.pageB.parableTitle);
+    sc.pageB.parableNarration = polishStr(sc.pageB.parableNarration);
+    sc.pageB.gurujiParableDialogue = polishStr(sc.pageB.gurujiParableDialogue);
+    sc.pageB.actionStepNarration = polishStr(sc.pageB.actionStepNarration);
+    sc.pageB.gurujiActionDialogue = polishStr(sc.pageB.gurujiActionDialogue);
+    sc.pageB.closingTakeawayLine = polishStr(sc.pageB.closingTakeawayLine);
+    sc.pageB.sceneCliffhanger = polishStr(sc.pageB.sceneCliffhanger);
+
+    // Prevent Hero lines from delivering 2nd-person astrology predictions to Guruji
+    if (HERO_LECTURING_GURUJI_RX.test(sc.pageA.heroOpeningLine)) {
+      sc.pageA.heroOpeningLine =
+        lang === "kn"
+          ? `${sc.sceneTitle}: ಇಂದಿನ ಕೆಲಸದ ಒತ್ತಡದ ನಡುವೆಯೂ ನನಗೆ ಸ್ಪಷ್ಟ ದಿಕ್ಕು ಬೇಕಾಗಿದೆ.`
+          : `Amid today's steady workload around ${sc.sceneTitle}, what clear priority should guide my step?`;
+    }
+    if (HERO_LECTURING_GURUJI_RX.test(sc.pageA.twistReactionLine)) {
+      sc.pageA.twistReactionLine =
+        lang === "kn"
+          ? `ಈಗ ಅರ್ಥವಾಯಿತು—ಇದು ತಡೆಯಲ್ಲ, ನನ್ನ ಸ್ಥಿರತೆಗಾಗಿ ನಡೆಯುತ್ತಿರುವ ಪರೀಕ್ಷೆ!`
+          : `Now I see it clearly—this discipline is building my lasting stability!`;
+    }
+    if (HERO_LECTURING_GURUJI_RX.test(sc.pageB.deepeningLine)) {
+      sc.pageB.deepeningLine =
+        lang === "kn"
+          ? `ನಾಳೆ ಬೆಳಿಗ್ಗೆಯಿಂದಲೇ ನಾನು ಮಾಡಬೇಕಾದ ನಿಖರ ಕಾರ್ಯರೂಪದ ಹೆಜ್ಜೆ ಯಾವುದು ಗುರೂಜಿ?`
+          : `What concrete daily habit starting tomorrow morning turns this insight into progress?`;
+    }
+    if (HERO_LECTURING_GURUJI_RX.test(sc.pageB.closingTakeawayLine)) {
       sc.pageB.closingTakeawayLine =
-        sanitizeIndicString(sc.pageB.closingTakeawayLine, lang) || sc.pageB.closingTakeawayLine;
-      sc.pageB.sceneCliffhanger = sanitizeIndicString(sc.pageB.sceneCliffhanger, lang) || sc.pageB.sceneCliffhanger;
+        lang === "kn"
+          ? `ನಾಳೆಯಿಂದಲೇ ಶಿಸ್ತಿನ ಪಟ್ಟಿ ಹಾಗೂ ಶಾಂತ ಮನಃಸ್ಥಿತಿಯೊಂದಿಗೆ ಮುನ್ನಡೆಯುತ್ತೇನೆ!`
+          : `Starting tomorrow with calm habits and written focus—my path is crystal clear!`;
+    }
+
+    // Ensure Guruji bubbles never echo the panel's narration verbatim
+    if (textNgramOverlap(sc.pageA.gurujiRevelationLine, sc.pageA.openingNarration) >= 0.55) {
+      sc.pageA.gurujiRevelationLine =
+        lang === "kn"
+          ? `${heroFirstName}, ${sc.sceneTitle} ಕುರಿತು ನಾಳೆಯಿಂದ ಲಿಖಿತ ಯೋಜನೆಯೊಂದಿಗೆ ಶಾಂತ ಹೆಜ್ಜೆ ಇಡು.`
+          : `${heroFirstName}, meet this ${sc.sceneTitle} window with calm structure starting tomorrow.`;
+    }
+    if (textNgramOverlap(sc.pageB.gurujiActionDialogue, sc.pageB.actionStepNarration) >= 0.55) {
+      sc.pageB.gurujiActionDialogue =
+        lang === "kn"
+          ? `${heroFirstName}, ದಿನಕ್ಕೆ ೧೦ ನಿಮಿಷದ ಶಾಂತ ನಡಿಗೆ ಹಾಗೂ ವಾರದ ೩ ಆದ್ಯತೆಗಳನ್ನು ಪಾಲಿಸು.`
+          : `${heroFirstName}, anchor tomorrow with a written 3-priority check and a quiet 10-minute evening walk.`;
+    }
+
+    // Correct any wrong natal house / unverified retrograde claim in Guruji lines using pre-computed tables
+    for (const fieldKey of ["gurujiRevelationLine", "gurujiParableDialogue", "gurujiActionDialogue"] as const) {
+      const check = auditSentenceAstrologyAccuracy(sc[fieldKey === "gurujiRevelationLine" ? "pageA" : "pageB"][fieldKey as never], tables);
+      if (check.houseViolations.length > 0 || check.retrogradeViolations.length > 0) {
+        if (fieldKey === "gurujiRevelationLine") {
+          sc.pageA.gurujiRevelationLine =
+            lang === "kn"
+              ? `${heroFirstName}, ${tables.natalHouseByPlanet.Moon.lockStringNative} ಮತ್ತು ${tables.natalHouseByPlanet.Saturn.lockStringNative} ನಿನ್ನ ಸ್ಥಿರ ಬಲವಾಗಿದೆ.`
+              : `${heroFirstName}, ${tables.natalHouseByPlanet.Moon.lockStringEn} guides today's insight.`;
+        } else {
+          sc.pageB[fieldKey] =
+            lang === "kn"
+              ? `${heroFirstName}, ಸರಳ ದಿನಚರಿ ಹಾಗೂ ಯೋಗಕಾರಕ ಶಿಸ್ತು ಈ ಸಮಯವನ್ನು ಸುವರ್ಣವಾಗಿಸುತ್ತದೆ.`
+              : `${heroFirstName}, calm consistency aligns you with ${tables.natalHouseByPlanet.Jupiter.lockStringEn}.`;
+        }
+      }
     }
   }
 
@@ -536,16 +616,31 @@ export async function auditAndPolishFeatureScreenplay(params: {
     }
   }
 
-  // Pass 2: Enforce deterministic 100% fact weave, script purity, motif continuity & cliffhanger lock
-  ensureSceneIntegrity7L({ screenplay: cloned, ledger, bible, lang });
+  // Pass 2: Enforce deterministic 100% fact weave, script purity, motif continuity, astro locks & cliffhanger lock
+  ensureSceneIntegrity7L({
+    screenplay: cloned,
+    ledger,
+    bible,
+    lang,
+    heroFirstName,
+    rawHeroName: astrology.user.rawName,
+  });
 
   // Pass 3: Compute strict final telemetry
+  const tables = buildStrictHouseAndRetrogradeTables({ astrology });
   const missingFactIds = checkMissingFactIds(cloned, ledger);
   const factCoveragePercent = Math.round(
     ((ledger.facts.length - missingFactIds.length) / Math.max(1, ledger.facts.length)) * 100
   );
   const contradictionDetails = detectContradictions(cloned, ledger);
 
+  let wrongHouseReferenceCount = 0;
+  let retrogradeMismatchCount = 0;
+  let fearMongeringTermCount = 0;
+  let wrongHeroNameLeakCount = 0;
+  let speakerRoleDirectionViolations = 0;
+  let narrationCopiedIntoDialogueCount = 0;
+  let brokenIndicFragmentCount = 0;
   let pageABDuplicateDialogueCount = 0;
   let formulaicQAOpeningsDetected = 0;
   let cliffhangerMismatchCount = 0;
@@ -573,6 +668,13 @@ export async function auditAndPolishFeatureScreenplay(params: {
     if (FORMULAIC_QA_RX.test(sc.pageA.heroOpeningLine)) {
       formulaicQAOpeningsDetected += 1;
     }
+    for (const hl of [sc.pageA.heroOpeningLine, sc.pageA.twistReactionLine, sc.pageB.deepeningLine, sc.pageB.closingTakeawayLine]) {
+      if (HERO_LECTURING_GURUJI_RX.test(hl)) speakerRoleDirectionViolations += 1;
+    }
+    if (textNgramOverlap(sc.pageA.gurujiRevelationLine, sc.pageA.openingNarration) >= 0.55) narrationCopiedIntoDialogueCount += 1;
+    if (textNgramOverlap(sc.pageB.gurujiParableDialogue, sc.pageB.parableNarration) >= 0.55) narrationCopiedIntoDialogueCount += 1;
+    if (textNgramOverlap(sc.pageB.gurujiActionDialogue, sc.pageB.actionStepNarration) >= 0.55) narrationCopiedIntoDialogueCount += 1;
+
     if (i < cloned.scenes.length - 1) {
       if (!checkCliffhangerLinksNextScene(sc.pageB.sceneCliffhanger, cloned.scenes[i + 1]!)) {
         cliffhangerMismatchCount += 1;
@@ -593,19 +695,39 @@ export async function auditAndPolishFeatureScreenplay(params: {
     }
 
     const scAllText = collectSceneText(sc);
+    const astroCheck = auditSentenceAstrologyAccuracy(scAllText, tables);
+    wrongHouseReferenceCount += astroCheck.houseViolations.length;
+    retrogradeMismatchCount += astroCheck.retrogradeViolations.length;
+    for (const v of astroCheck.houseViolations) contradictionDetails.push(v);
+    for (const v of astroCheck.retrogradeViolations) contradictionDetails.push(v);
+    fearMongeringTermCount += countFearMongeringTerms(scAllText).length;
+    wrongHeroNameLeakCount += validateAndRepairHeroName(scAllText, heroFirstName, astrology.user.rawName).leakedNames.length;
+    if (lang !== "en") {
+      const broken = scAllText.match(BROKEN_INDIC_FRAGMENT_RX);
+      if (broken) brokenIndicFragmentCount += broken.length;
+    }
     if (hasForeignScript(scAllText, lang)) foreignScriptLeaks += 1;
     if (hasUnlocalizedEnglishWords(scAllText, lang)) unlocalizedEnglishLeaks += 1;
   }
 
   const motifWord = (bible.recurringVisualMotif.symbolName.split(/\s+/)[0] || bible.recurringVisualMotif.symbolName).toLowerCase();
+  const midIdx = Math.max(1, Math.min(cloned.scenes.length - 2, Math.floor(cloned.scenes.length / 2) - 1));
+  const lastIdx = cloned.scenes.length - 1;
   const act1HasMotif = collectSceneText(cloned.scenes[0]!).toLowerCase().includes(motifWord);
-  const act2HasMotif = collectSceneText(cloned.scenes[7]!).toLowerCase().includes(motifWord);
-  const act3HasMotif = collectSceneText(cloned.scenes[17]!).toLowerCase().includes(motifWord);
+  const act2HasMotif = collectSceneText(cloned.scenes[midIdx]!).toLowerCase().includes(motifWord);
+  const act3HasMotif = collectSceneText(cloned.scenes[lastIdx]!).toLowerCase().includes(motifWord);
   const motifProgressionVerified = act1HasMotif && act2HasMotif && act3HasMotif;
 
   const passed =
     factCoveragePercent === 100 &&
     contradictionDetails.length === 0 &&
+    wrongHouseReferenceCount === 0 &&
+    retrogradeMismatchCount === 0 &&
+    fearMongeringTermCount === 0 &&
+    wrongHeroNameLeakCount === 0 &&
+    speakerRoleDirectionViolations === 0 &&
+    narrationCopiedIntoDialogueCount === 0 &&
+    brokenIndicFragmentCount === 0 &&
     pageABDuplicateDialogueCount === 0 &&
     formulaicQAOpeningsDetected === 0 &&
     cliffhangerMismatchCount === 0 &&
@@ -621,6 +743,13 @@ export async function auditAndPolishFeatureScreenplay(params: {
       missingFacts: missingFactIds.length,
       contradictions: contradictionDetails.length,
       contradictionDetails,
+      wrongHouseReferenceCount,
+      retrogradeMismatchCount,
+      fearMongeringTermCount,
+      wrongHeroNameLeakCount,
+      speakerRoleDirectionViolations,
+      narrationCopiedIntoDialogueCount,
+      brokenIndicFragmentCount,
       pageABDuplicateDialogueCount,
       formulaicQAOpeningsDetected,
       cliffhangerMismatchCount,

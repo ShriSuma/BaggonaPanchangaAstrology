@@ -1,5 +1,5 @@
 import React from "react";
-import { pick7, type SevenLang } from "../services/sampoornaMaster25Locale7L";
+import { pick7, toNativeDigits7L, type SevenLang } from "../services/sampoornaMaster25Locale7L";
 import {
   buildFamilyReferralUrl,
   shareCoverOnWhatsApp,
@@ -7,7 +7,7 @@ import {
   type ComicCompleteEvent,
   type FamilyRelationPreset,
 } from "./comicStreamClient";
-import type { SupportedComicLanguage } from "./schemas";
+import { DEFAULT_COMIC_EDITION_PAGES, type SupportedComicLanguage } from "./schemas";
 
 interface ModalLocaleCopy {
   celebrationTag: string;
@@ -170,8 +170,16 @@ export const FamilyBundleUpsellModal: React.FC<FamilyBundleUpsellModalProps> = (
 }) => {
   if (!open || !result) return null;
 
-  const copy = pick7(MODAL_LOCALE_7L, language);
+  const copyRaw = pick7(MODAL_LOCALE_7L, language);
   const { scriptMetadata, pdfBase64, shareCardBase64, qrTargetUrl, qrDataUrl } = result;
+  const actualPages = result.pageCount || DEFAULT_COMIC_EDITION_PAGES;
+  const nativePages = toNativeDigits7L(actualPages, language);
+  const copy = {
+    ...copyRaw,
+    celebrationTag: copyRaw.celebrationTag.replace(/37|೩೭|३७/g, nativePages),
+    subline: copyRaw.subline.replace(/37|೩೭|३७/g, nativePages),
+    redownloadPdfBtn: copyRaw.redownloadPdfBtn.replace(/37|೩೭|३७/g, nativePages),
+  };
   const safeSlug =
     scriptMetadata.heroName.replace(/[^a-zA-Z0-9\u0900-\u0D7F]+/g, "_").replace(/^_|_$/g, "") || "Hero";
 
@@ -276,7 +284,7 @@ export const FamilyBundleUpsellModal: React.FC<FamilyBundleUpsellModalProps> = (
                     triggerBase64Download(
                       pdfBase64,
                       "application/pdf",
-                      `${safeSlug}_37Page_Vedic_Comic_${language.toUpperCase()}.pdf`
+                      `${safeSlug}_${actualPages}Page_Vedic_Comic_${language.toUpperCase()}.pdf`
                     )
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 text-xs font-extrabold border-2 border-slate-900"
