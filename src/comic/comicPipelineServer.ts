@@ -21,10 +21,11 @@ import {
   type CachedComicArtifactPayload,
 } from "./security/artifactCache";
 import { anonymousRunFingerprint, redactSecrets, sanitizeFreeTextInput } from "./security/piiScrubber";
+import { getCircuitBreakerSnapshot } from "./providers/circuitBreaker";
 import { generatePartialSmokeTestScript, generateStoryboardScript } from "./storyboardService";
 
 export interface ComicPdfRequestPayload {
-  action?: "generate_pdf" | "preview_cover" | "download_cached";
+  action?: "generate_pdf" | "preview_cover" | "download_cached" | "quota_status";
   stream?: boolean;
   astrology?: AstrologyDataJSON;
   input?: BuildAstrologyDataInput["input"];
@@ -57,7 +58,7 @@ const SanitizedInputSchema = z
   .passthrough();
 
 const ComicRequestEnvelopeSchema = z.object({
-  action: z.enum(["generate_pdf", "preview_cover", "download_cached"]).optional(),
+  action: z.enum(["generate_pdf", "preview_cover", "download_cached", "quota_status"]).optional(),
   stream: z.boolean().optional(),
   astrology: AstrologyDataJSONSchema.optional(),
   input: SanitizedInputSchema.optional(),
@@ -76,6 +77,113 @@ const ComicRequestEnvelopeSchema = z.object({
 
 // Per-IP Sliding-Window Rate Limiter
 const ipGenerationHits = new Map<string, number[]>();
+
+// Server in-memory daily complete comic book tracker keyed by UTC YYYY-MM-DD
+let serverComicStatsState: {
+  utcDate: string;
+  serverBooksToday: number;
+  booksByImageProvider: Record<string, number>;
+  booksByStoryProvider: Record<string, number>;
+} = {
+  utcDate: new Date().toISOString().slice(0, 10),
+  serverBooksToday: 0,
+  booksByImageProvider: {},
+  booksByStoryProvider: {},
+};
+
+function recordServerCompletedComicBook(imageModelUsed: string, storyProviderUsed: string): void {
+  const utcDate = new Date().toISOString().slice(0, 10);
+  if (serverComicStatsState.utcDate !== utcDate) {
+    serverComicStatsState = {
+      utcDate,
+      serverBooksToday: 0,
+      booksByImageProvider: {},
+      booksByStoryProvider: {},
+    };
+  }
+  const lowerImg = String(imageModelUsed || "").toLowerCase();
+  const imgKey = lowerImg.includes("lucid-origin")
+    ? "cloudflare:lucid-origin"
+    : lowerImg.includes("cloudflare") || lowerImg.includes("@cf/black-forest-labs")
+      ? "cloudflare:flux-1-schnell"
+      : lowerImg.includes("gemini")
+        ? "gemini:image"
+        : lowerImg.includes("huggingface") || lowerImg.includes("black-forest-labs/flux")
+          ? "huggingface:flux-1-schnell"
+          : lowerImg.includes("aihorde") || lowerImg.includes("horde")
+            ? "aihorde:community"
+            : "internal:open-studio";
+
+  const lowerStory = String(storyProviderUsed || "").toLowerCase();
+  const storyKey = lowerStory.includes("groq")
+    ? "groq:free"
+    : lowerStory.includes("openrouter")
+      ? "openrouter:free"
+      : lowerStory.includes("cloudflare")
+        ? "cloudflare:text-free"
+        : lowerStory.includes("internal") || lowerStory.includes("open-storyboard")
+          ? "internal:open-storyboard"
+          : "gemini:free-text";
+
+  serverComicStatsState.serverBooksToday += 1;
+  serverComicStatsState.booksByImageProvider[imgKey] = (serverComicStatsState.booksByImageProvider[imgKey] || 0) + 1;
+  serverComicStatsState.booksByStoryProvider[storyKey] = (serverComicStatsState.booksByStoryProvider[storyKey] || 0) + 1;
+}
+
+function buildSafeServerQuotaStatusPayload() {
+  const now = new Date();
+  const utcDate = now.toISOString().slice(0, 10);
+  if (serverComicStatsState.utcDate !== utcDate) {
+    serverComicStatsState = {
+      utcDate,
+      serverBooksToday: 0,
+      booksByImageProvider: {},
+      booksByStoryProvider: {},
+    };
+  }
+  const nextUtcResetIso = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0)
+  ).toISOString();
+  const cfOk = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_API_TOKEN?.trim());
+  const geminiOk = Boolean((process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || "").trim().length >= 10);
+  const geminiImgOn = process.env.GEMINI_IMAGE_ENABLED === "true" && geminiOk;
+  const hfOk = Boolean((process.env.HF_TOKEN || process.env.VITE_HF_API_KEY || "").trim().length >= 10);
+  const groqOk = Boolean((process.env.GROQ_API_KEY || "").trim().length >= 10);
+  const orOk = Boolean((process.env.OPENROUTER_API_KEY || "").trim().length >= 10);
+
+  return {
+    utcDate,
+    nextUtcResetIso,
+    providersConfigured: {
+      cloudflare: cfOk,
+      geminiText: geminiOk,
+      geminiImageEnabled: geminiImgOn,
+      huggingface: hfOk,
+      groq: groqOk,
+      openrouter: orOk,
+      aiHorde: true,
+      openStudio: process.env.DISABLE_INTERNAL_FALLBACK !== "true",
+    },
+    models: {
+      geminiText: "gemini-3.5-flash-lite",
+      geminiImage: process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-lite-image",
+      hfImage: process.env.HF_IMAGE_MODEL || "black-forest-labs/FLUX.1-schnell",
+      cloudflareFlux: "@cf/black-forest-labs/flux-1-schnell",
+      cloudflareLucid: "@cf/leonardo/lucid-origin",
+      groqText: "llama-3.3-70b-versatile",
+      openrouterText: "google/gemma-4-31b-it:free",
+    },
+    openCircuitBreakers: getCircuitBreakerSnapshot(now.getTime()).map((b) => ({
+      providerId: b.providerId,
+      reason: b.reason,
+      remainingMs: b.remainingMs,
+      autoResetDailyUtc: b.autoResetDailyUtc,
+    })),
+    serverBooksToday: serverComicStatsState.serverBooksToday,
+    booksByImageProvider: { ...serverComicStatsState.booksByImageProvider },
+    booksByStoryProvider: { ...serverComicStatsState.booksByStoryProvider },
+  };
+}
 
 export function resetComicRateLimiter(): void {
   ipGenerationHits.clear();
@@ -386,6 +494,12 @@ export async function handleGenerateComicPdfRequest(
   const body = rawBody as ComicPdfRequestPayload;
   const action = validatedEnvelope.data.action || "generate_pdf";
 
+  // 0. Fast read-only server AI provider & complete-comic quota telemetry for Super Admin (never reveals secrets)
+  if (action === "quota_status") {
+    sendJson(res, 200, buildSafeServerQuotaStatusPayload());
+    return;
+  }
+
   // 1. Fast signed artifact re-download if browser disconnected during PDF transfer (zero AI quota burned)
   if (action === "download_cached") {
     const cached = readVerifiedSignedArtifact(
@@ -594,6 +708,7 @@ export async function handleGenerateComicPdfRequest(
 
     const collectedQuestions: string[] = [];
     const collectedHooks: string[] = [];
+    let activeStoryProviderId = "gemini:free-text";
 
     const targetEditionPages = resolveComicEditionPages(body.editionPages, body.pageFilter);
     const totalExpectedChapters = targetEditionPages === 24 ? 11 : 18;
@@ -613,6 +728,7 @@ export async function handleGenerateComicPdfRequest(
           editionPages: targetEditionPages,
           pageFilter: body.pageFilter,
           onStoryBibleReady: (bibleInfo) => {
+            if (bibleInfo.providerId) activeStoryProviderId = bibleInfo.providerId;
             emit("story_bible", {
               ...bibleInfo,
               message: bibleInfo.logline,
@@ -742,6 +858,9 @@ export async function handleGenerateComicPdfRequest(
       };
 
       const artifactGrant = saveSignedArtifact(basePayload);
+      if (!body.fastSmokeMode && !body.pageFilter?.length) {
+        recordServerCompletedComicBook(panelSummary.imageModelUsed, activeStoryProviderId);
+      }
       const completionPayload = {
         ...basePayload,
         artifactId: artifactGrant.artifactId,
@@ -802,6 +921,10 @@ export async function handleGenerateComicPdfRequest(
         ].filter(Boolean),
       },
     };
+
+    if (!body.fastSmokeMode && !body.pageFilter?.length) {
+      recordServerCompletedComicBook(panelSummary.imageModelUsed, activeStoryProviderId);
+    }
 
     if (useSse) {
       writeSseEvent(res, "complete", clientRenderPayload);

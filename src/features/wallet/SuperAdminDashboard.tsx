@@ -105,6 +105,7 @@ import { UserIdSuggestionChips } from "../../components/ui/UserIdSuggestionChips
 import { generateSmartUserIdSuggestions } from "../../utils/userIdSuggestionEngine";
 import { ServicePricingManager } from "../../components/wallet/ServicePricingManager";
 import { BaggonaBookPublisherDashboard } from "../admin/BaggonaBookPublisherDashboard";
+import { ComicBookQuotaMonitorPanel } from "../admin/ComicBookQuotaMonitorPanel";
 import { ConsultationGeneratorPage } from "../consultation/ConsultationGeneratorPage";
 import HotelTableQrPage from "../../pages/HotelTableQrPage";
 import SuperAdminQrQaPage from "../../pages/SuperAdminQrQaPage";
@@ -1835,6 +1836,12 @@ export const SuperAdminDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* 2B. 📚 COMPLETE COMIC BOOK DAILY CAPACITY, BACKUP MODEL LIMITS & RESET CLOCK */}
+      <ComicBookQuotaMonitorPanel
+        geminiCallsToday={aiConsumedCalls}
+        geminiDailyLimit={aiDailyLimit}
+      />
 
       {/* 3. 360° VISUAL TELEMETRY METERS & GAUGES GRID */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">

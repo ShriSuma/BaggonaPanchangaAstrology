@@ -35,6 +35,12 @@ import {
   isPlaywrightBrowserAvailable,
   renderComicHtmlDocument,
 } from "../comic/pdfExportService";
+import { renderOpenStudioComicPanel } from "../comic/providers/openStudioFallbackRenderer";
+import { handleGenerateComicPdfRequest } from "../comic/comicPipelineServer";
+import {
+  computeComicDailyCapacitySummary,
+  getComicQuotaResetCountdown,
+} from "../features/ai/comicQuotaService";
 
 const VINAYAK_INPUT: KundliInput = {
   name: "Vinayak Keremarkande",
@@ -211,6 +217,113 @@ describe("Phase 5 Master Upgrade Pre-PDF QA Gate (Vinayak KN + EN)", () => {
     );
     expect(rendererSource).not.toContain('"scenes/zodiac_scene.webp"');
     expect(rendererSource).not.toContain('"pandit/zodiac_scene.webp"');
+    // Face-protection lock: never overlay createAtmosphericOverlayPng across characters in duo or cover paths
+    expect(rendererSource).not.toContain("function createAtmosphericOverlayPng");
+  });
+
+  it("2b. Cover image & server quota_status preserve razor-sharp faces and expose per-model complete comic book capacity", async () => {
+    // Compare Page 1 Splash Cover center face region against its exact source avatar file (must stay sharp & unblurred, zero orb/circle overlay)
+    const pickedAvatar = resolvePaintedAvatarAssetDir(35, "male", "face-clarity-check");
+    const variant = 13; // page 1 * 13 + panel 0 * 7
+    const orderedCoverPoses = ["super", "anjali", "curious", "cover"];
+    const poseName = orderedCoverPoses[variant % orderedCoverPoses.length]!;
+    const avatarRaw = fs.readFileSync(
+      path.join(process.cwd(), "public/comic_art/avatars", pickedAvatar.avatarDir, `${poseName}.webp`)
+    );
+    const rawFace = await sharp(avatarRaw)
+      .resize(900, 1270, { fit: "cover", position: "north" })
+      .modulate({ brightness: 1.0, saturation: 1.06 })
+      .extract({ left: 280, top: 380, width: 340, height: 340 })
+      .raw()
+      .toBuffer();
+
+    const coverOut = await renderOpenStudioComicPanel({
+      targetWidth: 900,
+      targetHeight: 1270,
+      seedOffset: 0,
+      fallbackContext: {
+        pageNumber: 1,
+        panelIndex: 0,
+        layoutTemplate: "splash_cover",
+        subjectLayout: "hero_center",
+        featuredSubjects: ["hero"],
+        heroEmotion: "confident_pride",
+        activeGrahas: ["Shani"],
+        ageYears: 35,
+        gender: "male",
+        sessionEntropySeed: "face-clarity-check",
+      },
+    });
+    const coverFace = await sharp(coverOut.buffer)
+      .extract({ left: 280, top: 380, width: 340, height: 340 })
+      .raw()
+      .toBuffer();
+
+    let sumAbsDiff = 0;
+    for (let i = 0; i < rawFace.length; i += 1) {
+      sumAbsDiff += Math.abs(rawFace[i]! - coverFace[i]!);
+    }
+    const meanChannelDiff = sumAbsDiff / rawFace.length;
+    // Proves ZERO glowing circle, radial haze, or blur sits across the face
+    expect(meanChannelDiff).toBeLessThan(6);
+
+    // Server action: "quota_status" returns safe booleans + countdown ISO without requiring astrology or leaking secrets
+    let statusCode = 0;
+    let payloadStr = "";
+    await handleGenerateComicPdfRequest(
+      {
+        method: "POST",
+        headers: { origin: "https://baggonapanchanga.com" },
+        body: { action: "quota_status" },
+      } as any,
+      {
+        setHeader: () => {},
+        end: (chunk?: string) => {
+          payloadStr = String(chunk || "");
+        },
+        get statusCode() {
+          return statusCode;
+        },
+        set statusCode(v: number) {
+          statusCode = v;
+        },
+      } as any
+    );
+
+    const parsed = JSON.parse(payloadStr);
+    expect(statusCode).toBe(200);
+    expect(parsed.utcDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(parsed.nextUtcResetIso).toBeTruthy();
+    expect(parsed.providersConfigured).toHaveProperty("cloudflare");
+    expect(parsed.providersConfigured).toHaveProperty("openStudio", true);
+
+    const cap24 = computeComicDailyCapacitySummary({
+      editionPages: 24,
+      serverStatus: {
+        ...parsed,
+        providersConfigured: {
+          cloudflare: true,
+          geminiText: true,
+          geminiImageEnabled: false,
+          huggingface: true,
+          groq: true,
+          openrouter: false,
+          aiHorde: true,
+          openStudio: true,
+        },
+        fetchedAtMs: Date.now(),
+      },
+      quotaUsage: null,
+      geminiCallsToday: 0,
+      geminiDailyLimit: 1500,
+    });
+    expect(cap24.primaryCompleteBooksCap).toBe(3);
+    expect(cap24.withBackupsCompleteBooksCap).toBe(7);
+    expect(cap24.artworkModels.find((m) => m.providerId === "cloudflare:flux-1-schnell")?.remainingCompleteBooksToday).toBe(3);
+    expect(cap24.artworkModels.find((m) => m.providerId === "huggingface:flux-1-schnell")?.remainingCompleteBooksToday).toBe(2);
+    expect(cap24.storyModels.find((m) => m.providerId === "gemini:free-text")?.remainingCompleteBooksToday).toBe(375);
+    const cd = getComicQuotaResetCountdown(Date.UTC(2026, 11, 18, 12, 58, 59));
+    expect(cd.formatted).toBe("11:01:01");
   });
 
   it("3. Generates Vinayak KN (24p & 37p) and EN (24p) with ZERO QA violations & renders real 24-page Proof PDF via Playwright", async () => {

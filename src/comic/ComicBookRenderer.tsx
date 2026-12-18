@@ -427,13 +427,13 @@ const ComicPanelFrame: React.FC<{
         />
       )}
 
-      {/* Upper 32% dark atmospheric scrim + subtle lower footer band for ultra-crisp lettering */}
+      {/* Shallow atmospheric header & footer scrim bands so comic bubbles remain legible WITHOUT darkening character faces */}
       <div
         style={{
           position: "absolute",
           inset: "0 0 auto 0",
-          height: "36%",
-          background: "linear-gradient(180deg, rgba(11,16,38,0.58) 0%, rgba(11,16,38,0.18) 70%, transparent 100%)",
+          height: "24%",
+          background: "linear-gradient(180deg, rgba(11,16,38,0.44) 0%, rgba(11,16,38,0.12) 68%, transparent 100%)",
           pointerEvents: "none",
           zIndex: 4,
         }}
@@ -442,8 +442,8 @@ const ComicPanelFrame: React.FC<{
         style={{
           position: "absolute",
           inset: "auto 0 0 0",
-          height: "24%",
-          background: "linear-gradient(0deg, rgba(11,16,38,0.42) 0%, transparent 100%)",
+          height: "18%",
+          background: "linear-gradient(0deg, rgba(11,16,38,0.36) 0%, transparent 100%)",
           pointerEvents: "none",
           zIndex: 4,
         }}
@@ -1200,8 +1200,8 @@ export const ComicBookRenderer: React.FC<{
                 style={{
                   position: "absolute",
                   inset: "0 0 auto 0",
-                  height: "36%",
-                  background: "linear-gradient(180deg, rgba(11,16,38,0.92) 0%, rgba(11,16,38,0.45) 70%, transparent 100%)",
+                  height: "19%",
+                  background: "linear-gradient(180deg, rgba(11,16,38,0.92) 0%, rgba(11,16,38,0.42) 68%, transparent 100%)",
                   zIndex: 4,
                 }}
               />
@@ -1209,8 +1209,8 @@ export const ComicBookRenderer: React.FC<{
                 style={{
                   position: "absolute",
                   inset: "auto 0 0 0",
-                  height: "38%",
-                  background: "linear-gradient(0deg, rgba(11,16,38,0.96) 0%, rgba(11,16,38,0.68) 65%, transparent 100%)",
+                  height: "28%",
+                  background: "linear-gradient(0deg, rgba(11,16,38,0.94) 0%, rgba(11,16,38,0.55) 62%, transparent 100%)",
                   zIndex: 4,
                 }}
               />
@@ -1734,7 +1734,7 @@ export const WhatsAppShareCardView: React.FC<{
         style={{
           position: "absolute",
           inset: 0,
-          background: "linear-gradient(180deg, rgba(11,16,38,0.88) 0%, transparent 28%, transparent 58%, rgba(11,16,38,0.94) 100%)",
+          background: "linear-gradient(180deg, rgba(11,16,38,0.88) 0%, transparent 18%, transparent 62%, rgba(11,16,38,0.94) 100%)",
         }}
       />
 

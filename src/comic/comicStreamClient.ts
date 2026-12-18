@@ -1,4 +1,5 @@
 import { pick7, type SevenLang } from "../services/sampoornaMaster25Locale7L";
+import { recordComicBookGenerationCompleted } from "../features/ai/comicQuotaService";
 import { renderComicBookPdfInBrowser } from "./clientComicPdfRenderer";
 import type { AstrologyDataJSON, CharacterDNA, ComicBookScript, SupportedComicLanguage } from "./schemas";
 
@@ -39,6 +40,7 @@ export interface ComicStoryBibleStreamEvent {
   centralDramaticQuestion: string;
   motifSymbolName: string;
   heroAlias: string;
+  providerId?: string;
   message: string;
 }
 
@@ -319,6 +321,7 @@ export async function streamComicPdfGeneration(params: {
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
   let completedResult: ComicCompleteEvent | null = null;
+  let capturedStoryProviderId = "gemini:free-text";
   const streamedPanelImages = new Map<string, string>();
 
   const processFrame = (frameText: string) => {
@@ -343,6 +346,9 @@ export async function streamComicPdfGeneration(params: {
     }
 
     const typedEvent = parsed as unknown as ComicStreamEvent;
+    if (typedEvent.stage === "story_bible" && typedEvent.providerId) {
+      capturedStoryProviderId = typedEvent.providerId;
+    }
     if (typedEvent.stage === "inking" && typedEvent.panelId && typedEvent.previewDataUrl) {
       streamedPanelImages.set(typedEvent.panelId, typedEvent.previewDataUrl);
     }
@@ -418,6 +424,12 @@ export async function streamComicPdfGeneration(params: {
       page2PreviewDataUrl: rendered.page2PreviewDataUrl || finalBundle.scriptMetadata.page2PreviewDataUrl,
     };
   }
+
+  void recordComicBookGenerationCompleted({
+    editionPages: finalBundle.pageCount || params.editionPages || 24,
+    imageModelUsed: finalBundle.imageModelUsed,
+    storyProviderUsed: capturedStoryProviderId,
+  });
 
   params.onEvent(finalBundle);
   return finalBundle;

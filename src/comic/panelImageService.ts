@@ -46,7 +46,7 @@ function getDimensionsForSlot(
     return { width: 1280, height: 740, aspectRatio: "16:9" };
   }
   if (layoutTemplate === "three_panel_cinematic") {
-    return { width: 1320, height: 500, aspectRatio: "16:9" };
+    return { width: 1280, height: 540, aspectRatio: "16:9" };
   }
   if (layoutTemplate === "dramatic_reveal_splash") {
     return panelIndex === 0
@@ -54,7 +54,7 @@ function getDimensionsForSlot(
       : { width: 650, height: 540, aspectRatio: "4:3" };
   }
   if (layoutTemplate === "kundali_lore_page") {
-    return { width: 1320, height: 520, aspectRatio: "16:9" };
+    return { width: 1280, height: 720, aspectRatio: "16:9" };
   }
   if (layoutTemplate === "five_panel_action") {
     if (panelIndex === 0) return { width: 1320, height: 480, aspectRatio: "16:9" };
@@ -291,7 +291,7 @@ export async function generateAllComicPanelImages(params: {
     script,
     bufferMap: runBufferMap,
     pageFilter,
-    maxRetries: 2,
+    maxRetries: 4,
     maxHammingThreshold: 12,
     regeneratePanel: async ({ pageNumber, panel, retryIndex, cameraShotOverride, compositionDirective }) => {
       panel.cameraShot = cameraShotOverride;
