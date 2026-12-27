@@ -155,7 +155,8 @@ export const ComicPreviewFlipCard: React.FC<ComicPreviewFlipCardProps> = ({
       astrology.user.gender,
       `${astrology.user.rawName}|${astrology.user.birthDate}`
     );
-    return `/comic_art/avatars/${resolved.avatarDir}/cover.webp`;
+    // `anjali.webp` exists across ALL 36 avatar folders (unlike `cover.webp` which 404s on 17/36 folders)
+    return `/comic_art/avatars/${resolved.avatarDir}/anjali.webp`;
   }, [astrology]);
 
   const fallbackPage2Src = useMemo(() => {
@@ -229,6 +230,13 @@ export const ComicPreviewFlipCard: React.FC<ComicPreviewFlipCardProps> = ({
               <img
                 src={coverSrc}
                 alt={heroTitle}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (fallbackCoverSrc && img.src !== fallbackCoverSrc && !img.dataset.fallbackApplied) {
+                    img.dataset.fallbackApplied = "1";
+                    img.src = fallbackCoverSrc;
+                  }
+                }}
                 className="w-full h-full object-cover object-top"
               />
               {!livePreview?.page1CoverDataUrl && (

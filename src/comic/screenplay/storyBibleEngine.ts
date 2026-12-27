@@ -892,10 +892,18 @@ function buildDeterministicFallbackStoryBible(params: {
   const logline =
     lang === "en"
       ? `At a quiet crossroads under ${maha}-${bhukti} time, ${name} (${lagna} Lagna, ${nak}) uncovers a hidden birth-sky twist leading toward the ${peakYr.year} (${peakYr.score}%) summit.`
-      : sanitizeIndicString(
-          `${maha}-${bhukti} ಕಾಲಘಟ್ಟದಲ್ಲಿ ${name} (${lagna}, ${nak}) ತನ್ನ ಜನ್ಮರಹಸ್ಯ ಹಾಗೂ ${peakYr.year} (${peakYr.score}%) ಶಿಖರ ಪಥವನ್ನು ಅನ್ವೇಷಿಸುವ ಕಥನ.`,
+      : pick7(
+          {
+            kn: `${maha}-${bhukti} ಕಾಲಘಟ್ಟದಲ್ಲಿ ${name} (${lagna}, ${nak}) ತನ್ನ ಜನ್ಮರಹಸ್ಯ ಹಾಗೂ ${peakYr.year} (${peakYr.score}%) ಶಿಖರ ಪಥವನ್ನು ಅನ್ವೇಷಿಸುವ ಕಥನ.`,
+            hi: `${maha}-${bhukti} दशा के इस मोड़ पर ${name} (${lagna}, ${nak}) अपनी जन्मकुंडली के रहस्य और ${peakYr.year} (${peakYr.score}%) शिखर पथ को खोजते हैं।`,
+            mr: `${maha}-${bhukti} काळात ${name} (${lagna}, ${nak}) आपल्या जन्मकुंडलीचे रहस्य आणि ${peakYr.year} (${peakYr.score}%) शिखर मार्ग उलगडतात.`,
+            ta: `${maha}-${bhukti} காலத்தில் ${name} (${lagna}, ${nak}) தன் ஜென்ம ரகசியத்தையும் ${peakYr.year} (${peakYr.score}%) சிகரப் பாதையையும் கண்டறியும் பயணம்.`,
+            te: `${maha}-${bhukti} కాలంలో ${name} (${lagna}, ${nak}) తన జన్మ రహస్యాన్ని, ${peakYr.year} (${peakYr.score}%) శిఖర మార్గాన్ని అన్వేషించే కథ.`,
+            ml: `${maha}-${bhukti} കാലഘട്ടത്തിൽ ${name} (${lagna}, ${nak}) തന്റെ ജന്മരഹസ്യവും ${peakYr.year} (${peakYr.score}%) വിജയപാതയും കണ്ടെത്തുന്ന കഥ.`,
+            en: "",
+          },
           lang
-        ) || `${name} • ${lagna} • ${maha}`;
+        );
 
   const centralDramaticQuestion =
     lang === "en"

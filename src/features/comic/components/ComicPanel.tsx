@@ -137,7 +137,7 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
 
   return (
     <article
-      className={`relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-[2px] border-[3px] border-[#141414] bg-slate-950 shadow-[3px_3px_0px_0px_#141414] ${staggerClass} ${
+      className={`relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-[2px] border-[3px] border-[#141414] bg-slate-950 shadow-[3px_3px_0px_0px_#141414] ${staggerClass} ${
         animated ? "transition-transform duration-300 hover:-translate-y-0.5" : ""
       } ${isSpotlighted ? "z-20 ring-4 ring-amber-400 scale-[1.01]" : ""} ${className}`}
       style={{ fontFamily, letterSpacing: "normal" }}
@@ -174,18 +174,25 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
           isSpotlighted={isSpotlighted}
           className="h-full w-full"
         />
-        {/* Top atmospheric scrim keeping overlaid comic lettering effortless to read */}
+        {/* Subtle top & bottom scrims keeping lettering legible while leaving character faces unobstructed */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[44%]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[24%]"
           style={{
-            background: "linear-gradient(180deg, rgba(15,23,42,0.52) 0%, rgba(15,23,42,0.16) 65%, transparent 100%)",
+            background: "linear-gradient(180deg, rgba(15,23,42,0.48) 0%, rgba(15,23,42,0.12) 70%, transparent 100%)",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%]"
+          style={{
+            background: "linear-gradient(0deg, rgba(15,23,42,0.58) 0%, rgba(15,23,42,0.16) 70%, transparent 100%)",
           }}
         />
       </div>
 
-      {/* Top Safe Zone: Corner Panel Number + SFX + Overlaid Narration & Speech Bubbles */}
-      <div className="relative z-20 flex flex-col gap-2 p-2.5">
+      {/* Top Safe Zone: Slim Corner Panel Number + SFX + Optional Top Caption */}
+      <div className="relative z-20 flex flex-col gap-1.5 p-2.5 pb-1">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             {typeof panelNumber === "number" && (
@@ -213,46 +220,48 @@ export const ComicPanel: React.FC<ComicPanelProps> = ({
 
         {panel.caption && captionPos === "top" && (
           <div
-            className="max-w-[92%] border-2 border-[#141414] bg-[#FFF3CD] px-2.5 py-1.5 text-[11px] font-bold leading-[1.52] text-stone-950 shadow-[2px_2px_0_#141414]"
+            className="max-w-[92%] border-2 border-[#141414] bg-[#FFF3CD]/95 px-2.5 py-1.5 text-[11px] font-bold leading-[1.48] text-stone-950 shadow-[2px_2px_0_#141414]"
             style={{ fontFamily, letterSpacing: "normal" }}
           >
             {panel.caption}
-          </div>
-        )}
-
-        {(panel.bubble || panel.secondaryBubble) && (
-          <div className="flex flex-col gap-2 pt-0.5">
-            {panel.bubble && (
-              <SpeechBalloon
-                bubble={panel.bubble}
-                fontFamily={fontFamily}
-                compact={Boolean(panel.secondaryBubble)}
-                align="left"
-                animClass={animated ? "comic-bubble-pop-1" : ""}
-              />
-            )}
-            {panel.secondaryBubble && (
-              <SpeechBalloon
-                bubble={panel.secondaryBubble}
-                fontFamily={fontFamily}
-                compact
-                align="right"
-                animClass={animated ? "comic-bubble-pop-2" : ""}
-              />
-            )}
           </div>
         )}
       </div>
 
-      {/* Bottom Safe Zone: Bottom Parchment Caption */}
-      {panel.caption && captionPos === "bottom" && (
-        <div className="relative z-20 mt-auto p-2.5">
-          <div
-            className="max-w-[92%] border-2 border-[#141414] bg-[#FFF3CD] px-2.5 py-1.5 text-[11px] font-bold leading-[1.52] text-stone-950 shadow-[2px_2px_0_#141414]"
-            style={{ fontFamily, letterSpacing: "normal" }}
-          >
-            {panel.caption}
-          </div>
+      {/* Bottom Safe Zone: Speech Bubbles & Optional Bottom Caption (keeps upper-center faces clear) */}
+      {(panel.bubble || panel.secondaryBubble || (panel.caption && captionPos === "bottom")) && (
+        <div className="relative z-20 mt-auto flex flex-col gap-2 p-2.5 pt-8">
+          {(panel.bubble || panel.secondaryBubble) && (
+            <div className="flex flex-col gap-2">
+              {panel.bubble && (
+                <SpeechBalloon
+                  bubble={panel.bubble}
+                  fontFamily={fontFamily}
+                  compact={Boolean(panel.secondaryBubble)}
+                  align="left"
+                  animClass={animated ? "comic-bubble-pop-1" : ""}
+                />
+              )}
+              {panel.secondaryBubble && (
+                <SpeechBalloon
+                  bubble={panel.secondaryBubble}
+                  fontFamily={fontFamily}
+                  compact
+                  align="right"
+                  animClass={animated ? "comic-bubble-pop-2" : ""}
+                />
+              )}
+            </div>
+          )}
+
+          {panel.caption && captionPos === "bottom" && (
+            <div
+              className="max-w-[92%] border-2 border-[#141414] bg-[#FFF3CD]/95 px-2.5 py-1.5 text-[11px] font-bold leading-[1.48] text-stone-950 shadow-[2px_2px_0_#141414]"
+              style={{ fontFamily, letterSpacing: "normal" }}
+            >
+              {panel.caption}
+            </div>
+          )}
         </div>
       )}
     </article>

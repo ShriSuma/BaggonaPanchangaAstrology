@@ -97,6 +97,15 @@ const VIEWER_MOTION_LABELS = {
     ta: "🎭 கலெக்டர் ஸ்டுடியோ கலை",
     ml: "🎭 കളക്ടർ സ്റ്റുഡിയോ ആർട്ട്",
   },
+  avataraPoolSuffix: {
+    kn: "ವೀರ ರೂಪಗಳು • ೩೦ ಸ್ಟುಡಿಯೋ ಗ್ರಾಫಿಕ್ ಅವತಾರಗಳು",
+    en: "Hero Variants • 30 Studio Graphic-Novel Avatara",
+    hi: "हीरो रूप • 30 स्टूडियो ग्राफ़िक अवतार",
+    mr: "हीरो रूपे • ३० स्टुडिओ ग्राफिक अवतार",
+    te: "హీరో రూపాలు • 30 స్టూడియో గ్రాఫిక్ అవతారాలు",
+    ta: "ஹீரோ வடிவங்கள் • 30 ஸ்டுடியோ கிராபிக் அவதாரங்கள்",
+    ml: "ഹീറോ രൂപങ്ങൾ • 30 സ്റ്റുഡിയോ ഗ്രാഫിക് അവതാരങ്ങൾ",
+  },
 } as const;
 
 const FlipSheet = React.forwardRef<
@@ -760,7 +769,7 @@ export const ComicBookViewer: React.FC<ComicBookViewerProps> = ({
         <div className="mb-3 rounded-xl border-2 border-purple-400/70 bg-slate-950/95 p-3 text-white shadow-lg">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-black text-amber-300">
-              ✦ {ageGenderPool120.length} Hero Variants for {activeAvataraEntry.ageGroup} {activeAvataraEntry.gender} • 30 Studio Graphic-Novel Avatara
+              ✦ {toNativeDigits7L(ageGenderPool120.length, book.language)} {VIEWER_MOTION_LABELS.avataraPoolSuffix[book.language]}
             </span>
             <span className="text-[10px] font-bold text-slate-300">
               {activeAvataraEntry.code} {activeAvataraEntry.personaLabel} ({activeAvataraEntry.gender} • {activeAvataraEntry.ageGroup})

@@ -42,14 +42,97 @@ export interface ComicCosmicLoaderProps {
   onClose?: () => void;
 }
 
-const STUDIO_HEADERS_7L: Record<SevenLang, { badge: string; forging: string; liveFeed: string }> = {
-  kn: { badge: "ಲೈವ್ ಕಾಮಿಕ್ ಸ್ಟುಡಿಯೋ", forging: "ಹೀರೋ ಅವತಾರ ಸಿದ್ಧವಾಗಿದೆ!", liveFeed: "ಲೈವ್ ಪಠ್ಯ ಮತ್ತು ಚಿತ್ರಣ" },
-  hi: { badge: "लाइव कॉमिक स्टूडियो", forging: "हीरो अवतार तैयार!", liveFeed: "लाइव स्क्रिप्ट और इंक प्रोग्रेस" },
-  mr: { badge: "लाइव्ह कॉमिक स्टुडिओ", forging: "हीरो अवतार तयार!", liveFeed: "लाइव्ह कथानक आणि इंक" },
-  ta: { badge: "நேரலை காமிக் ஸ்டுடியோ", forging: "ஹீரோ அவதாரம் தயார்!", liveFeed: "நேரலை கதை மற்றும் ஓவியம்" },
-  te: { badge: "లైవ్ కామిక్ స్టూడియో", forging: "హీరో అవతార్ సిద్ధమైంది!", liveFeed: "లైవ్ స్టోరీ మరియు ఇంక్" },
-  ml: { badge: "ലൈവ് കോമിക് സ്റ്റുഡിയോ", forging: "ഹീറോ അവതാർ തയ്യാർ!", liveFeed: "ലൈവ് സ്ക്രിപ്റ്റും ചിത്രീകരണവും" },
-  en: { badge: "LIVE COMIC STUDIO", forging: "HERO AVATAR FORGED!", liveFeed: "LIVE STORYBOARD & INKING" },
+const STUDIO_HEADERS_7L: Record<
+  SevenLang,
+  {
+    badge: string;
+    forging: string;
+    liveFeed: string;
+    lagna: string;
+    nakshatra: string;
+    activeDasha: string;
+    peakYear: string;
+    chapters: string;
+    pageLabel: string;
+  }
+> = {
+  kn: {
+    badge: "ಲೈವ್ ಕಾಮಿಕ್ ಸ್ಟುಡಿಯೋ",
+    forging: "ಹೀರೋ ಅವತಾರ ಸಿದ್ಧವಾಗಿದೆ!",
+    liveFeed: "ಲೈವ್ ಪಠ್ಯ ಮತ್ತು ಚಿತ್ರಣ",
+    lagna: "ಲಗ್ನ",
+    nakshatra: "ನಕ್ಷತ್ರ",
+    activeDasha: "ಪ್ರಸ್ತುತ ದಶೆ",
+    peakYear: "೫-ವರ್ಷದ ಶಿಖರ",
+    chapters: "ಅಧ್ಯಾಯಗಳು",
+    pageLabel: "ಪುಟ",
+  },
+  hi: {
+    badge: "लाइव कॉमिक स्टूडियो",
+    forging: "हीरो अवतार तैयार!",
+    liveFeed: "लाइव स्क्रिप्ट और इंक प्रोग्रेस",
+    lagna: "लग्न",
+    nakshatra: "नक्षत्र",
+    activeDasha: "वर्तमान दशा",
+    peakYear: "5-वर्ष शिखर",
+    chapters: "अध्याय",
+    pageLabel: "पृष्ठ",
+  },
+  mr: {
+    badge: "लाइव्ह कॉमिक स्टुडिओ",
+    forging: "हीरो अवतार तयार!",
+    liveFeed: "लाइव्ह कथानक आणि इंक",
+    lagna: "लग्न",
+    nakshatra: "नक्षत्र",
+    activeDasha: "चालू दशा",
+    peakYear: "५-वर्ष शिखर",
+    chapters: "अध्याय",
+    pageLabel: "पृष्ठ",
+  },
+  ta: {
+    badge: "நேரலை காமிக் ஸ்டுடியோ",
+    forging: "ஹீரோ அவதாரம் தயார்!",
+    liveFeed: "நேரலை கதை மற்றும் ஓவியம்",
+    lagna: "லக்னம்",
+    nakshatra: "நட்சத்திரம்",
+    activeDasha: "நடப்பு தசை",
+    peakYear: "5-ஆண்டு உச்சம்",
+    chapters: "அத்தியாயங்கள்",
+    pageLabel: "பக்கம்",
+  },
+  te: {
+    badge: "లైవ్ కామిక్ స్టూడియో",
+    forging: "హీరో అవతార్ సిద్ధమైంది!",
+    liveFeed: "లైవ్ స్టోరీ మరియు ఇంక్",
+    lagna: "లగ్నం",
+    nakshatra: "నక్షత్రం",
+    activeDasha: "ప్రస్తుత దశ",
+    peakYear: "5-సంవత్సర శిఖరం",
+    chapters: "అధ్యాయాలు",
+    pageLabel: "పేజీ",
+  },
+  ml: {
+    badge: "ലൈവ് കോമിക് സ്റ്റുഡിയോ",
+    forging: "ഹീറോ അവതാർ തയ്യാർ!",
+    liveFeed: "ലൈവ് സ്ക്രിപ്റ്റും ചിത്രീകരണവും",
+    lagna: "ലഗ്നം",
+    nakshatra: "നക്ഷത്രം",
+    activeDasha: "നിലവിലെ ദശ",
+    peakYear: "5-വർഷ ഉന്നതി",
+    chapters: "അധ്യായങ്ങൾ",
+    pageLabel: "പേജ്",
+  },
+  en: {
+    badge: "LIVE COMIC STUDIO",
+    forging: "HERO AVATAR FORGED!",
+    liveFeed: "LIVE STORYBOARD & INKING",
+    lagna: "Lagna",
+    nakshatra: "Nakshatra",
+    activeDasha: "Active Dasha",
+    peakYear: "5-Yr Peak",
+    chapters: "Chapters",
+    pageLabel: "Page",
+  },
 };
 
 export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
@@ -203,10 +286,10 @@ export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
           {liveTelemetry?.astrologyBadges && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                { label: "Lagna", val: liveTelemetry.astrologyBadges.lagna },
-                { label: "Nakshatra", val: liveTelemetry.astrologyBadges.nakshatra },
-                { label: "Active Dasha", val: liveTelemetry.astrologyBadges.activeDasha },
-                { label: "5-Yr Peak", val: liveTelemetry.astrologyBadges.peakYearScore },
+                { label: studioCopy.lagna, val: liveTelemetry.astrologyBadges.lagna },
+                { label: studioCopy.nakshatra, val: liveTelemetry.astrologyBadges.nakshatra },
+                { label: studioCopy.activeDasha, val: liveTelemetry.astrologyBadges.activeDasha },
+                { label: studioCopy.peakYear, val: liveTelemetry.astrologyBadges.peakYearScore },
               ].map((b) => (
                 <div
                   key={b.label}
@@ -261,7 +344,7 @@ export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
                 </span>
                 {liveTelemetry?.completedChapters !== undefined && (
                   <span className="text-amber-200/80">
-                    {liveTelemetry.completedChapters}/{liveTelemetry.totalChapters || 18} Chapters
+                    {liveTelemetry.completedChapters}/{liveTelemetry.totalChapters || 11} {studioCopy.chapters}
                   </span>
                 )}
               </div>
@@ -297,7 +380,7 @@ export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
                       key={th.panelId}
                       className="relative w-20 h-14 rounded-lg border-2 border-amber-400/60 overflow-hidden bg-slate-950"
                     >
-                      <img src={th.previewDataUrl} alt={`Page ${th.pageNumber}`} className="w-full h-full object-cover" />
+                      <img src={th.previewDataUrl} alt={`${studioCopy.pageLabel} ${th.pageNumber}`} className="w-full h-full object-cover" />
                       <span className="absolute bottom-0 right-0 bg-slate-950/90 text-amber-200 text-[9px] font-black px-1">
                         P.{th.pageNumber}
                       </span>
@@ -305,7 +388,7 @@ export const ComicCosmicLoader: React.FC<ComicCosmicLoaderProps> = ({
                   ))}
                   {liveTelemetry?.currentPageNumber && (
                     <div className="text-xs font-extrabold text-amber-200 ml-1">
-                      {liveTelemetry.inkingMessage || `Page ${liveTelemetry.currentPageNumber} / 37`}
+                      {liveTelemetry.inkingMessage || `${studioCopy.pageLabel} ${liveTelemetry.currentPageNumber}`}
                     </div>
                   )}
                 </div>

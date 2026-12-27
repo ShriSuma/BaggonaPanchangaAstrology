@@ -455,6 +455,7 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
             isPaywallLocked={isPaywallLocked}
             onUnlockClick={onUnlockPaywall}
             compact
+            editionPages={24}
           />
           {showPrologueFirst && book.narrationPrologue ? (
             <ComicNarrationPrologue

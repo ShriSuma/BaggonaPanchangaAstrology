@@ -845,6 +845,7 @@ export async function handleGenerateComicPdfRequest(
           heroName: script.heroName,
           language: script.language,
           coverAvatarDataUrl: refs.heroRef.dataUrl,
+          gurujiAvatarDataUrl: refs.guruRef.dataUrl,
           page1CoverDataUrl: p1Shot
             ? `data:image/png;base64,${p1Shot.toString("base64")}`
             : exported.shareCardBase64,
@@ -912,6 +913,7 @@ export async function handleGenerateComicPdfRequest(
         heroName: scriptWithQr.heroName,
         language: scriptWithQr.language,
         coverAvatarDataUrl: refs.heroRef.dataUrl,
+        gurujiAvatarDataUrl: refs.guruRef.dataUrl,
         page1CoverDataUrl: page1?.panels[0]?.artImageDataUrl || refs.heroRef.dataUrl,
         page2PreviewDataUrl: page2?.panels[0]?.artImageDataUrl || refs.guruRef.dataUrl,
         page2TeaserLines: [

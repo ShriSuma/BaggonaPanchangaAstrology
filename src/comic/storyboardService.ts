@@ -161,7 +161,7 @@ const CHAPTER_TOPICS: Array<{
     chapterNumber: 4,
     actNumber: 2,
     isFlashback: true,
-    adultTopic: "ACT 2 FLASHBACK CHILDHOOD & MOTHER: Early Childhood Mahadasha Rhythm, Mother (Matru) Sanctuary, Moon-Rahu Roots & Panchabhuta Element Temperament",
+    adultTopic: "ACT 2 FLASHBACK CHILDHOOD & MOTHER: Early Childhood Mahadasha Rhythm, Mother (Matru) Sanctuary, Moon & Emotional Roots & Panchabhuta Element Temperament",
     minorTopic: "ACT 2 FLASHBACK CHILDHOOD & MOTHER: Mother's Care, Cozy Home & Panchabhuta Element Superpowers",
     elderTopic: "ACT 2 FLASHBACK ROOTS & MOTHER: Maternal Values, Childhood Peace & Elemental Harmony",
     isFamilyChapter: true,
@@ -184,7 +184,7 @@ const CHAPTER_TOPICS: Array<{
   {
     chapterNumber: 6,
     actNumber: 3,
-    adultTopic: "ACT 3 PRESENT SNAPBACK — CAREER & LEADERSHIP STRATEGY: Lagna Lord 10th House & 11th Stellium Momentum + Written Weekly Priority Action",
+    adultTopic: "ACT 3 PRESENT SNAPBACK — CAREER & LEADERSHIP STRATEGY: Lagna Lord Placement, Active House Drivers & Career Momentum + Written Weekly Priority Action",
     minorTopic: "ACT 3 PRESENT FOCUS — DISCIPLINE & PLAY: Turning Daily Routine & Talents into Joyful Strength",
     elderTopic: "ACT 3 PRESENT PURPOSE — MENTORSHIP & RESPECT: Dignified Wisdom & Guiding Younger Generations",
     isFamilyChapter: false,
@@ -194,7 +194,7 @@ const CHAPTER_TOPICS: Array<{
   {
     chapterNumber: 7,
     actNumber: 3,
-    adultTopic: "ACT 3 PRESENT ASSETS — WEALTH, SAVINGS & PROPERTY TIMING: Yogakaraka Shasha Yoga, 2nd/4th/11th Houses & No Verbal Guarantees Rule",
+    adultTopic: "ACT 3 PRESENT ASSETS — WEALTH, SAVINGS & PROPERTY TIMING: Yogakaraka Strength, 2nd/4th/11th Houses & No Verbal Guarantees Rule",
     minorTopic: "ACT 3 PRESENT FAMILY — SIBLING BONDS & COURAGE: Sharing Loyalty & Protective Joy at Home",
     elderTopic: "ACT 3 PRESENT STEWARDSHIP — STABILITY & GENEROSITY: Guarding Family Security & Graceful Abundance",
     isFamilyChapter: false,
@@ -224,7 +224,7 @@ const CHAPTER_TOPICS: Array<{
   {
     chapterNumber: 10,
     actNumber: 3,
-    adultTopic: "ACT 3 PRESENT VITALITY — MENTAL PEACE, SLEEP & HEALTH BALANCE: Cooling Moon-Rahu Overthinking & 12th Mars Evening Reset",
+    adultTopic: "ACT 3 PRESENT VITALITY — MENTAL PEACE, SLEEP & HEALTH BALANCE: Calming Active Mind/Transit Restlessness & Evening Energy Reset",
     minorTopic: "ACT 3 PRESENT VITALITY — REST, FOOD & PLAY: Joyful Energy, Morning Clarity & Outdoor Rhythm",
     elderTopic: "ACT 3 PRESENT VITALITY — PEACEFUL LONGEVITY: Mindful Breathing, Balanced Pace & Deep Calm",
     isFamilyChapter: false,
@@ -266,7 +266,7 @@ const CHAPTER_TOPICS: Array<{
   {
     chapterNumber: 14,
     actNumber: 4,
-    adultTopic: "ACT 4 THE RISE — UNIQUE 5-YEAR STRATEGIC ROADMAP (2026-2031): Distinct Dasha/Bhukti Shifts, Yogakaraka Peak Year & Action Rules",
+    adultTopic: "ACT 4 THE RISE — UNIQUE 5-YEAR STRATEGIC ROADMAP (Live 5-Year Horizon): Distinct Dasha/Bhukti Shifts, Yogakaraka Peak Year & Action Rules",
     minorTopic: "ACT 4 THE RISE — NEXT 5 BRIGHT YEARS: Exact Rising Confidence Scores & Peak Milestones Ahead",
     elderTopic: "ACT 4 THE RISE — NEXT 5 SERENE YEARS: Yearly Harmony Outlook, Peak Windows & Steady Joy",
     isFamilyChapter: false,
@@ -599,11 +599,11 @@ function clampComicText(raw: string, maxChars: number): string {
 }
 
 function bubbleCapForLang(lang: SupportedComicLanguage): number {
-  return lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 185 : 195;
+  return lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 235 : 245;
 }
 
 function narrationCapForLang(lang: SupportedComicLanguage): number {
-  return lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 210 : 220;
+  return lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 245 : 255;
 }
 
 const NATIVE_ACT_LABELS_7L: Record<1 | 2 | 3 | 4, Record<SevenLang, string>> = {

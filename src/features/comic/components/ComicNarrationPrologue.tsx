@@ -68,6 +68,42 @@ const PROLOGUE_UI_LABELS = {
     ta: "பதிப்பு",
     ml: "പതിപ്പ്",
   },
+  journeyHeading: {
+    kn: "ನಿಮ್ಮ ಜೀವನದ ನಿಖರ ಜ್ಯೋತಿಷ್ಯ ಅಧ್ಯಯನದ ೩ ಹಂತಗಳು",
+    en: "3-Step Journey: Study Your Real Astrological Life",
+    hi: "आपके वास्तविक ज्योतिषीय जीवन का 3-चरणीय अध्ययन",
+    mr: "तुमच्या खऱ्या ज्योतिषीय जीवनाचा ३-टप्प्यांचा अभ्यास",
+    te: "మీ నిజమైన జ్యోతిష్య జీవిత అధ్యయన 3 దశలు",
+    ta: "உங்கள் உண்மையான ஜோதிட வாழ்க்கை ஆய்வின் 3 படிகள்",
+    ml: "നിങ്ങളുടെ യഥാർത്ഥ ജ്യോതിഷ ജീവിത പഠനത്തിന്റെ 3 ഘട്ടങ്ങൾ",
+  },
+  journeyStep1: {
+    kn: "೧. ನಿಖರ ಕುಂಡಲಿ ಅಧ್ಯಯನ",
+    en: "1. Verified Chart Study",
+    hi: "1. सटीक कुंडली अध्ययन",
+    mr: "१. अचूक कुंडली अभ्यास",
+    te: "1. ఖచ్చితమైన కుండలి అధ్యయనం",
+    ta: "1. துல்லிய ஜாதக ஆய்வு",
+    ml: "1. കൃത്യമായ ജാതക പഠനം",
+  },
+  journeyStep2: {
+    kn: "೨. ಆನಿಮೇಟೆಡ್ ಜೀವನ ಕಾಮಿಕ್",
+    en: "2. Animated Life Comic",
+    hi: "2. एनीमेटेड जीवन कॉमिक",
+    mr: "२. अ‍ॅनिमेटेड जीवन कॉमिक",
+    te: "2. యానిమేటెడ్ జీవిత కామిక్",
+    ta: "2. அனிமேட்டட் வாழ்க்கை காமிக்",
+    ml: "2. ആനിമേറ്റഡ് ജീവിത കോമിക്",
+  },
+  journeyStep3: {
+    kn: "೩. ೨೪-ಪುಟಗಳ PDF ಪುಸ್ತಕ",
+    en: "3. 24-Page Collector PDF",
+    hi: "3. 24-पृष्ठ कलेक्टर PDF",
+    mr: "३. २४-पानी कलेक्टर PDF",
+    te: "3. 24-పేజీల కలెక్టర్ PDF",
+    ta: "3. 24-பக்க சேகரிப்பாளர் PDF",
+    ml: "3. 24-പേജ് കളക്ടർ PDF",
+  },
 } as const;
 
 const SPEECH_LOCALE_TAG: Record<ComicBookSpec["language"], string> = {
@@ -230,6 +266,24 @@ export const ComicNarrationPrologue: React.FC<ComicNarrationPrologueProps> = ({
           >
             {PROLOGUE_UI_LABELS.freshBtn[lang]}
           </button>
+        </div>
+      </div>
+
+      {/* Clear 3-Step Life-Study Journey Strip */}
+      <div className="rounded-xl border border-amber-400/45 bg-slate-900/75 px-3.5 py-2.5">
+        <div className="mb-1.5 text-[11px] font-black text-amber-300">
+          🧭 {PROLOGUE_UI_LABELS.journeyHeading[lang]}
+        </div>
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 text-[11px] font-extrabold">
+          <div className="rounded-lg border border-amber-300 bg-amber-400/20 px-2.5 py-1.5 text-amber-100">
+            ★ {PROLOGUE_UI_LABELS.journeyStep1[lang]}
+          </div>
+          <div className="rounded-lg border border-indigo-400/45 bg-indigo-950/60 px-2.5 py-1.5 text-indigo-100">
+            → {PROLOGUE_UI_LABELS.journeyStep2[lang]}
+          </div>
+          <div className="rounded-lg border border-emerald-400/45 bg-emerald-950/55 px-2.5 py-1.5 text-emerald-100">
+            ↓ {PROLOGUE_UI_LABELS.journeyStep3[lang]}
+          </div>
         </div>
       </div>
 

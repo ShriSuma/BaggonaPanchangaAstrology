@@ -108,6 +108,7 @@ export interface ComicCompleteEvent {
     heroName: string;
     language: SupportedComicLanguage;
     coverAvatarDataUrl: string;
+    gurujiAvatarDataUrl?: string;
     page1CoverDataUrl: string;
     page2PreviewDataUrl: string;
     page2TeaserLines: string[];
@@ -394,11 +395,20 @@ export async function streamComicPdfGeneration(params: {
       ...finalBundle.clientRenderScript,
       pages: finalBundle.clientRenderScript.pages.map((page) => ({
         ...page,
-        panels: page.panels.map((panel) => ({
-          ...panel,
-          artImageDataUrl:
-            panel.artImageDataUrl || streamedPanelImages.get(panel.panelId) || undefined,
-        })),
+        panels: page.panels.map((panel) => {
+          const streamed = streamedPanelImages.get(panel.panelId);
+          const fallbackPortrait =
+            panel.subjectLayout === "guruji_center"
+              ? finalBundle.scriptMetadata.gurujiAvatarDataUrl || finalBundle.scriptMetadata.page2PreviewDataUrl
+              : panel.subjectLayout === "symbolic_no_character"
+                ? finalBundle.scriptMetadata.page2PreviewDataUrl || finalBundle.scriptMetadata.coverAvatarDataUrl
+                : finalBundle.scriptMetadata.coverAvatarDataUrl || finalBundle.scriptMetadata.page1CoverDataUrl;
+          return {
+            ...panel,
+            artImageDataUrl:
+              panel.artImageDataUrl || streamed || fallbackPortrait || undefined,
+          };
+        }),
       })),
     };
 

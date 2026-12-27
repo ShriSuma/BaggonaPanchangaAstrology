@@ -165,7 +165,7 @@ export const COMIC_PRINT_BASE_CSS = `
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 45%;
+    object-position: center 14%;
     display: block;
     z-index: 1;
   }
@@ -1193,7 +1193,7 @@ export const ComicBookRenderer: React.FC<{
                     width: "100%",
                     height: "100%",
                     objectFit: "cover",
-                    objectPosition: "50% 24%",
+                    objectPosition: "50% 10%",
                     zIndex: 1,
                   }}
                 />

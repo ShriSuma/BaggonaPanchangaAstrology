@@ -183,7 +183,7 @@ SCREENWRITING & DIRECTING LAWS (STRICT):
    - Every scene MUST end with a compelling dramatic cliffhanger explicitly bridging into the exact next scene's title/conflict.
 
 6. ZERO UNEXPLAINED JARGON & MANDATORY TOMORROW-MORNING HABIT:
-   - Whenever any astrological concept appears (Tithi Shunya, Kantaka Shani, Budhaditya Yoga, Shasha Yoga, Moon-Rahu), Guruji MUST explain it in ONE simple everyday sentence first before advising.
+   - Whenever any astrological concept appears (such as an active Yoga, Dosha, Tithi, or Shani/Rahu transit mentioned in the ledger), Guruji MUST explain it in ONE simple everyday sentence first before advising.
    - Every scene MUST deliver ONE concrete, actionable real-world habit starting tomorrow morning (e.g., 10-min silent sunset walk phone-free, 24-hour cooling pause before financial/emotional reactions, Friday written 3-priority review, zero verbal financial guarantees) paired calmly with ONE fear-free spiritual anchor.
    - Always keep Narration Boxes in consistent 3rd-person omniscient voice (NEVER "I / my / ನಾನು / ನನ್ನ" inside narration boxes). Hero MUST NEVER lecture Guruji about Guruji's chart ("your karma / ನಿನ್ನ ಜಾತಕ").
 
@@ -289,7 +289,7 @@ function buildFallbackSceneFromStoryboard(params: {
     `${sceneBeat.sceneTitle}: Translate these transit lines into one clear decision rule for this week!`,
     `${sceneBeat.sceneTitle}: How do I turn my innate birth chart gifts into steady daily confidence?`,
     `${sceneBeat.sceneTitle}: Show me the evening reset ritual that cools a fast-racing mind before sleep.`,
-    `${sceneBeat.sceneTitle}: Which structured weekly discipline matches my 10th-11th house momentum?`,
+    `${sceneBeat.sceneTitle}: Which structured weekly discipline matches my strongest chart drivers?`,
     `${sceneBeat.sceneTitle}: What concrete wealth guardrail keeps contracts and property clean?`,
     `${sceneBeat.sceneTitle}: How do fifteen unhurried dinner minutes transform domestic energy tonight?`,
     `${sceneBeat.sceneTitle}: Walk me through one fear-free habit that transforms every planetary test.`,
@@ -315,10 +315,10 @@ function buildFallbackSceneFromStoryboard(params: {
     `${sceneBeat.sceneTitle}: ಈ ಗೋಚಾರ ತತ್ವವನ್ನು ಈ ವಾರದ ಒಂದು ಸ್ಪಷ್ಟ ನಿಯಮವನ್ನಾಗಿ ಸರಳವಾಗಿ ಹೇಳಿ!`,
     `${sceneBeat.sceneTitle}: ಜನ್ಮ ಕುಂಡಲಿಯ ಶಕ್ತಿಯನ್ನು ನಿತ್ಯ ಜೀವನದ ಆತ್ಮವಿಶ್ವಾಸವನ್ನಾಗಿ ಬದಲಿಸುವ ಬಗೆ ಹೇಗೆ?`,
     `${sceneBeat.sceneTitle}: ರಾತ್ರಿ ಮಲಗುವ ಮುನ್ನ ಮನದ ವೇಗವನ್ನು ಶಾಂತಗೊಳಿಸುವ ಸರಳ ಅಭ್ಯಾಸ ತೋರಿಸಿ.`,
-    `${sceneBeat.sceneTitle}: ೧೦-೧೧ನೇ ಮನೆಯ ಬಲಕ್ಕೆ ತಕ್ಕಂತೆ ವಾರದ ಕೆಲಸದ ಕ್ರಮ ಹೇಗಿರಬೇಕು?`,
+    `${sceneBeat.sceneTitle}: ನನ್ನ ಕುಂಡಲಿಯ ಪ್ರಮುಖ ಬಲಕ್ಕೆ ತಕ್ಕಂತೆ ವಾರದ ಕೆಲಸದ ಕ್ರಮ ಹೇಗಿರಬೇಕು?`,
     `${sceneBeat.sceneTitle}: ಹಣಕಾಸು ಮತ್ತು ಭೂಮಿ-ಗೃಹ ವ್ಯವಹಾರದಲ್ಲಿ ಪಾಲಿಸಬೇಕಾದ ಲಿಖಿತ ನಿಯಮ ಯಾವುದು?`,
     `${sceneBeat.sceneTitle}: ಕುಟುಂಬದವರೊಂದಿಗೆ ಪ್ರತಿದಿನ ೧೫ ನಿಮಿಷ ಶಾಂತ ಸಮಯ ಕಳೆಯುವುದರಿಂದ ಎಂಥ ಬದಲಾವಣೆ ಆಗುತ್ತದೆ?`,
-    `${sceneBeat.sceneTitle}: ಯಾವುದೇ ಭಯವಿಲ್ಲದೆ ಶಿಸ್ತಿನಿಂದ ಕಂಟಕ ಶನಿಯನ್ನೂ ಮಿತ್ರನನ್ನಾಗಿ ಮಾಡಿಕೊಳ್ಳುವುದು ಹೇಗೆ?`,
+    `${sceneBeat.sceneTitle}: ಯಾವುದೇ ಭಯವಿಲ್ಲದೆ ಶಿಸ್ತಿನಿಂದ ಪ್ರಸ್ತುತ ಗ್ರಹ ಪರೀಕ್ಷೆಗಳನ್ನೂ ಮಿತ್ರನನ್ನಾಗಿ ಮಾಡಿಕೊಳ್ಳುವುದು ಹೇಗೆ?`,
     `${sceneBeat.sceneTitle}: ಸಂಯಮದ ವರ್ಷದಲ್ಲಿ ಉಳಿಸಿ ಶಿಖರದ ವರ್ಷದಲ್ಲಿ ಗೆಲ್ಲುವ ನಿಖರ ಯೋಜನೆ ಯಾವುದು?`,
     `${sceneBeat.sceneTitle}: ಪ್ರತಿದಿನದ ಪ್ರಾಯೋಗಿಕ ಶಿಸ್ತಿನೊಂದಿಗೆ ಜೋಡಿಸಬೇಕಾದ ಸರಳ, ಶಾಂತ ಮಂತ್ರ ಯಾವುದು?`,
     `${sceneBeat.sceneTitle}: ಯೋಗಿ ಕವಚದ ಬೆಳಕಿನಲ್ಲಿ ಇಂದಿನಿಂದಲೇ ಶುರುವಾಗುವ ಹೊಸ ಅಧ್ಯಾಯಕ್ಕೆ ಶುಭ ಸಂಕಲ್ಪ ನೀಡು!`,
@@ -339,10 +339,18 @@ function buildFallbackSceneFromStoryboard(params: {
         ? cinemaPageBBeatsKn[beatRotB]!
         : `${sceneBeat.sceneTitle}: ${ch.followUpQuestionPageB}`;
 
+  const maxGurujiLen = lang === "kn" || lang === "te" || lang === "ml" || lang === "ta" ? 178 : 188;
+  const candidatePrefix =
+    sceneBeat.sceneNumber === 8 ? `${bible.midpointTwist} — ` : `${sceneFactSummary}: `;
+  const combinedGuruji = cleanFieldForLang(
+    `${candidatePrefix}${ch.revelationDialoguePageA}`,
+    lang,
+    ch.revelationDialoguePageA
+  );
   const uniqueGurujiLine =
-    sceneBeat.sceneNumber === 8
-      ? cleanFieldForLang(`${bible.midpointTwist} — ${ch.revelationDialoguePageA}`, lang, ch.revelationDialoguePageA)
-      : cleanFieldForLang(`${sceneFactSummary}: ${ch.revelationDialoguePageA}`, lang, ch.revelationDialoguePageA);
+    combinedGuruji.length <= maxGurujiLen
+      ? combinedGuruji
+      : cleanFieldForLang(ch.revelationDialoguePageA, lang, ch.revelationDialoguePageA);
 
   return ScreenplaySceneSchema.parse({
     sceneNumber: sceneBeat.sceneNumber,
@@ -607,14 +615,14 @@ export async function generateThreeActFeatureScreenplay(params: {
           actFocusNote: `ACT II GOALS (24-PAGE HIGH-DENSITY EDITION):
 - Scenes 5–6 (Career, Wealth & Home): Highlight ${ledger.strictRuleLocks?.top4ChartDrivers?.[0] || ledger.powersAndTests.yogiPlanet}, Yogakaraka / Stellium strengths, property & family harmony calibrated to age ${Math.round(ledger.identity.age)}.
 - Scene 7 (MIDPOINT TWIST): Deliver the mathematical chart revelation ("${bible.midpointTwist}") turning perceived pressure into strategy. Motif ignites: "${bible.recurringVisualMotif.act2MidpointState}".
-- Scene 8 (Fear-Free Dosha & Shani Shield): Calmly explain Kantaka Shani / Doshas without fear, pairing concrete weekly habits + optional temple peace (DOSHA_SHIELD Lore).`,
+- Scene 8 (Fear-Free Dosha & Shani Shield): Calmly explain active Shani/Rahu transits & Doshas (if any) without fear, pairing concrete weekly habits + optional temple peace (DOSHA_SHIELD Lore).`,
         },
         {
           actNumber: 3,
           actName: "ACT III — 5-YEAR ROADMAP & CLIMAX FINALE (Scenes 9–11)",
           sceneNums: [9, 10, 11].filter((n) => n <= totalScenes),
           actFocusNote: `ACT III GOALS (24-PAGE HIGH-DENSITY EDITION):
-- Scene 9 (Unique 5-Year Roadmap 2026–2031): Dramatize ALL 5 distinct year scores (${ledger.futureHorizon.fiveYearForecast.map((f) => `${f.year}: ${f.score}%`).join(", ")}) with distinct yearly Dasha shifts (FIVE_YEAR_PEAKS Lore).
+- Scene 9 (Unique 5-Year Roadmap ${ledger.futureHorizon.fiveYearForecast[0]?.year || "Y1"}–${ledger.futureHorizon.fiveYearForecast[ledger.futureHorizon.fiveYearForecast.length - 1]?.year || "Y5"}): Dramatize ALL 5 distinct year scores (${ledger.futureHorizon.fiveYearForecast.map((f) => `${f.year}: ${f.score}%`).join(", ")}) with distinct yearly Dasha shifts (FIVE_YEAR_PEAKS Lore).
 - Scene 10 (Daily Mastery & Sacred Anchor): Practical morning habit + serene pilgrimage anchor (${ledger.futureHorizon.pilgrimage.primaryKshetra} & ${ledger.futureHorizon.pilgrimage.secondaryKshetra}).
 - Scene 11 (CLIMAX CALLBACK FINALE): Mirror Scene 1's crossroads with blazing motif ("${bible.recurringVisualMotif.act3ClimaxState}"), answering "${bible.centralDramaticQuestion}" armed with Yogi Shield (${ledger.powersAndTests.yogiPlanet}, ${ledger.powersAndTests.luckyColor}, ${ledger.powersAndTests.luckyDay}, ${ledger.powersAndTests.nakshatraTree}, ${ledger.powersAndTests.dailyMantra}).
 - Also emit high-converting native ${langLabel} copy for Page 24 back cover explicitly inviting the reader to gift personalized ${editionPages}-Page Destiny Comic Books to Spouse, Parents & Children via Family Collector Bundle: "backCoverUpsellHeadline", "backCoverUpsellBody", and "backCoverBundleOffer".`,
