@@ -42,8 +42,10 @@ import {
   type ConsultationGender,
   type AgePsychologyProfile,
   type ActiveDoshaCardData,
-  type ConsultationRulingRecord
+  type ConsultationRulingRecord,
+  type ConsultationChartBasis
 } from "./consultationTypes";
+import { countFearMongeringTerms } from "../../astrology/sacredTables7L";
 import {
   RASHIS_I18N,
   NAKSHATRAS_I18N,
@@ -95,6 +97,62 @@ export interface ConsultationReadingResult {
   doshaName?: string;
   doshaParihara?: string;
   activeDoshaCard?: ActiveDoshaCardData;
+  chartBasis?: ConsultationChartBasis;
+}
+
+const ENGINE_VERIFIED_LABEL_7L: Record<ConsultationLanguage, string> = {
+  kn: "ಲೈವ್ ಕುಂಡಲಿ & ಗೋಚಾರ ಪರಿಶೀಲಿತ",
+  en: "Verified Live Chart & Gochara",
+  hi: "लाइव कुंडली एवं गोचर सत्यापित",
+  te: "లైవ్ కుండలి & గోచారం ధృవీకరించబడింది",
+  ta: "நேரலை ஜாதகம் & கோசாரம் உறுதி",
+  ml: "ലൈവ് ജാതകവും ഗോചരവും സ്ഥിരീകരിച്ചു",
+  mr: "लाइव्ह कुंडली व गोचर प्रमाणित"
+};
+
+/**
+ * Builds transparent mathematical provenance for each consultation reply
+ * strictly from live ephemeris-computed DevoteeKundliComputedData.
+ */
+export function buildConsultationChartBasis(params: {
+  astroData?: DevoteeKundliComputedData;
+  language: ConsultationLanguage;
+  activeDoshaName?: string;
+  categoryLabel?: string;
+  groundingVerified?: boolean;
+}): ConsultationChartBasis | undefined {
+  const { astroData, language, activeDoshaName, categoryLabel, groundingVerified = true } = params;
+  if (!astroData) return undefined;
+  const pDict = PLANET_NAMES_I18N[language] || PLANET_NAMES_I18N.en;
+  const retrogradePlanets = (astroData.kundli?.planets || [])
+    .filter(
+      (p) =>
+        p.isRetrograde === true &&
+        p.name !== PlanetName.Rahu &&
+        p.name !== PlanetName.Ketu &&
+        p.name !== PlanetName.Sun &&
+        p.name !== PlanetName.Moon
+    )
+    .map((p) => pDict[p.name] || p.name);
+  const firstTransit = (astroData.upcomingTransitsSummary || "")
+    .split("|")
+    .map((s) => s.trim())
+    .find((s) => s.includes("->"));
+  return {
+    lagna: astroData.lagnaName,
+    moonSign: astroData.moonRashi,
+    nakshatra: astroData.nakshatra,
+    pada: astroData.pada,
+    currentDasha: astroData.currentDashaText,
+    shaniTransit: astroData.shaniTransitNature,
+    guruTransit: astroData.guruTransitNature,
+    retrogradePlanets,
+    activeDoshaName: activeDoshaName || undefined,
+    groundingVerified,
+    engineLabel: ENGINE_VERIFIED_LABEL_7L[language] || ENGINE_VERIFIED_LABEL_7L.en,
+    categoryLabel,
+    nextTransitHighlight: firstTransit || undefined
+  };
 }
 
 /**
@@ -4495,6 +4553,54 @@ export function validateChartGroundingFacts(params: {
     mismatches.push("Infant age bracket mismatch: exam/school reference for <2 infant");
   }
 
+  // 5. Explicit current Antardasha / Bhukti mismatch check
+  const actualBhukti: PlanetName | undefined =
+    typeof bhuktiMatch?.bhukti === "string" ? bhuktiMatch.bhukti : undefined;
+  if (actualBhukti) {
+    const bhuktiRegex =
+      /(?:ಪ್ರಸ್ತುತ\s+(?:ನಡೆಯುತ್ತಿರುವ\s+)?[^\n।.]{0,36}(?:ಭುಕ್ತಿ|ಅಂತರ್ದಶೆ|ಅಂತರ್ದಶಾ)|current\s+[^\n।.]{0,28}(?:antardasha|bhukti)|currently\s+in\s+[^\n।.]{0,28}(?:antardasha|bhukti)|वर्तमान\s+[^\n।.]{0,32}(?:अंतर्दशा|भुक्ति)|ప్రస్తుత\s+[^\n।.]{0,32}(?:అంతర్దశ|భుక్తి)|தற்போதைய\s+[^\n।.]{0,32}(?:அந்தர்திசை|புக்தி)|നിലവിലെ\s+[^\n।.]{0,32}(?:അന്തർദശ|ഭുക്തി))/gi;
+    while ((m = bhuktiRegex.exec(cleanedText)) !== null) {
+      const clause = m[0].toLowerCase();
+      const foundPlanets = PLANET_STEMS_BY_KEY.filter((p) =>
+        p.stems.some((s) => clause.includes(s))
+      ).map((p) => p.key);
+      if (foundPlanets.length > 0 && !foundPlanets.includes(actualBhukti)) {
+        mismatches.push(`Antardasha/Bhukti mismatch in "${m[0].trim()}": expected ${actualBhukti}`);
+        break;
+      }
+    }
+  }
+
+  // 6. Strict natal retrograde (Vakri) check (skips live transit/gochara clauses)
+  const natalPlanets = astro.kundli?.planets || [];
+  if (natalPlanets.length > 0) {
+    const retroClauses = cleanedText.split(/[.\n!?;|।]+/).map((s) => s.trim()).filter(Boolean);
+    const retroRx = /\b(?:retrograde|vakri)\b|ವಕ್ರ|ಹಿಮ್ಮುಖ|वक्री|வக்ர|వక్ర|വക്ര/i;
+    const transitClauseRx = /\b(?:transit|transiting|gochara)\b|ಗೋಚಾರ|ಸಂಚಾರ|गोचर|கோசார|గోచార|ഗോചര/i;
+    for (const clause of retroClauses) {
+      if (!retroRx.test(clause) || transitClauseRx.test(clause)) continue;
+      const lower = clause.toLowerCase();
+      const mentioned = PLANET_STEMS_BY_KEY.filter((p) =>
+        p.key !== PlanetName.Rahu &&
+        p.key !== PlanetName.Ketu &&
+        p.stems.some((s) => lower.includes(s))
+      ).map((p) => p.key);
+      if (mentioned.length === 1) {
+        const pObj = natalPlanets.find((np) => np.name === mentioned[0]);
+        if (pObj && pObj.isRetrograde !== true) {
+          mismatches.push(`Natal retrograde mismatch in "${clause}": ${mentioned[0]} is direct`);
+          break;
+        }
+      }
+    }
+  }
+
+  // 7. Hard fear-mongering ban for calm, trustworthy guidance
+  const fearTerms = countFearMongeringTerms(cleanedText);
+  if (fearTerms.length > 0) {
+    mismatches.push(`Fear-mongering phrase blocked: ${fearTerms.join(", ")}`);
+  }
+
   return {
     ok: mismatches.length === 0,
     mismatches,
@@ -5312,6 +5418,12 @@ ${agePsychProfile.speakerMode === "parent_proxy" && ageYears < 2
     doshaName: activeDosha.doshaName,
     doshaParihara: activeDosha.recommendedPooja,
     activeDoshaCard: shouldAttachCard ? activeDosha.cardData : undefined,
+    chartBasis: buildConsultationChartBasis({
+      astroData,
+      language: session.language || "kn",
+      activeDoshaName: activeDosha.hasDosha ? activeDosha.doshaName : undefined,
+      groundingVerified: true
+    }),
     astrologicalHighlights: buildLocalizedAstroHighlights({
       lang: session.language || "kn",
       lagna: lagnaName,

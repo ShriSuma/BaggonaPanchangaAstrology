@@ -183,6 +183,22 @@ export interface ActiveDoshaCardData {
   priestPhone: string;
 }
 
+export interface ConsultationChartBasis {
+  lagna: string;
+  moonSign: string;
+  nakshatra: string;
+  pada: number;
+  currentDasha: string;
+  shaniTransit: string;
+  guruTransit: string;
+  retrogradePlanets: string[];
+  activeDoshaName?: string;
+  groundingVerified: boolean;
+  engineLabel: string;
+  categoryLabel?: string;
+  nextTransitHighlight?: string;
+}
+
 export interface ConsultationChatMessage {
   id: string;
   sender: "user" | "astrologer";
@@ -194,6 +210,7 @@ export interface ConsultationChatMessage {
   doshaName?: string;
   doshaParihara?: string;
   activeDoshaCard?: ActiveDoshaCardData;
+  chartBasis?: ConsultationChartBasis;
 }
 
 export interface ConsultationRulingRecord {

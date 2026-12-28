@@ -181,31 +181,31 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
     { value: "unspecified", label: chatUi.genderUnspecified || "Skip", icon: "•" }
   ];
 
-  // Banner variant (active/expired chat top summary card)
+  // Banner variant (active/expired chat top summary card — Stitch Temple Sanctuary style)
   if (variant === "banner") {
     return (
-      <div className="w-full bg-[#FAF6EE] border-b-2 border-amber-300 shadow-xs text-stone-900 transition-all rounded-b-xl">
-        <div className="max-w-2xl mx-auto px-3 py-2 flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 overflow-hidden">
-            <span className="text-amber-700 font-bold font-serif text-sm shrink-0">📜</span>
-            <span className="font-bold text-amber-950 truncate font-serif text-xs sm:text-sm">
+      <div className="w-full bg-sanctuary-surface-low border border-sanctuary-outline-variant text-sanctuary-ink transition-all rounded-xl shadow-sanctuary-sm overflow-hidden">
+        <div className="max-w-2xl mx-auto px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 overflow-hidden min-w-0">
+            <span className="text-sanctuary-primary font-bold text-sm shrink-0" aria-hidden="true">📜</span>
+            <span className="font-semibold text-sanctuary-ink truncate font-sanctuary-body text-xs sm:text-[13px]">
               {profile.name} • {profile.rashi} • {profile.nakshatra}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setIsCollapsed(!isCollapsed)}
-            className="text-xs font-bold text-amber-900 hover:text-amber-950 bg-amber-200/70 hover:bg-amber-200 border border-amber-300 px-2.5 py-1 rounded-lg transition shrink-0 min-h-[32px] cursor-pointer"
+            className="text-xs font-semibold text-sanctuary-primary hover:text-sanctuary-ink bg-white hover:bg-sanctuary-surface-mid border border-sanctuary-outline-variant px-2.5 py-1 rounded-full transition-colors duration-150 shrink-0 min-h-[30px] cursor-pointer"
           >
             {isCollapsed ? labels.toggleViewShow : labels.toggleViewHide}
           </button>
         </div>
 
         {!isCollapsed && (
-          <div className="max-w-2xl mx-auto p-3 pt-1.5 border-t border-amber-200/80 animate-fadeIn space-y-2">
+          <div className="max-w-2xl mx-auto p-3 pt-2 border-t border-sanctuary-outline-variant animate-fadeIn space-y-2">
             {onGenderChange && (
-              <div className="bg-amber-50/90 border border-amber-300 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-amber-950">
+              <div className="bg-white border border-sanctuary-outline-variant rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-sanctuary-ink-muted">
                   {chatUi.genderLabel || "Gender"}:
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -216,10 +216,10 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
                         key={opt.value}
                         type="button"
                         onClick={() => onGenderChange(opt.value)}
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                        className={`px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors duration-150 cursor-pointer ${
                           active
-                            ? "bg-amber-700 text-white border-amber-800 shadow-2xs"
-                            : "bg-white text-amber-900 border-amber-300 hover:bg-amber-100"
+                            ? "bg-sanctuary-gold-soft text-sanctuary-gold-ink border-sanctuary-primary"
+                            : "bg-sanctuary-surface-low text-sanctuary-ink border-sanctuary-outline-variant hover:bg-sanctuary-surface-mid"
                         }`}
                       >
                         {opt.icon} {opt.label}
@@ -230,48 +230,48 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
               </div>
             )}
 
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-inner">
+            <div className="bg-white border border-sanctuary-outline-variant rounded-xl p-3">
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs">
-                <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.vaaraLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.vaara}</div>
+                <div className="bg-sanctuary-surface-low p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-ink-muted font-medium">{labels.vaaraLabel}</div>
+                  <div className="font-semibold text-sanctuary-ink mt-0.5">{profile.vaara}</div>
                   {profile.vaaraLord && (
-                    <div className="text-[11px] text-amber-800/90 mt-0.5">
+                    <div className="text-[11px] text-sanctuary-ink-muted mt-0.5">
                       {labels.vaaraLordLabel}: {profile.vaaraLord}
                     </div>
                   )}
                 </div>
-                <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.horaLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.janmaHora}</div>
+                <div className="bg-sanctuary-surface-low p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-ink-muted font-medium">{labels.horaLabel}</div>
+                  <div className="font-semibold text-sanctuary-ink mt-0.5">{profile.janmaHora}</div>
                 </div>
-                <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.tithiLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.tithi}</div>
+                <div className="bg-sanctuary-surface-low p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-ink-muted font-medium">{labels.tithiLabel}</div>
+                  <div className="font-semibold text-sanctuary-ink mt-0.5">{profile.tithi}</div>
                 </div>
-                <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.nakshatraLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.nakshatra}</div>
+                <div className="bg-sanctuary-surface-low p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-ink-muted font-medium">{labels.nakshatraLabel}</div>
+                  <div className="font-semibold text-sanctuary-ink mt-0.5">{profile.nakshatra}</div>
                 </div>
-                <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.rashiLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.rashi}</div>
+                <div className="bg-sanctuary-surface-low p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-ink-muted font-medium">{labels.rashiLabel}</div>
+                  <div className="font-semibold text-sanctuary-ink mt-0.5">{profile.rashi}</div>
                 </div>
-                <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.lagnaLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.lagna}</div>
+                <div className="bg-sanctuary-surface-low p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-ink-muted font-medium">{labels.lagnaLabel}</div>
+                  <div className="font-semibold text-sanctuary-ink mt-0.5">{profile.lagna}</div>
                 </div>
-                <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.yogaLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.yoga}</div>
+                <div className="bg-sanctuary-surface-low p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-ink-muted font-medium">{labels.yogaLabel}</div>
+                  <div className="font-semibold text-sanctuary-ink mt-0.5">{profile.yoga}</div>
                 </div>
-                <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.karanaLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.karana}</div>
+                <div className="bg-sanctuary-surface-low p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-ink-muted font-medium">{labels.karanaLabel}</div>
+                  <div className="font-semibold text-sanctuary-ink mt-0.5">{profile.karana}</div>
                 </div>
-                <div className="col-span-2 sm:col-span-3 md:col-span-4 bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <div className="text-[11px] text-amber-800 font-bold">{labels.dashaLabel}</div>
-                  <div className="font-bold text-amber-950 mt-0.5 text-xs sm:text-sm">{profile.runningDasha}</div>
+                <div className="col-span-2 sm:col-span-3 md:col-span-4 bg-sanctuary-gold-soft/75 p-2.5 rounded-lg border border-sanctuary-outline-variant">
+                  <div className="text-xs text-sanctuary-gold-ink font-medium">{labels.dashaLabel}</div>
+                  <div className="font-semibold text-sanctuary-gold-ink mt-0.5">{profile.runningDasha}</div>
                 </div>
               </div>
             </div>
@@ -281,30 +281,29 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
     );
   }
 
-  // Majestic Landing Variant
+  // Majestic Landing Variant — Stitch Temple Sanctuary Heirloom Folio
   return (
-    <div className="w-full max-w-xl mx-auto my-2 animate-fadeIn">
-      {/* Luxury Gold Card Outer Container */}
-      <div className="bg-gradient-to-b from-[#FFFDF9] via-[#FAF6EE] to-[#FFF8E7] border-2 border-amber-400 rounded-3xl p-4 sm:p-7 shadow-2xl relative overflow-hidden">
-        {/* Decorative Top Gold Edge Strip */}
-        <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-amber-600 via-amber-400 to-amber-700" />
+    <div className="w-full max-w-xl mx-auto my-2 animate-fadeIn font-sanctuary-body">
+      {/* Luxury Parchment Card Outer Container */}
+      <div className="bg-white border border-sanctuary-outline-variant rounded-2xl p-4 sm:p-6 shadow-sanctuary-card relative overflow-hidden">
+        {/* Delicate Antique Gold Top Accent Line */}
+        <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-sanctuary-primary via-sanctuary-gold to-sanctuary-primary" />
 
         {/* Sacred Header */}
         <div className="text-center space-y-1.5 mb-5 pt-1">
-          <div className="flex items-center justify-center gap-2">
-            <span className="text-2xl">🕉️</span>
-            <h2 className="font-serif font-black text-xl sm:text-2xl text-amber-950 tracking-tight">
-              {labels.cardTitle}
-            </h2>
-            <span className="text-2xl">🕉️</span>
+          <div className="mx-auto w-11 h-11 rounded-full bg-sanctuary-gold-soft border border-sanctuary-outline-variant flex items-center justify-center mb-1.5" aria-hidden="true">
+            <span className="text-xl">🕉️</span>
           </div>
-          <p className="text-xs sm:text-sm font-serif font-bold text-amber-800">
+          <h2 className="font-sanctuary-display font-semibold text-xl sm:text-2xl text-sanctuary-ink tracking-tight leading-snug">
+            {labels.cardTitle}
+          </h2>
+          <p className="text-xs sm:text-sm font-medium text-sanctuary-ink-muted">
             {labels.cardSubtitle}
           </p>
-          <div className="inline-flex flex-wrap items-center justify-center gap-1.5 bg-amber-100/90 border border-amber-300 text-amber-900 text-xs font-bold px-3.5 py-1 rounded-full mt-1">
+          <div className="inline-flex flex-wrap items-center justify-center gap-1.5 bg-sanctuary-surface-low border border-sanctuary-outline-variant text-sanctuary-primary text-xs font-medium px-3 py-1 rounded-full mt-1">
             <span>{labels.sanctumTitle}</span>
             {ageBadge && (
-              <span className="bg-white/90 border border-amber-300 px-2 py-0.5 rounded-full text-[11px] text-amber-950">
+              <span className="bg-white border border-sanctuary-outline-variant px-2 py-0.5 rounded-full text-xs text-sanctuary-ink">
                 {ageBadge}
               </span>
             )}
@@ -312,43 +311,43 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
         </div>
 
         {/* Devotee Personal Bio Bar */}
-        <div className="bg-white/95 border border-amber-300 rounded-2xl p-3.5 sm:p-4 shadow-2xs mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-2.5">
-            <div>
-              <span className="text-xs text-amber-800 font-bold block">{labels.devoteeNameLabel}</span>
-              <span className="font-serif font-black text-lg text-amber-950">{profile.name}</span>
+        <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-xl p-3.5 sm:p-4 mb-4">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-sanctuary-outline-variant pb-2.5">
+            <div className="min-w-0">
+              <span className="text-xs text-sanctuary-primary font-medium block uppercase tracking-wide">{labels.devoteeNameLabel}</span>
+              <span className="font-sanctuary-display font-semibold text-lg sm:text-xl text-sanctuary-ink">{profile.name}</span>
             </div>
             <div className="text-right">
-              <span className="text-xs text-amber-800 font-bold block">{labels.placeLabel}</span>
-              <span className="font-bold text-sm text-stone-800">{profile.place}</span>
+              <span className="text-xs text-sanctuary-ink-muted font-medium block">{labels.placeLabel}</span>
+              <span className="font-semibold text-sm text-sanctuary-ink">{profile.place}</span>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 text-xs sm:text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 text-xs font-sanctuary-mono tabular-nums">
             <div>
-              <span className="text-stone-600">{labels.dobLabel}: </span>
-              <strong className="text-amber-950">{profile.dobFormatted}</strong>
+              <span className="font-sanctuary-body text-sanctuary-ink-muted">{labels.dobLabel}: </span>
+              <strong className="text-sanctuary-ink font-medium">{profile.dobFormatted}</strong>
             </div>
             <div>
-              <span className="text-stone-600">{labels.tobLabel}: </span>
-              <strong className="text-amber-950">{profile.tobFormatted}</strong>
+              <span className="font-sanctuary-body text-sanctuary-ink-muted">{labels.tobLabel}: </span>
+              <strong className="text-sanctuary-ink font-medium">{profile.tobFormatted}</strong>
             </div>
           </div>
         </div>
 
         {/* Upfront Hero Action Card: 1-Step Phone + Optional Gender + Audio Hook + Start */}
         {onStartConsultation && (
-          <div className="mb-5 p-4 bg-gradient-to-br from-amber-100/80 via-amber-50 to-orange-50/70 border-2 border-amber-400 rounded-2xl shadow-md space-y-3">
+          <div className="mb-5 p-4 bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-2xl space-y-3.5">
             {onPhoneInputChange && (
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <label
                     htmlFor="patrika-phone-input"
-                    className="text-xs font-bold text-amber-950"
+                    className="text-xs font-semibold text-sanctuary-ink"
                   >
                     📱 {labels.phonePromptLabel}
                   </label>
                   {isPhoneReady && labels.validPhoneBadge && (
-                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full shrink-0">
+                    <span className="text-xs font-medium text-sanctuary-success-ink bg-sanctuary-success-bg border border-sanctuary-success/30 px-2.5 py-0.5 rounded-full shrink-0">
                       {labels.validPhoneBadge}
                     </span>
                   )}
@@ -362,28 +361,28 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
                   value={phoneInput}
                   onChange={(e) => onPhoneInputChange(e.target.value)}
                   placeholder={labels.phonePlaceholder}
-                  className={`w-full bg-white rounded-xl px-3.5 py-2.5 text-sm text-stone-900 focus:outline-hidden focus:ring-2 font-sans transition border-2 ${
+                  className={`w-full bg-white rounded-xl px-3.5 py-2.5 text-sm text-sanctuary-ink placeholder:text-sanctuary-ink-muted/70 focus:outline-hidden focus:ring-2 font-sanctuary-mono tabular-nums transition border ${
                     phoneError && !isPhoneReady
-                      ? "border-red-500 focus:ring-red-500 bg-red-50/40"
+                      ? "border-red-500 focus:ring-red-400 bg-red-50/40"
                       : isPhoneReady
-                        ? "border-emerald-400 focus:ring-emerald-400"
+                        ? "border-sanctuary-success focus:ring-sanctuary-success/40"
                         : isPartialPhone
-                          ? "border-amber-500 focus:ring-amber-500"
-                          : "border-amber-300 focus:ring-amber-500"
+                          ? "border-sanctuary-gold focus:ring-sanctuary-gold/40"
+                          : "border-sanctuary-outline-variant focus:border-sanctuary-primary focus:ring-sanctuary-gold/40"
                   }`}
                 />
                 {phoneError && !isPhoneReady && (
                   <p
                     id="patrika-phone-error"
                     role="alert"
-                    className="text-xs text-red-700 font-bold mt-1 flex items-center gap-1"
+                    className="text-xs text-red-700 font-semibold mt-1 flex items-center gap-1"
                   >
                     <span>⚠️</span>
                     <span>{phoneError}</span>
                   </p>
                 )}
                 {isPartialPhone && labels.enter10DigitsHint && (
-                  <p className="text-xs text-amber-900 font-medium mt-1">
+                  <p className="text-xs text-sanctuary-primary font-medium mt-1">
                     {labels.enter10DigitsHint}
                   </p>
                 )}
@@ -394,11 +393,11 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
             {onGenderChange && (
               <div className="space-y-1.5" data-testid="patrika-gender-selector">
                 <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="text-xs font-bold text-amber-950">
+                  <span className="text-xs font-semibold text-sanctuary-ink">
                     {chatUi.genderLabel || "Gender"}
                   </span>
                   {chatUi.genderOptionalHint && (
-                    <span className="text-[11px] text-amber-800/90">
+                    <span className="text-xs text-sanctuary-ink-muted">
                       {chatUi.genderOptionalHint}
                     </span>
                   )}
@@ -412,10 +411,10 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => onGenderChange(opt.value)}
-                        className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1 cursor-pointer min-h-[34px] ${
+                        className={`px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors duration-150 flex items-center justify-center gap-1 cursor-pointer min-h-[36px] ${
                           isSelected
-                            ? "bg-amber-800 text-white border-amber-900 shadow-xs"
-                            : "bg-white/90 text-amber-950 border-amber-300 hover:bg-amber-100"
+                            ? "bg-sanctuary-gold-soft text-sanctuary-gold-ink border-sanctuary-primary font-semibold"
+                            : "bg-white text-sanctuary-ink border-sanctuary-outline-variant hover:bg-sanctuary-surface-mid"
                         }`}
                       >
                         <span>{opt.icon}</span>
@@ -433,27 +432,27 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
                 type="button"
                 onClick={onPlayWelcomeSample}
                 data-testid="patrika-sample-audio-btn"
-                className={`w-full py-2.5 px-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer min-h-[40px] ${
+                className={`w-full py-2.5 px-3.5 rounded-full border text-xs font-semibold flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer min-h-[42px] ${
                   welcomeSampleState === "playing"
                     ? "bg-red-50 border-red-400 text-red-900"
                     : welcomeSampleState === "loading"
-                      ? "bg-amber-100 border-amber-400 text-amber-950"
-                      : "bg-white hover:bg-amber-50 border-amber-400 text-amber-950 shadow-2xs"
+                      ? "bg-sanctuary-gold-soft/70 border-sanctuary-primary text-sanctuary-gold-ink"
+                      : "bg-sanctuary-gold-soft hover:bg-sanctuary-surface-high border-sanctuary-outline-variant text-sanctuary-gold-ink"
                 }`}
               >
                 {welcomeSampleState === "loading" ? (
                   <>
                     <span
-                      className="w-3.5 h-3.5 rounded-full border-2 border-amber-700 border-t-transparent animate-spin shrink-0"
+                      className="w-3.5 h-3.5 rounded-full border-2 border-sanctuary-primary border-t-transparent animate-spin shrink-0"
                       aria-hidden="true"
                     />
                     <span>⏳ {extraUi.synthesizingVoice}</span>
                   </>
                 ) : welcomeSampleState === "playing" ? (
                   <>
-                    <span className="animate-pulse">🔊</span>
+                    <span>🔊</span>
                     <span>{chatUi.welcomeVoicePlaying || chatUi.audioPriestPlaying}</span>
-                    <span className="ml-1 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px]">
+                    <span className="ml-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-[11px]">
                       {chatUi.stopAudio}
                     </span>
                   </>
@@ -467,7 +466,7 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
               type="button"
               onClick={onStartConsultation}
               disabled={isStarting}
-              className="w-full min-h-[48px] bg-gradient-to-r from-amber-700 via-amber-600 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-serif font-black text-sm sm:text-base py-3 px-5 rounded-xl shadow-lg border border-amber-300 transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[48px] bg-sanctuary-primary hover:bg-sanctuary-primary-hover text-white font-sanctuary-body font-semibold text-sm sm:text-base py-3 px-5 rounded-xl shadow-sanctuary-sm border border-sanctuary-primary transition-all duration-150 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>🪔</span>
               <span>{isStarting ? labels.startingBtn : labels.startConsultationBtn}</span>
@@ -475,12 +474,12 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
             </button>
 
             <div className="space-y-1 text-center">
-              <p className="text-xs font-bold text-amber-950 flex items-center justify-center gap-1.5">
+              <p className="text-xs font-medium text-sanctuary-ink flex items-center justify-center gap-1.5">
                 <span>⏳</span>
                 <span>{labels.privateDialogueNote || labels.sacredNotice || labels.priestLocationPhone}</span>
               </p>
               {labels.includedHighlightsNote && (
-                <p className="text-xs text-amber-800 font-medium">
+                <p className="text-xs text-sanctuary-ink-muted">
                   {labels.includedHighlightsNote}
                 </p>
               )}
@@ -488,153 +487,153 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
 
             {/* Compact 4-Pada Session Preview Strip + 6h PDF Retention Reassurance */}
             <div
-              className="bg-white/85 border border-amber-300/80 rounded-xl p-2.5 space-y-1.5"
+              className="bg-white border border-sanctuary-outline-variant rounded-xl p-3 space-y-2"
               data-testid="patrika-4pada-preview"
             >
-              <div className="text-[11px] font-bold text-amber-900 text-center">
+              <div className="text-xs font-semibold text-sanctuary-primary text-center">
                 {extraUi.fourPadaPreviewTitle}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
                 {extraUi.fourPadas.map((item, idx) => (
                   <div
                     key={idx}
-                    className="bg-amber-50/90 border border-amber-200 rounded-lg px-2 py-1 text-[10px] font-bold text-amber-950"
+                    className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg px-2 py-1.5 text-xs font-medium text-sanctuary-ink leading-snug"
                   >
                     {item}
                   </div>
                 ))}
               </div>
-              <div className="text-[11px] font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg py-1 px-2 text-center">
+              <div className="text-xs font-medium text-sanctuary-success-ink bg-sanctuary-success-bg border border-sanctuary-success/25 rounded-lg py-1.5 px-2.5 text-center">
                 📄 {extraUi.retentionBadge}
               </div>
             </div>
           </div>
         )}
 
-        {/* The Sacred Limbs of Panchanga & Kundli Grid (Senior-legible text sizes) */}
+        {/* The Sacred Limbs of Panchanga & Kundli Grid (Heirloom Tonal Cells) */}
         <div className="space-y-2.5 mb-5">
-          <div className="text-xs sm:text-sm font-serif font-bold text-amber-950 flex items-center gap-1.5 px-1">
+          <div className="text-sm font-sanctuary-display font-semibold text-sanctuary-ink flex items-center gap-1.5 px-0.5">
             <span>✨</span>
             <span>{labels.limbsTitle}</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {/* 1. Vaara */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-ink-muted font-medium">
                 <span>☀️</span>
                 <span>{labels.vaaraLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-ink mt-1">
                 {profile.vaara}
               </div>
               {profile.vaaraLord && (
-                <div className="text-[11px] sm:text-xs text-amber-800 font-medium mt-0.5">
-                  {labels.vaaraLordLabel}: <strong className="font-bold text-amber-950">{profile.vaaraLord}</strong>
+                <div className="text-xs text-sanctuary-ink-muted mt-0.5">
+                  {labels.vaaraLordLabel}: <strong className="font-semibold text-sanctuary-ink">{profile.vaaraLord}</strong>
                 </div>
               )}
             </div>
 
             {/* 2. Janma Hora */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-ink-muted font-medium">
                 <span>🪐</span>
                 <span>{labels.horaLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-ink mt-1">
                 {profile.janmaHora}
               </div>
               {profile.horaLord && (
-                <div className="text-[11px] sm:text-xs text-amber-800 font-medium mt-0.5">
-                  {labels.vaaraLordLabel}: <strong className="font-bold text-amber-950">{profile.horaLord}</strong>
+                <div className="text-xs text-sanctuary-ink-muted mt-0.5">
+                  {labels.vaaraLordLabel}: <strong className="font-semibold text-sanctuary-ink">{profile.horaLord}</strong>
                 </div>
               )}
             </div>
 
             {/* 3. Tithi */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-ink-muted font-medium">
                 <span>🌔</span>
                 <span>{labels.tithiLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-ink mt-1">
                 {profile.tithi}
               </div>
             </div>
 
             {/* 4. Nakshatra & Pada */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-ink-muted font-medium">
                 <span>⭐</span>
                 <span>{labels.nakshatraLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-ink mt-1">
                 {profile.nakshatra}
               </div>
             </div>
 
             {/* 5. Janma Rashi */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-ink-muted font-medium">
                 <span>🌙</span>
                 <span>{labels.rashiLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-ink mt-1">
                 {profile.rashi}
               </div>
             </div>
 
             {/* 6. Janma Lagna */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-ink-muted font-medium">
                 <span>♈</span>
                 <span>{labels.lagnaLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-ink mt-1">
                 {profile.lagna}
               </div>
             </div>
 
             {/* 7. Nitya Yoga */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-ink-muted font-medium">
                 <span>🧘</span>
                 <span>{labels.yogaLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-ink mt-1">
                 {profile.yoga}
               </div>
             </div>
 
             {/* 8. Karana */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-ink-muted font-medium">
                 <span>🦁</span>
                 <span>{labels.karanaLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-ink mt-1">
                 {profile.karana}
               </div>
             </div>
 
             {/* 9. Running Dasha */}
-            <div className="bg-white/95 border border-amber-300/80 rounded-2xl p-3 shadow-2xs flex flex-col justify-between col-span-2 sm:col-span-1">
-              <div className="flex items-center gap-1 text-xs text-amber-800 font-bold">
+            <div className="bg-sanctuary-gold-soft/80 border border-sanctuary-outline-variant rounded-lg p-3 flex flex-col justify-between col-span-2 sm:col-span-1">
+              <div className="flex items-center gap-1 text-xs text-sanctuary-gold-ink font-medium">
                 <span>⏳</span>
                 <span>{labels.dashaLabel}</span>
               </div>
-              <div className="font-serif font-black text-sm sm:text-base text-amber-950 mt-1">
+              <div className="font-semibold text-sm text-sanctuary-gold-ink mt-1">
                 {profile.runningDasha}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom Confirmation Start CTA (Preserves immediate action after inspecting full chart) */}
-        <div className="bg-gradient-to-r from-amber-100/70 via-amber-50 to-amber-100/70 border border-amber-300 rounded-2xl p-4 space-y-2.5">
+        {/* Bottom Confirmation Start CTA */}
+        <div className="bg-sanctuary-surface-low border border-sanctuary-outline-variant rounded-2xl p-4 space-y-2.5">
           {isPhoneReady && labels.validPhoneBadge && (
             <div className="flex items-center justify-center">
-              <span className="text-xs font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-3 py-0.5 rounded-full">
+              <span className="text-xs font-medium text-sanctuary-success-ink bg-sanctuary-success-bg border border-sanctuary-success/30 px-3 py-0.5 rounded-full">
                 {labels.validPhoneBadge}
               </span>
             </div>
@@ -644,22 +643,22 @@ export const DevoteePanchangaPatrikaCard: React.FC<DevoteePanchangaPatrikaCardPr
             type="button"
             onClick={onStartConsultation}
             disabled={isStarting}
-            className="w-full min-h-[48px] bg-gradient-to-r from-amber-700 via-amber-600 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white font-serif font-black text-sm sm:text-base py-3.5 px-6 rounded-2xl shadow-lg border border-amber-400 transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full min-h-[48px] bg-sanctuary-primary hover:bg-sanctuary-primary-hover text-white font-semibold text-sm sm:text-base py-3.5 px-6 rounded-xl shadow-sanctuary-sm border border-sanctuary-primary transition-all duration-150 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <span>🪔</span>
             <span>{isStarting ? labels.startingBtn : labels.startConsultationBtn}</span>
             <span>➔</span>
           </button>
 
-          <p className="text-xs text-amber-900/90 text-center font-medium leading-relaxed">
+          <p className="text-xs text-sanctuary-ink-muted text-center font-medium leading-relaxed">
             {labels.sacredNotice}
           </p>
         </div>
 
         {/* Priest & Sansthana Footer Note */}
-        <div className="mt-4 pt-3 border-t border-amber-200/90 flex flex-col sm:flex-row items-center justify-between gap-1 text-xs text-amber-900/90 font-serif">
-          <span>{labels.priestTitle}</span>
-          <span className="font-bold">{labels.priestLocationPhone}</span>
+        <div className="mt-4 pt-3 border-t border-sanctuary-outline-variant flex flex-col sm:flex-row items-center justify-between gap-1 text-xs text-sanctuary-ink-muted">
+          <span className="font-medium">{labels.priestTitle}</span>
+          <span className="font-semibold text-sanctuary-ink font-sanctuary-mono tabular-nums">{labels.priestLocationPhone}</span>
         </div>
       </div>
     </div>

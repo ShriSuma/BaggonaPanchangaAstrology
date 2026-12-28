@@ -912,7 +912,7 @@ export interface SlimKalaChakraPadaStripProps {
 
 /**
  * Ultra-compact 4-Pada Ghati progress strip rendered directly under the active chat header.
- * Tapping anywhere opens the full SacredKalaChakraClock modal.
+ * Styled to the Temple Sanctuary design system (DESIGN.md); tapping opens SacredKalaChakraClock modal.
  */
 export const SlimKalaChakraPadaStrip: React.FC<SlimKalaChakraPadaStripProps> = ({
   remainingSeconds,
@@ -923,6 +923,18 @@ export const SlimKalaChakraPadaStrip: React.FC<SlimKalaChakraPadaStripProps> = (
   const locale = CLOCK_I18N[language] || CLOCK_I18N.kn;
   const elapsedSeconds = Math.max(0, totalDurationSeconds - remainingSeconds);
   const currentPadaIndex = Math.min(3, Math.floor(elapsedSeconds / 300));
+  const padaLabelPrefix =
+    language === "kn"
+      ? `ಪಾದ ${currentPadaIndex + 1} / 4`
+      : language === "hi" || language === "mr"
+        ? `पाद ${currentPadaIndex + 1} / 4`
+        : language === "te"
+          ? `పాదం ${currentPadaIndex + 1} / 4`
+          : language === "ta"
+            ? `பாதம் ${currentPadaIndex + 1} / 4`
+            : language === "ml"
+              ? `പാദം ${currentPadaIndex + 1} / 4`
+              : `Pada ${currentPadaIndex + 1} of 4`;
 
   return (
     <button
@@ -931,38 +943,28 @@ export const SlimKalaChakraPadaStrip: React.FC<SlimKalaChakraPadaStripProps> = (
       title={locale.detailsTooltip}
       aria-label={locale.detailsTooltip}
       data-testid="slim-pada-progress-strip"
-      className="w-full bg-[#F6EFE0]/95 hover:bg-amber-100/70 border-t border-amber-200/90 transition text-left cursor-pointer"
+      className="w-full bg-sanctuary-surface-low hover:bg-sanctuary-surface-mid border-t border-sanctuary-outline-variant transition-colors duration-150 text-left cursor-pointer"
     >
-      <div className="max-w-2xl mx-auto px-2 sm:px-3 py-1 grid grid-cols-4 gap-1">
-        {[0, 1, 2, 3].map((idx) => {
-          const isActive = idx === currentPadaIndex;
-          const isCompleted = idx < currentPadaIndex;
-          return (
-            <div
-              key={idx}
-              className={`rounded-md px-1.5 py-0.5 border flex items-center gap-1 min-w-0 transition ${
-                isActive
-                  ? "bg-gradient-to-r from-amber-200/90 to-yellow-100/90 border-amber-500 text-amber-950 font-black shadow-2xs"
-                  : isCompleted
-                    ? "bg-amber-100/70 border-amber-300 text-amber-800 font-semibold"
-                    : "bg-white/60 border-amber-200/70 text-stone-500 font-medium"
-              }`}
-            >
+      <div className="max-w-2xl mx-auto px-3 sm:px-4 py-1.5 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-sanctuary-body text-xs font-semibold text-sanctuary-primary truncate">
+            {padaLabelPrefix} · {locale.padaNames[currentPadaIndex]}
+          </span>
+          <div className="flex items-center gap-1 w-28 sm:w-36 shrink-0" aria-hidden="true">
+            {[0, 1, 2, 3].map((idx) => (
               <span
-                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  isActive
-                    ? "bg-amber-600 animate-pulse"
-                    : isCompleted
-                      ? "bg-emerald-600"
-                      : "bg-stone-300"
+                key={idx}
+                className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
+                  idx < currentPadaIndex
+                    ? "bg-sanctuary-primary"
+                    : idx === currentPadaIndex
+                      ? "bg-sanctuary-gold"
+                      : "bg-sanctuary-surface-highest"
                 }`}
               />
-              <span className="text-[10px] leading-tight truncate">
-                {locale.padaNames[idx]}
-              </span>
-            </div>
-          );
-        })}
+            ))}
+          </div>
+        </div>
       </div>
     </button>
   );

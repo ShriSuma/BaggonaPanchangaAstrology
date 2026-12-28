@@ -61,7 +61,8 @@ import {
   sanitizePromptForTargetLanguage,
   guardAndCleanGeminiScript,
   buildSessionAntiRepetitionDirective,
-  validateChartGroundingFacts
+  validateChartGroundingFacts,
+  buildConsultationChartBasis
 } from "./consultationAIEngine";
 import {
   detectIsAskingProofOrReason,
@@ -901,7 +902,13 @@ export async function presentConsultationReply(params: {
         keyInfluences: familyInfluences[sLang] || familyInfluences.en
       }),
       hasDosha: false,
-      sensedContext: sensed
+      sensedContext: sensed,
+      chartBasis: buildConsultationChartBasis({
+        astroData: astro,
+        language: sLang,
+        categoryLabel: sensed.categoryLabel,
+        groundingVerified: true
+      })
     };
   }
 
@@ -938,7 +945,13 @@ export async function presentConsultationReply(params: {
         keyInfluences: ultaInfluences[sLang] || ultaInfluences.en
       }),
       hasDosha: false,
-      sensedContext: sensed
+      sensedContext: sensed,
+      chartBasis: buildConsultationChartBasis({
+        astroData: astro,
+        language: sLang,
+        categoryLabel: sensed.categoryLabel,
+        groundingVerified: true
+      })
     };
   }
 
@@ -967,7 +980,13 @@ export async function presentConsultationReply(params: {
       isSubsequentQuestion,
       questionIndex
     });
-    return { ...reading, sensedContext: sensed };
+    return {
+      ...reading,
+      sensedContext: sensed,
+      chartBasis: reading.chartBasis
+        ? { ...reading.chartBasis, categoryLabel: reading.chartBasis.categoryLabel || sensed.categoryLabel }
+        : undefined
+    };
   }
 
   // Step 2: For other inquiries, compute astrological baseline for grounding
@@ -1152,6 +1171,12 @@ export async function presentConsultationReply(params: {
     paragraphs: finalParagraphs.length > 0 ? finalParagraphs : [finalCleaned],
     hasDosha: false,
     sensedContext: sensed,
+    chartBasis: buildConsultationChartBasis({
+      astroData,
+      language: session.language || "kn",
+      categoryLabel: sensed.categoryLabel,
+      groundingVerified: true
+    }),
     astrologicalHighlights: buildLocalizedAstroHighlights({
       lang: session.language || "kn",
       lagna: lagnaName,
