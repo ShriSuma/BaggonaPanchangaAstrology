@@ -34,11 +34,18 @@ import {
   getVisibleSentences,
   useStoryAudioController
 } from "./useStoryAudioController";
+import {
+  ReelsDynamic3DBackdrop,
+  resolveReelBackdropTheme,
+  type ReelsThemePreset
+} from "./ReelsDynamic3DBackdrop";
 
 export interface BhavishyaAudioStoryPlayerProps {
   isOpen: boolean;
   payload: BhavishyaV1Payload | null;
   language: string;
+  gender?: string;
+  ageYears?: number;
   initialVoiceId?: string;
   isPublicStandalone?: boolean;
   isApproximateTime?: boolean;
@@ -68,6 +75,8 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
   isOpen,
   payload,
   language,
+  gender,
+  ageYears,
   initialVoiceId,
   isPublicStandalone = false,
   isApproximateTime = false,
@@ -80,6 +89,9 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
   const ui = STORY_UI_LOCALE[storyLang] || STORY_UI_LOCALE.en;
 
   const [mode, setMode] = useState<StoryMode>("full");
+  const [themePreset, setThemePreset] = useState<ReelsThemePreset>("auto");
+  const [tilt, setTilt] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const effectiveAge = ageYears ?? payload?.ageYears ?? 30;
   const [voices, setVoices] = useState<CloudPriestVoiceProfile[]>([DEFAULT_MASTER_CLOUD_VOICE]);
   const [selectedVoiceId, setSelectedVoiceId] = useState<string>(
     initialVoiceId || getActiveSelectedVoiceId()
@@ -93,6 +105,7 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const slideRefs = useRef<Array<HTMLElement | null>>([]);
+  const sheetSentenceRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const autoPlayedRef = useRef<boolean>(false);
   const programScrollRef = useRef<boolean>(false);
   const cardIndexRef = useRef<number>(0);
@@ -257,6 +270,15 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
     };
   }, [isOpen]);
 
+  // Auto-scroll active sentence smoothly inside the open Read Full Chapter sheet
+  useEffect(() => {
+    if (activeSheet !== "read_full") return;
+    const el = sheetSentenceRefs.current[controller.sentenceIndex];
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [activeSheet, controller.sentenceIndex]);
+
   if (!isOpen || !payload || !deck || cards.length === 0) return null;
 
   const currentCard = cards[controller.cardIndex] || cards[0]!;
@@ -305,7 +327,17 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
       />
 
       {/* Full-Height Edge-to-Edge 9:16 Reels Viewport (Zero Top/Bottom Gap!) */}
-      <div className="relative h-full w-full sm:w-[440px] sm:max-w-full sm:border-x sm:border-white/10 sm:shadow-[0_0_90px_rgba(0,0,0,0.9)] overflow-hidden bg-[#0A0908] text-white">
+      <div
+        onPointerMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const nx = (e.clientX - rect.left) / rect.width - 0.5;
+          const ny = (e.clientY - rect.top) / rect.height - 0.5;
+          setTilt({ x: -ny * 5.2, y: nx * 5.8 });
+        }}
+        onPointerLeave={() => setTilt({ x: 0, y: 0 })}
+        className="relative h-full w-full sm:w-[440px] sm:max-w-full sm:border-x sm:border-white/10 sm:shadow-[0_0_90px_rgba(0,0,0,0.9)] overflow-hidden bg-[#0A0908] text-white"
+      >
         {/* Hairline 2px Continuous Top Progress Line */}
         <div className="pointer-events-none absolute top-0 left-0 right-0 z-30 h-[3px] bg-white/15">
           <div
@@ -392,6 +424,13 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
             const isSecretLocked =
               card.kind === "secret_reveal" && !revealedCardIds[card.id];
             const grad = SLIDE_GRADIENTS[card.kind] || SLIDE_GRADIENTS.narrative;
+            const backdropTheme = resolveReelBackdropTheme({
+              kind: card.kind,
+              gender,
+              ageYears: effectiveAge,
+              preset: themePreset,
+              slideIndex: cIdx
+            });
 
             return (
               <section
@@ -402,10 +441,12 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
                 data-slide-idx={cIdx}
                 className={`relative h-full w-full shrink-0 snap-start snap-always bg-gradient-to-b ${grad} flex flex-col items-start justify-center px-6 pr-20 pt-20 pb-24 overflow-hidden`}
               >
-                {/* Serene Soft Glow Accent */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-1/4 -right-24 h-72 w-72 rounded-full bg-[#D4AF37]/12 blur-[90px]"
+                {/* Interactive Bespoke 3D CGI Backdrop (Gender × Age × Category + Parallax Tilt) */}
+                <ReelsDynamic3DBackdrop
+                  theme={backdropTheme}
+                  tiltX={tilt.x}
+                  tiltY={tilt.y}
+                  isActive={isActiveCard}
                 />
 
                 <div className="relative z-10 w-full space-y-6">
@@ -446,8 +487,10 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
                     </div>
                   )}
 
-                  {/* Minimal Intro Snapshot Chips (Intro slide only — max 3!) */}
-                  {card.kind === "intro" && card.badges && card.badges.length > 0 && (
+                  {/* Minimal Verified Chart Proof Chips (Intro, Soul Mirror, Dark Secret — max 3!) */}
+                  {(card.kind === "intro" || card.kind === "soul_mirror" || card.kind === "secret_reveal") &&
+                    card.badges &&
+                    card.badges.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {card.badges.slice(0, 3).map((b, i) => (
                         <span
@@ -604,6 +647,26 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
           </button>
         </div>
 
+        {/* Main-Reel Transparent Audio Notice (shown only when fallback/blocked/error) */}
+        {activeSheet === "none" && controller.audioNotice && (
+          <div
+            data-testid="reels-main-audio-notice"
+            className="absolute bottom-14 left-4 right-20 z-30 flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-black/80 backdrop-blur-md px-3 py-1.5 text-[11px] text-amber-100 shadow-lg"
+          >
+            <span className="truncate">
+              {controller.audioStatus === "fallback" ? "🔊 " : "⚠️ "}
+              {controller.audioNotice}
+            </span>
+            <button
+              type="button"
+              onClick={controller.clearAudioNotice}
+              className="text-amber-200 hover:text-white font-bold px-1 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Quiet Single-Line Bottom Strip */}
         <footer className="pointer-events-none absolute bottom-5 left-5 right-20 z-20 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -665,23 +728,54 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
 
               {/* Scrollable Complete Chapter Text Filling Remaining Height */}
               <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3 [scrollbar-width:thin]">
-                {currentCard.sentences.map((s, idx) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveSheet("none");
-                      controller.play(controller.cardIndex, idx);
-                    }}
-                    className={`block w-full text-left rounded-2xl px-4 py-3 text-[15px] leading-[1.7] cursor-pointer transition ${
-                      idx === controller.sentenceIndex
-                        ? "bg-[#D4AF37]/20 border border-[#D4AF37]/50 text-[#FFF4D2] font-semibold"
-                        : "bg-white/[0.03] border border-transparent text-white/85 hover:bg-white/[0.08]"
-                    }`}
+                {controller.audioNotice && (
+                  <div
+                    data-testid="reels-audio-notice"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-950/60 px-3.5 py-2 text-xs text-amber-100"
                   >
-                    {s.text}
-                  </button>
-                ))}
+                    <span>
+                      {controller.audioStatus === "fallback" ? "🔊 " : "⚠️ "}
+                      {controller.audioNotice}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={controller.clearAudioNotice}
+                      className="text-amber-200/80 hover:text-white font-bold px-1 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+
+                {/* Flowing Paragraph Prose (ZERO numbered cards — tap any sentence to listen!) */}
+                <div className="rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-4 text-[15px] sm:text-[15.5px] leading-[1.85] text-white/90">
+                  {currentCard.sentences.map((s, idx) => (
+                    <button
+                      key={s.id}
+                      ref={(el) => {
+                        sheetSentenceRefs.current[idx] = el;
+                      }}
+                      type="button"
+                      data-testid={`sheet-sentence-${idx}`}
+                      onClick={() => {
+                        // KEEP the full-chapter popup OPEN while playing this exact sentence!
+                        controller.play(controller.cardIndex, idx, { fullChapter: true });
+                      }}
+                      className={`inline text-left rounded-md px-0.5 py-0.5 cursor-pointer transition ${
+                        idx === controller.sentenceIndex
+                          ? "bg-[#D4AF37]/25 text-[#FFF4D2] font-semibold"
+                          : "hover:bg-white/10 text-white/90"
+                      }`}
+                    >
+                      {idx === controller.sentenceIndex && controller.isPlaying && (
+                        <span className="mr-1 inline-block text-xs text-[#F4CE63] animate-pulse">
+                          🔊
+                        </span>
+                      )}
+                      {s.text}{" "}
+                    </button>
+                  ))}
+                </div>
                 {currentCard.remedyText && (
                   <div className="rounded-2xl border border-emerald-400/35 bg-emerald-950/55 p-4 text-[15px] text-emerald-100 leading-[1.7]">
                     <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-300 mb-1.5">
@@ -692,17 +786,37 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
                 )}
               </div>
 
-              {/* ALWAYS-VISIBLE Sticky Bottom Close & Listen Dock (Never scroll up/down to close!) */}
+              {/* ALWAYS-VISIBLE Sticky Bottom Close & Listen/Pause Dock (Stays Open During Playback!) */}
               <div className="shrink-0 flex items-center gap-2.5 px-4 py-3 border-t border-[#D4AF37]/30 bg-[#181520]/95 backdrop-blur-md">
                 <button
                   type="button"
+                  data-testid="sheet-listen-toggle-btn"
                   onClick={() => {
-                    setActiveSheet("none");
-                    controller.play(controller.cardIndex, 0);
+                    if (controller.isPlaying) {
+                      controller.pause();
+                    } else {
+                      controller.play(
+                        controller.cardIndex,
+                        controller.sentenceIndex < currentCard.sentences.length
+                          ? controller.sentenceIndex
+                          : 0,
+                        { fullChapter: true }
+                      );
+                    }
                   }}
-                  className="shrink-0 rounded-xl border border-amber-300/45 bg-amber-500/15 hover:bg-amber-500/25 px-4 py-3 text-xs font-bold text-[#FFE59A] cursor-pointer transition"
+                  className={`shrink-0 rounded-xl border px-4 py-3 text-xs font-extrabold cursor-pointer transition flex items-center gap-1.5 ${
+                    controller.isPlaying
+                      ? "border-emerald-300/60 bg-emerald-500/25 text-emerald-100"
+                      : "border-amber-300/55 bg-amber-500/20 hover:bg-amber-500/30 text-[#FFE59A]"
+                  }`}
                 >
-                  {ui.playBtn}
+                  <span>
+                    {controller.isLoadingAudio
+                      ? "…"
+                      : controller.isPlaying
+                      ? ui.pauseBtn
+                      : ui.playBtn}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -785,6 +899,29 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
                   >
                     {controller.ambientOn ? ui.ambientOn : ui.ambientOff}
                   </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-white/80 font-medium">✨ 3D Theme</span>
+                  <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px] font-bold">
+                    {([
+                      ["auto", "Auto 3D"],
+                      ["royal_sanctum", "Temple"],
+                      ["celestial_cosmos", "Cosmos"]
+                    ] as const).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        data-testid={`reels-theme-${key}`}
+                        onClick={() => setThemePreset(key)}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition ${
+                          themePreset === key ? "bg-[#D4AF37] text-[#1A1102]" : "text-white/75"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {!isPublicStandalone && (

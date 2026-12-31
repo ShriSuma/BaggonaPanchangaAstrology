@@ -77,6 +77,15 @@ export default function CategorizedNavDrawer({
             badgeColor: "bg-yellow-400/30 text-yellow-200 border-yellow-300/60",
             visible: true,
             keywords: ["reels", "shorts", "instagram", "youtube", "audio", "story", "3d", "voice", "bhavishya"]
+          },
+          {
+            page: "janmaverse_studio",
+            icon: "🌌",
+            labelKey: "janmaverse_studio",
+            badge: "₹199 Game",
+            badgeColor: "bg-purple-400/30 text-purple-100 border-purple-300/60",
+            visible: true,
+            keywords: ["janmaverse", "gen z", "game", "3d", "aura", "jwe", "encrypted", "duo", "couple", "gift"]
           }
         ]
       },

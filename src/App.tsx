@@ -65,6 +65,8 @@ import BalaQuestPortalPage from "./pages/BalaQuestPortalPage";
 import VoiceStudioPage from "./pages/VoiceStudioPage";
 import BhavishyaReelsStudioPage from "./pages/BhavishyaReelsStudioPage";
 import PublicBhavishyaReelsPage from "./pages/PublicBhavishyaReelsPage";
+import JanmaverseStudioPage from "./pages/JanmaverseStudioPage";
+import PublicJanmaversePage from "./pages/PublicJanmaversePage";
 import {
   decodeBhavishyaReelsToken,
   extractReelsTokenFromUrl
@@ -106,21 +108,37 @@ export default function App(): JSX.Element {
     window.location.hash.includes("#link-generator")
   );
 
-  const isPublicBhavishyaReelsRoute = typeof window !== "undefined" && (
+  const isPublicJanmaverseRoute = typeof window !== "undefined" && (
+    window.location.pathname === "/janmaverse" ||
+    window.location.pathname.startsWith("/janmaverse/") ||
+    window.location.pathname.startsWith("/j/") ||
+    window.location.search.includes("portal=janmaverse") ||
+    window.location.hash.includes("#/janmaverse") ||
+    window.location.hash.includes("#/j/")
+  );
+
+  const isJanmaverseStudioRoute = typeof window !== "undefined" && !isPublicJanmaverseRoute && (
+    window.location.pathname === "/janmaverse-studio" ||
+    window.location.pathname.startsWith("/janmaverse-studio/") ||
+    window.location.search.includes("page=janmaverse_studio") ||
+    window.location.hash.includes("#/janmaverse-studio")
+  );
+
+  const isPublicBhavishyaReelsRoute = typeof window !== "undefined" && !isPublicJanmaverseRoute && (
     window.location.pathname === "/bhavishya-reels" ||
     window.location.pathname.startsWith("/bhavishya-reels/") ||
     window.location.search.includes("portal=bhavishya_reels") ||
     window.location.hash.includes("#/bhavishya-reels")
   );
 
-  const isBhavishyaReelsStudioRoute = typeof window !== "undefined" && !isPublicBhavishyaReelsRoute && (
+  const isBhavishyaReelsStudioRoute = typeof window !== "undefined" && !isPublicBhavishyaReelsRoute && !isPublicJanmaverseRoute && (
     window.location.pathname === "/bhavishya-reels-studio" ||
     window.location.pathname.startsWith("/bhavishya-reels-studio/") ||
     window.location.search.includes("page=bhavishya_reels_studio") ||
     window.location.hash.includes("#/bhavishya-reels-studio")
   );
 
-  const isVoiceStudioRoute = typeof window !== "undefined" && !isPublicBhavishyaReelsRoute && (
+  const isVoiceStudioRoute = typeof window !== "undefined" && !isPublicBhavishyaReelsRoute && !isPublicJanmaverseRoute && (
     window.location.pathname === "/voice-studio" ||
     window.location.pathname.startsWith("/voice-studio/") ||
     window.location.pathname.startsWith("/voice-id-studio") ||
@@ -130,7 +148,7 @@ export default function App(): JSX.Element {
     window.location.hash.includes("#voice-studio")
   );
 
-  const isConsultationRoute = typeof window !== "undefined" && !isConsultationGeneratorRoute && !isPriestPanchangaRoute && !isVoiceStudioRoute && !isPublicBhavishyaReelsRoute && !isBhavishyaReelsStudioRoute && (
+  const isConsultationRoute = typeof window !== "undefined" && !isConsultationGeneratorRoute && !isPriestPanchangaRoute && !isVoiceStudioRoute && !isPublicBhavishyaReelsRoute && !isBhavishyaReelsStudioRoute && !isPublicJanmaverseRoute && !isJanmaverseStudioRoute && (
     window.location.pathname === "/consultation" ||
     window.location.pathname.startsWith("/consultation/") ||
     window.location.pathname === "/chat-session" ||
@@ -586,6 +604,29 @@ export default function App(): JSX.Element {
     } catch {}
   }, [isAuthenticated, isPublicBhavishyaReelsRoute, hasValidReelsToken]);
 
+  const EXT_JANMAVERSE_LOCK_KEY = "baggona_ext_janmaverse_lock_v1";
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (isAuthenticated) {
+        window.sessionStorage.removeItem(EXT_JANMAVERSE_LOCK_KEY);
+      } else if (isPublicJanmaverseRoute) {
+        window.sessionStorage.setItem(EXT_JANMAVERSE_LOCK_KEY, "1");
+      }
+    } catch {}
+  }, [isAuthenticated, isPublicJanmaverseRoute]);
+
+  const isExternallyLockedToJanmaverse =
+    typeof window !== "undefined" &&
+    !isAuthenticated &&
+    (() => {
+      try {
+        return window.sessionStorage.getItem(EXT_JANMAVERSE_LOCK_KEY) === "1";
+      } catch {
+        return false;
+      }
+    })();
+
   const isExternallyLockedToReels =
     typeof window !== "undefined" &&
     !isAuthenticated &&
@@ -772,6 +813,14 @@ export default function App(): JSX.Element {
   }, [hydrateSettings, checkSession, setConsentResolved, isConsultationRoute, isConsultationGeneratorRoute, isKarmaMandalaRoute, isSandhyavandanaRoute, isDailyRoute, isAcademyRoute, isBalaQuestRoute, isPublicKundliRoute, isPublisherRoute, isQuickCalendarRoute, isCalendarRoute, isDoshaDeskRoute, isPrashnaOracleRoute, isDoshasRoute, isAstodayaGrahanaRoute, isAstrologyQARoute, isPriestPortalRoute, isGuidedPoojaRoute, isOmkarDeskRoute, isAntarangaRoute, isHotelQrRoute, isQrQaRoute]);
 
   // STANDALONE LOCKED PUBLIC BHAVISHYA REELS ENDPOINT (ZERO menus, ZERO system access!)
+  if (isPublicJanmaverseRoute) {
+    return (
+      <ErrorBoundary>
+        <PublicJanmaversePage />
+      </ErrorBoundary>
+    );
+  }
+
   if (isPublicBhavishyaReelsRoute) {
     return (
       <ErrorBoundary>
@@ -780,15 +829,30 @@ export default function App(): JSX.Element {
     );
   }
 
-  // STRICT AUTHENTICATION LOCK FOR EXTERNAL BHAVISHYA REELS & CHILD QUEST RECIPIENTS:
-  // If an unauthenticated visitor arrived via /bhavishya-reels or /bala-quest external link,
-  // block navigation to ANY other portal, menu, or page unless they authenticate first.
+  // STRICT AUTHENTICATION LOCK FOR EXTERNAL JANMAVERSE, BHAVISHYA REELS & CHILD QUEST RECIPIENTS:
+  // If an unauthenticated visitor arrived via /j/:token, /bhavishya-reels or /bala-quest external link,
+  // block navigation to ANY other portal, menu, or page (including /voice-studio) unless they authenticate first.
+  if (!isAuthenticated && isExternallyLockedToJanmaverse && !isPublicJanmaverseRoute) {
+    return <LoginPage />;
+  }
+
   if (!isAuthenticated && isExternallyLockedToReels && !isPublicBhavishyaReelsRoute && !isConsultationRoute) {
     return <LoginPage />;
   }
 
   if (!isAuthenticated && isExternallyLockedToChildQuest && !isBalaQuestRoute && !isConsultationRoute) {
     return <LoginPage />;
+  }
+
+  if (isJanmaverseStudioRoute) {
+    if (!isAuthenticated) return <LoginPage />;
+    return (
+      <ErrorBoundary>
+        <Layout>
+          <JanmaverseStudioPage />
+        </Layout>
+      </ErrorBoundary>
+    );
   }
 
   if (isBhavishyaReelsStudioRoute) {
@@ -1120,6 +1184,7 @@ export default function App(): JSX.Element {
         )}
         {currentPage === "antaranga" && <AntarangadaSatyaPage />}
         {currentPage === "bhavishya_reels_studio" && <BhavishyaReelsStudioPage />}
+        {currentPage === "janmaverse_studio" && <JanmaverseStudioPage />}
       </Layout>
     </ErrorBoundary>
   );

@@ -66,6 +66,82 @@ export default async function handler(req: any, res: any) {
     }
     body = body || {};
 
+    // Merged Janmaverse AES-256-GCM JWE Encrypted Token Actions (keeps Vercel Hobby at 12/12 functions!)
+    const action = String(req.query?.action || body.action || "").toLowerCase();
+    if (action === "issue_journey" || action === "verify_journey") {
+      const secretRaw = (process.env.JOURNEY_JWE_SECRET || "").trim();
+      if (!secretRaw || secretRaw.length < 16) {
+        return sendResponse(res, 503, {
+          success: false,
+          code: "JOURNEY_JWE_NOT_CONFIGURED",
+          error: "Add JOURNEY_JWE_SECRET (16+ random chars) in Vercel environment variables to issue encrypted Janmaverse JWE links."
+        });
+      }
+      const crypto = await import("crypto");
+      const { EncryptJWT, jwtDecrypt } = await import("jose");
+      const key = crypto.createHash("sha256").update(secretRaw).digest();
+
+      if (action === "issue_journey") {
+        const seed = body.seed;
+        if (!seed || typeof seed !== "object" || !seed.dob || !/^\d{4}-\d{2}-\d{2}$/.test(String(seed.dob))) {
+          return sendResponse(res, 400, { success: false, error: "Valid Janmaverse seed with YYYY-MM-DD dob required." });
+        }
+        const safePayload = {
+          name: String(seed.name || "Explorer").slice(0, 40),
+          dob: String(seed.dob),
+          timeHm: /^\d{2}:\d{2}$/.test(String(seed.timeHm || "")) ? String(seed.timeHm) : "12:00",
+          timePrecision: ["exact", "morning", "afternoon", "evening", "night", "date_only"].includes(seed.timePrecision)
+            ? seed.timePrecision
+            : "date_only",
+          gender: seed.gender === "F" ? "F" : "M",
+          lang: ["kn", "hi", "te", "ta", "ml", "mr", "en"].includes(seed.lang) ? seed.lang : "en",
+          lat: Number.isFinite(Number(seed.lat)) ? Number(seed.lat) : 14.5479,
+          lng: Number.isFinite(Number(seed.lng)) ? Number(seed.lng) : 74.3188,
+          place: String(seed.place || "Gokarna").slice(0, 36),
+          tier: seed.tier === "duo" ? "duo" : "single",
+          paid: Boolean(seed.paid),
+          upliftingOnly: Boolean(seed.upliftingOnly)
+        };
+        const jti = crypto.randomBytes(12).toString("hex");
+        const jwe = await new EncryptJWT(safePayload)
+          .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
+          .setIssuedAt()
+          .setJti(jti)
+          .setIssuer("baggona-janmaverse")
+          .setAudience("janmaverse-public")
+          .setExpirationTime("30d")
+          .encrypt(key);
+        return sendResponse(res, 200, {
+          success: true,
+          token: jwe,
+          encrypted: true,
+          expiresInDays: 30
+        });
+      }
+
+      // verify_journey
+      const rawToken = String(body.token || "").trim();
+      if (!rawToken || rawToken.length < 24) {
+        return sendResponse(res, 400, { success: false, error: "Invalid encrypted token." });
+      }
+      try {
+        const { payload } = await jwtDecrypt(rawToken, key, {
+          issuer: "baggona-janmaverse",
+          audience: "janmaverse-public"
+        });
+        return sendResponse(res, 200, {
+          success: true,
+          verified: true,
+          seed: payload
+        });
+      } catch {
+        return sendResponse(res, 401, {
+          success: false,
+          error: "Encrypted Janmaverse link is invalid, tampered, or expired."
+        });
+      }
+    }
+
     const {
       userId,
       priestName,

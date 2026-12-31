@@ -22,6 +22,13 @@ export const T_DRAWER_NAV: Record<string, Record<SupportedNavLang, string>> = {
     te: "భవిష్య రీల్స్ (3D Shorts)",
     ta: "பவிஷ்ய ரீல்ஸ் (3D Shorts)"
   },
+  janmaverse_studio: {
+    kn: "ಜನ್ಮವರ್ಸ್ (Gen Z 3D Game)",
+    en: "Janmaverse (3D Life Game)",
+    hi: "जन्मवर्स (3D लाइफ गेम)",
+    te: "జన్మవర్స్ (3D లైఫ్ గేమ్)",
+    ta: "ஜென்மவர்ஸ் (3D கேம்)"
+  },
   premiumSection: {
     kn: "ವಿಶೇಷ ಜ್ಯೋತಿಷ್ಯ ಸೇವೆಗಳು",
     en: "Premium Astrological Services",

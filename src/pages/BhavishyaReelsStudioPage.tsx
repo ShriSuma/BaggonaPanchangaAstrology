@@ -551,6 +551,8 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
           isOpen
           payload={previewPayload}
           language={lang}
+          gender={gender}
+          ageYears={previewPayload?.ageYears}
           initialVoiceId={selectedVoiceId}
           isApproximateTime={bandMeta.isApproximate}
           autoPlayOnOpen

@@ -151,6 +151,8 @@ export default function PublicBhavishyaReelsPage(): JSX.Element {
       isOpen
       payload={payload}
       language={seed.lang}
+      gender={seed.gender}
+      ageYears={payload?.ageYears}
       initialVoiceId={seed.voiceId}
       isPublicStandalone
       isApproximateTime={isApprox}

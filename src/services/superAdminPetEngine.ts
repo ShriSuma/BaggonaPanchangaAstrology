@@ -878,6 +878,22 @@ export const APPLICATION_PAGES_DIRECTORY: Record<
       kn: "3D ವಾರ್ಪ್ ಪ್ರವೇಶ, ಜನ್ಮ ಪತ್ರಿಕೆ, ಐಚ್ಛಿಕ ಸಮಯ ಹಾಗೂ ಲಾಕ್ ಮಾಡಿದ Instagram Reels ಶೈಲಿಯ ಆಡಿಯೋ-ಸ್ಟೋರಿ ಲಿಂಕ್ ಜನರೇಟರ್.",
       en: "Generates locked public Instagram Reels / YouTube Shorts Bhavishya Audio-Story links with 3D warp intro and optional birth time bands."
     }
+  },
+  janmaverse_studio: {
+    name: {
+      kn: "ಜನ್ಮವರ್ಸ್ ಸ್ಟುಡಿಯೋ (Gen Z 3D Game)",
+      en: "Janmaverse Studio (Gen Z 3D Game)",
+      hi: "जन्मवर्स स्टूडियो (Gen Z 3D Game)",
+      te: "జన్మవర్స్ స్టూడియో (Gen Z 3D Game)",
+      ta: "ஜென்மவர்ஸ் ஸ்டுடியோ (Gen Z 3D Game)"
+    },
+    category: "kundli",
+    icon: "🌌",
+    keywords: ["janmaverse", "gen z", "game", "3d", "jwe", "encrypted", "aura card", "₹199", "₹299", "ಜನ್ಮವರ್ಸ್"],
+    description: {
+      kn: "₹199 / ₹299 ಜೆನ್-ಝೀ 3D ಇಂಟರಾಕ್ಟಿವ್ ಜೀವನ ಪಯಣ ಹಾಗೂ AES-256-GCM ಎನ್‌ಕ್ರಿಪ್ಟ್ ಆದ /j/ ಲಿಂಕ್ ಜನರೇಟರ್.",
+      en: "Creates encrypted /j/<JWE> ₹199 Single / ₹299 Duo Gen Z interactive 3D Vedic life-journey games across 7 languages."
+    }
   }
 };
 

@@ -194,6 +194,15 @@ export default function Layout({ children }: Props): JSX.Element {
             <span>🎬</span>
             <span>Reels</span>
           </button>
+          <button
+            onClick={() => setPage("janmaverse_studio")}
+            data-testid="nav-janmaverse-btn"
+            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#1E103C] to-[#441E6D] border border-purple-300/70 text-purple-100 hover:brightness-110 text-xs font-black transition-all shadow-sm shrink-0"
+            title="Janmaverse Gen Z 3D Life-Journey Game Studio (₹199 / ₹299)"
+          >
+            <span>🌌</span>
+            <span>Janmaverse</span>
+          </button>
           {/* Super Admin Control Center & 20-Minute Link Generator */}
           {isMasterOrSuperAdmin && (
             <>

@@ -13,11 +13,16 @@ import {
 } from "../features/bhavishyaAudioStory/bhavishyaReelsToken";
 import {
   buildBhavishyaStoryDeck,
-  localizeStoryDeckIfNeeded
+  localizeStoryDeckIfNeeded,
+  stripLeadingListNumbers
 } from "../features/bhavishyaAudioStory/bhavishyaStoryAdapter";
 import { STORY_UI_LOCALE } from "../features/bhavishyaAudioStory/bhavishyaStoryLocale";
 import { ReelsWarpIntro3D } from "../features/bhavishyaAudioStory/ReelsWarpIntro3D";
 import { BhavishyaAudioStoryPlayer } from "../features/bhavishyaAudioStory/BhavishyaAudioStoryPlayer";
+import {
+  REEL_3D_ASSETS,
+  resolveReelBackdropTheme
+} from "../features/bhavishyaAudioStory/ReelsDynamic3DBackdrop";
 import type { BhavishyaV1Payload } from "../features/premiumPdf/bhavishyaV1Service";
 
 const SAMPLE_PAYLOAD: BhavishyaV1Payload = {
@@ -266,5 +271,105 @@ describe("Bhavishya Reels Token, Optional Time, 3D Warp Intro & Public Lock", ()
     fireEvent.click(bottomClose);
     // Motion AnimatePresence marks the exiting sheet inert immediately while sliding out
     expect(screen.getByTestId("read-full-chapter-sheet")).toHaveAttribute("inert");
+  });
+
+  it("keeps Read Full Chapter popup OPEN when clicking Listen or a sentence, and extracts relatable real-chart Nigooda Rahasya hooks", () => {
+    const richPayload: BhavishyaV1Payload = {
+      ...SAMPLE_PAYLOAD,
+      premiumData: {
+        ...SAMPLE_PAYLOAD.premiumData,
+        darkSecret: [
+          {
+            impact:
+              "Based on your birth chart, 8th house Cancer and 12th house Scorpio interact strongly. You smile calmly outside, but inside you carry quiet loneliness nobody sees."
+          }
+        ]
+      }
+    };
+
+    const deck = buildBhavishyaStoryDeck(richPayload, "en");
+    const secret = deck.cards.find((c) => c.id === "dark_secret")!;
+    // Must pull the relatable real-chart sentence instead of the generic static prefix!
+    expect(secret.heading).not.toBe(STORY_UI_LOCALE.en.hookTemplates.secretPrefix);
+    expect(secret.heading.toLowerCase()).toContain("smile");
+
+    render(
+      <BhavishyaAudioStoryPlayer
+        isOpen
+        payload={richPayload}
+        language="en"
+        onClose={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getAllByTestId("read-full-chapter-cta")[0]!);
+    const sheet = screen.getByTestId("read-full-chapter-sheet");
+    expect(sheet).not.toHaveAttribute("inert");
+
+    // Clicking Listen MUST NOT close the popup!
+    fireEvent.click(screen.getByTestId("sheet-listen-toggle-btn"));
+    expect(screen.getByTestId("read-full-chapter-sheet")).not.toHaveAttribute("inert");
+
+    // Clicking any sentence MUST NOT close the popup!
+    fireEvent.click(screen.getByTestId("sheet-sentence-0"));
+    expect(screen.getByTestId("read-full-chapter-sheet")).not.toHaveAttribute("inert");
+  });
+
+  it("selects distinct 3D CGI backdrops across Gender × Age × Category and supports preset toggle", () => {
+    expect(resolveReelBackdropTheme({ kind: "intro", gender: "M", ageYears: 24 }).imageUrl).toBe(
+      REEL_3D_ASSETS.maleYoung
+    );
+    expect(resolveReelBackdropTheme({ kind: "intro", gender: "M", ageYears: 38 }).imageUrl).toBe(
+      REEL_3D_ASSETS.maleMature
+    );
+    expect(resolveReelBackdropTheme({ kind: "intro", gender: "F", ageYears: 23 }).imageUrl).toBe(
+      REEL_3D_ASSETS.femaleYoung
+    );
+    expect(resolveReelBackdropTheme({ kind: "intro", gender: "F", ageYears: 42 }).imageUrl).toBe(
+      REEL_3D_ASSETS.femaleMature
+    );
+    expect(resolveReelBackdropTheme({ kind: "soul_mirror", gender: "M", ageYears: 25 }).imageUrl).toBe(
+      REEL_3D_ASSETS.soulCosmos
+    );
+    expect(resolveReelBackdropTheme({ kind: "secret_reveal", gender: "F", ageYears: 29 }).imageUrl).toBe(
+      REEL_3D_ASSETS.secretMoon
+    );
+    expect(resolveReelBackdropTheme({ kind: "yoga", gender: "M", ageYears: 30 }).imageUrl).toBe(
+      REEL_3D_ASSETS.yogasGold
+    );
+    expect(resolveReelBackdropTheme({ kind: "dosha_flip", gender: "F", ageYears: 36 }).imageUrl).toBe(
+      REEL_3D_ASSETS.doshaPeace
+    );
+    expect(
+      resolveReelBackdropTheme({ kind: "intro", gender: "F", ageYears: 22, preset: "royal_sanctum" })
+        .id
+    ).toBe("royal_sanctum_0");
+    expect(
+      resolveReelBackdropTheme({ kind: "intro", gender: "M", ageYears: 45, preset: "celestial_cosmos" })
+        .id
+    ).toBe("celestial_cosmos_0");
+
+    // Verify 12 consecutive scrolls NEVER share the same theme ID or background scrim color!
+    let prevId = "";
+    let prevScrim = "";
+    for (let i = 0; i < 12; i += 1) {
+      const t = resolveReelBackdropTheme({
+        kind: i === 0 ? "intro" : "narrative",
+        gender: "M",
+        ageYears: 29,
+        slideIndex: i
+      });
+      expect(t.id).not.toBe(prevId);
+      expect(t.scrimGradient).not.toBe(prevScrim);
+      prevId = t.id;
+      prevScrim = t.scrimGradient;
+    }
+
+    // Verify leading 1/2/3 list markers are stripped while real chart numbers remain intact!
+    expect(stripLeadingListNumbers("1. You stay calm in 2026.")).toBe("You stay calm in 2026.");
+    expect(stripLeadingListNumbers("2) Your 8th house deepens focus.")).toBe(
+      "Your 8th house deepens focus."
+    );
+    expect(stripLeadingListNumbers("೧. ನಿಮ್ಮ ಮನಸ್ಸು ಸ್ಥಿರವಾಗಿದೆ.")).toBe("ನಿಮ್ಮ ಮನಸ್ಸು ಸ್ಥಿರವಾಗಿದೆ.");
   });
 });

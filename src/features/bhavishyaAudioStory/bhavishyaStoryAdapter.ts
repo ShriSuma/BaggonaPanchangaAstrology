@@ -21,6 +21,18 @@ import type {
 const WORDS_PER_SECOND = 2.35; // Calm temple narrator cadence
 
 /**
+ * Strips leading list/point numbering (e.g., "1.", "2)", "೧.", "②", "(3)", "Point 1:")
+ * so Read Full Chapter renders as smooth flowing paragraphs — leaves real chart numbers
+ * inside sentences ("8th house", "2026", "5 years") completely untouched!
+ */
+export function stripLeadingListNumbers(raw: string): string {
+  return (raw || "")
+    .replace(/^\s*(?:\(\s*[0-9\u0CE6-\u0CEF\u0966-\u096F\u0C66-\u0C6F\u0BE6-\u0BEF\u0D66-\u0D6F]+\s*\)|[0-9\u0CE6-\u0CEF\u0966-\u096F\u0C66-\u0C6F\u0BE6-\u0BEF\u0D66-\u0D6F]+[.):\-–—]|[①②③④⑤⑥⑦⑧⑨⑩]|(?:Point|Step|Truth|ಸತ್ಯ|बिंदु|అంశం)\s*[0-9\u0CE6-\u0CEF\u0966-\u096F]+[.):\-–—]?)\s+/iu, "")
+    .replace(/(^|\n)\s*[0-9\u0CE6-\u0CEF\u0966-\u096F]+[.)]\s+/g, "$1")
+    .trim();
+}
+
+/**
  * Splits prose into natural Indic/English spoken sentences while preserving 100% of text.
  */
 export function splitIntoSpokenSentences(text: string): string[] {
@@ -28,7 +40,7 @@ export function splitIntoSpokenSentences(text: string): string[] {
   if (!normalized) return [];
   const paragraphs = normalized
     .split(/\n{2,}/)
-    .map((p) => p.trim())
+    .map((p) => stripLeadingListNumbers(p))
     .filter(Boolean);
 
   const out: string[] = [];
@@ -36,10 +48,12 @@ export function splitIntoSpokenSentences(text: string): string[] {
     // Split on full-stops, Devanagari/Indic dandas (। ॥), question marks, exclamation marks
     const pieces = para
       .split(/(?<=[.!?।॥])\s+/u)
-      .map((s) => s.trim())
+      .map((s) => stripLeadingListNumbers(s))
       .filter(Boolean);
     if (pieces.length > 0) {
       for (const piece of pieces) {
+        // Ignore orphan bare numbering fragments like "1." or "೨"
+        if (/^[0-9\u0CE6-\u0CEF\u0966-\u096F.)\s\-–—]+$/.test(piece)) continue;
         out.push(piece);
       }
     } else {
@@ -54,7 +68,9 @@ function makeSentences(
   paragraphs: string[],
   expressFirstCount = 2
 ): { sentences: StorySentence[]; seconds: number; cleanParagraphs: string[] } {
-  const cleanParagraphs = paragraphs.map((p) => (p || "").trim()).filter(Boolean);
+  const cleanParagraphs = paragraphs
+    .map((p) => stripLeadingListNumbers(p))
+    .filter((p) => p.length > 0 && !/^[0-9\u0CE6-\u0CEF.)\s]+$/.test(p));
   const flat: string[] = [];
   for (const p of cleanParagraphs) {
     flat.push(...splitIntoSpokenSentences(p));
@@ -75,28 +91,28 @@ function joinImpacts(items?: Array<{ impact: string }>): string[] {
 }
 
 /**
- * Extracts ONE crisp, impressive, personalized headline phrase from a devotee's exact chapter text
- * (clean word boundary, strips opening salutation so it pops immediately on a 9:16 Reel header).
+ * Scores & selects the MOST emotionally relatable, chart-specific sentence verbatim from the
+ * devotee's verified V1 chapter text (ZERO hallucination, ZERO invented claims, ZERO generic
+ * boilerplate headers!).
  */
-function extractChapterOneLineHook(
-  paragraphs: string[],
-  fallback: string,
-  maxChars = 58
-): string {
-  const first = (paragraphs[0] || "").trim();
-  if (!first) return fallback;
-  const stripped = first
+const RELATABLE_SIGNAL_RE =
+  /(however|but inside|quietly|alone|loneliness|smile|nobody knows|secretly|heart|night|trust|pressure|actually|behind|ಆದರೆ|ಒಳಗೆ|ನಗುಮುಖ|ಒಂಟಿತನ|ನೋವು|ನಿಜವಾಗಿ|ಮೌನ|ಭಾವ|ಹೃದಯ|ಕನಸು|भीतर|अंदर|मुस्कुरा|अकेले|लेकिन|दिल|सच|లోపల|నవ్వు|ఒంటరి|కానీ|మనసు|உள்ளுக்குள்|புன்னகை|தனிமை|ஆனால்|உள்ளம்|ഉള്ളിൽ|ചിരി|ഒറ്റയ്ക്ക്|പക്ഷേ|മനസ്സ്|आतमध्ये|हसून|एकटे|पण|मनात)/iu;
+
+const BOILERPLATE_START_RE =
+  /^(?:based on your|according to your|in your birth chart|ನಿಮ್ಮ ಜಾತಕದ|आपकी जन्म कुंडली के|మీ జన్మ కుండలి ప్రకారం|உங்கள் ஜாதகப்படி)/iu;
+
+function trimToCleanHeadline(raw: string, fallback: string, maxChars: number): string {
+  const cleaned = (raw || "")
     .replace(/^(?:Dear|Respected|Honorable)\s+[^,!.]{1,40}[,!.:\s]+/i, "")
     .replace(/^[^\s,.!]+(?:\s+[^\s,.!]+){0,2}\s+(?:ಅವರೇ|ಅವರಿಗೆ|जी|गారు|గారు|ಅವರ|அவர்களே)[,!.:\s]+/u, "")
     .trim();
-  const base = stripped || first;
-  const firstSentence = base.split(/[.!?।॥]/u)[0]?.trim() || base;
-  if (firstSentence.length <= maxChars) return firstSentence;
+  if (!cleaned) return fallback;
+  if (cleaned.length <= maxChars) return cleaned;
 
-  const clause = firstSentence.split(/[,:;—–]/u)[0]?.trim() || "";
-  if (clause.length >= 18 && clause.length <= maxChars) return clause;
+  const clause = cleaned.split(/[,:;—–]/u).find((c) => c.trim().length >= 20 && c.trim().length <= maxChars);
+  if (clause) return clause.trim();
 
-  const words = firstSentence.split(/\s+/);
+  const words = cleaned.split(/\s+/);
   let acc = "";
   for (const w of words) {
     const cand = acc ? `${acc} ${w}` : w;
@@ -104,6 +120,36 @@ function extractChapterOneLineHook(
     acc = cand;
   }
   return acc ? `${acc}…` : fallback;
+}
+
+function extractChapterOneLineHook(
+  paragraphs: string[],
+  fallback: string,
+  maxChars = 66
+): string {
+  const allSentences: string[] = [];
+  for (const p of paragraphs) {
+    allSentences.push(...splitIntoSpokenSentences(p));
+  }
+  const candidates = allSentences.map((s) => s.trim()).filter((s) => s.length >= 16);
+  if (candidates.length === 0) return fallback;
+
+  // Prefer the strongest relatable, human-touching line from the EXACT verified chart output
+  let best = candidates[0]!;
+  let bestScore = -10;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const s = candidates[i]!;
+    let score = 0;
+    if (RELATABLE_SIGNAL_RE.test(s)) score += 6;
+    if (BOILERPLATE_START_RE.test(s)) score -= 4;
+    if (s.length >= 24 && s.length <= maxChars) score += 3;
+    if (i === 0 && score >= 0) score += 1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = s;
+    }
+  }
+  return trimToCleanHeadline(best, fallback, maxChars);
 }
 
 export function buildBhavishyaStoryDeck(
@@ -140,7 +186,11 @@ export function buildBhavishyaStoryDeck(
         chapterKey: "intro",
         chapterTitle: t.introTitle || t.title || "Birth Sky",
         kind: "intro",
-        heading: hooks.intro(t.lagnaValue, t.dashaPlanetValue),
+        heading: extractChapterOneLineHook(
+          introParas,
+          hooks.intro(t.lagnaValue, t.dashaPlanetValue),
+          64
+        ),
         subheading: t.dobValue ? `${t.dobLabel || "DOB"}: ${t.dobValue}` : t.subtitle,
         icon: "🕉️",
         sentences: built.sentences,
@@ -168,10 +218,16 @@ export function buildBhavishyaStoryDeck(
       chapterKey: "soulMirror",
       chapterTitle: t.soulMirrorTitle || "Soul Mirror",
       kind: "soul_mirror",
-      heading: hooks.soulMirror(
-        sm.elemental?.dominantElementName || locale.elements.fire,
-        sm.elemental?.shieldGrahaName || "—"
-      ),
+      heading:
+        (sm.truth1Title || "").trim() ||
+        extractChapterOneLineHook(
+          paras,
+          hooks.soulMirror(
+            sm.elemental?.dominantElementName || locale.elements.fire,
+            sm.elemental?.shieldGrahaName || "—"
+          ),
+          66
+        ),
       subheading: sm.elemental?.dominantElementName
         ? `${sm.elemental.dominantElementName} • ${sm.elemental.shieldGrahaName || ""}`
         : undefined,
@@ -223,9 +279,13 @@ export function buildBhavishyaStoryDeck(
         chapterKey: "darkSecret",
         chapterTitle: t.darkSecretTitle,
         kind: "secret_reveal",
-        heading: hooks.secretPrefix,
+        heading: extractChapterOneLineHook(paras, hooks.secretPrefix, 68),
         subheading: t.darkSecretQuestion,
         icon: "🔐",
+        badges: [
+          t.lagnaValue ? { label: t.lagnaLabel || "Lagna", value: t.lagnaValue, tone: "gold" as const } : null,
+          t.moonValue ? { label: t.moonLabel || "Moon", value: t.moonValue, tone: "amber" as const } : null
+        ].filter(Boolean) as StoryBadgeItem[],
         sentences: built.sentences,
         rawParagraphs: built.cleanParagraphs,
         estimatedSeconds: built.seconds
@@ -243,10 +303,13 @@ export function buildBhavishyaStoryDeck(
         chapterKey: "currentPhase",
         chapterTitle: t.currentPhaseTitle || "Current Phase",
         kind: "narrative",
-        heading:
+        heading: extractChapterOneLineHook(
+          paras,
           t.dashaPlanetValue && t.bhuktiPlanetValue
             ? hooks.currentPhase(t.dashaPlanetValue, t.bhuktiPlanetValue)
-            : extractChapterOneLineHook(paras, t.currentPhaseTitle || "Current Dasha Phase"),
+            : t.currentPhaseTitle || "Current Dasha Phase",
+          68
+        ),
         subheading: t.currentPhaseQuestion || t.dashaPlanetValue,
         icon: "⏳",
         sentences: built.sentences,

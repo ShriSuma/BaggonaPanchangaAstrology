@@ -1,7 +1,10 @@
 /**
  * Baggona Panchanga — Audio-Story Playback Controller Hook
  * - Sentence-by-sentence playback with live karaoke index sync
- * - Uses the exact chosen Cloud Priest Voice ID (`voiceId`)
+ * - Supports `fullChapter` playback override so tapping Listen or sentence #4 inside the
+ *   Read Full Chapter sheet NEVER skips off the card even when Reels mode is "express"
+ * - Adds 5.5s fetch timeout, browser voice matching, and stops silent `onerror` loops
+ * - Exposes explicit `audioStatus` & `audioNotice` for transparent live playback feedback
  * - Lookahead prefetches Sentence N+1 into IndexedDB for gapless transitions
  * - Graceful Web Speech DSP fallback if remote voice server is offline
  * - Subtle optional Tanpura drone (Web Audio API oscillator, zero external MP3)
@@ -18,6 +21,9 @@ import {
 import type { StoryCard, StoryMode } from "./bhavishyaStoryTypes";
 
 const RESUME_PREFIX = "bgn_audio_story_resume_v1_";
+const TTS_FETCH_TIMEOUT_MS = 5500;
+
+export type AudioPlaybackStatus = "idle" | "loading" | "playing" | "fallback" | "error";
 
 export interface ResumeState {
   cardIndex: number;
@@ -49,12 +55,62 @@ function saveStoryResume(devoteeKey: string, state: ResumeState): void {
   }
 }
 
-export function getVisibleSentences(card: StoryCard, mode: StoryMode) {
-  if (mode === "express") {
-    const highlights = card.sentences.filter((s) => s.isExpressHighlight);
-    return highlights.length > 0 ? highlights : card.sentences.slice(0, 1);
+export function getVisibleSentences(card: StoryCard, mode: StoryMode, forceFull = false) {
+  if (forceFull || mode !== "express") {
+    return card.sentences;
   }
-  return card.sentences;
+  const highlights = card.sentences.filter((s) => s.isExpressHighlight);
+  return highlights.length > 0 ? highlights : card.sentences.slice(0, 1);
+}
+
+function pickBestSpeechVoice(lang: VoiceLangCode): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  try {
+    const voices = window.speechSynthesis.getVoices?.() || [];
+    if (voices.length === 0) return null;
+    const prefix = lang.toLowerCase();
+    return (
+      voices.find((v) => v.lang.toLowerCase() === `${prefix}-in`) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ||
+      voices.find((v) => v.lang.toLowerCase().endsWith("-in")) ||
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function buildAudioNotice(kind: "blocked" | "unavailable" | "fallback", lang: VoiceLangCode): string {
+  const map: Record<"blocked" | "unavailable" | "fallback", Record<VoiceLangCode, string>> = {
+    fallback: {
+      kn: "ಸಾಧನದ ಧ್ವನಿಯಲ್ಲಿ ಪ್ಲೇ ಆಗುತ್ತಿದೆ (Cloud TTS ಆಫ್‌ಲೈನ್)",
+      hi: "डिवाइस वॉइस में चल रहा है (Cloud TTS ऑफ़लाइन)",
+      te: "డివైస్ వాయిస్‌లో ప్లే అవుతోంది (Cloud TTS ఆఫ్‌లైన్)",
+      ta: "சாதனக் குரலில் இயங்குகிறது (Cloud TTS ஆஃப்லைன்)",
+      ml: "ഉപകരണ ശബ്ദത്തിൽ പ്ലേ ചെയ്യുന്നു (Cloud TTS ഓഫ്‌ലൈൻ)",
+      mr: "डिव्हाइस व्हॉइसमध्ये सुरू आहे (Cloud TTS ऑफलाइन)",
+      en: "Playing via device voice (Cloud voice unavailable)"
+    },
+    blocked: {
+      kn: "ಬ್ರೌಸರ್ ಆಡಿಯೋ ತಡೆದಿದೆ — ಮತ್ತೊಮ್ಮೆ 'ಆಲಿಸಿ' ಒತ್ತಿರಿ.",
+      hi: "ब्राउज़र ने ऑडियो रोका — कृपया फिर 'सुनें' दबाएँ।",
+      te: "బ్రౌజర్ ఆడియోను ఆపింది — మళ్ళీ 'వినండి' నొక్కండి.",
+      ta: "உலாவி ஒலியைத் தடுத்தது — மீண்டும் 'கேட்கவும்' அழுத்தவும்.",
+      ml: "ബ്രൗസർ ഓഡിയോ തടഞ്ഞു — വീണ്ടും 'കേൾക്കുക' അമർത്തൂ.",
+      mr: "ब्राउझरने ऑडिओ थांबवला — पुन्हा 'ऐका' दाबा.",
+      en: "Browser blocked autoplay — tap Listen again to start audio."
+    },
+    unavailable: {
+      kn: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ. Chrome ಅಥವಾ ಮೊಬೈಲ್‌ನಲ್ಲಿ ಪ್ರಯತ್ನಿಸಿ.",
+      hi: "इस ब्राउज़र में आवाज़ उपलब्ध नहीं है। कृपया Chrome/मोबाइल आज़माएँ।",
+      te: "ఈ బ్రౌజర్‌లో వాయిస్ అందుబాటులో లేదు. Chrome/మొబైల్‌లో ప్రయత్నించండి.",
+      ta: "இந்த உலாவியில் குரல் கிடைக்கவில்லை. Chrome/மொபைலில் முயற்சிக்கவும்.",
+      ml: "ഈ ബ്രൗസറിൽ ശബ്ദം ലഭ്യമല്ല. Chrome/മൊബൈലിൽ ശ്രമിക്കൂ.",
+      mr: "या ब्राउझरमध्ये आवाज उपलब्ध नाही. कृपया Chrome/मोबाइल वापरा.",
+      en: "Audio voice is unavailable in this browser. Try Chrome or mobile."
+    }
+  };
+  return map[kind][lang] || map[kind].en;
 }
 
 interface UseStoryAudioOptions {
@@ -64,6 +120,10 @@ interface UseStoryAudioOptions {
   mode: StoryMode;
   devoteeKey: string;
   onCardAdvance?: (nextCardIndex: number) => void;
+}
+
+export interface PlayOptions {
+  fullChapter?: boolean;
 }
 
 export function useStoryAudioController({
@@ -78,6 +138,8 @@ export function useStoryAudioController({
   const [sentenceIndex, setSentenceIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState<boolean>(false);
+  const [audioStatus, setAudioStatus] = useState<AudioPlaybackStatus>("idle");
+  const [audioNotice, setAudioNotice] = useState<string | null>(null);
   const [lastCacheHit, setLastCacheHit] = useState<boolean>(false);
   const [speed, setSpeed] = useState<number>(1.0);
   const [ambientOn, setAmbientOn] = useState<boolean>(false);
@@ -85,6 +147,9 @@ export function useStoryAudioController({
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const playTokenRef = useRef<number>(0);
   const abortRef = useRef<AbortController | null>(null);
+  const timeoutRef = useRef<number | null>(null);
+  const consecutiveErrorsRef = useRef<number>(0);
+  const forceFullRef = useRef<boolean>(false);
   const ambientCtxRef = useRef<AudioContext | null>(null);
   const ambientGainRef = useRef<GainNode | null>(null);
   const onCardAdvanceRef = useRef(onCardAdvance);
@@ -92,6 +157,10 @@ export function useStoryAudioController({
 
   const stopCurrentSound = useCallback(() => {
     playTokenRef.current += 1;
+    if (timeoutRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -157,31 +226,35 @@ export function useStoryAudioController({
   }, [stopAmbientDrone]);
 
   const speakSentenceAt = useCallback(
-    async (cIdx: number, sIdx: number) => {
+    async (cIdx: number, sIdx: number, forceFull = forceFullRef.current) => {
       const card = cards[cIdx];
       if (!card) {
         setIsPlaying(false);
+        setAudioStatus("idle");
         return;
       }
-      const list = getVisibleSentences(card, mode);
+      const list = getVisibleSentences(card, mode, forceFull);
       if (sIdx >= list.length) {
         // Advance to next card smoothly!
         if (cIdx + 1 < cards.length) {
           setCardIndex(cIdx + 1);
           setSentenceIndex(0);
           onCardAdvanceRef.current?.(cIdx + 1);
-          void speakSentenceAt(cIdx + 1, 0);
+          void speakSentenceAt(cIdx + 1, 0, forceFull);
         } else {
           setIsPlaying(false);
+          setAudioStatus("idle");
         }
         return;
       }
 
       stopCurrentSound();
+      forceFullRef.current = forceFull;
       const myToken = playTokenRef.current;
       const sentence = list[sIdx]!;
       setCardIndex(cIdx);
       setSentenceIndex(sIdx);
+      setAudioStatus("loading");
       saveStoryResume(devoteeKey, { cardIndex: cIdx, sentenceIndex: sIdx, mode });
 
       // Speculative lookahead prefetch for next sentence (0ms gapless transition!)
@@ -191,7 +264,11 @@ export function useStoryAudioController({
       }
 
       // Update lock-screen Media Session metadata when supported
-      if (typeof navigator !== "undefined" && "mediaSession" in navigator && typeof MediaMetadata !== "undefined") {
+      if (
+        typeof navigator !== "undefined" &&
+        "mediaSession" in navigator &&
+        typeof MediaMetadata !== "undefined"
+      ) {
         try {
           navigator.mediaSession.metadata = new MediaMetadata({
             title: card.heading,
@@ -206,10 +283,67 @@ export function useStoryAudioController({
       setIsLoadingAudio(true);
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       abortRef.current = controller;
+      if (controller && typeof window !== "undefined") {
+        timeoutRef.current = window.setTimeout(() => {
+          controller.abort();
+        }, TTS_FETCH_TIMEOUT_MS);
+      }
 
       const onAdvance = () => {
         if (playTokenRef.current !== myToken) return;
-        void speakSentenceAt(cIdx, sIdx + 1);
+        consecutiveErrorsRef.current = 0;
+        void speakSentenceAt(cIdx, sIdx + 1, forceFull);
+      };
+
+      const speakViaWebSpeechFallback = () => {
+        if (
+          typeof window === "undefined" ||
+          !("speechSynthesis" in window) ||
+          typeof SpeechSynthesisUtterance === "undefined"
+        ) {
+          setIsPlaying(false);
+          setAudioStatus("error");
+          setAudioNotice(buildAudioNotice("unavailable", language));
+          return;
+        }
+        try {
+          const u = new SpeechSynthesisUtterance(sentence.text);
+          u.lang = `${language}-IN`;
+          const matchedVoice = pickBestSpeechVoice(language);
+          if (matchedVoice) {
+            u.voice = matchedVoice;
+            u.lang = matchedVoice.lang;
+          }
+          u.pitch = voiceProfile.pitch || 0.85;
+          u.rate = (voiceProfile.rate || 0.92) * speed;
+          u.onstart = () => {
+            if (playTokenRef.current !== myToken) return;
+            consecutiveErrorsRef.current = 0;
+            setAudioStatus("fallback");
+            setAudioNotice(buildAudioNotice("fallback", language));
+          };
+          u.onend = onAdvance;
+          u.onerror = () => {
+            if (playTokenRef.current !== myToken) return;
+            consecutiveErrorsRef.current += 1;
+            if (consecutiveErrorsRef.current >= 2) {
+              setIsPlaying(false);
+              setAudioStatus("error");
+              setAudioNotice(buildAudioNotice("unavailable", language));
+            } else {
+              setAudioStatus("error");
+              setAudioNotice(buildAudioNotice("blocked", language));
+              setIsPlaying(false);
+            }
+          };
+          setAudioStatus("fallback");
+          setAudioNotice(buildAudioNotice("fallback", language));
+          window.speechSynthesis.speak(u);
+        } catch {
+          setIsPlaying(false);
+          setAudioStatus("error");
+          setAudioNotice(buildAudioNotice("unavailable", language));
+        }
       };
 
       try {
@@ -222,51 +356,70 @@ export function useStoryAudioController({
           voiceProfile,
           controller?.signal
         );
+        if (timeoutRef.current !== null && typeof window !== "undefined") {
+          window.clearTimeout(timeoutRef.current);
+          timeoutRef.current = null;
+        }
         if (playTokenRef.current !== myToken) return;
 
         setLastCacheHit(res.cacheHit);
         setIsLoadingAudio(false);
 
         const audio = new Audio(res.objectUrl);
+        audio.preload = "auto";
         audioElRef.current = audio;
         audio.playbackRate = (voiceProfile.rate || 0.95) * speed;
+        audio.onplaying = () => {
+          if (playTokenRef.current !== myToken) return;
+          consecutiveErrorsRef.current = 0;
+          setAudioStatus("playing");
+          setAudioNotice(null);
+        };
         audio.onended = onAdvance;
-        audio.onerror = onAdvance;
+        audio.onerror = () => {
+          if (playTokenRef.current !== myToken) return;
+          speakViaWebSpeechFallback();
+        };
         await audio.play();
-      } catch {
+      } catch (err) {
+        if (timeoutRef.current !== null && typeof window !== "undefined") {
+          window.clearTimeout(timeoutRef.current);
+          timeoutRef.current = null;
+        }
         if (playTokenRef.current !== myToken) return;
         setLastCacheHit(false);
         setIsLoadingAudio(false);
 
-        // Guaranteed zero-dead-air fallback via Web Speech API
-        if (typeof window !== "undefined" && "speechSynthesis" in window) {
-          const u = new SpeechSynthesisUtterance(sentence.text);
-          u.lang = `${language}-IN`;
-          u.pitch = voiceProfile.pitch || 0.8;
-          u.rate = (voiceProfile.rate || 0.92) * speed;
-          u.onend = onAdvance;
-          u.onerror = onAdvance;
-          window.speechSynthesis.speak(u);
-        } else {
+        const errName = err instanceof Error ? err.name : "";
+        if (errName === "NotAllowedError") {
           setIsPlaying(false);
+          setAudioStatus("error");
+          setAudioNotice(buildAudioNotice("blocked", language));
+          return;
         }
+        speakViaWebSpeechFallback();
       }
     },
     [cards, mode, devoteeKey, language, voiceProfile, speed, stopCurrentSound]
   );
 
   const play = useCallback(
-    (overrideCardIdx?: number, overrideSentenceIdx?: number) => {
+    (overrideCardIdx?: number, overrideSentenceIdx?: number, options?: PlayOptions) => {
       const c = overrideCardIdx ?? cardIndex;
       const s = overrideSentenceIdx ?? sentenceIndex;
+      const useFull = Boolean(options?.fullChapter);
+      forceFullRef.current = useFull;
+      consecutiveErrorsRef.current = 0;
+      setAudioNotice(null);
       setIsPlaying(true);
-      void speakSentenceAt(c, s);
+      void speakSentenceAt(c, s, useFull);
     },
     [cardIndex, sentenceIndex, speakSentenceAt]
   );
 
   const pause = useCallback(() => {
     setIsPlaying(false);
+    setAudioStatus("idle");
     stopCurrentSound();
   }, [stopCurrentSound]);
 
@@ -276,13 +429,16 @@ export function useStoryAudioController({
       setCardIndex(clamped);
       setSentenceIndex(0);
       if (autoResume) {
-        void speakSentenceAt(clamped, 0);
+        void speakSentenceAt(clamped, 0, forceFullRef.current);
       } else {
+        setAudioStatus("idle");
         stopCurrentSound();
       }
     },
     [cards.length, isPlaying, speakSentenceAt, stopCurrentSound]
   );
+
+  const clearAudioNotice = useCallback(() => setAudioNotice(null), []);
 
   // Sync playback rate live if user changes speed while audio is playing
   useEffect(() => {
@@ -316,6 +472,9 @@ export function useStoryAudioController({
     sentenceIndex,
     isPlaying,
     isLoadingAudio,
+    audioStatus,
+    audioNotice,
+    clearAudioNotice,
     lastCacheHit,
     speed,
     setSpeed,
