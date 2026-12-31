@@ -11,6 +11,7 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import type { ReelsLang } from "./bhavishyaReelsToken";
 
@@ -391,10 +392,19 @@ export const ReelsWarpIntro3D: React.FC<ReelsWarpIntro3DProps> = ({
     };
   }, []);
 
-  return (
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  const introNode = (
     <div
       data-testid="reels-warp-intro"
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden font-sanctuary-body"
+      className="fixed inset-0 m-0 h-[100dvh] w-screen z-[99999] flex flex-col items-center justify-center overflow-hidden font-sanctuary-body"
       style={{
         background:
           "radial-gradient(circle at 50% 45%, #2B1F09 0%, #12172B 48%, #070A16 100%)"
@@ -517,6 +527,11 @@ export const ReelsWarpIntro3D: React.FC<ReelsWarpIntro3DProps> = ({
       </AnimatePresence>
     </div>
   );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(introNode, document.body);
+  }
+  return introNode;
 };
 
 export default ReelsWarpIntro3D;

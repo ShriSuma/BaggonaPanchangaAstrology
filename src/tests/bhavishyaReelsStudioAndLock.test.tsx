@@ -157,7 +157,13 @@ describe("Bhavishya Reels Token, Optional Time, 3D Warp Intro & Public Lock", ()
       />
     );
 
-    expect(screen.getByTestId("bhavishya-audio-story-player")).toBeInTheDocument();
+    const player = screen.getByTestId("bhavishya-audio-story-player");
+    expect(player).toBeInTheDocument();
+    // Portaled directly under document.body with m-0 h-[100dvh] z-[99999] so header menu never shows above Reels!
+    expect(player.parentElement).toBe(document.body);
+    expect(player.className).toContain("z-[99999]");
+    expect(player.className).toContain("h-[100dvh]");
+    expect(player.className).toContain("m-0");
     expect(screen.getByTestId("reels-scroll-feed")).toBeInTheDocument();
     expect(screen.queryByTestId("close-audio-story-btn")).not.toBeInTheDocument();
 

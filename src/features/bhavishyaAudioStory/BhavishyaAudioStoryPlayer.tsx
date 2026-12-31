@@ -13,6 +13,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import type { BhavishyaV1Payload } from "../premiumPdf/bhavishyaV1Service";
 import {
@@ -246,6 +247,16 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, activeSheet, isPublicStandalone, cards.length, controller.cardIndex, controller.isPlaying]);
 
+  // Lock background page scroll while full-screen Reels overlay is open (called before early return!)
+  useEffect(() => {
+    if (!isOpen || typeof document === "undefined") return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
+
   if (!isOpen || !payload || !deck || cards.length === 0) return null;
 
   const currentCard = cards[controller.cardIndex] || cards[0]!;
@@ -275,15 +286,15 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
     controller.setSpeed(SPEED_STEPS[(idx + 1) % SPEED_STEPS.length]!);
   };
 
-  return (
+  const playerNode = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={ui.modalTitle}
       data-testid="bhavishya-audio-story-player"
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-[#06070D] font-sanctuary-body overflow-hidden"
+      className="fixed inset-0 m-0 h-[100dvh] w-screen z-[99999] flex items-center justify-center bg-[#06070D] font-sanctuary-body overflow-hidden"
     >
-      {/* Subtle Ambient Aura Behind Desktop 9:16 Frame */}
+      {/* Subtle Ambient Aura Behind Desktop 9:16 Column */}
       <div
         aria-hidden="true"
         className="hidden sm:block pointer-events-none absolute inset-0 opacity-35"
@@ -293,8 +304,8 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
         }}
       />
 
-      {/* Centered 9:16 YouTube Shorts / Instagram Reels Frame */}
-      <div className="relative h-full w-full sm:h-[92vh] sm:max-h-[860px] sm:w-[412px] sm:rounded-[2.25rem] sm:border sm:border-white/15 sm:shadow-[0_30px_100px_rgba(0,0,0,0.9)] overflow-hidden bg-[#0A0908] text-white">
+      {/* Full-Height Edge-to-Edge 9:16 Reels Viewport (Zero Top/Bottom Gap!) */}
+      <div className="relative h-full w-full sm:w-[440px] sm:max-w-full sm:border-x sm:border-white/10 sm:shadow-[0_0_90px_rgba(0,0,0,0.9)] overflow-hidden bg-[#0A0908] text-white">
         {/* Hairline 2px Continuous Top Progress Line */}
         <div className="pointer-events-none absolute top-0 left-0 right-0 z-30 h-[3px] bg-white/15">
           <div
@@ -825,6 +836,11 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(playerNode, document.body);
+  }
+  return playerNode;
 };
 
 export default BhavishyaAudioStoryPlayer;
