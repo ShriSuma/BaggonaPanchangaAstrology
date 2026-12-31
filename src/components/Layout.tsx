@@ -185,6 +185,15 @@ export default function Layout({ children }: Props): JSX.Element {
             <span>📦</span>
             <span className="hidden xl:inline">ಸಂಪುಟ ಡೌನ್‌ಲೋಡ್</span>
           </button>
+          <button
+            onClick={() => setPage("bhavishya_reels_studio")}
+            data-testid="nav-bhavishya-reels-btn"
+            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#3B2606] to-[#6B480C] border border-[#D4AF37] text-[#FFE8A3] hover:brightness-110 text-xs font-black transition-all shadow-sm shrink-0"
+            title="Bhavishya 3D Reels Studio (Instagram Reels / YouTube Shorts)"
+          >
+            <span>🎬</span>
+            <span>Reels</span>
+          </button>
           {/* Super Admin Control Center & 20-Minute Link Generator */}
           {isMasterOrSuperAdmin && (
             <>

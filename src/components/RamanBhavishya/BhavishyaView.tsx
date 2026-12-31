@@ -78,6 +78,7 @@ import {
   areParagraphsDuplicates
 } from "../../features/premiumPdf/bhavishyaV1Service";
 import { BhavishyaValidationError } from "../../features/premiumPdf/bhavishyaV1Validator";
+import { BhavishyaAudioStoryPlayer } from "../../features/bhavishyaAudioStory/BhavishyaAudioStoryPlayer";
 import { generatePDFFromElement } from "../../utils/pdfGenerator";
 import { WEEKDAY_L5 } from "../../features/seva/sevaLocale";
 import {
@@ -647,6 +648,9 @@ export default function BhavishyaView() {
   const [isGeneratingPremiumPdfV1, setIsGeneratingPremiumPdfV1] = useState(false);
   const [v1PdfProgress, setV1PdfProgress] = useState(10);
   const [v1PdfStageText, setV1PdfStageText] = useState("");
+  const [cachedStoryPayload, setCachedStoryPayload] = useState<{ key: string; payload: BhavishyaV1Payload } | null>(null);
+  const [isStoryPlayerOpen, setIsStoryPlayerOpen] = useState(false);
+  const [isPreparingStory, setIsPreparingStory] = useState(false);
   const [modalTriggerSource, setModalTriggerSource] = useState<"regular" | "v1" | "royal-a4" | "royal-a4-preview">("regular");
   const [isGeneratingRoyalA4Pdf, setIsGeneratingRoyalA4Pdf] = useState(false);
   const [royalA4PdfProgress, setRoyalA4PdfProgress] = useState(10);
@@ -2138,6 +2142,33 @@ Return ONLY this JSON format:
     }
   };
 
+  // Read-only Interactive Audio-Story Mode (reuses exact V1 payload without touching PDF logic!)
+  const handleOpenAudioStoryMode = async () => {
+    if (!session || isPreparingStory) return;
+    const cacheKey = `${session.input.name}_${session.input.birthDate}_${session.input.birthTime}_${pdfLanguage}`;
+    if (cachedStoryPayload?.key === cacheKey) {
+      setIsStoryPlayerOpen(true);
+      return;
+    }
+    setIsPreparingStory(true);
+    try {
+      const payload = await prepareBhavishyaV1Data(
+        session,
+        pdfLanguage,
+        geminiApiKey,
+        { maritalStatus: liveMaritalStatus, childrenStatus: liveChildrenStatus },
+        () => {}
+      );
+      setCachedStoryPayload({ key: cacheKey, payload });
+      setIsStoryPlayerOpen(true);
+    } catch (err) {
+      console.error("[BhavishyaView] Audio-Story prepare error:", err);
+      alert(err instanceof Error ? err.message : "Could not prepare Audio-Story Mode.");
+    } finally {
+      setIsPreparingStory(false);
+    }
+  };
+
   // 100% Mathematically Grounded & AI-First Premium PDF V1 Engine
   const generatePremiumPDFV1 = async (personalization?: PersonalizationState) => {
     if (!session || isGeneratingPremiumPdfV1) return;
@@ -2173,6 +2204,12 @@ Return ONLY this JSON format:
       setPremiumDataForPdf(v1Payload.premiumData);
       setPdfDeepInsights(v1Payload.deepInsights);
       setPremiumPredictions(v1Payload.predictions);
+      if (session) {
+        setCachedStoryPayload({
+          key: `${session.input.name}_${session.input.birthDate}_${session.input.birthTime}_${pdfLanguage}`,
+          payload: v1Payload
+        });
+      }
 
       setV1PdfProgress(88);
       setV1PdfStageText(
@@ -3597,6 +3634,21 @@ Return ONLY this JSON (no extra text before or after):
 
                 <button
                   type="button"
+                  data-testid="open-bhavishya-audio-story-btn"
+                  onClick={() => { void handleOpenAudioStoryMode(); }}
+                  disabled={isPreparingStory || isGeneratingPremiumPdfV1}
+                  className={`shrink-0 flex items-center justify-center gap-2 bg-gradient-to-r from-[#2E1F05] via-[#5C410D] to-[#2E1F05] hover:brightness-110 text-[#FFE8A3] px-5 py-4 rounded-xl font-extrabold text-sm transition-all duration-300 shadow-xl border-2 border-[#D4AF37] hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${isPreparingStory ? "opacity-60 cursor-not-allowed" : ""}`}
+                >
+                  <span className="text-lg">🎧✨</span>
+                  <span>
+                    {isPreparingStory
+                      ? (pdfLanguage === "kn" ? "ಕಥಾ ಆಡಿಯೋ ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : pdfLanguage === "hi" ? "ऑडियो-स्टोरी तैयार हो रही है..." : pdfLanguage === "te" ? "ఆడియో-స్టోరీ సిద్ధమవుతోంది..." : pdfLanguage === "ta" ? "ஆடியோ-ஸ்டோரி தயாராகிறது..." : "Preparing Audio-Story...")
+                      : (pdfLanguage === "kn" ? "ಆಲಿಸಿ & ಸ್ವೈಪ್ ಮಾಡಿ (Audio-Story)" : pdfLanguage === "hi" ? "सुनें और स्वाइप करें (Audio-Story)" : pdfLanguage === "te" ? "వినండి & స్వైప్ చేయండి (Audio-Story)" : pdfLanguage === "ta" ? "கேட்டு ஸ்வைப் செய்க (Audio-Story)" : "Listen & Swipe (Audio-Story)")}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => {
                     setModalTriggerSource("royal-a4");
                     setIsPersonalizationModalOpen(true);
@@ -4998,6 +5050,18 @@ Return ONLY this JSON (no extra text before or after):
           </div>
         </div>
       )}
+
+      {/* Interactive Listen & Swipe Audio-Story Companion (Read-Only V1 Payload) */}
+      <BhavishyaAudioStoryPlayer
+        isOpen={isStoryPlayerOpen}
+        payload={cachedStoryPayload?.payload || null}
+        language={pdfLanguage}
+        onClose={() => setIsStoryPlayerOpen(false)}
+        onDownloadPdf={() => {
+          setIsStoryPlayerOpen(false);
+          void generatePremiumPDFV1({ maritalStatus: liveMaritalStatus, childrenStatus: liveChildrenStatus });
+        }}
+      />
     </div>
   );
 }

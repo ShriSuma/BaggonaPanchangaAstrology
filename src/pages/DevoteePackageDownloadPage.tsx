@@ -30,6 +30,7 @@ import { MultiPeriodQrCardTemplate } from "../components/packageDownload/MultiPe
 import { DivyaBhavishyaQnaPdfTemplate, type PackageQuestionItem } from "../components/packageDownload/DivyaBhavishyaQnaPdfTemplate";
 import { generateAnswerForQuestion } from "../components/packageDownload/packageAnswerEngine";
 import { prepareBhavishyaV1Data, captureBhavishyaV1Pdf } from "../features/premiumPdf/bhavishyaV1Service";
+import { BhavishyaAudioStoryPlayer } from "../features/bhavishyaAudioStory/BhavishyaAudioStoryPlayer";
 import { PdfTemplate } from "../components/RamanBhavishya/PdfTemplate";
 import { FiveYearPredictionPdfTemplate } from "../components/fiveYearPrediction/FiveYearPredictionPdfTemplate";
 import {
@@ -171,6 +172,9 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
   // Bhavishya V1 payload state for container rendering
   const [bhavishyaV1Payload, setBhavishyaV1Payload] = useState<any>(null);
   const bhavishyaV1Ref = useRef<HTMLDivElement>(null);
+  const [isStoryPlayerOpen, setIsStoryPlayerOpen] = useState<boolean>(false);
+  const [isPreparingStory, setIsPreparingStory] = useState<boolean>(false);
+  const [storyPayloadLangKey, setStoryPayloadLangKey] = useState<string>("");
 
   // 5-Year Prediction payload state for container rendering
   const [fiveYearPayload, setFiveYearPayload] = useState<FiveYearPredictionPayload | null>(null);
@@ -569,6 +573,52 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
       alert(`Download failed: ${err?.message || "Unknown error"}`);
     } finally {
       setSingleDownloadingId(null);
+    }
+  };
+
+  // Open Interactive Listen & Swipe Audio-Story companion (read-only V1 payload)
+  const handleOpenBhavishyaStory = async () => {
+    if (isPreparingStory) return;
+    const currentKey = `${devoteeName}_${birthDate}_${birthTime}_${selectedLang}`;
+    if (bhavishyaV1Payload && storyPayloadLangKey === currentKey) {
+      setIsStoryPlayerOpen(true);
+      return;
+    }
+    setIsPreparingStory(true);
+    try {
+      const sessionObj: KundliViewerSession = {
+        result: kundliResult,
+        input: {
+          name: devoteeName,
+          birthDate,
+          birthTime,
+          latitude,
+          longitude,
+          gender: gender === "female" ? "Female" : "Male",
+          maritalStatus,
+          childrenStatus
+        },
+        birthDateYmd: birthDate,
+        birthTimeHm: birthTime,
+        homePlaceName: placeLabel,
+        placeLabel: placeLabel,
+        dasha: [],
+        dailyPrediction: ""
+      };
+      const payload = await prepareBhavishyaV1Data(
+        sessionObj as any,
+        selectedLang,
+        geminiApiKey,
+        { maritalStatus, childrenStatus },
+        () => {}
+      );
+      setBhavishyaV1Payload(payload);
+      setStoryPayloadLangKey(currentKey);
+      setIsStoryPlayerOpen(true);
+    } catch (err: any) {
+      alert(`Audio-Story open failed: ${err?.message || "Error"}`);
+    } finally {
+      setIsPreparingStory(false);
     }
   };
 
@@ -1848,14 +1898,25 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
                 {dict.item2Desc}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={singleDownloadingId === "bhavishya_v1"}
-              onClick={handleDownloadBhavishyaV1}
-              className="w-full py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold border border-amber-400/40 transition-all flex items-center justify-center gap-1.5"
-            >
-              {singleDownloadingId === "bhavishya_v1" ? "ರಚನೆಯಾಗುತ್ತಿದೆ..." : dict.downloadSinglePdfBtn}
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={singleDownloadingId === "bhavishya_v1"}
+                onClick={handleDownloadBhavishyaV1}
+                className="w-full py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-bold border border-amber-400/40 transition-all flex items-center justify-center gap-1.5"
+              >
+                {singleDownloadingId === "bhavishya_v1" ? "ರಚನೆಯಾಗುತ್ತಿದೆ..." : dict.downloadSinglePdfBtn}
+              </button>
+              <button
+                type="button"
+                disabled={isPreparingStory}
+                onClick={() => { void handleOpenBhavishyaStory(); }}
+                data-testid="pkg-open-audio-story-btn"
+                className="w-full py-2 rounded-xl bg-[#2E1F05] hover:bg-[#422D09] text-[#FFE8A3] text-xs font-bold border border-[#D4AF37]/70 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {isPreparingStory ? "🎧 ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "🎧 Listen & Swipe (Audio-Story)"}
+              </button>
+            </div>
           </div>
 
           {/* Item 3: Daivika Parihara */}
@@ -2429,6 +2490,17 @@ export default function DevoteePackageDownloadPage(): JSX.Element {
           />
         )}
       </div>
+
+      <BhavishyaAudioStoryPlayer
+        isOpen={isStoryPlayerOpen}
+        payload={bhavishyaV1Payload}
+        language={selectedLang}
+        onClose={() => setIsStoryPlayerOpen(false)}
+        onDownloadPdf={() => {
+          setIsStoryPlayerOpen(false);
+          void handleDownloadBhavishyaV1();
+        }}
+      />
     </div>
   );
 }

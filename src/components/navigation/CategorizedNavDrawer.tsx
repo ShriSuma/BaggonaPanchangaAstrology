@@ -63,6 +63,24 @@ export default function CategorizedNavDrawer({
   const categories: NavCategoryConfig[] = useMemo(() => {
     return [
       {
+        id: "reels",
+        titleKey: "cat_reels_shorts",
+        icon: "🎬",
+        accentColor: "text-yellow-300 border-yellow-400/50",
+        headerBg: "bg-gradient-to-r from-amber-950/70 to-yellow-950/50 hover:from-amber-900/70 text-yellow-200",
+        items: [
+          {
+            page: "bhavishya_reels_studio",
+            icon: "🎬",
+            labelKey: "bhavishya_reels_studio",
+            badge: "3D Reels",
+            badgeColor: "bg-yellow-400/30 text-yellow-200 border-yellow-300/60",
+            visible: true,
+            keywords: ["reels", "shorts", "instagram", "youtube", "audio", "story", "3d", "voice", "bhavishya"]
+          }
+        ]
+      },
+      {
         id: "panchanga",
         titleKey: "cat_panchanga_calendar",
         icon: "📅",

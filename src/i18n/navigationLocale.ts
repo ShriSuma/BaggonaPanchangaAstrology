@@ -8,6 +8,20 @@ export const T_DRAWER_NAV: Record<string, Record<SupportedNavLang, string>> = {
     te: "నావిగేషన్ మెనూ",
     ta: "வழிசெலுத்தல் பட்டி"
   },
+  cat_reels_shorts: {
+    kn: "೩D ರೀಲ್ಸ್ & ಆಡಿಯೋ ಸ್ಟುಡಿಯೋ",
+    en: "3D Reels & Audio Studio",
+    hi: "3D रील्स एवं ऑडियो स्टूडियो",
+    te: "3D రీల్స్ & ఆడియో స్టూడియో",
+    ta: "3D ரீல்ஸ் & ஆடியோ ஸ்டுடியோ"
+  },
+  bhavishya_reels_studio: {
+    kn: "ಭವಿಷ್ಯ ರೀಲ್ಸ್ (3D + Audio Shorts)",
+    en: "Bhavishya Reels (3D Shorts)",
+    hi: "भविष्य रील्स (3D Shorts)",
+    te: "భవిష్య రీల్స్ (3D Shorts)",
+    ta: "பவிஷ்ய ரீல்ஸ் (3D Shorts)"
+  },
   premiumSection: {
     kn: "ವಿಶೇಷ ಜ್ಯೋತಿಷ್ಯ ಸೇವೆಗಳು",
     en: "Premium Astrological Services",

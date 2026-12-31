@@ -2075,6 +2075,15 @@ export const SuperAdminDashboard: React.FC = () => {
             <span>ಅರ್ಚಕರ ಧ್ವನಿ ಡೇಟಾಬೇಸ್ & ವಾಯ್ಸ್ ವಾಲ್ಟ್</span>
           </button>
 
+          <a
+            href="/voice-studio"
+            data-testid="superadmin-open-voice-studio-link"
+            className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 bg-gradient-to-r from-[#2E1F05] via-[#5C410D] to-[#2E1F05] text-[#FFE8A3] border border-[#D4AF37] shadow-md hover:brightness-110"
+          >
+            <span>✨🎙️</span>
+            <span>New Voice ID Studio (/voice-studio)</span>
+          </a>
+
           <button
             type="button"
             onClick={() => setActiveTab("pricing")}

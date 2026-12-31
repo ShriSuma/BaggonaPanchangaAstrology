@@ -62,6 +62,13 @@ import SuperAdminQrQaPage from "./pages/SuperAdminQrQaPage";
 import PriestDoshaPrescriptionPage from "./pages/PriestDoshaPrescriptionPage";
 import LivePrashnaOraclePage from "./pages/LivePrashnaOraclePage";
 import BalaQuestPortalPage from "./pages/BalaQuestPortalPage";
+import VoiceStudioPage from "./pages/VoiceStudioPage";
+import BhavishyaReelsStudioPage from "./pages/BhavishyaReelsStudioPage";
+import PublicBhavishyaReelsPage from "./pages/PublicBhavishyaReelsPage";
+import {
+  decodeBhavishyaReelsToken,
+  extractReelsTokenFromUrl
+} from "./features/bhavishyaAudioStory/bhavishyaReelsToken";
 import { decodeBalaQuestToken } from "./features/balaBhavishya/balaBhavishyaEngine";
 
 export default function App(): JSX.Element {
@@ -99,7 +106,31 @@ export default function App(): JSX.Element {
     window.location.hash.includes("#link-generator")
   );
 
-  const isConsultationRoute = typeof window !== "undefined" && !isConsultationGeneratorRoute && !isPriestPanchangaRoute && (
+  const isPublicBhavishyaReelsRoute = typeof window !== "undefined" && (
+    window.location.pathname === "/bhavishya-reels" ||
+    window.location.pathname.startsWith("/bhavishya-reels/") ||
+    window.location.search.includes("portal=bhavishya_reels") ||
+    window.location.hash.includes("#/bhavishya-reels")
+  );
+
+  const isBhavishyaReelsStudioRoute = typeof window !== "undefined" && !isPublicBhavishyaReelsRoute && (
+    window.location.pathname === "/bhavishya-reels-studio" ||
+    window.location.pathname.startsWith("/bhavishya-reels-studio/") ||
+    window.location.search.includes("page=bhavishya_reels_studio") ||
+    window.location.hash.includes("#/bhavishya-reels-studio")
+  );
+
+  const isVoiceStudioRoute = typeof window !== "undefined" && !isPublicBhavishyaReelsRoute && (
+    window.location.pathname === "/voice-studio" ||
+    window.location.pathname.startsWith("/voice-studio/") ||
+    window.location.pathname.startsWith("/voice-id-studio") ||
+    window.location.search.includes("page=voice_studio") ||
+    window.location.search.includes("portal=voice_studio") ||
+    window.location.hash.includes("#/voice-studio") ||
+    window.location.hash.includes("#voice-studio")
+  );
+
+  const isConsultationRoute = typeof window !== "undefined" && !isConsultationGeneratorRoute && !isPriestPanchangaRoute && !isVoiceStudioRoute && !isPublicBhavishyaReelsRoute && !isBhavishyaReelsStudioRoute && (
     window.location.pathname === "/consultation" ||
     window.location.pathname.startsWith("/consultation/") ||
     window.location.pathname === "/chat-session" ||
@@ -533,6 +564,39 @@ export default function App(): JSX.Element {
     }
   })();
 
+  const hasValidReelsToken = (() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const raw = extractReelsTokenFromUrl();
+      return Boolean(raw && decodeBhavishyaReelsToken(raw));
+    } catch {
+      return false;
+    }
+  })();
+
+  const EXT_REELS_LOCK_KEY = "baggona_ext_reels_lock_v1";
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (isAuthenticated) {
+        window.sessionStorage.removeItem(EXT_REELS_LOCK_KEY);
+      } else if (isPublicBhavishyaReelsRoute && hasValidReelsToken) {
+        window.sessionStorage.setItem(EXT_REELS_LOCK_KEY, "1");
+      }
+    } catch {}
+  }, [isAuthenticated, isPublicBhavishyaReelsRoute, hasValidReelsToken]);
+
+  const isExternallyLockedToReels =
+    typeof window !== "undefined" &&
+    !isAuthenticated &&
+    (() => {
+      try {
+        return window.sessionStorage.getItem(EXT_REELS_LOCK_KEY) === "1";
+      } catch {
+        return false;
+      }
+    })();
+
   const EXT_BALA_LOCK_KEY = "baggona_ext_child_lock_v1";
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -707,11 +771,43 @@ export default function App(): JSX.Element {
     void run();
   }, [hydrateSettings, checkSession, setConsentResolved, isConsultationRoute, isConsultationGeneratorRoute, isKarmaMandalaRoute, isSandhyavandanaRoute, isDailyRoute, isAcademyRoute, isBalaQuestRoute, isPublicKundliRoute, isPublisherRoute, isQuickCalendarRoute, isCalendarRoute, isDoshaDeskRoute, isPrashnaOracleRoute, isDoshasRoute, isAstodayaGrahanaRoute, isAstrologyQARoute, isPriestPortalRoute, isGuidedPoojaRoute, isOmkarDeskRoute, isAntarangaRoute, isHotelQrRoute, isQrQaRoute]);
 
-  // STRICT AUTHENTICATION LOCK FOR EXTERNAL CHILD QUEST RECIPIENTS:
-  // If an unauthenticated visitor arrived via /bala-quest external link, block navigation
-  // to any other portal or page unless they authenticate first (except standalone /consultation links).
+  // STANDALONE LOCKED PUBLIC BHAVISHYA REELS ENDPOINT (ZERO menus, ZERO system access!)
+  if (isPublicBhavishyaReelsRoute) {
+    return (
+      <ErrorBoundary>
+        <PublicBhavishyaReelsPage />
+      </ErrorBoundary>
+    );
+  }
+
+  // STRICT AUTHENTICATION LOCK FOR EXTERNAL BHAVISHYA REELS & CHILD QUEST RECIPIENTS:
+  // If an unauthenticated visitor arrived via /bhavishya-reels or /bala-quest external link,
+  // block navigation to ANY other portal, menu, or page unless they authenticate first.
+  if (!isAuthenticated && isExternallyLockedToReels && !isPublicBhavishyaReelsRoute && !isConsultationRoute) {
+    return <LoginPage />;
+  }
+
   if (!isAuthenticated && isExternallyLockedToChildQuest && !isBalaQuestRoute && !isConsultationRoute) {
     return <LoginPage />;
+  }
+
+  if (isBhavishyaReelsStudioRoute) {
+    if (!isAuthenticated) return <LoginPage />;
+    return (
+      <ErrorBoundary>
+        <Layout>
+          <BhavishyaReelsStudioPage />
+        </Layout>
+      </ErrorBoundary>
+    );
+  }
+
+  if (isVoiceStudioRoute) {
+    return (
+      <ErrorBoundary>
+        <VoiceStudioPage />
+      </ErrorBoundary>
+    );
   }
 
   if (isAntarangaRoute) {
@@ -1023,6 +1119,7 @@ export default function App(): JSX.Element {
           isMasterOrSuperAdmin ? <HotelTableQrPage /> : <LoginPage />
         )}
         {currentPage === "antaranga" && <AntarangadaSatyaPage />}
+        {currentPage === "bhavishya_reels_studio" && <BhavishyaReelsStudioPage />}
       </Layout>
     </ErrorBoundary>
   );

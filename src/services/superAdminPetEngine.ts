@@ -862,6 +862,22 @@ export const APPLICATION_PAGES_DIRECTORY: Record<
       kn: "ಹೋಟೆಲ್ ಭಕ್ತರಿಗಾಗಿ ಉಚಿತ ಅಂತರಂಗದ ಗುಪ್ತ ರಹಸ್ಯ ದರ್ಶನ ಹಾಗೂ ₹೩೫೦ ಪ್ರೀಮಿಯಂ ೫-ವರ್ಷಗಳ ಮಹಾ ಜಾತಕ ಪಿಡಿಎಫ್ ಡೌನ್‌ಲೋಡ್.",
       en: "Hotel dining guest portal providing 100% free Antarangada Satya dark secrets and instant ₹350 UPI purchase of the 5-Year Master Horoscope PDF."
     }
+  },
+  bhavishya_reels_studio: {
+    name: {
+      kn: "ಭವಿಷ್ಯ ರೀಲ್ಸ್ (3D + Audio Shorts)",
+      en: "Bhavishya Reels Studio (3D Shorts)",
+      hi: "भविष्य रील्स स्टूडियो (3D Shorts)",
+      te: "భవిష్య రీల్స్ స్టూడియో (3D Shorts)",
+      ta: "பவிஷ்ய ரீல்ஸ் ஸ்டுடியோ (3D Shorts)"
+    },
+    category: "kundli",
+    icon: "🎬",
+    keywords: ["reels", "shorts", "instagram", "youtube", "audio story", "3d", "bhavishya reels", "ರೀಲ್ಸ್"],
+    description: {
+      kn: "3D ವಾರ್ಪ್ ಪ್ರವೇಶ, ಜನ್ಮ ಪತ್ರಿಕೆ, ಐಚ್ಛಿಕ ಸಮಯ ಹಾಗೂ ಲಾಕ್ ಮಾಡಿದ Instagram Reels ಶೈಲಿಯ ಆಡಿಯೋ-ಸ್ಟೋರಿ ಲಿಂಕ್ ಜನರೇಟರ್.",
+      en: "Generates locked public Instagram Reels / YouTube Shorts Bhavishya Audio-Story links with 3D warp intro and optional birth time bands."
+    }
   }
 };
 
