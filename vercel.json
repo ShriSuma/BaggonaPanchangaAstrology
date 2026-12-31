@@ -18,6 +18,10 @@
       "destination": "/api/razorpay-checkout?action=verify"
     },
     {
+      "source": "/api/voice-clone-tts",
+      "destination": "/api/indic-tts?action=clone"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
