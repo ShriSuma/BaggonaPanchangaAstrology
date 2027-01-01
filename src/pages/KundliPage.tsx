@@ -112,12 +112,16 @@ import gotrasI18n from "../data/gotrasI18n.json";
 import { resolveDevoteeDisplayName } from "../utils/transliterator";
 import { GRAHA_7L, NAKSHATRA_7L, RASHI_7L, toNativeDigits7L } from "../services/sampoornaMaster25Locale7L";
 import { isRoughIndiaRegion } from "../core/placeTime";
-import { resolvePlaceFromPincode, GERMAN_MAJOR_CITIES } from "../services/locationApi";
+import { resolvePlaceFromPincode, GERMAN_MAJOR_CITIES, type CitySearchResult } from "../services/locationApi";
+import { CityAutocomplete } from "../components/kundli/CityAutocomplete";
 import { useAuthStore, SUPER_ADMIN_USERNAMES } from "../features/auth/authStore";
 import { DevoteeDatabaseSearchModal } from "../components/kundli/DevoteeDatabaseSearchModal";
 import type { DevoteeProfile } from "../services/devoteeSearchService";
 import { SpecialDivineConsultationModal } from "../components/consultation/SpecialDivineConsultationModal";
 import { KundliReadingGurukulaModal } from "../components/kundli/KundliReadingGurukulaModal";
+import { KundliPortal3DLoader } from "../components/loaders/KundliPortal3DLoader";
+import { KundliActionsDrawer, type KundliActionItem } from "../components/kundli/KundliActionsDrawer";
+import { APP_VERSION } from "../config/appVersion";
 import {
   ComicStudioExperience,
   ComicStoryPdfTemplate,
@@ -168,6 +172,11 @@ export default function KundliPage(): JSX.Element {
   const dashaExportRef = useRef<HTMLDivElement>(null);
   const [activeView, setActiveView] = useState<"jataka" | "dasha" | "remedy" | "lifeguidance" | "balavidya">("jataka");
   const [dashaViewType, setDashaViewType] = useState<"grid" | "visualization">("grid");
+  const [isActionsDrawerOpen, setIsActionsDrawerOpen] = useState(false);
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false);
+  const [showPlaceRefine, setShowPlaceRefine] = useState(false);
+  const [isGeneratingKundli, setIsGeneratingKundli] = useState(false);
+  const [isClosingLoader, setIsClosingLoader] = useState(false);
 
   const [pdfLanguage, setPdfLanguage] = useState<string>(i18n.language);
   const [remedyPdfLanguage, setRemedyPdfLanguage] = useState<string>(i18n.language || "kn");
@@ -259,6 +268,12 @@ export default function KundliPage(): JSX.Element {
     }
   }, [isPackageSelectModalOpen, bundleModalOpen, isGeneratingPremiumBundle]);
 
+  const [isCustomGotra, setIsCustomGotra] = useState<boolean>(() => {
+    const initialGotra = (initialSession?.input?.gothra ?? initialDraft?.input?.gothra ?? "").trim();
+    return Boolean(
+      initialGotra && !GOTRA_OPTIONS.some((opt) => opt.toLowerCase() === initialGotra.toLowerCase())
+    );
+  });
   const [includePriestCalendar, setIncludePriestCalendar] = useState<boolean>(
     () => initialSession?.includePriestCalendar ?? initialDraft?.includePriestCalendar ?? false
   );
@@ -291,6 +306,8 @@ export default function KundliPage(): JSX.Element {
   const [birthTimeHm, setBirthTimeHm] = useState<string>(() => initialSession?.birthTimeHm ?? initialDraft?.birthTimeHm ?? "");
   const [locationCore, setLocationCore] = useState<string>(() => initialSession?.placeLabel ?? initialDraft?.placeLabel ?? placeLabelStore);
   const [homePlaceName, setHomePlaceName] = useState<string>(() => initialSession?.homePlaceName ?? initialDraft?.homePlaceName ?? "");
+  const [cityQuery, setCityQuery] = useState<string>(() => initialSession?.placeLabel ?? initialDraft?.placeLabel ?? "");
+  const [selectedCityPlace, setSelectedCityPlace] = useState<CitySearchResult | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [narrative, setNarrative] = useState("");
   const [narrativeLoading, setNarrativeLoading] = useState(false);
@@ -466,19 +483,39 @@ export default function KundliPage(): JSX.Element {
     setLocationCore(place);
     setHomePlaceName("");
     pushPlaceToStore(lat, lng, place, pin);
+    setCityQuery(place || "");
+    setSelectedCityPlace(
+      place
+        ? {
+            id: `db-${devotee.id}`,
+            name: place,
+            region: pin ? `PIN ${pin}` : "Saved location",
+            country: "",
+            countryCode: /^[1-9]\d{5}$/.test(pin || "") ? "IN" : "GL",
+            pincode: pin,
+            lat,
+            lng,
+            source: "india"
+          }
+        : null
+    );
 
     if (pin) {
       lastResolvedPinRef.current = pin;
     }
 
-    // 4. Gotra matching against GOTRA_OPTIONS
+    // 4. Gotra matching against GOTRA_OPTIONS (supports custom "Other" gotras)
     let matchedGotra = devotee.gothra?.trim() || "";
+    let customFlag = false;
     if (matchedGotra) {
       const found = GOTRA_OPTIONS.find((g) => g.toLowerCase() === matchedGotra.toLowerCase());
       if (found) {
         matchedGotra = found;
+      } else {
+        customFlag = true;
       }
     }
+    setIsCustomGotra(customFlag);
 
     // 5. Update form state
     setForm((f) => ({
@@ -675,7 +712,15 @@ export default function KundliPage(): JSX.Element {
         let foundGothra = text.trim();
         const gothraMatch = text.match(/(?:gothra|ಗೋತ್ರ)\s+([a-z\u0C80-\u0CFF]+)|([a-z\u0C80-\u0CFF]+)\s+(?:gothra|ಗೋತ್ರ)/i);
         if (gothraMatch) foundGothra = gothraMatch[1] || gothraMatch[2];
-        setForm(f => ({ ...f, gothra: foundGothra.charAt(0).toUpperCase() + foundGothra.slice(1) }));
+        const formatted = foundGothra.charAt(0).toUpperCase() + foundGothra.slice(1);
+        const matchedOpt = GOTRA_OPTIONS.find((opt) => opt.toLowerCase() === formatted.toLowerCase());
+        if (matchedOpt) {
+          setIsCustomGotra(false);
+          setForm(f => ({ ...f, gothra: matchedOpt }));
+        } else {
+          setIsCustomGotra(true);
+          setForm(f => ({ ...f, gothra: formatted }));
+        }
         return;
       }
 
@@ -789,14 +834,26 @@ export default function KundliPage(): JSX.Element {
     let lat = form.latitude;
     let lng = form.longitude;
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    const hasValidIndianPin = /^[1-9]\d{5}$/.test(pin);
+    const hasValidCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+    const hasCitySelection = Boolean(
+      hasValidCoords &&
+        (selectedCityPlace ||
+          (cityQuery.trim().length >= 3 && locationCore.trim().length > 0 && !/pin not found|loading/i.test(locationCore)) ||
+          (homePlaceName.trim().length > 0 && locationCore.trim().length > 0))
+    );
 
-    if (!pin || !/^[1-9]\d{5}$/.test(pin)) {
+    if (!hasValidIndianPin && !hasCitySelection) {
       if (isOffline) {
         pin = "581326";
         lat = 14.5479;
         lng = 74.3188;
       } else {
-        setError(t("kundli.pincodeRequired"));
+        setError(
+          i18n.language.startsWith("kn")
+            ? "ದಯವಿಟ್ಟು ನಗರದ ಹೆಸರನ್ನು (3+ ಅಕ್ಷರಗಳು) ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ 6-ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ."
+            : "Please select a city name (type 3+ letters) or enter a valid 6-digit PIN code."
+        );
         return;
       }
     }
@@ -818,91 +875,131 @@ export default function KundliPage(): JSX.Element {
     };
 
     setError("");
-    const output = await calculateKundliWithPlaceSun(payload, { ayanamsaModel, nodeType });
-    setResult(output);
-    const birthCtx = {
-      birthDate,
-      birthTime,
-      latitude: form.latitude,
-      longitude: form.longitude,
-      ayanamsaModel
-    };
-    const dp = getDailyPrediction(output, new Date(), t, form.name, birthCtx);
-    const dashaTimeline = generateDashaTimeline(output);
-    const predText = [dp.summary, dp.dashaLine, dp.timingLine].filter(Boolean).join("\n\n");
-    setDailyPrediction(predText);
-    setDasha(dashaTimeline);
-    setSession({
-      result: output,
-      input: payload,
-      birthDateYmd: birthDate,
-      birthTimeHm: birthTime,
-      homePlaceName,
-      placeLabel: combineUniquePlaceLabel(homePlaceName, locationCore),
-      dasha: dashaTimeline,
-      dailyPrediction: predText,
-      includePriestCalendar
-    });
+    const isTestEnv = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
+    const loaderStartMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    setIsClosingLoader(false);
+    setIsGeneratingKundli(true);
+
     try {
-      localStorage.setItem("baggona_kundli_session", JSON.stringify({
-        name: form.name,
-        birthDate: birthDate,
-        birthTime: birthTime,
-        gender: form.gender,
-        maritalStatus: form.maritalStatus,
-        nakshatraIndex: output.planets.find(p => p.name === "Moon")?.nakshatra.index,
-        rashiIndex: output.planets.find(p => p.name === "Moon")?.rashi.index,
-        pincode: form.pincode,
+      if (!isTestEnv && typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        await new Promise<void>((resolve) =>
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))
+        );
+      }
+
+      const output = await calculateKundliWithPlaceSun(payload, { ayanamsaModel, nodeType });
+      setResult(output);
+      setActiveView("jataka");
+      const birthCtx = {
+        birthDate,
+        birthTime,
         latitude: form.latitude,
         longitude: form.longitude,
+        ayanamsaModel
+      };
+      const dp = getDailyPrediction(output, new Date(), t, form.name, birthCtx);
+      const dashaTimeline = generateDashaTimeline(output);
+      const predText = [dp.summary, dp.dashaLine, dp.timingLine].filter(Boolean).join("\n\n");
+      setDailyPrediction(predText);
+      setDasha(dashaTimeline);
+      setSession({
+        result: output,
+        input: payload,
+        birthDateYmd: birthDate,
+        birthTimeHm: birthTime,
+        homePlaceName,
+        placeLabel: combineUniquePlaceLabel(homePlaceName, locationCore),
+        dasha: dashaTimeline,
+        dailyPrediction: predText,
         includePriestCalendar
-      }));
-    } catch {
-      // Ignore
+      });
+      try {
+        localStorage.setItem("baggona_kundli_session", JSON.stringify({
+          name: form.name,
+          birthDate: birthDate,
+          birthTime: birthTime,
+          gender: form.gender,
+          maritalStatus: form.maritalStatus,
+          nakshatraIndex: output.planets.find(p => p.name === "Moon")?.nakshatra.index,
+          rashiIndex: output.planets.find(p => p.name === "Moon")?.rashi.index,
+          pincode: form.pincode,
+          latitude: form.latitude,
+          longitude: form.longitude,
+          includePriestCalendar
+        }));
+      } catch {
+        // Ignore
+      }
+      const id = await saveKundli(payload, output);
+      setSavedId(id);
+      setNarrative("");
+      setNarrativeError("");
+      await analytics.track("kundli_generated");
+      await recordDailyHit();
+
+      // Cloud Firestore Sync with Discrete Columns
+      const moonPlanet = output.planets.find((p) => p.name === "Moon");
+      const nakshatraName = moonPlanet?.nakshatra?.english || "Ashwini";
+      const nakshatraKn = moonPlanet?.nakshatra?.sanskrit || "";
+
+      void saveKundliToFirestore({
+        id,
+        userId: "priest_shreeram",
+        priestName: "Shreeram Pandit",
+        name: payload.name || "Devotee",
+        gender: payload.gender || form.gender,
+        maritalStatus: payload.maritalStatus || form.maritalStatus,
+        birthDate: payload.birthDate,
+        birthTime: payload.birthTime,
+        placeName: placeLabelStore || "Custom Location",
+        latitude: payload.latitude,
+        longitude: payload.longitude,
+        pincode: payload.pincode,
+        gothra: payload.gothra?.trim() || undefined,
+        rashi: output.moonSign.english,
+        rashiSanskrit: output.moonSign.sanskrit,
+        nakshatra: nakshatraName,
+        nakshatraSanskrit: nakshatraKn,
+        pada: output.moonPada,
+        lagnaRashi: output.lagnaRashi.english,
+        sunSign: output.sunSign.english,
+        planetsSummary: output.planets.map((pl) => ({
+          name: pl.name,
+          degree: pl.degree,
+          rashi: pl.rashi.english,
+          house: pl.house,
+          isRetrograde: pl.isRetrograde
+        })),
+        kundliData: output,
+        createdAt: new Date().toISOString()
+      });
+
+      if (!isTestEnv) {
+        const minDisplayMs = 2400;
+        const elapsed =
+          (typeof performance !== "undefined" ? performance.now() : Date.now()) - loaderStartMs;
+        if (elapsed < minDisplayMs) {
+          await new Promise((resolve) => setTimeout(resolve, minDisplayMs - elapsed));
+        }
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+          await new Promise<void>((resolve) =>
+            window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))
+          );
+        }
+        setIsClosingLoader(true);
+        await new Promise((resolve) => setTimeout(resolve, 320));
+      }
+    } catch (genErr) {
+      console.error("Failed to generate Kundali:", genErr);
+      setError(
+        i18n.language.startsWith("kn")
+          ? "ಕುಂಡಲಿ ಗಣನೆಯಲ್ಲಿ ದೋಷ ಉಂಟಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+          : "Could not generate Kundali. Please verify your birth details and try again."
+      );
+    } finally {
+      setIsClosingLoader(false);
+      setIsGeneratingKundli(false);
     }
-    const id = await saveKundli(payload, output);
-    setSavedId(id);
-    setNarrative("");
-    setNarrativeError("");
-    await analytics.track("kundli_generated");
-    await recordDailyHit();
-
-    // Cloud Firestore Sync with Discrete Columns
-    const moonPlanet = output.planets.find((p) => p.name === "Moon");
-    const nakshatraName = moonPlanet?.nakshatra?.english || "Ashwini";
-    const nakshatraKn = moonPlanet?.nakshatra?.sanskrit || "";
-
-    void saveKundliToFirestore({
-      id,
-      userId: "priest_shreeram",
-      priestName: "Shreeram Pandit",
-      name: payload.name || "Devotee",
-      gender: payload.gender || form.gender,
-      maritalStatus: payload.maritalStatus || form.maritalStatus,
-      birthDate: payload.birthDate,
-      birthTime: payload.birthTime,
-      placeName: placeLabelStore || "Custom Location",
-      latitude: payload.latitude,
-      longitude: payload.longitude,
-      pincode: payload.pincode,
-      gothra: payload.gothra?.trim() || undefined,
-      rashi: output.moonSign.english,
-      rashiSanskrit: output.moonSign.sanskrit,
-      nakshatra: nakshatraName,
-      nakshatraSanskrit: nakshatraKn,
-      pada: output.moonPada,
-      lagnaRashi: output.lagnaRashi.english,
-      sunSign: output.sunSign.english,
-      planetsSummary: output.planets.map((pl) => ({
-        name: pl.name,
-        degree: pl.degree,
-        rashi: pl.rashi.english,
-        house: pl.house,
-        isRetrograde: pl.isRetrograde
-      })),
-      kundliData: output,
-      createdAt: new Date().toISOString()
-    });
   };
 
   const summaryText = useMemo(() => {
@@ -1977,7 +2074,8 @@ export default function KundliPage(): JSX.Element {
 
   const fillTestKundali = () => {
     const testDate = new Date(1993, 4, 31, 9, 25, 0);
-    setForm(f => ({
+    setIsCustomGotra(false);
+    setForm((f) => ({
       ...f,
       name: "Shreeram Pandit",
       birthDate: "1993-05-31",
@@ -1994,416 +2092,986 @@ export default function KundliPage(): JSX.Element {
     setBirthTimeHm("09:25");
   };
 
+  const isKnUi = Boolean(i18n.language?.startsWith("kn"));
+  const uiLangSeven: SevenLang = normalizeSevenLang(i18n.language || "en");
+
+  const pdfLanguageOptions = [
+    { code: "kn", label: "ಕನ್ನಡ" },
+    { code: "en", label: "English" },
+    { code: "hi", label: "हिन्दी" },
+    { code: "mr", label: "मराठी" },
+    { code: "te", label: "తెలుగు" },
+    { code: "ta", label: "தமிழ்" },
+    { code: "ml", label: "മലയാളം" }
+  ];
+
+  const gotraSelectValue = isCustomGotra
+    ? "__OTHER__"
+    : GOTRA_OPTIONS.find((opt) => opt.toLowerCase() === (form.gothra ?? "").trim().toLowerCase()) ?? "";
+
+  const handleEditDetails = () => {
+    useKundliViewerStore.getState().resetResult();
+    setResult(null);
+    setIsActionsDrawerOpen(false);
+  };
+
+  const handleResetKundali = () => {
+    clearKundliSession();
+    setResult(null);
+    setIsCustomGotra(false);
+    setShowOptionalDetails(false);
+    setShowPlaceRefine(false);
+    setIsActionsDrawerOpen(false);
+    setForm({
+      name: "",
+      birthDate: "",
+      birthTime: "",
+      latitude: defaultLat,
+      longitude: defaultLng,
+      gothra: "",
+      gender: "Male",
+      pincode: pincodeStore || undefined
+    });
+    setBirthDatePicker(null);
+    setBirthTimeHm("");
+    setHomePlaceName("");
+    setCityQuery("");
+    setSelectedCityPlace(null);
+    setLocationCore(placeLabelStore);
+    setDasha([]);
+    setDailyPrediction("");
+  };
+
+  const handleDownloadKundaliOnly = async () => {
+    const el = traditionalExportRef.current;
+    const dashaEl = dashaExportRef.current;
+    if (!el) return;
+    try {
+      setIsTranslating(true);
+      setDynamicValues({});
+      await new Promise((r) => setTimeout(r, 100));
+      if (dashaEl) {
+        setIsGeneratingDashaPdf(true);
+        await exportPanchangaWithDashaPdf(el, dashaEl, `baggona-janana-kundali-${form.name || "chart"}`);
+        setIsGeneratingDashaPdf(false);
+      } else {
+        await exportElementAsPdf(el, `baggona-janana-kundali-${form.name || "chart"}`);
+      }
+    } catch (e) {
+      console.error("PDF generation failed:", e);
+      setIsGeneratingDashaPdf(false);
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
+  const handleDownloadDashaPdfOnly = async () => {
+    setIsGeneratingDashaPdf(true);
+    try {
+      await new Promise((r) => setTimeout(r, 100));
+      const el = dashaExportRef.current;
+      if (el) {
+        await exportDashaPdf(el, `Dasha_Bhukti_Timeline_${form.name || "chart"}`);
+      }
+    } catch (e) {
+      console.error("PDF generation failed:", e);
+    } finally {
+      setIsGeneratingDashaPdf(false);
+    }
+  };
+
+  const activeViewLabel = useMemo(() => {
+    switch (activeView) {
+      case "dasha":
+        return isKnUi ? "ದಶಾ-ಭುಕ್ತಿ" : "Dasha Bhukti";
+      case "remedy":
+        return isKnUi ? "ದೈವಿಕ ಪರಿಹಾರ" : "Divine Remedies";
+      case "lifeguidance":
+        return isKnUi ? "ಜೀವನ ಮಾರ್ಗದರ್ಶನ" : "Life Guidance";
+      case "balavidya":
+        return isKnUi ? "ಬಾಲ ವಿದ್ಯಾ" : "Bala Vidya";
+      case "jataka":
+      default:
+        return isKnUi ? "ಜಾತಕ ವಿವರ" : "Jataka Details";
+    }
+  }, [activeView, isKnUi]);
+
+  const heroSnapshots = useMemo(() => {
+    if (!result) return null;
+    const moonPlanet = result.planets.find((p) => p.name === "Moon");
+    const lagnaText = RASHI_L5[result.lagnaRashi.index]
+      ? pick(RASHI_L5[result.lagnaRashi.index], i18n.language || "en")
+      : result.lagnaRashi.english;
+    const rashiText = RASHI_L5[result.moonSign.index]
+      ? pick(RASHI_L5[result.moonSign.index], i18n.language || "en")
+      : result.moonSign.english;
+    const nakIdx = moonPlanet?.nakshatra?.index;
+    const nakText =
+      typeof nakIdx === "number" && NAKSHATRA_7L[nakIdx]
+        ? NAKSHATRA_7L[nakIdx][uiLangSeven] || NAKSHATRA_7L[nakIdx].en
+        : moonPlanet?.nakshatra?.sanskrit || moonPlanet?.nakshatra?.english || "—";
+    const padaNum = toNativeDigits7L(result.moonPada, i18n.language || "en");
+    return {
+      lagnaText,
+      rashiText,
+      nakText,
+      padaText: isKnUi ? `ಪಾದ ${padaNum}` : `Pada ${padaNum}`
+    };
+  }, [result, i18n.language, uiLangSeven, isKnUi]);
+
+  const kundliActionItems: KundliActionItem[] = [
+    // Group 1: Explore Your Chart Views
+    {
+      id: "view-jataka",
+      group: "views",
+      icon: "📜",
+      title: isKnUi ? "ಜಾತಕ & ಪಂಚಾಂಗ ವಿವರ" : "Jataka Details",
+      subtitle: isKnUi ? "ದಕ್ಷಿಣ ಭಾರತೀಯ ಪತ್ರಿಕೆ ಹಾಗೂ ಗ್ರಹ ಸ್ಥಿತಿ" : "Traditional South Indian Patrika & planetary grid",
+      active: activeView === "jataka",
+      tone: "gold",
+      onClick: () => setActiveView("jataka")
+    },
+    {
+      id: "view-dasha",
+      group: "views",
+      icon: "🪐",
+      title: isKnUi ? "ಸಂಪೂರ್ಣ ದಶಾ-ಭುಕ್ತಿ" : "Complete Dasha Bhukti",
+      subtitle: isKnUi ? "೧೨೦ ವರ್ಷಗಳ ಮಹಾದಶಾ & ಭುಕ್ತಿ ಕಾಲಚಕ್ರ" : "120-year Vimshottari grid & visual timeline",
+      active: activeView === "dasha",
+      tone: "indigo",
+      onClick: () => setActiveView("dasha")
+    },
+    {
+      id: "view-remedy",
+      group: "views",
+      icon: "🪔",
+      title: isKnUi ? "ದೈವಿಕ ಪರಿಹಾರಗಳು" : "Divine Remedies",
+      subtitle: isKnUi ? "ಮಂತ್ರ, ಸ್ತೋತ್ರ, ಜಪ ಹಾಗೂ ಶಾಸ್ತ್ರೋಕ್ತ ವಿಧಾನ" : "Mantras, temple remedies & ritual guidance",
+      active: activeView === "remedy",
+      tone: "gold",
+      onClick: () => setActiveView("remedy")
+    },
+    {
+      id: "view-lifeguidance",
+      group: "views",
+      icon: "🧭",
+      title: isKnUi ? "ಪರಿಪೂರ್ಣ ಜೀವನ ಮಾರ್ಗದರ್ಶನ" : "Life Guidance",
+      subtitle: isKnUi ? "ವೃತ್ತಿ, ಧನ ಹಾಗೂ ದೈನಂದಿನ ದಿಕ್ಕು" : "Career, harmony & personal life direction",
+      active: activeView === "lifeguidance",
+      tone: "default",
+      onClick: () => setActiveView("lifeguidance")
+    },
+    {
+      id: "view-balavidya",
+      group: "views",
+      icon: "🌱",
+      title: isKnUi ? "ಬಾಲ ವಿದ್ಯಾ & ಸಂಸ್ಕಾರ ಮಂಡಲ" : "Bala Vidya & Student Hub",
+      subtitle: isKnUi ? "ಮಕ್ಕಳ ವಿದ್ಯೆ, ಏಕಾಗ್ರತೆ & ಸಂಸ್ಕಾರ ಮಾರ್ಗ" : "Student focus, sanskara & nurturing insights",
+      active: activeView === "balavidya",
+      tone: "emerald",
+      onClick: () => setActiveView("balavidya")
+    },
+
+    // Group 2: Deep Readings & Consultations
+    {
+      id: "insight-bhagyodaya",
+      group: "insights",
+      icon: "🌟",
+      title: isKnUi ? "ಭಾಗ್ಯೋದಯ ಮಹಾದರ್ಶನ" : "View Bhagyodaya Dossier",
+      subtitle: isKnUi ? "ಧನ ಯೋಗ, ಸಾಲ ಮುಕ್ತಿ & ೧೦ ವರ್ಷಗಳ ಸುವರ್ಣ ಕಾಲ" : "10-year golden milestones, wealth & destiny dossier",
+      tone: "gold",
+      onClick: () => useAppStore.getState().setPage("bhagyodaya")
+    },
+    {
+      id: "insight-instant",
+      group: "insights",
+      icon: "🔮",
+      title: isKnUi ? "ತ್ವರಿತ ಭವಿಷ್ಯ & ನೇರ ಪ್ರಶ್ನೆ" : "Instant Reading & Ask Q&A",
+      subtitle: isKnUi ? "ಮನಸ್ಸಿನ ಸ್ಥಿತಿ, ರತ್ನ ಶಿಫಾರಸು & ಧ್ವನಿ ಪ್ರಶ್ನೋತ್ತರ" : "Current phase analysis, gemstones & voice Q&A",
+      tone: "indigo",
+      onClick: () => useAppStore.getState().setPage("instant_reading")
+    },
+    {
+      id: "insight-doshas",
+      group: "insights",
+      icon: "🛡️",
+      title: isKnUi ? "ಜಾತಕ ದೋಷಗಳು & ಶಾಂತಿ" : "Kundli Doshas & Shanti",
+      subtitle: isKnUi ? "ಪಿತೃ, ಕಾಳಸರ್ಪ, ಕುಜ, ದಶಾ ಸಂಧಿ & ಶಾಂತಿ ಪತ್ರ" : "Pitru, Kala Sarpa, Kuja, Dasha Sandhi & shanti",
+      tone: "crimson",
+      onClick: () => useAppStore.getState().setPage("doshas")
+    },
+    ...(isSuperAdminOrBaggona
+      ? [
+          {
+            id: "insight-gurukula-page",
+            group: "insights" as const,
+            icon: "🎓",
+            title: isKnUi ? "ಕುಂಡಲಿ ವಾಚನ ಗುರು (ಪುಟ)" : "Kundli Reading Masterclass",
+            subtitle: isKnUi ? "ಅಡ್ಮಿನ್ ವಿಶೇಷ: ಎಲ್ಲಿ ನೋಡಬೇಕು, ಏಕೆ ಈ ಫಲ & ನುಡಿ" : "Admin: where to look, why & consultation script",
+            tone: "gold" as const,
+            onClick: handleOpenGurukulaPage
+          },
+          {
+            id: "insight-gurukula-modal",
+            group: "insights" as const,
+            icon: "🪟",
+            title: isKnUi ? "ಕುಂಡಲಿ ವಾಚನ ಗುರು (ಪಾಪ್-ಅಪ್)" : "Masterclass Pop-up View",
+            subtitle: isKnUi ? "ಚಾರ್ಟ್ ಪಕ್ಕದಲ್ಲೇ ಕಲಿಕಾ ವಿವರ ತೆರೆಯಿರಿ" : "Open reading coach overlay over this chart",
+            tone: "default" as const,
+            onClick: () => setIsGurukulaModalOpen(true)
+          }
+        ]
+      : []),
+
+    // Group 3: Reports & PDF Downloads
+    {
+      id: "dl-special-consult",
+      group: "downloads",
+      icon: "✨",
+      title: isKnUi ? "ವಿಶೇಷ ದೈವಿಕ ಸಮಾಲೋಚನೆ & ವರದಿಗಳು" : "Special Divine Consultation & Reports",
+      subtitle: isKnUi ? "೧೨-ತಿಂಗಳು, ವಿವಾಹ, ವೃತ್ತಿ, ರತ್ನ & ಆಯುರ್ವೇದ" : "12-month forecast, marriage, wealth, gems & Q&A",
+      tone: "indigo",
+      disabled: isGeneratingPremiumBundle || isTranslating || isGeneratingDashaPdf,
+      onClick: () => setIsSpecialConsultationOpen(true)
+    },
+    {
+      id: "dl-premium-zip",
+      group: "downloads",
+      icon: "👑",
+      title: isGeneratingPremiumBundle
+        ? `${bundleProgress}% ${isKnUi ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Generating..."}`
+        : isKnUi
+        ? "ಪ್ರೀಮಿಯಂ ಡೌನ್‌ಲೋಡ್ (ZIP ಬಂಡಲ್)"
+        : "Premium Download (ZIP Package)",
+      subtitle: isKnUi
+        ? "ಕುಂಡಲಿ, ಪರಿಹಾರ, ಭವಿಷ್ಯ, ದೋಷ, QR & ಸಂಪುಟಗಳ ZIP"
+        : "All-in-one customized PDF bundle inside one ZIP",
+      tone: "gold",
+      loading: isGeneratingPremiumBundle,
+      disabled: isGeneratingPremiumBundle || isTranslating || isGeneratingDashaPdf,
+      onClick: handlePremiumDownload
+    },
+    {
+      id: "dl-master25",
+      group: "downloads",
+      icon: "🔱",
+      title: isGeneratingMaster25Pdf
+        ? `${master25Progress}% ${pdfLanguage === "kn" ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Generating..."}`
+        : getMaster25ButtonLabel(pdfLanguage || i18n.language),
+      subtitle: isGeneratingMaster25Pdf && master25ProgressMsg
+        ? master25ProgressMsg
+        : getMaster25ButtonSub(pdfLanguage || i18n.language),
+      tone: "gold",
+      loading: isGeneratingMaster25Pdf,
+      disabled: isGeneratingMaster25Pdf || isGeneratingPremiumBundle || isTranslating || isGeneratingDashaPdf,
+      onClick: () => void handleDownloadMaster25Pdf()
+    },
+    {
+      id: "dl-bala",
+      group: "downloads",
+      icon: "🌿",
+      title: isGeneratingBalaPdf
+        ? `${balaProgress}% ${pdfLanguage === "kn" ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Preparing..."}`
+        : pdfLanguage === "kn"
+        ? "ಬಾಲ ಭವಿಷ್ಯ & ೧೦೦ ದಿನಗಳ ಕ್ವೆಸ್ಟ್ PDF"
+        : "Child & Youth Future + 100-Day Quest PDF",
+      subtitle: pdfLanguage === "kn"
+        ? "೧ ತಿಂಗಳು – ೨೦ ವರ್ಷ • ಪೋಷಕರ ಮಾರ್ಗದರ್ಶಿ & QR"
+        : "Ages 1m–20y • Parenting playbook & game QR",
+      tone: "emerald",
+      loading: isGeneratingBalaPdf,
+      disabled: isGeneratingBalaPdf || isGeneratingMaster25Pdf || isGeneratingPremiumBundle || isTranslating,
+      onClick: () => void handleDownloadBalaPdf()
+    },
+    {
+      id: "dl-kundali-only",
+      group: "downloads",
+      icon: "📄",
+      title: isTranslating
+        ? isKnUi ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Preparing PDF..."
+        : isKnUi
+        ? "ಜನನ ಕುಂಡಲಿ ಮಾತ್ರ (PDF)"
+        : "Janana Kundali Only (PDF)",
+      subtitle: isKnUi ? "ಪತ್ರಿಕೆ & ದಶಾ-ಭುಕ್ತಿ ಪಿಡಿಎಫ್" : "Patrika sheet with Dasha-Bhukti summary",
+      tone: "default",
+      loading: isTranslating,
+      disabled: isTranslating || isGeneratingDashaPdf || isGeneratingPremiumBundle,
+      onClick: () => void handleDownloadKundaliOnly()
+    },
+
+    // Group 4: Manage Chart
+    {
+      id: "manage-edit",
+      group: "manage",
+      icon: "✏️",
+      title: isKnUi ? "ವಿವರ ತಿದ್ದಿ" : "Edit Details",
+      tone: "gold",
+      onClick: handleEditDetails
+    },
+    {
+      id: "manage-reset",
+      group: "manage",
+      icon: "🔄",
+      title: isKnUi ? "ಹೊಸ ಜಾತಕ" : "New / Reset",
+      tone: "rose",
+      onClick: handleResetKundali
+    }
+  ];
+
+  const isAnyInlinePdfRunning = isGeneratingMaster25Pdf || isGeneratingBalaPdf || isTranslating;
+
   return (
-    <Card>
+    <div className="jk-calm-panel space-y-6">
       {!(result && birthDatePicker && birthTimeHm.trim()) ? (
-        <>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-indigo-950">{t("kundli.formTitle")}</h2>
-              <p className="mt-0.5 text-xs sm:text-sm text-slate-600">{t("kundli.subtitle")}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {isSuperAdminOrBaggona && (
-                <button
-                  type="button"
-                  onClick={() => setIsDevoteeSearchModalOpen(true)}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-2xl border-2 border-amber-400/80 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-slate-950 font-black text-xs sm:text-sm shadow-md hover:shadow-lg hover:brightness-105 active:scale-95 transition-all"
-                  title={i18n.language.startsWith("kn") ? "ಡೇಟಾಬೇಸ್‌ನಿಂದ ಭಕ್ತರ ಹೆಸರು ಹುಡುಕಿ" : "Search Devotee from Database"}
-                >
-                  <span className="text-base">🏛️</span>
-                  <span>
-                    {i18n.language.startsWith("kn")
-                      ? "ಡೇಟಾಬೇಸ್‌ನಿಂದ ಭಕ್ತರ ಹುಡುಕಾಟ"
-                      : "Search Devotee from Database"}
+        /* ══════════════════════════════════════════════════════════════════
+           PAGE 1: LUXURY JANANA KUNDALI INPUT SANCTUARY (Clutter-Free)
+           ══════════════════════════════════════════════════════════════════ */
+        <div className="relative overflow-hidden rounded-[2rem] border border-amber-300/55 bg-gradient-to-b from-[#fffdf8]/95 via-[#fcf8ee]/95 to-[#f7f2e7]/95 shadow-[0_24px_70px_-20px_rgba(30,27,75,0.22)]">
+          {/* Royal Obsidian & Champagne Gold Hero Band */}
+          <div className="relative overflow-hidden bg-gradient-to-br from-[#0b0a1f] via-[#171338] to-[#261b48] px-6 py-7 sm:px-9 sm:py-8 text-amber-50 border-b border-amber-400/35">
+            {/* Subtle 3D-feel Celestial Astrolabe Watermark */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 260 260"
+              className="jk-astrolabe-drift pointer-events-none absolute -right-14 -top-16 h-64 w-64 sm:h-72 sm:w-72 opacity-20"
+            >
+              <circle cx="130" cy="130" r="118" fill="none" stroke="#fbbf24" strokeWidth="1" strokeDasharray="4 6" />
+              <circle cx="130" cy="130" r="96" fill="none" stroke="#fcd34d" strokeWidth="1.2" />
+              <circle cx="130" cy="130" r="70" fill="none" stroke="#a5b4fc" strokeWidth="0.9" strokeDasharray="2 5" />
+              <circle cx="130" cy="130" r="42" fill="none" stroke="#fbbf24" strokeWidth="1" />
+              {Array.from({ length: 12 }).map((_, i) => (
+                <line
+                  key={i}
+                  x1="130"
+                  y1="14"
+                  x2="130"
+                  y2="34"
+                  stroke="#fbbf24"
+                  strokeWidth="1.4"
+                  transform={`rotate(${i * 30} 130 130)`}
+                />
+              ))}
+            </svg>
+            <div className="pointer-events-none absolute -left-16 bottom-0 h-44 w-44 rounded-full bg-amber-400/15 blur-3xl" />
+
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="space-y-2 max-w-xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-400/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200">
+                    <span>✦</span>
+                    <span>{isKnUi ? "॥ ಬಗ್ಗೋಣ ಜ್ಯೋತಿಷ್ಯ ಪೀಠ ॥" : "॥ Baggona Sacred Patrika ॥"}</span>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-amber-950/20 text-slate-950 text-[10px] font-black uppercase border border-amber-950/20">
-                    🎙️ {i18n.language.startsWith("kn") ? "ಮೈಕ್" : "Mic"}
+                  <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-100/90">
+                    v{APP_VERSION}
                   </span>
-                </button>
-              )}
-              {import.meta.env.DEV && (
-                <button
-                  type="button"
-                  onClick={fillTestKundali}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 shadow-sm transition"
-                >
-                  <span>⚡</span>
-                  <span>Fill Test (Shreeram Pandit)</span>
-                </button>
-              )}
-            </div>
-          </div>
-          {devoteeAutoFillToast && (
-            <div className="mb-3 p-2.5 sm:p-3.5 rounded-2xl border border-emerald-300 bg-emerald-50/95 text-emerald-950 text-xs sm:text-sm font-semibold flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-sm animate-fadeIn">
-              <span className="flex items-center gap-2">
-                <span className="text-base">✨</span>
-                <span>{devoteeAutoFillToast}</span>
-              </span>
-              <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                <button
-                  type="button"
-                  onClick={() => void onGenerate()}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-950 hover:bg-indigo-900 text-amber-200 text-xs font-black shadow-sm flex items-center gap-1.5 active:scale-95 transition"
-                >
-                  <span>⚡</span>
-                  <span>{i18n.language.startsWith("kn") ? "ಕುಂಡಲಿ ರಚಿಸಿ" : "Create Kundali"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDevoteeAutoFillToast("")}
-                  className="text-emerald-700 hover:text-emerald-950 text-xs px-2 py-1 font-bold"
-                  aria-label="Dismiss"
-                >
-                  ✕
-                </button>
+                </div>
+                <h2 className="font-serif text-2xl sm:text-3xl font-black tracking-tight text-amber-50">
+                  {t("kundli.formTitle")}
+                </h2>
+                <p className="text-xs sm:text-sm text-indigo-100/80 leading-relaxed">
+                  {isKnUi
+                    ? "ನಿಖರ ಜನ್ಮ ಕುಂಡಲಿಗಾಗಿ ಹೆಸರು, ಗೋತ್ರ, ದಿನಾಂಕ, ಸಮಯ ಹಾಗೂ ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ."
+                    : "Enter name, gotra, birth date, time, and PIN code to craft your authentic Vedic Kundali."}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {isSuperAdminOrBaggona && (
+                  <button
+                    type="button"
+                    onClick={() => setIsDevoteeSearchModalOpen(true)}
+                    title={isKnUi ? "ಡೇಟಾಬೇಸ್‌ನಿಂದ ಭಕ್ತರ ಹೆಸರು ಹುಡುಕಿ" : "Search Devotee from Database"}
+                    className="inline-flex items-center gap-2 rounded-2xl border border-amber-300/70 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-4 py-2.5 text-xs font-black text-slate-950 shadow-lg hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <span>🏛️</span>
+                    <span>{isKnUi ? "ಭಕ್ತರ ಹುಡುಕಾಟ" : "Database"}</span>
+                  </button>
+                )}
+                {import.meta.env.DEV && (
+                  <button
+                    type="button"
+                    onClick={fillTestKundali}
+                    className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-3 py-2.5 text-xs font-bold text-amber-100 hover:bg-white/20 transition cursor-pointer"
+                  >
+                    <span>⚡</span>
+                    <span>Fill Test (Shreeram Pandit)</span>
+                  </button>
+                )}
               </div>
             </div>
-          )}
-          {pageParams?.offer === "family-pack" && (
-            <div className="mt-3 rounded-xl border-2 border-amber-400 bg-amber-50 px-3.5 py-2 text-xs font-extrabold text-amber-950 flex flex-wrap items-center justify-between gap-2 shadow-sm">
-              <span>
-                ★ Family Collector Bundle Active
-                {pageParams.relation ? ` • Creating Hero Comic for: ${String(pageParams.relation).toUpperCase()}` : ""}
-              </span>
-              {pageParams.ref && (
-                <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-amber-300">
-                  REF: {String(pageParams.ref).slice(0, 22)}
+          </div>
+
+          {/* Serene Form Sanctuary Body */}
+          <div className="p-5 sm:p-8 space-y-6">
+            {devoteeAutoFillToast && (
+              <div className="rounded-2xl border border-emerald-300/80 bg-emerald-50/95 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-950 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 animate-fadeIn">
+                <span className="flex items-center gap-2">
+                  <span>✨</span>
+                  <span>{devoteeAutoFillToast}</span>
                 </span>
-              )}
-            </div>
-          )}
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <div className="relative">
-              <div className="flex justify-between items-end mb-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-900/70">{t("kundli.name")}</p>
-                <div className="flex items-center gap-1.5">
-                  {isSuperAdminOrBaggona && (
+                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void onGenerate()}
+                    className="rounded-xl bg-slate-950 px-3.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-indigo-950 active:scale-95 transition cursor-pointer"
+                  >
+                    {isKnUi ? "ಕುಂಡಲಿ ರಚಿಸಿ" : "Create Kundali"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDevoteeAutoFillToast("")}
+                    className="px-2 py-1 text-xs font-bold text-emerald-700 hover:text-emerald-950 cursor-pointer"
+                    aria-label="Dismiss"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {pageParams?.offer === "family-pack" && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  ★ Family Collector Bundle Active
+                  {pageParams.relation ? ` • ${String(pageParams.relation).toUpperCase()}` : ""}
+                </span>
+                {pageParams.ref && (
+                  <span className="rounded-lg border border-amber-300 bg-white px-2 py-0.5 font-mono text-[10px]">
+                    REF: {String(pageParams.ref).slice(0, 22)}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Core Clean Fields Grid */}
+            <div className="grid gap-5 md:grid-cols-2">
+              {/* 1. Name */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="kundli-name-field"
+                    className="text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-950/75"
+                  >
+                    {t("kundli.name")} <span className="text-amber-600">*</span>
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    {isSuperAdminOrBaggona && (
+                      <button
+                        type="button"
+                        onClick={() => setIsDevoteeSearchModalOpen(true)}
+                        title={isKnUi ? "ಡೇಟಾಬೇಸ್‌ನಿಂದ ಭಕ್ತರ ಆಯ್ಕೆ" : "Select from Devotee Database"}
+                        className="rounded-full border border-amber-300/70 bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-100 transition cursor-pointer"
+                      >
+                        🏛️ {isKnUi ? "ಡೇಟಾಬೇಸ್" : "DB"}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => setIsDevoteeSearchModalOpen(true)}
-                      className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 active:scale-95 transition flex items-center gap-1 shadow-2xs"
-                      title={i18n.language.startsWith("kn") ? "ಡೇಟಾಬೇಸ್‌ನಿಂದ ಭಕ್ತರ ಆಯ್ಕೆ" : "Select from Devotee Database"}
+                      title="Dictate Name"
+                      onClick={() => startDictation("name")}
+                      className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs transition cursor-pointer ${
+                        dictatingField === "name"
+                          ? "border-rose-400 bg-rose-100 text-rose-700 animate-pulse"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                      }`}
                     >
-                      <span>🏛️</span>
-                      <span>{i18n.language.startsWith("kn") ? "ಡೇಟಾಬೇಸ್" : "Database"}</span>
+                      <span role="img" aria-label="microphone">🎤</span>
                     </button>
-                  )}
+                  </div>
+                </div>
+                <input
+                  id="kundli-name-field"
+                  data-testid="kundli-name-input"
+                  placeholder={isKnUi ? "ಭಕ್ತರ ಪೂರ್ಣ ಹೆಸರು" : "Enter full name"}
+                  className="w-full min-h-[3.1rem] rounded-2xl border border-amber-200/80 bg-white px-4 py-3 text-base font-medium text-slate-900 placeholder-slate-400 shadow-[0_2px_10px_rgba(15,23,42,0.03)] focus:border-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-400/15 transition"
+                  value={form.name}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setForm((f) => ({ ...f, name: v }));
+                  }}
+                />
+              </div>
+
+              {/* 2. Gotra (Preset Dropdown + Custom "Other" Input) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="kundli-gotra-select"
+                    className="text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-950/75"
+                  >
+                    {t("kundli.gothra")}
+                  </label>
                   <button
                     type="button"
-                    title="Dictate Name"
-                    onClick={() => startDictation("name")}
-                    className={`text-xs flex items-center gap-1 font-semibold px-2 py-1 rounded-full ${dictatingField === "name" ? 'bg-rose-100 text-rose-600 animate-pulse' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'} transition-colors`}
+                    title="Dictate Gotra"
+                    onClick={() => startDictation("gothra")}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs transition cursor-pointer ${
+                      dictatingField === "gothra"
+                        ? "border-rose-400 bg-rose-100 text-rose-700 animate-pulse"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                    }`}
                   >
-                    <span role="img" aria-label="microphone">🎤</span> 
+                    <span role="img" aria-label="microphone">🎤</span>
                   </button>
                 </div>
-              </div>
-              <input
-                data-testid="kundli-name-input"
-                placeholder={t("kundli.name")}
-                className="w-full min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-indigo-950 shadow-sm"
-                value={form.name}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setForm((f) => ({ ...f, name: v }));
-                }}
-              />
-            </div>
-            
-            <div className="relative">
-              <div className="flex justify-between items-end mb-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-900/70">{t("kundli.gothra")}</p>
-                <button
-                  type="button"
-                  title="Dictate Gotra"
-                  onClick={() => startDictation("gothra")}
-                  className={`text-xs flex items-center gap-1 font-semibold px-2 py-1 rounded-full ${dictatingField === "gothra" ? 'bg-rose-100 text-rose-600 animate-pulse' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'} transition-colors`}
+                <select
+                  id="kundli-gotra-select"
+                  aria-label={t("kundli.gothra")}
+                  data-testid="kundli-gotra-select"
+                  className="w-full jk-touch-input min-h-[3.1rem] rounded-2xl border border-amber-200/80 bg-white px-4 py-3 text-base font-medium text-slate-900 shadow-[0_2px_10px_rgba(15,23,42,0.03)] focus:border-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-400/15 transition cursor-pointer"
+                  value={gotraSelectValue}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "__OTHER__") {
+                      setIsCustomGotra(true);
+                      const wasPreset = GOTRA_OPTIONS.some(
+                        (opt) => opt.toLowerCase() === (form.gothra ?? "").trim().toLowerCase()
+                      );
+                      if (wasPreset) {
+                        setForm((f) => ({ ...f, gothra: "" }));
+                      }
+                    } else {
+                      setIsCustomGotra(false);
+                      setForm((f) => ({ ...f, gothra: v }));
+                    }
+                  }}
                 >
-                  <span role="img" aria-label="microphone">🎤</span> 
-                </button>
-              </div>
-              <select
-                aria-label={t("kundli.gothra")}
-                className="w-full jk-touch-input min-h-[3rem] rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base text-indigo-950 shadow-sm"
-                value={form.gothra ?? ""}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setForm((f) => ({ ...f, gothra: v }));
-                }}
-              >
-                <option value="">{t("kundli.gotraNone")}</option>
-                {GOTRA_OPTIONS.map((id) => (
-                  <option key={id} value={id}>
-                    {t(gotraI18nKey(id) as "gotras.Vasishtha")}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="md:col-span-2 flex gap-4 items-center">
-              <label className="text-sm font-semibold text-indigo-950 mr-2">{t("kundli.gender", "Gender")}:</label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" name="gender" value="Male" checked={form.gender === "Male"} onChange={() => setForm((f) => ({ ...f, gender: "Male" }))} className="text-indigo-600 focus:ring-indigo-500 w-4 h-4" />
-                <span className="text-sm text-slate-700">{t("gender.male", "Male")}</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" name="gender" value="Female" checked={form.gender === "Female"} onChange={() => setForm((f) => ({ ...f, gender: "Female" }))} className="text-indigo-600 focus:ring-indigo-500 w-4 h-4" />
-                <span className="text-sm text-slate-700">{t("gender.female", "Female")}</span>
-              </label>
-            </div>
-            <div className="md:col-span-2 flex flex-wrap gap-4 items-center bg-amber-50/60 p-2.5 rounded-lg border border-amber-200/50">
-              <label className="text-sm font-semibold text-indigo-950 mr-1">{t("kundli.maritalStatus", "ವಿವಾಹ ಸ್ಥಿತಿ (Status)")}:</label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="maritalStatus"
-                  value="married"
-                  checked={form.maritalStatus === "married"}
-                  onChange={() => setForm((f) => ({ ...f, maritalStatus: "married" }))}
-                  className="text-amber-600 focus:ring-amber-500 w-4 h-4"
-                />
-                <span className="text-sm text-slate-700 font-medium">💍 {t("maritalStatus.married", "ವಿವಾಹಿತರು (Married)")}</span>
-              </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="maritalStatus"
-                  value="unmarried"
-                  checked={form.maritalStatus === "unmarried"}
-                  onChange={() => setForm((f) => ({ ...f, maritalStatus: "unmarried" }))}
-                  className="text-amber-600 focus:ring-amber-500 w-4 h-4"
-                />
-                <span className="text-sm text-slate-700 font-medium">🌸 {t("maritalStatus.unmarried", "ಅವಿವಾಹಿತರು (Unmarried)")}</span>
-              </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="maritalStatus"
-                  value="general"
-                  checked={!form.maritalStatus || form.maritalStatus === "unspecified" || form.maritalStatus === "general"}
-                  onChange={() => setForm((f) => ({ ...f, maritalStatus: "general" }))}
-                  className="text-amber-600 focus:ring-amber-500 w-4 h-4"
-                />
-                <span className="text-sm text-slate-700 font-medium">❓ {t("maritalStatus.general", "ಸಾಮಾನ್ಯ (Samanya / General)")}</span>
-              </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="maritalStatus"
-                  value="separated"
-                  checked={form.maritalStatus === "separated"}
-                  onChange={() => setForm((f) => ({ ...f, maritalStatus: "separated" }))}
-                  className="text-amber-600 focus:ring-amber-500 w-4 h-4"
-                />
-                <span className="text-sm text-slate-700 font-medium">⚡ {t("maritalStatus.separated", "ಪ್ರತ್ಯೇಕಿತರು (Separated)")}</span>
-              </label>
-            </div>
-            <div className="md:col-span-2 flex flex-wrap gap-4 items-center bg-emerald-50/60 p-2.5 rounded-lg border border-emerald-200/50">
-              <label className="text-sm font-semibold text-emerald-950 mr-1">{t("kundli.childrenStatus", "ಸಂತಾನ ಸ್ಥಿತಿ (Children)")}:</label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="childrenStatus"
-                  value="has_children"
-                  checked={form.childrenStatus === "has_children"}
-                  onChange={() => setForm((f) => ({ ...f, childrenStatus: "has_children" }))}
-                  className="text-emerald-600 focus:ring-emerald-500 w-4 h-4"
-                />
-                <span className="text-sm text-slate-700 font-medium">👶 {t("childrenStatus.has_children", "ಸಂತಾನವಿದೆ / ಮಕ್ಕಳು ಇದ್ದಾರೆ (Has Children)")}</span>
-              </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="childrenStatus"
-                  value="no_children"
-                  checked={form.childrenStatus === "no_children"}
-                  onChange={() => setForm((f) => ({ ...f, childrenStatus: "no_children" }))}
-                  className="text-emerald-600 focus:ring-emerald-500 w-4 h-4"
-                />
-                <span className="text-sm text-slate-700 font-medium">🙏 {t("childrenStatus.no_children", "ಸಂತಾನವಿಲ್ಲ / ಮಕ್ಕಳ ನಿರೀಕ್ಷೆ (Not Has Children / Seeking Children)")}</span>
-              </label>
-              <label className="flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="radio"
-                  name="childrenStatus"
-                  value="general"
-                  checked={!form.childrenStatus || form.childrenStatus === "unspecified" || form.childrenStatus === "general"}
-                  onChange={() => setForm((f) => ({ ...f, childrenStatus: "general" }))}
-                  className="text-emerald-600 focus:ring-emerald-500 w-4 h-4"
-                />
-                <span className="text-sm text-slate-700 font-medium">❓ {t("childrenStatus.general", "ಸಾಮಾನ್ಯ (Samanya / General)")}</span>
-              </label>
-            </div>
-
-            {/* Dynamic Live Narration Preview Box for Kundli Page */}
-            <div className="md:col-span-2 rounded-2xl bg-gradient-to-br from-amber-950/40 via-amber-900/30 to-amber-950/40 border border-amber-500/40 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-amber-400 font-black text-sm">✨</span>
-                  <span className="font-bold text-xs uppercase tracking-wider text-amber-200">
-                    {pdfLanguage === "kn"
-                      ? "ನೇರ ನಿರೂಪಣೆ ಮುನ್ನೋಟ (Live Narration Dynamic Preview)"
-                      : pdfLanguage === "hi"
-                      ? "सजीव विवरण पूर्वावलोकन (Live Dynamic Preview)"
-                      : pdfLanguage === "te"
-                      ? "ప్రత్యక్ష కథనం ప్రివ్యూ (Live Dynamic Preview)"
-                      : pdfLanguage === "ta"
-                      ? "நேரடி விவரிப்பு முன்னோட்டம் (Live Dynamic Preview)"
-                      : "Live Dynamic Narration Preview"}
-                  </span>
-                  <span className="text-[10px] bg-amber-500/20 text-amber-300 font-bold px-2 py-0.5 rounded-full border border-amber-500/30">
-                    {pdfLanguage === "kn" ? "ಆಯ್ಕೆಗೆ ತಕ್ಕಂತೆ ತಕ್ಷಣ ಬದಲಾಗುತ್ತದೆ" : "Instant On Click"}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActivePreviewTab("marriage")}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      activePreviewTab === "marriage"
-                        ? "bg-amber-400 text-slate-950 shadow-md font-black"
-                        : "bg-white/10 text-amber-200 hover:bg-white/20"
-                    }`}
-                  >
-                    {pdfLanguage === "kn" ? "💍 ವಿವಾಹ ಅಧ್ಯಾಯ" : "💍 Marriage"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActivePreviewTab("children")}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      activePreviewTab === "children"
-                        ? "bg-amber-400 text-slate-950 shadow-md font-black"
-                        : "bg-white/10 text-amber-200 hover:bg-white/20"
-                    }`}
-                  >
-                    {pdfLanguage === "kn" ? "👶 ಸಂತಾನ ಅಧ್ಯಾಯ" : "👶 Children"}
-                  </button>
-                </div>
-              </div>
-
-              {/* The 3 Paragraphs (5-6 lines each) */}
-              <div className="space-y-2.5 max-h-56 overflow-y-auto pr-2 font-sans text-xs sm:text-[13px] leading-relaxed">
-                {(activePreviewTab === "marriage" ? liveMarriageNarration : liveChildrenNarration)
-                  .split("\n\n")
-                  .map((para: string, idx: number) => (
-                    <div key={idx} className="bg-stone-900/80 p-3 rounded-xl border border-amber-500/30 shadow-sm text-amber-100">
-                      <span className="text-[11px] font-black text-amber-400 uppercase tracking-wider block mb-1">
-                        {pdfLanguage === "kn" ? `✦ ಪರಿಚ್ಛೇದ ${idx + 1} (೫-೬ ಸಾಲುಗಳು):` : `✦ Paragraph ${idx + 1} (5-6 Lines):`}
-                      </span>
-                      <p className="text-amber-100/90 leading-relaxed whitespace-pre-line">{para}</p>
-                    </div>
+                  <option value="">{t("kundli.gotraNone")}</option>
+                  {GOTRA_OPTIONS.map((id) => (
+                    <option key={id} value={id}>
+                      {t(gotraI18nKey(id) as "gotras.Vasishtha")}
+                    </option>
                   ))}
+                  <option value="__OTHER__">
+                    {isKnUi ? "ಇತರೆ (ಹೊಸ ಗೋತ್ರ ಟೈಪ್ ಮಾಡಿ)" : "Other (Type custom gotra)"}
+                  </option>
+                </select>
+
+                {isCustomGotra && (
+                  <div className="pt-1.5 animate-fadeIn">
+                    <input
+                      type="text"
+                      data-testid="kundli-gotra-custom-input"
+                      autoFocus
+                      placeholder={
+                        isKnUi
+                          ? "ನಿಮ್ಮ ಗೋತ್ರವನ್ನು ಇಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ..."
+                          : "Type your custom gotra here..."
+                      }
+                      aria-label={isKnUi ? "ಇತರೆ ಗೋತ್ರ" : "Custom Gotra"}
+                      value={form.gothra ?? ""}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setForm((f) => ({ ...f, gothra: v }));
+                      }}
+                      className="w-full min-h-[2.85rem] rounded-xl border-2 border-amber-400/80 bg-amber-50/40 px-4 py-2.5 text-sm font-semibold text-indigo-950 placeholder-amber-800/45 shadow-inner focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-amber-400/15 transition"
+                    />
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center justify-between text-[11px] text-amber-300/80 pt-1 border-t border-amber-500/20">
-                <span className="text-emerald-300 font-semibold">
-                  ✓ {pdfLanguage === "kn" ? "ಖಚಿತ ಕನಿಷ್ಠ ೩ ಪರಿಚ್ಛೇದಗಳು (೫-೬ ಸಾಲುಗಳು)" : "Guaranteed Minimum 3 Paragraphs (5-6 Lines Each)"}
+              {/* 3. Gender Segmented Control */}
+              <div className="md:col-span-2 space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-950/75">
+                  {t("kundli.gender", "Gender")}
+                </p>
+                <div className="inline-flex w-full sm:w-auto rounded-2xl border border-amber-200/80 bg-white p-1 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+                  {(["Male", "Female"] as const).map((g) => {
+                    const active = form.gender === g;
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setForm((f) => ({ ...f, gender: g }))}
+                        className={`flex-1 sm:flex-initial sm:min-w-[140px] rounded-xl px-5 py-2.5 text-sm font-bold transition-all cursor-pointer ${
+                          active
+                            ? "bg-gradient-to-r from-slate-950 to-indigo-950 text-amber-200 shadow-md"
+                            : "text-slate-600 hover:bg-amber-50/70 hover:text-indigo-950"
+                        }`}
+                      >
+                        {g === "Male" ? t("gender.male", "Male") : t("gender.female", "Female")}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 4. Birth Date */}
+              <div className="rounded-2xl border border-amber-200/75 bg-white/90 p-4 shadow-[0_2px_12px_rgba(15,23,42,0.03)] space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-900/80">
+                    {t("kundli.birthDate")} <span className="text-amber-600">*</span>
+                  </p>
+                  <button
+                    type="button"
+                    title="Dictate Date"
+                    onClick={() => startDictation("date")}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs transition cursor-pointer ${
+                      dictatingField === "date"
+                        ? "border-rose-400 bg-rose-100 text-rose-700 animate-pulse"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700"
+                    }`}
+                  >
+                    <span role="img" aria-label="microphone">🎤</span>
+                  </button>
+                </div>
+                <DatePicker selected={birthDatePicker} onChange={setBirthDatePicker} />
+              </div>
+
+              {/* 5. Birth Time */}
+              <div className="rounded-2xl border border-emerald-200/75 bg-white/90 p-4 shadow-[0_2px_12px_rgba(15,23,42,0.03)] space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-900/80">
+                    {t("kundli.birthTime")} <span className="text-emerald-600">*</span>
+                  </p>
+                  <button
+                    type="button"
+                    title="Dictate Time"
+                    onClick={() => startDictation("time")}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs transition cursor-pointer ${
+                      dictatingField === "time"
+                        ? "border-rose-400 bg-rose-100 text-rose-700 animate-pulse"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
+                    }`}
+                  >
+                    <span role="img" aria-label="microphone">🎤</span>
+                  </button>
+                </div>
+                <BirthTimePicker value={birthTimeHm} onChange={setBirthTimeHm} zoneHint={birthTimeZoneHint} />
+              </div>
+
+              {/* 6. Birthplace: City Name Autocomplete OR PIN Code */}
+              <div className="md:col-span-2 rounded-2xl border border-slate-200/90 bg-white/90 p-4 sm:p-5 shadow-[0_2px_12px_rgba(15,23,42,0.03)] space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-950/75">
+                      {isKnUi ? "ಜನ್ಮ ಸ್ಥಳ (ನಗರ ಅಥವಾ ಪಿನ್ ಕೋಡ್)" : "Birthplace (City Name or PIN Code)"} <span className="text-amber-600">*</span>
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {isKnUi
+                        ? "ನಗರದ 3-4 ಅಕ್ಷರ ಟೈಪ್ ಮಾಡಿ ಆಯ್ಕೆಮಾಡಿ — ಪಿನ್ ಕೋಡ್ ತಿಳಿದಿಲ್ಲದಿದ್ದರೂ ನಡೆಯುತ್ತದೆ."
+                        : "Type 3+ letters of your city to see instant matches — PIN code fills automatically when known."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPlaceRefine((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-bold text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-950 transition cursor-pointer"
+                  >
+                    <span>📍</span>
+                    <span>
+                      {showPlaceRefine
+                        ? isKnUi ? "ಸ್ಥಳ ಆಯ್ಕೆ ಮುಚ್ಚಿ" : "Hide map & region picker"
+                        : isKnUi ? "ನಕ್ಷೆ / ಊರು ಆಯ್ಕೆ" : "Adjust on map / region"}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-3">
+                  {/* City / Town Autocomplete (spans 2 columns on desktop) */}
+                  <div className="md:col-span-2 space-y-1">
+                    <label
+                      htmlFor="kundli-city-autocomplete"
+                      className="text-[10px] font-bold uppercase tracking-wider text-amber-900/70"
+                    >
+                      {isKnUi ? "ನಗರ / ಊರು ಹುಡುಕಿ (3+ ಅಕ್ಷರಗಳು)" : "Search City / Town (3+ chars)"}
+                    </label>
+                    <CityAutocomplete
+                      value={cityQuery}
+                      onChange={(val) => {
+                        setCityQuery(val);
+                        if (!val.trim()) setSelectedCityPlace(null);
+                      }}
+                      isKn={isKnUi}
+                      selectedLabel={
+                        selectedCityPlace
+                          ? `${selectedCityPlace.name}, ${selectedCityPlace.region}${
+                              selectedCityPlace.pincode ? ` · ${selectedCityPlace.pincode}` : ""
+                            }`
+                          : undefined
+                      }
+                      onSelect={(place) => {
+                        setSelectedCityPlace(place);
+                        const core =
+                          place.countryCode === "IN"
+                            ? `${place.name}, ${place.region}${place.pincode ? ` (${place.pincode})` : ""}`
+                            : `${place.name}, ${place.country}${place.pincode ? ` (${place.pincode})` : ""}`;
+                        // Lock ref first so the PIN effect doesn't overwrite the chosen city name
+                        lastResolvedPinRef.current = place.pincode || "";
+                        setForm((f) => ({
+                          ...f,
+                          latitude: place.lat,
+                          longitude: place.lng,
+                          pincode: place.pincode || undefined
+                        }));
+                        setLocationCore(core);
+                        setHomePlaceName(place.name);
+                        setError("");
+                        pushPlaceToStore(place.lat, place.lng, core, place.pincode);
+                      }}
+                    />
+                  </div>
+
+                  {/* Optional PIN Code (auto-filled when city is selected, or type directly) */}
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="kundli-pincode-input"
+                      className="text-[10px] font-bold uppercase tracking-wider text-slate-500"
+                    >
+                      {isKnUi ? "ಅಥವಾ ಪಿನ್ ಕೋಡ್ (6 ಅಂಕಿ)" : "Or PIN Code (optional)"}
+                    </label>
+                    <input
+                      id="kundli-pincode-input"
+                      data-testid="kundli-pincode-input"
+                      placeholder={t("kundli.pincodePlaceholder")}
+                      className="w-full min-h-[3rem] rounded-xl border border-amber-200/80 bg-white px-4 py-2.5 text-base font-mono font-bold tracking-wider text-indigo-950 shadow-xs focus:border-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-400/15 transition"
+                      inputMode="numeric"
+                      maxLength={6}
+                      autoComplete="postal-code"
+                      value={form.pincode ?? ""}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                        setSelectedCityPlace(null);
+                        setForm((f) => ({ ...f, pincode: v.length ? v : undefined }));
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Live resolved birthplace badge */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3.5 py-2 text-xs text-slate-700">
+                  {pinResolving ? (
+                    <GrahaSpinner size="sm" message={t("location.loading")} />
+                  ) : (
+                    <>
+                      <span className="truncate font-medium">
+                        📍 {placeDisplay || (isKnUi ? "ನಗರ ಅಥವಾ ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ" : "Enter a city name or 6-digit PIN")}
+                      </span>
+                      {Number.isFinite(form.latitude) && Number.isFinite(form.longitude) && !(form.latitude === 0 && form.longitude === 0) && (
+                        <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                          {form.latitude.toFixed(3)}°N, {form.longitude.toFixed(3)}°E
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                <input
+                  placeholder={t("kundli.homePlaceName")}
+                  className="w-full min-h-[2.85rem] rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-indigo-950 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-4 focus:ring-amber-400/15 transition"
+                  value={homePlaceName}
+                  onChange={(e) => setHomePlaceName(e.target.value)}
+                  onBlur={() => pushPlaceToStore(form.latitude, form.longitude, locationCore, form.pincode)}
+                />
+
+                {/* Kept mounted so PIN auto-lookup runs seamlessly; revealed cleanly on toggle */}
+                <div className={showPlaceRefine ? "space-y-3 pt-2 border-t border-slate-100 animate-fadeIn" : "hidden"}>
+                  <p className="text-[11px] leading-relaxed text-slate-500">{t("kundli.pincodeHint")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-indigo-950 hover:border-amber-300 hover:bg-amber-50 transition cursor-pointer"
+                      onClick={() => setMapOpen(true)}
+                    >
+                      🗺️ {t("kundli.openMap")}
+                    </button>
+                    <select
+                      aria-label="German City Quick Select"
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-indigo-950 cursor-pointer"
+                      value=""
+                      onChange={(e) => {
+                        const city = GERMAN_MAJOR_CITIES.find((c) => c.name === e.target.value);
+                        if (city) {
+                          setForm((f) => ({ ...f, latitude: city.lat, longitude: city.lng, pincode: city.postalCode }));
+                          const core = `🇩🇪 ${city.name}, Germany`;
+                          setLocationCore(core);
+                          setHomePlaceName(city.name);
+                          pushPlaceToStore(city.lat, city.lng, core, city.postalCode);
+                        }
+                      }}
+                    >
+                      <option value="">🇩🇪 Quick German Cities</option>
+                      {GERMAN_MAJOR_CITIES.map((c) => (
+                        <option key={c.name} value={c.name}>
+                          🇩🇪 {c.name} ({c.nameDe}) · {c.state} [PLZ {c.postalCode}]
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <LocationSelector
+                    key={`loc-${form.pincode ?? ""}-${locationEpoch}`}
+                    filterPincode={form.pincode && /^\d{6}$/.test(form.pincode) ? form.pincode : undefined}
+                    onChange={(location: SelectedLocation) => {
+                      setForm((f) => ({ ...f, latitude: location.lat, longitude: location.lng, pincode: location.pincode }));
+                      const core = `${location.villageName} (${location.pincode})`;
+                      setLocationCore(core);
+                      pushPlaceToStore(location.lat, location.lng, core, location.pincode);
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Optional Preferences (Collapsed by default to keep Page 1 spotless) */}
+            <div className="rounded-2xl border border-amber-200/65 bg-amber-50/35 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={showOptionalDetails}
+                onClick={() => setShowOptionalDetails((v) => !v)}
+                className="w-full flex items-center justify-between px-4 py-3 text-left text-xs font-bold text-amber-950/85 hover:bg-amber-100/40 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <span>⚙️</span>
+                  <span>
+                    {isKnUi
+                      ? "ಐಚ್ಛಿಕ ವಿವರಗಳು (ವಿವಾಹ, ಸಂತಾನ & ಪುರೋಹಿತ ಕ್ಯಾಲೆಂಡರ್)"
+                      : "Optional Details (Marital Status, Children & Priest Calendar)"}
+                  </span>
                 </span>
-                <span className="text-amber-200/70 text-[10px]">
-                  {activePreviewTab === "marriage"
-                    ? `${form.maritalStatus === "married" ? "💍 Married" : form.maritalStatus === "unmarried" ? "🌸 Unmarried" : "❓ Samanya"} Mode`
-                    : `${form.childrenStatus === "has_children" ? "👶 Has Children" : form.childrenStatus === "no_children" ? "🙏 Not Has Children" : "❓ Samanya"} Mode`}
+                <span className={`text-amber-700 transition-transform duration-200 ${showOptionalDetails ? "rotate-180" : ""}`}>
+                  ▾
                 </span>
+              </button>
+
+              {showOptionalDetails && (
+                <div className="px-4 pb-4 pt-1 space-y-4 border-t border-amber-200/50 animate-fadeIn">
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-950/70">
+                      {t("kundli.maritalStatus", "Marital Status")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { value: "married", label: t("maritalStatus.married", "Married") },
+                        { value: "unmarried", label: t("maritalStatus.unmarried", "Unmarried") },
+                        { value: "general", label: t("maritalStatus.general", "General") },
+                        { value: "separated", label: t("maritalStatus.separated", "Separated") }
+                      ].map((opt) => {
+                        const checked =
+                          opt.value === "general"
+                            ? !form.maritalStatus || form.maritalStatus === "unspecified" || form.maritalStatus === "general"
+                            : form.maritalStatus === opt.value;
+                        return (
+                          <label
+                            key={opt.value}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer transition ${
+                              checked
+                                ? "border-amber-500 bg-amber-500/15 text-amber-950"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-amber-300"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="maritalStatus"
+                              value={opt.value}
+                              checked={checked}
+                              onChange={() => setForm((f) => ({ ...f, maritalStatus: opt.value as any }))}
+                              className="sr-only"
+                            />
+                            <span>{opt.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-950/70">
+                      {t("kundli.childrenStatus", "Children Status")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { value: "has_children", label: t("childrenStatus.has_children", "Has Children") },
+                        { value: "no_children", label: t("childrenStatus.no_children", "No Children") },
+                        { value: "general", label: t("childrenStatus.general", "General") }
+                      ].map((opt) => {
+                        const checked =
+                          opt.value === "general"
+                            ? !form.childrenStatus || form.childrenStatus === "unspecified" || form.childrenStatus === "general"
+                            : form.childrenStatus === opt.value;
+                        return (
+                          <label
+                            key={opt.value}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer transition ${
+                              checked
+                                ? "border-emerald-500 bg-emerald-500/15 text-emerald-950"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="childrenStatus"
+                              value={opt.value}
+                              checked={checked}
+                              onChange={() => setForm((f) => ({ ...f, childrenStatus: opt.value as any }))}
+                              className="sr-only"
+                            />
+                            <span>{opt.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <label className="flex items-start gap-3 rounded-xl border border-amber-300/70 bg-white/90 p-3 cursor-pointer hover:bg-amber-50/70 transition">
+                    <input
+                      type="checkbox"
+                      checked={includePriestCalendar}
+                      onChange={(e) => setIncludePriestCalendar(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                    />
+                    <div className="text-left flex-1">
+                      <span className="block text-xs font-bold text-amber-950">
+                        {isKnUi
+                          ? "ಪುರೋಹಿತರ ವಿಶೇಷ ಪಂಚಾಂಗ ಸೇರಿಸಿ"
+                          : "Include Priest Calendar & Muhurtha Timings"}
+                      </span>
+                      <span className="block text-[11px] leading-snug text-slate-500 mt-0.5">
+                        {isKnUi
+                          ? "೧೨ ದಿನ ಲಗ್ನ, ತಿಥಿ-ನಕ್ಷತ್ರ ಅಂತ್ಯ ಸಮಯ & ಶ್ರಾದ್ಧ ತಿಥಿಗಳನ್ನು ಕ್ಯಾಲೆಂಡರ್‌ನಲ್ಲಿ ಸೇರಿಸುತ್ತದೆ."
+                          : "Adds 12 Dina Lagna end times, Tithi/Nakshatra transitions & Shraddha tithi to Calendar and Seva."}
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-800 flex items-center gap-2"
+              >
+                <span>⚠️</span>
+                <span>{error}</span>
               </div>
+            )}
+
+            {/* Signature Primary Generate Action */}
+            <div className="pt-2 flex flex-col items-center gap-2.5">
+              <button
+                type="button"
+                disabled={isGeneratingKundli}
+                onClick={() => void onGenerate()}
+                className="group relative w-full sm:w-auto min-w-[260px] overflow-hidden rounded-2xl border border-amber-300/80 bg-gradient-to-r from-[#0d0a24] via-[#1c1544] to-[#0d0a24] px-10 py-4 text-sm sm:text-base font-black tracking-wide text-amber-200 shadow-[0_14px_38px_-10px_rgba(15,23,42,0.65)] hover:shadow-[0_18px_46px_-8px_rgba(245,158,11,0.45)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span className="relative z-10 inline-flex items-center justify-center gap-2.5">
+                  <span className="text-base text-amber-300 transition-transform duration-300 group-hover:rotate-45">✦</span>
+                  <span>{t("kundli.generate")}</span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-amber-300/20 to-transparent transition-transform duration-700 group-hover:translate-x-full"
+                />
+              </button>
+              {savedId && (
+                <p className="text-[11px] font-medium text-emerald-700">
+                  {t("kundli.savedPrefix")} ({savedId})
+                </p>
+              )}
             </div>
-            <div className="md:col-span-2">
-              <div className="flex justify-between items-end mb-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-900/70">{t("kundli.birthDate")}</p>
-                <button
-                  type="button"
-                  title="Dictate Date"
-                  onClick={() => startDictation("date")}
-                  className={`text-xs flex items-center gap-1 font-semibold px-2 py-1 rounded-full ${dictatingField === "date" ? 'bg-rose-100 text-rose-600 animate-pulse' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'} transition-colors`}
-                >
-                  <span role="img" aria-label="microphone">🎤</span> 
-                </button>
-              </div>
-              <DatePicker selected={birthDatePicker} onChange={setBirthDatePicker} />
-            </div>
-            <div className="md:col-span-2">
-              <div className="flex justify-between items-end mb-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900/70">{t("kundli.birthTime")}</p>
-                <button
-                  type="button"
-                  title="Dictate Time"
-                  onClick={() => startDictation("time")}
-                  className={`text-xs flex items-center gap-1 font-semibold px-2 py-1 rounded-full ${dictatingField === "time" ? 'bg-rose-100 text-rose-600 animate-pulse' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'} transition-colors`}
-                >
-                  <span role="img" aria-label="microphone">🎤</span> 
-                </button>
-              </div>
-              <BirthTimePicker value={birthTimeHm} onChange={setBirthTimeHm} zoneHint={birthTimeZoneHint} />
-            </div>
-            <input
-              required
-              aria-required
-              placeholder={t("kundli.pincodePlaceholder")}
-              className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-indigo-950 shadow-sm"
-              inputMode="numeric"
-              maxLength={6}
-              autoComplete="postal-code"
-              value={form.pincode ?? ""}
-              onChange={(e) => {
-                const v = e.target.value.replace(/\D/g, "").slice(0, 6);
-                setForm((f) => ({ ...f, pincode: v.length ? v : undefined }));
-              }}
-            />
-            <div className="flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800">
-              {placeDisplay}
-            </div>
-            <input
-              placeholder={t("kundli.homePlaceName")}
-              className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-indigo-950 shadow-sm md:col-span-2"
-              value={homePlaceName}
-              onChange={(e) => setHomePlaceName(e.target.value)}
-              onBlur={() => pushPlaceToStore(form.latitude, form.longitude, locationCore, form.pincode)}
-            />
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-slate-600">{t("kundli.pincodeHint")}</p>
-          {pinResolving ? <GrahaSpinner size="sm" message={t("location.loading")} /> : null}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="jk-btn rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-indigo-950 font-medium"
-              onClick={() => setMapOpen(true)}
-            >
-              {t("kundli.openMap")}
-            </button>
-            <select
-              aria-label="German City Quick Select"
-              className="jk-btn rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-indigo-950 font-medium cursor-pointer"
-              value=""
-              onChange={(e) => {
-                const city = GERMAN_MAJOR_CITIES.find((c) => c.name === e.target.value);
-                if (city) {
-                  setForm((f) => ({ ...f, latitude: city.lat, longitude: city.lng, pincode: city.postalCode }));
-                  const core = `🇩🇪 ${city.name}, Germany`;
-                  setLocationCore(core);
-                  setHomePlaceName(city.name);
-                  pushPlaceToStore(city.lat, city.lng, core, city.postalCode);
-                }
-              }}
-            >
-              <option value="">🇩🇪 Quick German Cities (Berlin, Munich, Frankfurt...)</option>
-              {GERMAN_MAJOR_CITIES.map((c) => (
-                <option key={c.name} value={c.name}>
-                  🇩🇪 {c.name} ({c.nameDe}) · {c.state} [PLZ {c.postalCode}]
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="mt-3">
-            <LocationSelector
-              key={`loc-${form.pincode ?? ""}-${locationEpoch}`}
-              filterPincode={form.pincode && /^\d{6}$/.test(form.pincode) ? form.pincode : undefined}
-              onChange={(location: SelectedLocation) => {
-                setForm((f) => ({ ...f, latitude: location.lat, longitude: location.lng, pincode: location.pincode }));
-                const core = `${location.villageName} (${location.pincode})`;
-                setLocationCore(core);
-                pushPlaceToStore(location.lat, location.lng, core, location.pincode);
-              }}
-            />
-          </div>
+
           <MapLocationPicker
             open={mapOpen}
             onClose={() => setMapOpen(false)}
@@ -2415,339 +3083,156 @@ export default function KundliPage(): JSX.Element {
               pushPlaceToStore(lat, lng, label, form.pincode && /^\d{6}$/.test(form.pincode) ? form.pincode : undefined);
             }}
           />
-          {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
-
-          {/* Priest Calendar Integration Checkbox (Unchecked by default) */}
-          <div className="mt-4 flex items-center justify-center">
-            <label className="flex items-start gap-3 p-3.5 max-w-xl w-full rounded-2xl border-2 border-amber-400 bg-amber-50/80 cursor-pointer shadow-xs hover:bg-amber-100/80 transition">
-              <input
-                type="checkbox"
-                checked={includePriestCalendar}
-                onChange={(e) => setIncludePriestCalendar(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded text-amber-700 focus:ring-amber-500 border-amber-400"
-              />
-              <div className="text-left flex-1">
-                <span className="block text-xs font-black text-amber-950">
-                  👑 {i18n.language.startsWith("kn") ? "ಪುರೋಹಿತರ ವಿಶೇಷ ಪಂಚಾಂಗ ಸೇರಿಸಿ (Include Priest Calendar & Detailed Muhurtha Timings)" : "Include Priest Calendar & Detailed Muhurtha Timings"}
-                </span>
-                <span className="block text-[11px] leading-snug text-amber-900/80 mt-0.5">
-                  {i18n.language.startsWith("kn")
-                    ? "೧೨ ದಿನ ಲಗ್ನ ಅಂತ್ಯ ಸಮಯಗಳು, ತಿಥಿ-ನಕ್ಷತ್ರ ಅಂತ್ಯ ಕಾಲಾವಧಿ, ಶ್ರಾದ್ಧ ತಿಥಿ, ಎನರ್ಜಿ ಮೀಟರ್ ಮತ್ತು ಕರ್ಮಾನುಷ್ಠಾನ ಮುಹೂರ್ತಗಳನ್ನು ಕ್ಯಾಲೆಂಡರ್ ಹಾಗೂ ಸೇವಾ ಪತ್ರದಲ್ಲಿ ಸೇರಿಸುತ್ತದೆ."
-                    : "Integrates 12 Dina Lagna ending times, Tithi/Nakshatra transition timings, Shraddha tithi, energy meter, and priest duty reminders into Calendar and Seva."}
-                </span>
-              </div>
-            </label>
-          </div>
-
-          <div className="mt-4 flex justify-center">
-            <button
-              type="button"
-              className="jk-btn rounded-xl bg-indigo-950 px-8 py-3 text-sm font-bold tracking-wide text-white shadow-md hover:bg-indigo-900 transition-colors"
-              onClick={() => void onGenerate()}
-            >
-              {t("kundli.generate")}
-            </button>
-          </div>
-          {savedId && (
-            <p className="mt-2 text-xs text-emerald-800">
-              {t("kundli.savedPrefix")} ({savedId})
-            </p>
-          )}
-        </>
-      ) : (
-        <div className="flex flex-col sm:flex-row justify-between items-center bg-indigo-50/80 p-4 rounded-2xl border border-indigo-100 shadow-sm gap-4">
-          <div className="text-center sm:text-left">
-            <h3 className="text-xl font-extrabold text-indigo-950 capitalize">{form.name}</h3>
-            <p className="text-xs font-semibold text-slate-600 mt-1 uppercase tracking-wider">
-              {birthDatePicker ? formatPickerDateLocalYmd(birthDatePicker) : ""} • {birthTimeHm}
-            </p>
-            <p className="text-[10px] text-slate-500 mt-0.5">{placeDisplay}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              className="jk-btn rounded-xl bg-gradient-to-r from-red-600 via-amber-600 to-amber-700 hover:from-red-500 hover:to-amber-500 px-5 py-2.5 text-xs md:text-sm font-black tracking-wide text-white shadow-lg transition-all scale-100 active:scale-95 flex items-center gap-2 border border-amber-300/40"
-              onClick={() => useAppStore.getState().setPage("doshas")}
-            >
-              <span className="text-base animate-pulse">🛡️</span>
-              <span>{i18n.language.startsWith("kn") ? "ದೋಷಗಳು & ಪರಿಹಾರ (Doshas)" : "Kundli Doshas & Shanti"}</span>
-              <span className="text-xs">➜</span>
-            </button>
-            <button
-              type="button"
-              className="jk-btn rounded-xl bg-amber-500 hover:bg-amber-600 px-5 py-2.5 text-xs md:text-sm font-bold tracking-wide text-neutral-950 shadow-md transition-all scale-100 active:scale-95 flex items-center gap-1.5"
-              onClick={() => {
-                useKundliViewerStore.getState().resetResult();
-                setResult(null);
-              }}
-            >
-              <span>✏️</span>
-              <span>{i18n.language.startsWith("kn") ? "ವಿವರ ತಿದ್ದಿ (Edit Details)" : "Edit Details"}</span>
-            </button>
-            <button
-              type="button"
-              className="jk-btn rounded-xl bg-rose-500 hover:bg-rose-600 px-5 py-2.5 text-xs md:text-sm font-bold tracking-wide text-white shadow-md transition-all scale-100 active:scale-95 flex items-center gap-1.5"
-              onClick={() => {
-                clearKundliSession();
-                setResult(null);
-                setForm({
-                  name: "",
-                  birthDate: "",
-                  birthTime: "",
-                  latitude: defaultLat,
-                  longitude: defaultLng,
-                  gothra: "",
-                  gender: "Male",
-                  pincode: pincodeStore || undefined
-                });
-                setBirthDatePicker(null);
-                setBirthTimeHm("");
-                setHomePlaceName("");
-                setLocationCore(placeLabelStore);
-                setDasha([]);
-                setDailyPrediction("");
-              }}
-            >
-              <span>🔄</span>
-              <span>{i18n.language.startsWith("kn") ? "ಹೊಸ ಜಾತಕ / ರಿಸೆಟ್ (New / Reset)" : "New Kundali / Reset"}</span>
-            </button>
-          </div>
         </div>
-      )}
-      {/* Buttons removed as per user request */}
-      {/* Standalone KundliChart removed to avoid duplication with Jataka details */}
-      
-      {result && birthDatePicker && birthTimeHm.trim() ? (
-        <div className="mt-8 space-y-6">
-          {/* 🌟 Bhagyodaya Mahadarshana Life Master Dossier Banner 🌟 */}
-          <div className="rounded-3xl border-2 border-amber-400 bg-gradient-to-r from-amber-950 via-slate-950 to-neutral-900 p-5 md:p-6 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in">
-            <div className="flex items-center gap-3.5 text-center md:text-left">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-amber-400 bg-amber-900/60 text-3xl shadow-inner animate-pulse">
-                🌟
-              </div>
-              <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-300">
-                  <span>✨</span>
-                  <span>ವಿಶೇಷ ಜೀವನ ಸಂಜೀವಿನಿ ರಹಸ್ಯ (Exclusive Life Dossier)</span>
-                </div>
-                <h3 className="text-base md:text-lg font-black text-amber-200 mt-1">
-                  {i18n.language.startsWith("kn") 
-                    ? `ನಿಮ್ಮ ಜಾತಕದ "ಭಾಗ್ಯೋದಯ ಮಹಾದರ್ಶನ & ೧೦ ವರ್ಷಗಳ ಸುವರ್ಣ ಮೈಲಿಗಲ್ಲು" ಸಿದ್ಧವಾಗಿದೆ!`
-                    : `Your "Bhagyodaya Life Dossier & 10-Year Golden Milestones" is Ready!`}
-                </h3>
-                <p className="text-xs text-amber-300/80 mt-0.5">
-                  ಧನ ಯೋಗ, ಸಾಲ ಮುಕ್ತಿ ಕಾಲ, ವಿವಾಹ ಯೋಗ, ಆಯುರ್ ಆರೋಗ್ಯ, ದೃಷ್ಟಿ ನಿವಾರಣೆ & ಭಾಗ್ಯ ರತ್ನ
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => useAppStore.getState().setPage("bhagyodaya")}
-              className="w-full md:w-auto shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 px-6 py-3.5 text-xs font-black text-neutral-950 shadow-xl hover:scale-105 transition-all"
+      ) : (
+        /* ══════════════════════════════════════════════════════════════════
+           PAGE 2: PREMIUM GENERATED KUNDALI VIEW (Serene + Right-Side Hub)
+           ══════════════════════════════════════════════════════════════════ */
+        <div className="space-y-6 animate-fadeIn">
+          {/* Museum-Grade Identity Hero Header */}
+          <div className="relative overflow-hidden rounded-[2rem] border border-amber-300/45 bg-gradient-to-br from-[#0b0a1f] via-[#18143b] to-[#241944] px-6 py-6 sm:px-8 sm:py-7 text-amber-50 shadow-[0_24px_64px_-20px_rgba(15,23,42,0.55)]">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 260 260"
+              className="jk-astrolabe-drift pointer-events-none absolute -right-12 -top-16 h-64 w-64 opacity-20"
             >
-              <span>🌟</span>
-              <span>{i18n.language.startsWith("kn") ? "ಭಾಗ್ಯೋದಯ ಮಹಾದರ್ಶನ ವೀಕ್ಷಿಸಿ" : "View Bhagyodaya Dossier"}</span>
-              <span>➜</span>
-            </button>
-          </div>
+              <circle cx="130" cy="130" r="115" fill="none" stroke="#fbbf24" strokeWidth="1" strokeDasharray="3 6" />
+              <circle cx="130" cy="130" r="88" fill="none" stroke="#fcd34d" strokeWidth="1" />
+              <circle cx="130" cy="130" r="56" fill="none" stroke="#a5b4fc" strokeWidth="0.9" strokeDasharray="2 4" />
+            </svg>
+            <div className="pointer-events-none absolute -left-12 bottom-0 h-36 w-36 rounded-full bg-amber-400/15 blur-3xl" />
 
-          {/* 🎓 Kundli Reading Masterclass / ಜ್ಯೋತಿಷ್ಯ ಗುರು: ಕುಂಡಲಿ ವಾಚನ ಶಿಕ್ಷಣ 🎓 */}
-          {isSuperAdminOrBaggona && (
-            <div className="rounded-3xl border-2 border-amber-500/80 bg-gradient-to-r from-amber-950 via-slate-950 to-amber-900 p-5 md:p-6 text-white shadow-2xl flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in ring-1 ring-amber-400/40">
-              <div className="flex items-center gap-3.5 text-center md:text-left">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-amber-400 bg-amber-900/60 text-3xl shadow-inner animate-pulse">
-                  🎓
-                </div>
-                <div>
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-300 border border-amber-400/40">
-                    <span>👑</span>
-                    <span>{i18n.language.startsWith("kn") ? "ಬಗ್ಗೋಣ / ಅಡ್ಮಿನ್ ವಿಶೇಷ: ಕುಂಡಲಿ ವಾಚನ ಗುರು" : "Baggona Admin Exclusive: Master Kundli Reading"}</span>
+            <div className="relative z-10 flex flex-col gap-5">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-400/15 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200">
+                      ✦ {isKnUi ? "ಜನನ ಕುಂಡಲಿ ಸಿದ್ಧ" : "Janana Kundali"}
+                    </span>
+                    {gotraDisplay && (
+                      <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-100">
+                        {gotraDisplay}
+                      </span>
+                    )}
+                    <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 font-mono text-[10px] text-amber-100/85">
+                      v{APP_VERSION}
+                    </span>
                   </div>
-                  <h3 className="text-base md:text-lg font-black text-amber-200 mt-1">
-                    {i18n.language.startsWith("kn")
-                      ? "ಕುಂಡಲಿ ವಾಚನ ಕಲಿಯಿರಿ: ಎಲ್ಲಿ ನೋಡಬೇಕು? ಏಕೆ ಈ ಫಲ? ಮುಖತಃ ಏನು ಹೇಳಬೇಕು?"
-                      : "Learn Kundli Reading: Where to Look, Astrological Why & Spoken Script"}
-                  </h3>
-                  <p className="text-xs text-amber-300/80 mt-0.5">
-                    {i18n.language.startsWith("kn")
-                      ? "ಆರಂಭದಿಂದ ಉನ್ನತ ಹಂತದವರೆಗೆ — ಲಗ್ನ, ಚಂದ್ರ, ಕೇಂದ್ರ, ತ್ರಿಕೋಣ, ಗ್ರಹ ಮೈತ್ರಿ (ಉಚ್ಚ-ನೀಚ-ಶತ್ರು-ಮಿತ್ರ), ದಶಾ ಕಾಲಚಕ್ರ ಮತ್ತು ಭಕ್ತರಿಗೆ ನುಡಿಯುವ ನಿಖರ ಮಾತುಗಳು"
-                      : "From scratch to advanced — Lagna, Moon, Kendras, Trikonas, Planetary Dignity (exaltation, enemy/friend), Dasha timing & exact consultation script"}
+                  <h2 className="font-serif text-2xl sm:text-3xl font-black tracking-tight text-amber-50 capitalize truncate">
+                    {form.name}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-indigo-100/80 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span>{birthDatePicker ? formatPickerDateLocalYmd(birthDatePicker) : ""}</span>
+                    <span>•</span>
+                    <span>{birthTimeHm}</span>
+                    {placeDisplay && (
+                      <>
+                        <span>•</span>
+                        <span className="truncate max-w-xs">{placeDisplay}</span>
+                      </>
+                    )}
                   </p>
                 </div>
+
+                {/* Single Clean Trigger Group (no cluttered button wall!) */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleEditDetails}
+                    title={isKnUi ? "ವಿವರ ತಿದ್ದಿ" : "Edit Details"}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 text-xs font-bold text-amber-100 hover:bg-white/20 transition cursor-pointer"
+                  >
+                    <span>✏️</span>
+                    <span className="hidden sm:inline">{isKnUi ? "ತಿದ್ದಿ" : "Edit"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="kundli-header-actions-btn"
+                    onClick={() => setIsActionsDrawerOpen(true)}
+                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-amber-300/80 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-4 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+                    </svg>
+                    <span>{isKnUi ? "ಎಲ್ಲಾ ಆಯ್ಕೆಗಳು" : "Actions"}</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto shrink-0">
-                <button
-                  type="button"
-                  onClick={handleOpenGurukulaPage}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 px-6 py-3.5 text-xs font-black text-slate-950 shadow-xl hover:scale-105 active:scale-95 transition-all border border-amber-200"
-                >
-                  <span>🎓</span>
-                  <span>{i18n.language.startsWith("kn") ? "ಕುಂಡಲಿ ವಾಚನ ಕಲಿಯಿರಿ (ಪುಟ ನೋಟ)" : "Learn to Read This Kundli"}</span>
-                  <span>➜</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsGurukulaModalOpen(true)}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-2xl bg-slate-900/80 px-4 py-3.5 text-xs font-bold text-amber-200 hover:bg-slate-800 transition-all border border-amber-500/40"
-                  title={i18n.language.startsWith("kn") ? "ಪಾಪ್-ಅಪ್ ರೂಪದಲ್ಲಿ ತೆರೆಯಿರಿ" : "Open in Pop-up Modal"}
-                >
-                  <span>🪟</span>
-                  <span>{i18n.language.startsWith("kn") ? "ಪಾಪ್-ಅಪ್" : "Pop-up"}</span>
-                </button>
-              </div>
+              {/* 4 Ultra-Crisp Astronomical Snapshot Chips */}
+              {heroSnapshots && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5 backdrop-blur-sm">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-amber-200/70">
+                      {isKnUi ? "ಲಗ್ನ" : "Lagna"}
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-amber-50 truncate">
+                      {heroSnapshots.lagnaText}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5 backdrop-blur-sm">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-amber-200/70">
+                      {isKnUi ? "ಚಂದ್ರ ರಾಶಿ" : "Moon Rashi"}
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-amber-50 truncate">
+                      {heroSnapshots.rashiText}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5 backdrop-blur-sm">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-amber-200/70">
+                      {isKnUi ? "ನಕ್ಷತ್ರ" : "Nakshatra"}
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-amber-50 truncate">
+                      {heroSnapshots.nakText} · {heroSnapshots.padaText}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-amber-300/30 bg-amber-400/15 px-3.5 py-2.5 backdrop-blur-sm">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-amber-200/85">
+                      {isKnUi ? "ಪ್ರಸ್ತುತ ನೋಟ" : "Viewing"}
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-amber-200 truncate">
+                      {activeViewLabel}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Subtle Inline Progress Toast when any PDF generates in background */}
+          {isAnyInlinePdfRunning && (
+            <div className="rounded-2xl border border-amber-400/60 bg-slate-950 px-4 py-3 text-amber-100 shadow-lg flex items-center gap-3 animate-fadeIn">
+              <div className="h-4 w-4 shrink-0 rounded-full border-2 border-amber-300 border-t-transparent animate-spin" />
+              <p className="text-xs font-bold truncate">
+                {isGeneratingMaster25Pdf
+                  ? `${master25Progress}% · ${master25ProgressMsg || (isKnUi ? "೨೫-ಅಧ್ಯಾಯ ವರದಿ ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Building 25-Chapter Master Report...")}`
+                  : isGeneratingBalaPdf
+                  ? `${balaProgress}% · ${isKnUi ? "ಬಾಲ ಭವಿಷ್ಯ PDF ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Preparing Child & Youth Future PDF..."}`
+                  : isKnUi
+                  ? "ಜನನ ಕುಂಡಲಿ PDF ಸಿದ್ಧವಾಗುತ್ತಿದೆ..."
+                  : "Preparing Janana Kundali PDF..."}
+              </p>
             </div>
           )}
 
-          {/* 🔮 Instant Astrologer Live Reading & Q&A Banner 🔮 */}
-          <div className="rounded-3xl border-2 border-indigo-400 bg-gradient-to-r from-indigo-950 via-slate-950 to-purple-950 p-5 md:p-6 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in">
-            <div className="flex items-center gap-3.5 text-center md:text-left">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-indigo-400 bg-indigo-900/60 text-3xl shadow-inner animate-pulse">
-                🔮
-              </div>
-              <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-400/20 px-2.5 py-0.5 text-[10px] font-black uppercase text-indigo-300">
-                  <span>✨</span>
-                  <span>{i18n.language.startsWith("kn") ? "ತ್ವರಿತ ಭವಿಷ್ಯ ದರ್ಶನ (Instant Astrologer Reading)" : "Instant Astrologer Live Consultation"}</span>
-                </div>
-                <h3 className="text-base md:text-lg font-black text-indigo-200 mt-1">
-                  {i18n.language.startsWith("kn") 
-                    ? `ಪ್ರಸ್ತುತ ನಿಮ್ಮ ಜೀವನದಲ್ಲಿ ಏನಾಗುತ್ತಿದೆ? ನೇರ ಜ್ಯೋತಿಷ್ಯ ವಿಶ್ಲೇಷಣೆ & ಪ್ರಶ್ನೋತ್ತರ`
-                    : `What is happening right now in your life? Live Consultation & Q&A`}
-                </h3>
-                <p className="text-xs text-indigo-300/80 mt-0.5">
-                  {i18n.language.startsWith("kn")
-                    ? "ಮನಸ್ಸಿನ ಸ್ಥಿತಿ, ದಾಂಪತ್ಯ, ಉದ್ಯೋಗ, ನಿಖರ ರತ್ನ & ರುದ್ರಾಕ್ಷಿ ಶಿಫಾರಸು, ಅದೃಷ್ಟ ವಾಹನ ಬಣ್ಣ ಹಾಗೂ ನೇರ ಧ್ವನಿ ಪ್ರಶ್ನೆಗಳು"
-                    : "Current mental state, career/family friction nodes, exact Rudraksha & Gemstone prescriptions, lucky car colors & direct voice Q&A"}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => useAppStore.getState().setPage("instant_reading")}
-              className="w-full md:w-auto shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 px-6 py-3.5 text-xs font-black text-white shadow-xl hover:scale-105 transition-all"
-            >
-              <span>🔮</span>
-              <span>{i18n.language.startsWith("kn") ? "ತ್ವರಿತ ಭವಿಷ್ಯ ವೀಕ್ಷಿಸಿ & ಪ್ರಶ್ನೆ ಕೇಳಿ" : "Open Instant Reading & Ask Question"}</span>
-              <span>➜</span>
-            </button>
-          </div>
-
-          {/* 🛡️ Comprehensive Kundli Doshas & Shanti Dossier Banner 🛡️ */}
-          <div className="rounded-3xl border-2 border-red-500/70 bg-gradient-to-r from-red-950 via-slate-950 to-amber-950 p-5 md:p-6 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-in">
-            <div className="flex items-center gap-3.5 text-center md:text-left">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-red-400 bg-red-900/60 text-3xl shadow-inner animate-pulse">
-                🛡️
-              </div>
-              <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-red-400/20 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-300 border border-amber-400/30">
-                  <span>🔱</span>
-                  <span>{i18n.language.startsWith("kn") ? "ಸಮಗ್ರ ದೋಷ ನಿರ್ಣಯ & ದೈವಿಕ ಶಾಂತಿ" : "Comprehensive Vedic Doshas & Shanti"}</span>
-                </div>
-                <h3 className="text-base md:text-lg font-black text-amber-200 mt-1">
-                  {i18n.language.startsWith("kn")
-                    ? `ಜಾತಕದ ಸಮಗ್ರ ದೋಷಗಳು, ದಶಾ ಸಂಧಿ & ಗೋಚಾರ ವಿಶ್ಲೇಷಣೆ`
-                    : `Complete Kundli Doshas, Dasha Sandhi & Live Gochara Analysis`}
-                </h3>
-                <p className="text-xs text-amber-300/80 mt-0.5">
-                  {i18n.language.startsWith("kn")
-                    ? "ಪಿತೃ ದೋಷ, ನಾರಾಯಣ ಬಲಿ, ಕಾಳಸರ್ಪ, ಗುರು ಚಂಡಾಲ, ಬಾಲಾರಿಷ್ಟ, ಬಾಲ್ಯಗ್ರಹ, ಕುಜ ದೋಷ, ದಶಾ-ಭುಕ್ತಿ ಸಂಧಿ ಮತ್ತು ನಿಖರ ಶಾಸ್ತ್ರೀಯ ತಾಂತ್ರಿಕ ಕಾರಣಗಳು"
-                    : "Pitru Dosha, Narayana Bali, Kala Sarpa, Guru Chandala, Balarishta, Kuja, Dasha Sandhi with precise astronomical 'Why' & Pooja"}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => useAppStore.getState().setPage("doshas")}
-              className="w-full md:w-auto shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-600 via-amber-600 to-amber-500 px-6 py-3.5 text-xs font-black text-white shadow-xl hover:scale-105 transition-all border border-amber-300/50"
-            >
-              <span>🛡️</span>
-              <span>{i18n.language.startsWith("kn") ? "ದೋಷಗಳ ವೀಕ್ಷಣೆ & ಶಾಂತಿ ಪತ್ರ" : "View All Doshas & Shanti"}</span>
-              <span>➜</span>
-            </button>
-          </div>
-
-          <div className="flex flex-col md:flex-row justify-center items-center gap-4 mb-6">
-            <button
-              type="button"
-              className={`jk-btn rounded-xl px-8 py-3 text-base font-bold tracking-wide shadow-md transition-all ${
-                activeView === "jataka"
-                  ? "bg-indigo-600 text-white"
-                  : "bg-white text-indigo-900 border border-indigo-200 hover:bg-indigo-50"
-              }`}
-              onClick={() => setActiveView("jataka")}
-            >
-              Jataka Details
-            </button>
-            <button
-              type="button"
-              className={`jk-btn rounded-xl px-6 py-3 text-sm md:text-base font-bold tracking-wide shadow-md transition-all ${
-                activeView === "dasha"
-                  ? "bg-indigo-600 text-white"
-                  : "bg-white text-indigo-900 border border-indigo-200 hover:bg-indigo-50"
-              }`}
-              onClick={() => setActiveView("dasha")}
-            >
-              Complete Dasha Bhukti
-            </button>
-            <button
-              type="button"
-              className="jk-btn rounded-xl px-6 py-3 text-sm md:text-base font-black tracking-wide shadow-md transition-all bg-gradient-to-r from-red-600 via-amber-600 to-amber-700 text-white hover:brightness-110 flex items-center gap-1.5 border border-amber-300/40"
-              onClick={() => useAppStore.getState().setPage("doshas")}
-            >
-              <span>🛡️</span>
-              <span>{i18n.language.startsWith("kn") ? "ಜಾತಕ ದೋಷಗಳು (Doshas)" : "Kundli Doshas"}</span>
-            </button>
-            <button
-              type="button"
-              className={`jk-btn rounded-xl px-6 py-3 text-sm md:text-base font-bold tracking-wide shadow-md transition-all ${
-                activeView === "remedy"
-                  ? "bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-white shadow-amber-300 scale-105"
-                  : "bg-white text-amber-950 border-2 border-amber-400 hover:bg-amber-50"
-              }`}
-              onClick={() => setActiveView("remedy")}
-            >
-              🪔 {i18n.language.startsWith("kn") ? "ದೈವಿಕ ಪರಿಹಾರ (Remedies)" : "Divine Remedies"}
-            </button>
-            <button
-              type="button"
-              className={`jk-btn rounded-xl px-6 py-3 text-sm md:text-base font-bold tracking-wide shadow-md transition-all ${
-                activeView === "lifeguidance"
-                  ? "bg-amber-600 text-white"
-                  : "bg-white text-amber-900 border border-amber-300 hover:bg-amber-50"
-              }`}
-              onClick={() => setActiveView("lifeguidance")}
-            >
-              🔮 {i18n.language.startsWith("kn") ? "ಪರಿಪೂರ್ಣ ಜೀವನ ಮಾರ್ಗದರ್ಶನ" : "Life Guidance"}
-            </button>
-            <button
-              type="button"
-              className={`jk-btn rounded-xl px-6 py-3 text-sm md:text-base font-bold tracking-wide shadow-md transition-all ${
-                activeView === "balavidya"
-                  ? "bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-amber-200 scale-105"
-                  : "bg-white text-amber-950 border-2 border-amber-300 hover:bg-amber-50"
-              }`}
-              onClick={() => setActiveView("balavidya")}
-            >
-              🎓 {i18n.language.startsWith("kn") ? "ಬಾಲ ವಿದ್ಯಾ & ಸಂಸ್ಕಾರ ಮಂಡಲ" : "Bala Vidya & Student Hub"}
-            </button>
-            {isSuperAdminOrBaggona && (
+          {/* Subtle Breadcrumb Pill when viewing a sub-section */}
+          {activeView !== "jataka" && (
+            <div className="flex items-center justify-between gap-2 px-1">
               <button
                 type="button"
-                className="jk-btn rounded-xl px-6 py-3 text-sm md:text-base font-black tracking-wide shadow-md transition-all bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-700 text-white hover:brightness-110 flex items-center gap-1.5 border border-amber-300/50"
-                onClick={handleOpenGurukulaPage}
+                onClick={() => setActiveView("jataka")}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-white px-3.5 py-1.5 text-xs font-bold text-indigo-950 shadow-xs hover:bg-amber-50 transition cursor-pointer"
               >
-                <span>🎓</span>
-                <span>{i18n.language.startsWith("kn") ? "ಕುಂಡಲಿ ವಾಚನ ಗುರು (Learn)" : "Kundli Masterclass (Learn)"}</span>
+                <span>←</span>
+                <span>{isKnUi ? "ಜಾತಕ ಪತ್ರಿಕೆಗೆ ಹಿಂತಿರುಗಿ" : "Back to Jataka Patrika"}</span>
               </button>
-            )}
-          </div>
+              <span className="text-xs font-bold text-slate-500">{activeViewLabel}</span>
+            </div>
+          )}
 
+          {/* Main Active Content Canvas */}
           {activeView === "remedy" && effectiveRemedyDiagnosis && (
-            <div className="animate-fade-in">
+            <div className="rounded-[2rem] border border-amber-200/80 bg-[#fffdf8] p-4 sm:p-6 shadow-[0_18px_50px_-20px_rgba(30,27,75,0.16)] animate-fadeIn">
               <KundliRemedyView
                 diagnosis={effectiveRemedyDiagnosis}
                 lang={remedyPdfLanguage}
@@ -2766,7 +3251,7 @@ export default function KundliPage(): JSX.Element {
           )}
 
           {activeView === "balavidya" && (
-            <div className="animate-fade-in">
+            <div className="rounded-[2rem] border border-amber-200/80 bg-[#fffdf8] p-4 sm:p-6 shadow-[0_18px_50px_-20px_rgba(30,27,75,0.16)] animate-fadeIn">
               <BalaVidyaSuite
                 kundli={result}
                 childName={form.name}
@@ -2780,7 +3265,7 @@ export default function KundliPage(): JSX.Element {
           )}
 
           {activeView === "lifeguidance" && (
-            <div className="animate-fade-in">
+            <div className="rounded-[2rem] border border-amber-200/80 bg-[#fffdf8] p-4 sm:p-6 shadow-[0_18px_50px_-20px_rgba(30,27,75,0.16)] animate-fadeIn">
               <LifeGuidancePage
                 initialInput={{
                   personName: form.name,
@@ -2793,163 +3278,132 @@ export default function KundliPage(): JSX.Element {
           )}
 
           {activeView === "jataka" && (
-            <div className="space-y-6 animate-fade-in">
-              <div className="flex flex-col items-center justify-center mb-6">
-                
+            <div className="rounded-[2rem] border border-amber-300/60 bg-gradient-to-b from-[#fffdf8] to-[#f8f2e4] shadow-[0_24px_70px_-24px_rgba(30,27,75,0.2)] overflow-hidden animate-fadeIn">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 bg-amber-50/55 px-5 py-3.5 sm:px-7">
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-indigo-950">
+                    {t("kundli.jatakaDetails", "Jataka & Panchanga Details")}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {isKnUi
+                      ? "ವರದಿಗಳು, ದಶಾ, ಪರಿಹಾರ ಹಾಗೂ ಇತರ ಆಯ್ಕೆಗಳಿಗೆ ಬಲಬದಿಯ 'ಎಲ್ಲಾ ಆಯ್ಕೆಗಳು' ಒತ್ತಿರಿ."
+                      : "Tap 'All Actions' on the bottom right for Dasha, Remedies, Doshas & PDF downloads."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsActionsDrawerOpen(true)}
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3.5 py-1.5 text-[11px] font-bold text-amber-950 hover:bg-amber-100/70 transition cursor-pointer"
+                >
+                  <span>☰</span>
+                  <span>{isKnUi ? "ಆಯ್ಕೆಗಳು" : "Menu"}</span>
+                </button>
+              </div>
+              <div className="p-3 sm:p-6 overflow-x-auto flex justify-center">
+                <TraditionalSouthPatrika
+                  kundli={result}
+                  personName={form.name}
+                  gothra={gotraDisplay}
+                  birthDate={formatPickerDateLocalYmd(birthDatePicker)}
+                  birthTime={birthTimeHm.trim()}
+                  latitude={form.latitude}
+                  longitude={form.longitude}
+                  placeLabel={placeDisplay}
+                  pincode={form.pincode}
+                  ayanamsaModel={ayanamsaModel}
+                />
+              </div>
+            </div>
+          )}
 
-
-                {/* Download Actions Container */}
-                <div className="flex flex-col items-center justify-center gap-4 w-full max-w-4xl px-2">
-                  {/* PDF Language Selector Bar */}
-                  <div className="flex flex-wrap items-center justify-center gap-2 p-2 rounded-2xl bg-amber-500/10 dark:bg-amber-950/40 border border-amber-500/30 backdrop-blur-sm shadow-sm w-full max-w-md">
-                    <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                      {pdfLanguage === "kn" ? "ಪಿಡಿಎಫ್ ಭಾಷೆ:" : "PDF Language:"}
-                    </span>
-                    {[
-                      { code: "kn", label: "ಕನ್ನಡ" },
-                      { code: "en", label: "English" },
-                      { code: "hi", label: "हिन्दी" },
-                      { code: "mr", label: "मराठी" },
-                      { code: "te", label: "తెలుగు" },
-                      { code: "ta", label: "தமிழ்" },
-                      { code: "ml", label: "മലയാളം" }
-                    ].map(lang => (
-                      <button
-                        key={lang.code}
-                        type="button"
-                        onClick={() => handleLanguageChange(lang.code)}
-                        className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shadow-sm ${
-                          pdfLanguage === lang.code
-                            ? "bg-amber-600 text-white shadow-amber-600/30 ring-2 ring-amber-400"
-                            : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-amber-300/40 hover:bg-amber-100 dark:hover:bg-amber-900/40"
-                        }`}
-                      >
-                        {lang.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full">
-                    {/* Special Divine Consultation & Reports Button */}
-                    <button
-                      type="button"
-                      disabled={isGeneratingPremiumBundle || isTranslating || isGeneratingDashaPdf}
-                      className="w-full sm:w-auto flex-1 rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-950 to-amber-950 px-6 py-4 text-white font-extrabold text-base tracking-wide shadow-xl hover:shadow-purple-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all flex flex-col items-center justify-center gap-1 border-2 border-amber-400/90 cursor-pointer"
-                      onClick={() => setIsSpecialConsultationOpen(true)}
-                    >
-                      <div className="flex items-center gap-2 text-base md:text-lg">
-                        <span className="text-xl">✨</span>
-                        <span className="text-amber-300">
-                          {i18n.language.startsWith("kn")
-                            ? "ವಿಶೇಷ ದೈವಿಕ ಸಮಾಲೋಚನೆ & ವರದಿಗಳು"
-                            : "Special Divine Consultation & Reports"}
-                        </span>
-                      </div>
-                      <span className="text-xs font-semibold text-amber-200/90 tracking-normal text-center">
-                        {i18n.language.startsWith("kn")
-                          ? "೧೨-ತಿಂಗಳ ಭವಿಷ್ಯ • ವಿವಾಹ • ವೃತ್ತಿ • ರತ್ನ • ಆಯುರ್ವೇದ • ಪ್ರಶ್ನೋತ್ತರ Q&A"
-                          : "12-Month Forecast • Marriage • Wealth • Gemstones • Health • Custom Q&A"}
-                      </span>
-                    </button>
-
-                    {/* Royal 3-in-1 Premium Download Button */}
-                    <button
-                      type="button"
-                      disabled={isGeneratingPremiumBundle || isTranslating || isGeneratingDashaPdf}
-                      className={`w-full sm:w-auto flex-1 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 px-6 py-4 text-white font-extrabold text-base tracking-wide shadow-xl hover:shadow-amber-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all flex flex-col items-center justify-center gap-1 border-2 border-amber-300/60 ${
-                        (isGeneratingPremiumBundle || isTranslating || isGeneratingDashaPdf) ? 'opacity-70 cursor-not-allowed' : ''
-                      }`}
-                      onClick={handlePremiumDownload}
-                    >
-                      <div className="flex items-center gap-2 text-base md:text-lg">
-                        {isGeneratingPremiumBundle ? (
-                          <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <span className="text-xl">👑</span>
-                        )}
-                        <span>
-                          {isGeneratingPremiumBundle
-                            ? `${bundleProgress}% ${i18n.language.startsWith("kn") ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Generating..."}`
-                            : i18n.language.startsWith("kn")
-                            ? "ಪ್ರೀಮಿಯಂ ಡೌನ್‌ಲೋಡ್ (Premium Download)"
-                            : "Premium Download (ZIP Package)"}
-                        </span>
-                      </div>
-                      <span className="text-xs font-semibold text-amber-100/90 tracking-normal text-center">
-                        {i18n.language.startsWith("kn")
-                          ? "ಕುಂಡಲಿ + ಪರಿಹಾರ + ಭವಿಷ್ಯ V1 + ದೋಷಗಳು + QR + 5-ವರ್ಷ + 25-ಅಧ್ಯಾಯ + ಬಾಲ ಭವಿಷ್ಯ (ZIP)"
-                          : "Kundli + Parihara + Bhavishya + Doshas + QR + 5-Year + 25-Chapter + Child Quest (ZIP)"}
-                      </span>
-                    </button>
-                  </div>
-
-                  {/* Complete 25-Chapter Master Report Gold Premium Download Button */}
+          {activeView === "dasha" && (
+            <div className="space-y-4 animate-fadeIn">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-[#fffdf8] px-4 py-3.5 shadow-sm">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
                   <button
                     type="button"
-                    disabled={isGeneratingMaster25Pdf || isGeneratingPremiumBundle || isTranslating || isGeneratingDashaPdf}
-                    className={`w-full rounded-2xl bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-700 hover:from-amber-500 hover:via-yellow-400 hover:to-amber-600 px-6 py-4 text-amber-950 font-extrabold text-base tracking-wide shadow-2xl hover:shadow-yellow-500/40 hover:scale-[1.01] active:scale-[0.99] transition-all flex flex-col items-center justify-center gap-1.5 border-2 border-yellow-300 ${
-                      (isGeneratingMaster25Pdf || isGeneratingPremiumBundle || isTranslating || isGeneratingDashaPdf) ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'
+                    onClick={() => setDashaViewType("grid")}
+                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      dashaViewType === "grid"
+                        ? "bg-white text-indigo-950 shadow-sm ring-1 ring-amber-300/60"
+                        : "text-slate-500 hover:text-slate-800"
                     }`}
-                    onClick={handleDownloadMaster25Pdf}
                   >
-                    <div className="flex items-center gap-2 text-base md:text-lg font-black text-amber-950">
-                      {isGeneratingMaster25Pdf ? (
-                        <div className="w-5 h-5 border-2 border-amber-950 border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <span className="text-2xl">🔱</span>
-                      )}
-                      <span>
-                        {isGeneratingMaster25Pdf
-                          ? `${master25Progress}% ${pdfLanguage === "kn" ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : pdfLanguage === "hi" ? "तैयार हो रहा है..." : "Generating..."}`
-                          : getMaster25ButtonLabel(pdfLanguage || i18n.language)}
-                      </span>
-                    </div>
-                    <span className="text-xs font-bold text-amber-900 tracking-normal text-center">
-                      {isGeneratingMaster25Pdf && master25ProgressMsg
-                        ? master25ProgressMsg
-                        : getMaster25ButtonSub(pdfLanguage || i18n.language)}
-                    </span>
+                    {t("kundli.dashaGrid", "Grid View")}
                   </button>
-
-                  {/* Standalone Child & Youth Future + 100-Day Gamified Quest PDF Button (1m – 20y) */}
                   <button
                     type="button"
-                    disabled={isGeneratingBalaPdf || isGeneratingMaster25Pdf || isGeneratingPremiumBundle || isTranslating}
-                    className={`w-full rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 hover:from-emerald-500 hover:via-teal-500 hover:to-cyan-600 px-6 py-4 text-white font-extrabold text-base shadow-xl hover:scale-[1.01] active:scale-[0.99] transition-all flex flex-col items-center justify-center gap-1.5 border-2 border-emerald-300 ${
-                      (isGeneratingBalaPdf || isGeneratingMaster25Pdf || isGeneratingPremiumBundle || isTranslating) ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'
+                    onClick={() => setDashaViewType("visualization")}
+                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      dashaViewType === "visualization"
+                        ? "bg-white text-indigo-950 shadow-sm ring-1 ring-amber-300/60"
+                        : "text-slate-500 hover:text-slate-800"
                     }`}
-                    onClick={handleDownloadBalaPdf}
                   >
-                    <div className="flex items-center gap-2 text-base md:text-lg font-black">
-                      {isGeneratingBalaPdf ? (
-                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <span className="text-2xl">🌱</span>
-                      )}
-                      <span>
-                        {isGeneratingBalaPdf
-                          ? `${balaProgress}% ${pdfLanguage === "kn" ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Preparing Child Future..."}`
-                          : pdfLanguage === "kn"
-                          ? "ಬಾಲ ಭವಿಷ್ಯ & ೧೦೦ ದಿನಗಳ ಸಂಸ್ಕಾರ ಕ್ವೆಸ್ಟ್ PDF (೧ ತಿಂಗಳು – ೨೦ ವರ್ಷ)"
-                          : pdfLanguage === "hi"
-                          ? "बाल भविष्य एवं १०० दिवसीय संस्कार क्वेस्ट PDF (१ माह – २० वर्ष)"
-                          : "Child & Youth Future + 100-Day Quest PDF (Ages 1m – 20y)"}
-                      </span>
-                    </div>
-                    <span className="text-xs font-semibold text-emerald-100 tracking-normal text-center">
-                      {pdfLanguage === "kn"
-                        ? "ವಯೋಮಾನದ ಮನೋವಿಜ್ಞಾನ • ಪೋಷಕರ ಮಾರ್ಗದರ್ಶಿ • ಆಡಿಯೋ ಮಂತ್ರ • Google ಕ್ಯಾಲೆಂಡರ್ & ೧೦೦ ದಿನದ ಗೇಮ್ QR"
-                        : "Age-Matched Psychology • Parenting Playbook • Daily Audio Mantra • Google Calendar & 100-Day Game Portal QR"}
-                    </span>
+                    {t("kundli.dashaVisual", "Visualization")}
                   </button>
+                </div>
 
-                  {/* Companion Locked External Link Copy & Open Controls for Child Future */}
-                  {balaPortalShareUrl && (
-                    <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-emerald-950/70 border border-emerald-500/40 px-3 py-2 text-xs">
+                <button
+                  type="button"
+                  disabled={isGeneratingDashaPdf}
+                  onClick={() => void handleDownloadDashaPdfOnly()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-bold text-white shadow-md hover:brightness-105 disabled:opacity-70 transition cursor-pointer"
+                >
+                  {isGeneratingDashaPdf ? (
+                    <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                  ) : (
+                    <span>⬇️</span>
+                  )}
+                  <span>{isGeneratingDashaPdf ? "Generating PDF..." : "Download Dasha PDF"}</span>
+                </button>
+              </div>
+
+              <div className="rounded-[2rem] border border-amber-200/80 bg-[#fffdf8] shadow-[0_18px_50px_-20px_rgba(30,27,75,0.16)] overflow-hidden p-4 sm:p-6">
+                <div className="text-center mb-5 border-b border-amber-100 pb-4">
+                  <h3 className="text-lg sm:text-xl font-black text-indigo-950">
+                    {t("kundli.dashaTitle", "Dasha Bhukti Timeline (120 Years)")}
+                  </h3>
+                  <p className="text-xs font-medium text-slate-500 mt-1">
+                    {form.name} • {isKnUi ? "ಜನ್ಮದಿಂದ ೧೨೦ ವರ್ಷಗಳ ವಿಂಶೋತ್ತರಿ ಕಾಲಚಕ್ರ" : "Complete Vimshottari Timeline (Birth to 120 Years)"}
+                  </p>
+                </div>
+                {kundliSession && dashaViewType === "grid" && <DashaBhuktiExplorer session={kundliSession} maxAge={120} />}
+                {kundliSession && dashaViewType === "visualization" && <DashaVisualization session={kundliSession} maxAge={120} />}
+              </div>
+            </div>
+          )}
+
+          {/* Generalized Right-Side Slide-Over Actions Hub wrapped by ComicStudioExperience so reader/loader stay mounted */}
+          <ComicStudioExperience
+            kundli={result}
+            input={comicInput}
+            language={pdfLanguage || i18n.language || "kn"}
+            geminiApiKey={useAppStore.getState().geminiApiKey || ""}
+            ayanamsaModel={ayanamsaModel}
+            pdfContainerId="kundli-single-comic-pdf-container"
+            priestName="Guruji"
+          >
+            {({ startCreateAndDownload, openInteractiveReader, isGenerating, progress }) => (
+              <KundliActionsDrawer
+                isOpen={isActionsDrawerOpen}
+                onOpen={() => setIsActionsDrawerOpen(true)}
+                onClose={() => setIsActionsDrawerOpen(false)}
+                isKn={isKnUi}
+                devoteeName={form.name}
+                subtitle={`${birthDatePicker ? formatPickerDateLocalYmd(birthDatePicker) : ""} • ${birthTimeHm}`}
+                activeView={activeView}
+                items={kundliActionItems}
+                pdfLanguage={pdfLanguage}
+                onChangePdfLanguage={handleLanguageChange}
+                pdfLanguages={pdfLanguageOptions}
+                balaShareSlot={
+                  balaPortalShareUrl ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-300/60 bg-emerald-50 p-2.5">
                       <button
                         type="button"
                         onClick={handleCopyBalaPortalUrl}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black transition-all"
+                        className="flex-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-500 transition cursor-pointer"
                       >
                         {balaLinkCopied
                           ? BALA_CHARACTER_LABELS[normalizeBalaLang(pdfLanguage)].copiedToast
@@ -2959,191 +3413,53 @@ export default function KundliPage(): JSX.Element {
                         href={balaPortalShareUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-emerald-400/50 text-emerald-200 font-bold transition-all"
+                        className="rounded-xl border border-emerald-400 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-100 transition"
                       >
-                        🌐 {pdfLanguage === "kn" ? "ಪೋರ್ಟಲ್ ತೆರೆಯಿರಿ" : "Open Portal"}
+                        🌐 {pdfLanguage === "kn" ? "ಪೋರ್ಟಲ್" : "Open"}
                       </a>
                     </div>
-                  )}
-
-                  {/* Personalized Comic Story Narration & 1%-100% SVG Loader Download */}
-                  <ComicStudioExperience
-                    kundli={result}
-                    input={comicInput}
-                    language={pdfLanguage || i18n.language || "kn"}
-                    geminiApiKey={useAppStore.getState().geminiApiKey || ""}
-                    ayanamsaModel={ayanamsaModel}
-                    pdfContainerId="kundli-single-comic-pdf-container"
-                    priestName="Guruji"
-                  >
-                    {({ startCreateAndDownload, openInteractiveReader, isGenerating, progress }) => (
-                      <div className="w-full space-y-2">
-                        <button
-                          type="button"
-                          disabled={isTranslating || isGeneratingDashaPdf || isGeneratingPremiumBundle || isGenerating}
-                          onClick={startCreateAndDownload}
-                          className={`w-full rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-400 hover:via-orange-400 hover:to-rose-400 px-5 py-3.5 text-sm md:text-base font-black text-slate-950 shadow-xl border-2 border-amber-200 transition-all flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] ${
-                            (isTranslating || isGeneratingDashaPdf || isGeneratingPremiumBundle || isGenerating) ? "opacity-75 cursor-not-allowed" : "cursor-pointer"
-                          }`}
-                        >
-                          <div className="flex items-center justify-center gap-2">
-                            <span className="text-xl sm:text-2xl">{isGenerating ? "⏳" : "✨"}</span>
-                            <span>
-                              {isGenerating
-                                ? `${progress}% ${comicBrandPack.createDownloadBtn}`
-                                : comicBrandPack.createDownloadBtn}
-                            </span>
-                          </div>
-                          <span className="text-xs font-bold text-slate-900/90 text-center">
-                            {comicBrandPack.createDownloadSub}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isGenerating}
-                          onClick={openInteractiveReader}
-                          className="w-full rounded-xl bg-amber-950/80 hover:bg-amber-900 text-amber-200 px-4 py-2 text-xs font-extrabold border border-amber-400/50 transition-all flex items-center justify-center gap-1.5"
-                        >
-                          <span>{comicBrandPack.readComicBtn}</span>
-                        </button>
+                  ) : null
+                }
+                comicSlot={
+                  <div className="space-y-2 rounded-2xl border border-orange-300/70 bg-gradient-to-br from-amber-50 via-orange-50/70 to-rose-50/50 p-3">
+                    <button
+                      type="button"
+                      disabled={isTranslating || isGeneratingDashaPdf || isGeneratingPremiumBundle || isGenerating}
+                      onClick={() => {
+                        startCreateAndDownload();
+                        setIsActionsDrawerOpen(false);
+                      }}
+                      className="w-full rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-3.5 py-2.5 text-left text-slate-950 shadow-sm hover:brightness-105 disabled:opacity-65 transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 text-xs font-black">
+                        <span>{isGenerating ? "⏳" : "✨"}</span>
+                        <span className="truncate">
+                          {isGenerating ? `${progress}% ${comicBrandPack.createDownloadBtn}` : comicBrandPack.createDownloadBtn}
+                        </span>
                       </div>
-                    )}
-                  </ComicStudioExperience>
-
-                  {/* Single Janana Kundali Download Button */}
-                  <button
-                    type="button"
-                    disabled={isTranslating || isGeneratingDashaPdf || isGeneratingPremiumBundle}
-                    className={`w-full sm:w-auto rounded-xl bg-slate-900 border border-slate-700 px-5 py-3 text-xs md:text-sm font-bold text-amber-300 shadow-md hover:bg-slate-800 transition-all flex items-center justify-center gap-2 ${
-                      (isTranslating || isGeneratingDashaPdf || isGeneratingPremiumBundle) ? 'opacity-70 cursor-not-allowed' : ''
-                    }`}
-                    onClick={async () => {
-                      const el = traditionalExportRef.current;
-                      const dashaEl = dashaExportRef.current;
-                      
-                      if (el) {
-                        try {
-                          setIsTranslating(true);
-                          
-                          setDynamicValues({});
-                          await new Promise(r => setTimeout(r, 100));
-
-                          
-                          if (dashaEl) {
-                            setIsGeneratingDashaPdf(true);
-                            await exportPanchangaWithDashaPdf(el, dashaEl, `baggona-janana-kundali-${form.name || "chart"}`);
-                            setIsGeneratingDashaPdf(false);
-                          } else {
-                            await exportElementAsPdf(el, `baggona-janana-kundali-${form.name || "chart"}`);
-                          }
-                        } catch (e) {
-                          console.error("PDF generation failed:", e);
-                          setIsGeneratingDashaPdf(false);
-                        } finally {
-                          setIsTranslating(false);
-                        }
-                      }
-                    }}
-                  >
-                    {isTranslating ? <div className="w-4 h-4 border-2 border-amber-300 border-t-transparent rounded-full animate-spin"></div> : <span>📜</span>}
-                    {isTranslating ? "Translating..." : "ಜನನ ಕುಂಡಲಿ ಮಾತ್ರ (Kundali Only)"}
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-indigo-100 bg-white shadow-sm overflow-hidden">
-                 <div className="bg-indigo-50/50 p-4 border-b border-indigo-100 text-center">
-                     <h3 className="text-lg font-bold text-indigo-950">{t("kundli.jatakaDetails", "Jataka & Panchanga Details")}</h3>
-                 </div>
-                 <div className="p-4 overflow-x-auto flex justify-center">
-                    <TraditionalSouthPatrika
-                      kundli={result}
-                      personName={form.name}
-                      gothra={gotraDisplay}
-                      birthDate={formatPickerDateLocalYmd(birthDatePicker)}
-                      birthTime={birthTimeHm.trim()}
-                      latitude={form.latitude}
-                      longitude={form.longitude}
-                      placeLabel={placeDisplay}
-                      pincode={form.pincode}
-                      ayanamsaModel={ayanamsaModel}
-                    />
-                 </div>
-              </div>
-            </div>
-          )}
-          
-          {activeView === "dasha" && (
-            <div className="space-y-6 animate-fade-in">
-              <div className="flex justify-center mb-6">
-                <button
-                  type="button"
-                  disabled={isGeneratingDashaPdf}
-                  className={`jk-btn flex items-center gap-2 rounded-xl bg-emerald-500 px-8 py-4 text-base font-extrabold tracking-wide text-white shadow-lg hover:bg-emerald-400 hover:scale-[1.02] transition-all ${isGeneratingDashaPdf ? 'opacity-75 cursor-wait' : ''}`}
-                  onClick={async () => {
-                    setIsGeneratingDashaPdf(true);
-                    try {
-                      // Small wait to ensure template is rendered
-                      await new Promise(r => setTimeout(r, 100));
-                      
-                      const el = dashaExportRef.current;
-                      if (el) {
-                        await exportDashaPdf(el, `Dasha_Bhukti_Timeline_${form.name || "chart"}`);
-                      }
-                    } catch (e) {
-                      console.error("PDF generation failed:", e);
-                    } finally {
-                      setIsGeneratingDashaPdf(false);
-                    }
-                  }}
-                >
-                  {isGeneratingDashaPdf ? (
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  ) : (
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                  )}
-                  {isGeneratingDashaPdf ? "Generating PDF..." : "Download Complete Dasha Bhukti PDF"}
-                </button>
-              </div>
-
-              {/* Dasha View Toggle */}
-              <div className="flex justify-center mb-6">
-                <div className="inline-flex bg-white rounded-xl shadow-sm border border-slate-200 p-1">
-                  <button
-                    onClick={() => setDashaViewType("grid")}
-                    className={`px-6 py-2.5 rounded-lg text-sm font-bold transition-all ${dashaViewType === 'grid' ? 'bg-indigo-50 text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                  >
-                    {t("kundli.dashaGrid", "Grid View")}
-                  </button>
-                  <button
-                    onClick={() => setDashaViewType("visualization")}
-                    className={`px-6 py-2.5 rounded-lg text-sm font-bold transition-all ${dashaViewType === 'visualization' ? 'bg-indigo-50 text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                  >
-                    {t("kundli.dashaVisual", "Visualization")}
-                  </button>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-amber-100 bg-amber-50/30 shadow-sm overflow-hidden p-4">
-                 <h3 className="text-lg font-bold text-indigo-950 mb-3 text-center">{t("kundli.dashaTitle", "Dasha Bhukti Timeline (120 Years)")}</h3>
-                 <div className="p-4 bg-white rounded-xl">
-                   <div className="text-center mb-6 border-b border-slate-100 pb-4">
-                     <h2 className="text-2xl font-extrabold text-indigo-900">{form.name}</h2>
-                     <p className="text-sm font-medium text-slate-600 mt-1">
-                       Complete Dasha Bhukti Timeline (Birth to 120 Years)
-                     </p>
-                   </div>
-                   {kundliSession && dashaViewType === "grid" && <DashaBhuktiExplorer session={kundliSession} maxAge={120} />}
-                   {kundliSession && dashaViewType === "visualization" && <DashaVisualization session={kundliSession} maxAge={120} />}
-                 </div>
-              </div>
-              
-            </div>
-          )}
-
+                      <p className="mt-0.5 text-[10px] font-semibold text-slate-900/80 line-clamp-1">
+                        {comicBrandPack.createDownloadSub}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isGenerating}
+                      onClick={() => {
+                        openInteractiveReader();
+                        setIsActionsDrawerOpen(false);
+                      }}
+                      className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-[11px] font-bold text-amber-950 hover:bg-amber-100/70 transition cursor-pointer"
+                    >
+                      {comicBrandPack.readComicBtn}
+                    </button>
+                  </div>
+                }
+              />
+            )}
+          </ComicStudioExperience>
         </div>
-      ) : null}
-      
+      )}
+
       {result && birthDatePicker && birthTimeHm.trim() ? (
         <div style={{ position: "fixed", left: 0, top: 0, width: 900, opacity: 0, pointerEvents: "none", zIndex: -1, overflow: "hidden", height: 0 }}>
           <div ref={traditionalExportRef} style={{ width: "900px", height: "1273px", minHeight: "1273px", maxHeight: "1273px", backgroundColor: "#ffffff", overflow: "hidden" }}>
@@ -4321,6 +4637,13 @@ export default function KundliPage(): JSX.Element {
         />
       )}
 
-    </Card>
+      {/* Interactive 3D Dive-In & Out Kundali Generation Loader */}
+      <KundliPortal3DLoader
+        isOpen={isGeneratingKundli}
+        isClosing={isClosingLoader}
+        devoteeName={form.name}
+        lang={i18n.language}
+      />
+    </div>
   );
 }

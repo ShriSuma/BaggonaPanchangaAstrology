@@ -28,14 +28,14 @@ export default function RamanBhavishyaTab({ session }: Props): JSX.Element {
   return (
     <div className="flex flex-col gap-6">
       {/* Sub-Navigation */}
-      <div className="flex w-full rounded-lg bg-indigo-50 p-1 shadow-inner">
+      <div className="flex w-full rounded-2xl border border-amber-200/80 bg-[#fffdf8] p-1.5 shadow-sm">
         <button
           type="button"
           onClick={() => setActiveTab("lifestage")}
-          className={`flex-1 rounded-md px-4 py-2.5 text-sm font-medium transition-all ${
+          className={`flex-1 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             activeTab === "lifestage"
-              ? "bg-white text-indigo-700 shadow-sm"
-              : "text-indigo-900/60 hover:text-indigo-900"
+              ? "bg-gradient-to-r from-slate-950 to-indigo-950 text-amber-200 shadow-md"
+              : "text-slate-600 hover:bg-amber-50 hover:text-indigo-950"
           }`}
         >
           {t("ramanbhavishya.lifeStageTab", "Life Stage Predictions")}
@@ -43,10 +43,10 @@ export default function RamanBhavishyaTab({ session }: Props): JSX.Element {
         <button
           type="button"
           onClick={() => setActiveTab("ask")}
-          className={`flex-1 rounded-md px-4 py-2.5 text-sm font-medium transition-all ${
+          className={`flex-1 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             activeTab === "ask"
-              ? "bg-white text-indigo-700 shadow-sm"
-              : "text-indigo-900/60 hover:text-indigo-900"
+              ? "bg-gradient-to-r from-slate-950 to-indigo-950 text-amber-200 shadow-md"
+              : "text-slate-600 hover:bg-amber-50 hover:text-indigo-950"
           }`}
         >
           {t("ramanbhavishya.askTab", "Ask the Astrologer")}

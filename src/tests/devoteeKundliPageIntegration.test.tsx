@@ -161,13 +161,17 @@ describe("KundliPage - Devotee Database Search & Auto-Fill Integration", () => {
 
     render(<KundliPage />);
 
+    // Open the generalized right-hand Actions Hub popup first
+    const launcher = await screen.findByTestId("kundli-actions-launcher");
+    fireEvent.click(launcher);
+
     const bundleBtn = await screen.findByRole("button", { name: /Premium Download/i });
     fireEvent.click(bundleBtn);
 
     await waitFor(() => {
       expect(screen.getByText(/6\. Next 5 Years Details Forecast/i)).toBeDefined();
       expect(screen.getByText(/7\. Sampoorna 25-Chapter Master Booklet/i)).toBeDefined();
-      expect(screen.getByText(/Download Selected ZIP \(7\)/i)).toBeDefined();
+      expect(screen.getByText(/Download Selected ZIP \(9\)/i)).toBeDefined();
     });
   });
 });

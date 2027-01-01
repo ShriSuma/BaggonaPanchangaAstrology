@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useKundliViewerStore } from "../../stores/kundliViewerStore";
 import { useAppStore } from "../../stores/appStore";
 import { translateText } from "../../utils/translator";
@@ -130,7 +130,8 @@ function buildRichMindsetFallback(
   return `${p1}\n\n${p2}\n\n${p3}\n\n${p4}`;
 }
 
-export function usePredictionEngine() {
+export function usePredictionEngine(options?: { autoLoad?: boolean }) {
+  const autoLoad = options?.autoLoad ?? false;
   const session = useKundliViewerStore((state) => state.session);
   const language = useAppStore((state) => state.language);
   const geminiApiKey = useAppStore((state) => state.geminiApiKey);
@@ -141,13 +142,13 @@ export function usePredictionEngine() {
   
   const { t } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
+  const [hasGenerated, setHasGenerated] = useState(false);
   const [loadingText, setLoadingText] = useState(t("ramanbhavishya.loadingInitial", "Translating cosmic energies into guidance..."));
   const [ashirvada, setAshirvada] = useState<string>("");
 
-  useEffect(() => {
-    async function loadPredictions() {
-      if (!session) return;
-      setIsLoading(true);
+  const generateReadings = useCallback(async () => {
+    if (!session) return;
+    setIsLoading(true);
 
       let dashaStr = "Dasha";
       let bhuktiStr = "Bhukti";
@@ -386,12 +387,17 @@ Return ONLY a valid JSON string (no markdown, no codeblocks, no json wrapper) wi
           translatedText: translatedMindsetText
         });
       } finally {
+        setHasGenerated(true);
         setIsLoading(false);
       }
+  }, [session, language, geminiApiKey, ayanamsaModel, t]);
+
+  // Zero API calls on initial page load unless caller explicitly opts in with autoLoad: true
+  useEffect(() => {
+    if (autoLoad && session && !hasGenerated && !isLoading) {
+      void generateReadings();
     }
+  }, [autoLoad, session, hasGenerated, isLoading, generateReadings]);
 
-    loadPredictions();
-  }, [session, language, geminiApiKey]);
-
-  return { predictions, currentMindset, isLoading, loadingText, ashirvada };
+  return { predictions, currentMindset, isLoading, loadingText, ashirvada, hasGenerated, generateReadings };
 }

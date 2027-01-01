@@ -1300,4 +1300,236 @@ section:hover {
   }
 }
 
+/* ✨ Janana Kundali Premium 3D Loader & Right-Side Actions Hub Animations */
+@keyframes jkLoaderEnter {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes jkLoaderExit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.jk-loader-enter {
+  animation: jkLoaderEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.jk-loader-exit {
+  animation: jkLoaderExit 0.32s cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes jkTunnelRingDive {
+  0% {
+    transform: translateZ(-260px) scale(0.45) rotate(0deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  52% {
+    transform: translateZ(140px) scale(1.22) rotate(120deg);
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateZ(-260px) scale(0.45) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.jk-tunnel-ring-3d {
+  animation: jkTunnelRingDive 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes jkCoreOrb3d {
+  0%, 100% {
+    transform: scale(0.94);
+    box-shadow: 0 0 40px rgba(251, 191, 36, 0.55);
+  }
+  50% {
+    transform: scale(1.1);
+    box-shadow: 0 0 85px rgba(251, 191, 36, 0.95);
+  }
+}
+
+.jk-core-orb-3d {
+  animation: jkCoreOrb3d 2.3s ease-in-out infinite;
+}
+
+@keyframes jkPulseRipple {
+  from {
+    transform: scale(0.9);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+
+.jk-pulse-ripple {
+  animation: jkPulseRipple 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes jkShimmerBar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.jk-shimmer-bar {
+  background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.95) 50%, rgba(254, 240, 138, 0.95) 65%, transparent 100%);
+  animation: jkShimmerBar 1.65s ease-in-out infinite;
+}
+
+@keyframes jkScrimFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.jk-scrim-fade {
+  animation: jkScrimFade 0.24s ease-out forwards;
+}
+
+@keyframes jkDrawerSlideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.jk-drawer-slide-in {
+  animation: jkDrawerSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
+@keyframes jkPopItemIn {
+  from {
+    opacity: 0;
+    transform: translateX(26px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.jk-pop-item {
+  opacity: 0;
+  animation: jkPopItemIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes jkFabHalo {
+  0%, 100% {
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.42), 0 0 0 0 rgba(245, 158, 11, 0.36);
+  }
+  50% {
+    box-shadow: 0 16px 44px rgba(15, 23, 42, 0.48), 0 0 0 10px rgba(245, 158, 11, 0);
+  }
+}
+
+.jk-fab-halo {
+  animation: jkFabHalo 2.6s ease-in-out infinite;
+}
+
+@keyframes jkAstrolabeDrift {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.jk-astrolabe-drift {
+  animation: jkAstrolabeDrift 52s linear infinite;
+}
+
+/* Prevent generic section hover bounce inside calm sanctuary panels */
+.jk-calm-panel,
+.jk-calm-panel section {
+  transform: none;
+}
+
+/* 🌌 HomePage 3D Floating Celestial Glass Cards */
+.jk-home-3d-stage {
+  perspective: 1200px;
+}
+
+@keyframes jkFloatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.jk-float-3d {
+  animation: jkFloatGentle 5.6s ease-in-out infinite;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.jk-float-3d:hover {
+  animation-play-state: paused;
+  transform: translate3d(0, -6px, 14px) rotateX(1.5deg);
+}
+
+.jk-float-delay-1 { animation-delay: -0.7s; }
+.jk-float-delay-2 { animation-delay: -1.4s; }
+.jk-float-delay-3 { animation-delay: -2.1s; }
+.jk-float-delay-4 { animation-delay: -2.8s; }
+.jk-float-delay-5 { animation-delay: -3.5s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jk-loader-enter,
+  .jk-loader-exit,
+  .jk-tunnel-ring-3d,
+  .jk-core-orb-3d,
+  .jk-pulse-ripple,
+  .jk-shimmer-bar,
+  .jk-scrim-fade,
+  .jk-drawer-slide-in,
+  .jk-pop-item,
+  .jk-fab-halo,
+  .jk-astrolabe-drift,
+  .jk-float-3d {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+
 

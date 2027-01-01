@@ -635,7 +635,10 @@ export function generateSmartQuestionHeader(questionText: string, lang: string):
 }
 
 export default function BhavishyaView() {
-  const { predictions, currentMindset, isLoading, loadingText, ashirvada } = usePredictionEngine();
+  const { predictions, currentMindset, isLoading, loadingText, ashirvada, hasGenerated, generateReadings } = usePredictionEngine({ autoLoad: false });
+  const [showPersonalizePanel, setShowPersonalizePanel] = useState(false);
+  const [showMoreReports, setShowMoreReports] = useState(false);
+  const [showQuestionTools, setShowQuestionTools] = useState(false);
   const { t } = useTranslation();
   const session = useKundliViewerStore((state) => state.session);
   const language = useAppStore((state) => state.language);
@@ -3498,29 +3501,7 @@ Return ONLY this JSON (no extra text before or after):
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center p-12 space-y-6">
-        <div className="relative w-16 h-16">
-          <div className="absolute inset-0 border-4 border-amber-500/20 rounded-full"></div>
-          <div className="absolute inset-0 border-4 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-        <p className="text-amber-700 font-medium tracking-wide animate-pulse">
-          {loadingText}
-        </p>
-      </div>
-    );
-  }
-
-  if (!predictions || predictions.length === 0) {
-    return (
-      <div className="p-8 text-center text-amber-700 bg-amber-50/50 backdrop-blur-md rounded-2xl shadow-xl border border-amber-200">
-        <p>No predictions available for the current configuration.</p>
-      </div>
-    );
-  }
-
-  const groupedPredictions = predictions.reduce((acc, pred) => {
+  const groupedPredictions = (predictions || []).reduce((acc, pred) => {
     if (!acc[pred.translatedCategory]) {
       acc[pred.translatedCategory] = [];
     }
@@ -3528,808 +3509,652 @@ Return ONLY this JSON (no extra text before or after):
     return acc;
   }, {} as Record<string, TranslatedPrediction[]>);
 
-  const getIconForCategory = (category: string) => {
-    if (category.toLowerCase().includes("lesson")) return "👁️";
-    if (category.toLowerCase().includes("blessing")) return "✨";
-    if (category.toLowerCase().includes("challenge")) return "🌑";
-    return "🌌";
-  };
+  const isKnUi = pdfLanguage === "kn" || language.startsWith("kn");
+  const anyPdfBusy =
+    isGeneratingPdf ||
+    isGeneratingPremiumPdf ||
+    isGeneratingPremiumPdfV1 ||
+    isGeneratingA4Pdf ||
+    isGeneratingSummaryPdf ||
+    isGeneratingRoyalA4Pdf;
 
   return (
-    <div className="p-4 sm:p-8 max-w-5xl mx-auto animate-fade-in bg-amber-50 rounded-3xl shadow-[0_0_50px_rgba(245,158,11,0.15)] border border-amber-200 relative overflow-hidden">
-
-      {/* Decorative animated moving background elements for Golden Theme */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-20%] left-[-10%] w-[70%] h-[70%] bg-amber-300/20 rounded-full blur-[120px] animate-[pulse_8s_ease-in-out_infinite]"></div>
-        <div className="absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] bg-orange-300/20 rounded-full blur-[100px] animate-[pulse_10s_ease-in-out_infinite_reverse]"></div>
-      </div>
-
-      <div className="relative z-10 flex flex-col mb-12 gap-6 border-b border-amber-200 pb-8">
-        <div>
-          <h2 className="text-3xl font-bold text-amber-900 mb-3 flex items-center gap-3">
-            {t("ramanbhavishya.yourPersonalReading", "Your Personal Reading")}
-          </h2>
-          <p className="text-base text-amber-700 max-w-3xl leading-relaxed">
-            {t("ramanbhavishya.personalReadingDesc", "A deeply empathetic translation of your unique birth chart, your current life chapter, and the present cosmic environment.")}
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-5 bg-amber-100/60 border border-amber-200/80 p-5 rounded-2xl shadow-inner">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-xs font-bold text-amber-900 uppercase tracking-wider">PDF Language:</span>
+    <div className="jk-calm-panel space-y-5 max-w-5xl mx-auto">
+      {/* Main Instant-Load Options Hub */}
+      <div className="rounded-[2rem] border border-amber-300/55 bg-gradient-to-b from-[#fffdf8] via-[#fcf8ee] to-[#f7f2e7] p-5 sm:p-7 shadow-[0_22px_60px_-22px_rgba(15,23,42,0.2)] space-y-6">
+        {/* Clean PDF Language Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/70 pb-4">
+          <div>
+            <h2 className="font-serif text-lg sm:text-xl font-black text-indigo-950">
+              {isKnUi ? "ನಿಮ್ಮ ದಿವ್ಯ ಭವಿಷ್ಯ ಆಯ್ಕೆಗಳು" : t("ramanbhavishya.yourPersonalReading", "Choose Your Reading or Report")}
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+              {isKnUi
+                ? "ಪುಟ ಲೋಡ್‌ನಲ್ಲಿ ಯಾವುದೇ API ಕರೆ ಇಲ್ಲ — ನೀವು ಕ್ಲಿಕ್ ಮಾಡಿದಾಗ ಮಾತ್ರ ಲೆಕ್ಕಾಚಾರ ಆರಂಭವಾಗುತ್ತದೆ."
+                : "No background API calls on load — select any option below to generate on demand."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900/70 mr-1">
+              {isKnUi ? "ಭಾಷೆ:" : "Language:"}
+            </span>
             {[
               { code: "en", name: "English" },
-              { code: "kn", name: "Kannada" },
-              { code: "mr", name: "Marathi (मराठी)" },
-              { code: "hi", name: "Hindi" },
-              { code: "te", name: "Telugu" },
-              { code: "ta", name: "Tamil" }
-            ].map(lang => (
-              <label key={lang.code} className="flex items-center gap-1.5 cursor-pointer bg-white/80 px-3 py-1.5 rounded-lg border border-amber-200 hover:bg-white transition-colors">
-                <input
-                  type="radio"
-                  name="pdfLang"
-                  value={lang.code}
-                  checked={pdfLanguage === lang.code}
-                  onChange={() => {
-                    pdfLanguagePicked.current = true;
-                    setPdfLanguage(lang.code as any);
-                  }}
-                  className="w-4 h-4 text-amber-600 focus:ring-amber-500 border-gray-300"
-                />
-                <span className="text-xs font-bold text-amber-950 uppercase tracking-wide">{lang.name}</span>
-              </label>
+              { code: "kn", name: "ಕನ್ನಡ" },
+              { code: "mr", name: "मराठी" },
+              { code: "hi", name: "हिन्दी" },
+              { code: "te", name: "తెలుగు" },
+              { code: "ta", name: "தமிழ்" }
+            ].map((lang) => (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => {
+                  pdfLanguagePicked.current = true;
+                  setPdfLanguage(lang.code as any);
+                }}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  pdfLanguage === lang.code
+                    ? "bg-slate-950 text-amber-300 shadow-sm ring-1 ring-amber-400"
+                    : "bg-white text-slate-700 border border-amber-200 hover:bg-amber-50"
+                }`}
+              >
+                {lang.name}
+              </button>
             ))}
           </div>
+        </div>
 
-          {/* Dedicated Executive Feature Card: 100% Dynamic Premium PDF V1 Engine with Live Personalization & Instant Narration */}
-          <div className="w-full bg-gradient-to-r from-amber-950 via-slate-900 to-amber-950 border-2 border-amber-400/90 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden mb-6 ring-2 ring-amber-400/20 text-amber-50 space-y-5">
-            <div className="absolute top-0 right-0 -mr-6 -mt-6 w-44 h-44 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="space-y-1 text-center md:text-left">
-                <div className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-400/50 px-3 py-1 rounded-full text-[10px] font-extrabold text-amber-300 uppercase tracking-widest shadow-sm">
-                  <span>✨ ಅಧಿಕೃತ V1 ಪ್ರಕಾಶನ • 100% Dynamic Engine</span>
-                </div>
-                <h4 className="text-lg sm:text-xl font-black text-amber-100 font-serif tracking-wide">
-                  {pdfLanguage === "kn"
-                    ? "ಸಂಪೂರ್ಣ ೧೦-ಅಧ್ಯಾಯಗಳ ವಿಸ್ತೃತ ಜೀವಮಾನ ಭವಿಷ್ಯವಾಣಿ (V1 Engine)"
-                    : pdfLanguage === "hi"
-                      ? "सम्पूर्ण १०-अध्यायों का विस्तृत जीवन भविष्यफल (V1 Engine)"
-                      : pdfLanguage === "te"
-                        ? "సంపూర్ణ 10-అధ్యాయాల సమగ్ర జీవిత భవిష్యత్తు (V1 Engine)"
-                        : pdfLanguage === "ta"
-                          ? "முழுமையான 10-அத்தியாயங்கள் விரிவான வாழ்க்கை பலன்கள் (V1 Engine)"
-                          : "Comprehensive 10-Chapter Astrological Life Forecast (V1 Engine)"}
-                </h4>
-                <p className="text-xs text-amber-200/90 font-sans max-w-2xl leading-relaxed">
-                  {pdfLanguage === "kn"
-                    ? "ನಿಖರ ಜನ್ಮ ಕುಂಡಲಿ, ಸಪ್ತಮ/ಪಂಚಮ ಭಾವ, ನವಾಂಶ, ದಶಾ-ಭುಕ್ತಿ ಮತ್ತು ನೈಜ ಸಮಯದ ಗ್ರಹ ಗೋಚಾರದ ಆಧಾರದಲ್ಲಿ ರಚಿಸಲಾಗುವ ಪರಿಪೂರ್ಣ ಭವಿಷ್ಯ ವರದಿ. ಕನಿಷ್ಠ ೩ ವಿಸ್ತೃತ ಪರಿಚ್ಛೇದಗಳು (ಪ್ರತಿಯೊಂದೂ ೫-೬ ಸಾಲುಗಳು) ಪ್ರತಿಯೊಂದು ಅಧ್ಯಾಯಕ್ಕೂ."
-                    : pdfLanguage === "hi"
-                      ? "सटीक जन्म कुंडली, सप्तम/पंचम भाव, नवांश, दशा-भुक्ति एवं लाइव गोचर पर आधारित संपूर्ण भविष्यफल रिपोर्ट। प्रत्येक अध्याय में न्यूनतम ३ विस्तृत पैराग्राफ (प्रत्येक ५-६ पंक्तियां)।"
-                      : pdfLanguage === "te"
-                        ? "ఖచ్చితమైన జన్మ కుండలి, 7/5 భావాలు, నవాంశ, దశా-భుక్తి మరియు ప్రత్యక్ష గోచార ఆధారంగా రూపొందించిన సంపూర్ణ భవిష్యత్తు నివేదిక. ప్రతి అధ్యాయంలో ఖచ్చితంగా కనీసం 3 సమగ్ర పేరాలు (ప్రతిదీ 5-6 పంక్తులు)."
-                        : pdfLanguage === "ta"
-                          ? "துல்லியமான பிறப்பு ஜாதகம், 7/5-ஆம் பாவங்கள், நவாம்சம், தசா-புக்தி மற்றும் நேரடி கோச்சார அடிப்படையில் அமைக்கப்பட்ட முழுமையான அறிக்கை. ஒவ்வொரு அத்தியாயத்திலும் கண்டிப்பாகக் குறைந்தபட்சம் 3 விரிவான பத்திகள் (ஒவ்வொன்றும் 5-6 வரிகள்)."
-                          : "100% mathematically calculated from your exact birth chart, 7th/5th house lords, Navamsha, Vimshottari Dasha, and live transits. Every chapter features strictly minimum 3 substantial paragraphs with 5-6 lines each."}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    generatePremiumPDFV1({ maritalStatus: liveMaritalStatus, childrenStatus: liveChildrenStatus });
-                  }}
-                  disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf}
-                  className={`shrink-0 flex items-center justify-center gap-2.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-500 hover:from-amber-400 hover:via-yellow-400 hover:to-orange-400 text-slate-950 px-6 py-4 rounded-xl font-black text-sm transition-all duration-300 shadow-2xl border-2 border-yellow-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${isGeneratingPremiumPdfV1 ? 'opacity-50 cursor-not-allowed' : ''
-                    }`}
-                >
-                  <span className="text-xl animate-pulse">📜✨</span>
-                  <span>
-                    {isGeneratingPremiumPdfV1
-                      ? (pdfLanguage === "kn" ? "ವಿ೧ ವರದಿ ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : pdfLanguage === "hi" ? "वी१ रिपोर्ट तैयार हो रही है..." : pdfLanguage === "te" ? "వి1 నివేదిక సిద్ధమవుతోంది..." : pdfLanguage === "ta" ? "வி1 அறிக்கை தயாராகிறது..." : "Crafting V1 Report...")
-                      : (pdfLanguage === "kn" ? "ಪ್ರೀಮಿಯಂ ಪಿಡಿಎಫ್ ವಿ೧ ಪಡೆಯಿರಿ" : pdfLanguage === "hi" ? "प्रीमियम पीडीएफ वी१ प्राप्त करें" : pdfLanguage === "te" ? "ప్రీమియం పిడిఎఫ్ వి1 పొందండి" : pdfLanguage === "ta" ? "பிரீமியம் பிடிஎஃப் வி1 பெறுக" : "Generate Premium PDF V1")}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="open-bhavishya-audio-story-btn"
-                  onClick={() => { void handleOpenAudioStoryMode(); }}
-                  disabled={isPreparingStory || isGeneratingPremiumPdfV1}
-                  className={`shrink-0 flex items-center justify-center gap-2 bg-gradient-to-r from-[#2E1F05] via-[#5C410D] to-[#2E1F05] hover:brightness-110 text-[#FFE8A3] px-5 py-4 rounded-xl font-extrabold text-sm transition-all duration-300 shadow-xl border-2 border-[#D4AF37] hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${isPreparingStory ? "opacity-60 cursor-not-allowed" : ""}`}
-                >
-                  <span className="text-lg">🎧✨</span>
-                  <span>
-                    {isPreparingStory
-                      ? (pdfLanguage === "kn" ? "ಕಥಾ ಆಡಿಯೋ ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : pdfLanguage === "hi" ? "ऑडियो-स्टोरी तैयार हो रही है..." : pdfLanguage === "te" ? "ఆడియో-స్టోరీ సిద్ధమవుతోంది..." : pdfLanguage === "ta" ? "ஆடியோ-ஸ்டோரி தயாராகிறது..." : "Preparing Audio-Story...")
-                      : (pdfLanguage === "kn" ? "ಆಲಿಸಿ & ಸ್ವೈಪ್ ಮಾಡಿ (Audio-Story)" : pdfLanguage === "hi" ? "सुनें और स्वाइप करें (Audio-Story)" : pdfLanguage === "te" ? "వినండి & స్వైప్ చేయండి (Audio-Story)" : pdfLanguage === "ta" ? "கேட்டு ஸ்வைப் செய்க (Audio-Story)" : "Listen & Swipe (Audio-Story)")}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModalTriggerSource("royal-a4");
-                    setIsPersonalizationModalOpen(true);
-                  }}
-                  disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf}
-                  className={`shrink-0 flex items-center justify-center gap-2 bg-gradient-to-r from-red-700 via-amber-600 to-yellow-500 hover:from-red-600 hover:via-amber-500 hover:to-yellow-400 text-white font-serif px-5 py-4 rounded-xl font-black text-sm transition-all duration-300 shadow-xl border-2 border-amber-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${isGeneratingRoyalA4Pdf ? 'opacity-50 cursor-not-allowed' : ''
-                    }`}
-                >
-                  <span className="text-lg">👑</span>
-                  <span>
-                    {isGeneratingRoyalA4Pdf
-                      ? (pdfLanguage === "kn"
-                          ? "ರಾಜಮುದ್ರಣ ಸಿದ್ಧವಾಗುತ್ತಿದೆ..."
-                          : pdfLanguage === "hi"
-                            ? "राजमुद्रण तैयार हो रहा है..."
-                            : pdfLanguage === "te"
-                              ? "రాజముద్రణ సిద్ధమవుతోంది..."
-                              : pdfLanguage === "ta"
-                                ? "ராஜமுத்திரை தயாராகிறது..."
-                                : "Crafting Royal Print...")
-                      : (pdfLanguage === "kn"
-                          ? "👑 ₹೩೦೦ ರಾಜಮುದ್ರಣ ಭವಿಷ್ಯ (ಎ೪ ಆವೃತ್ತಿ)"
-                          : pdfLanguage === "hi"
-                            ? "👑 ₹३०० राजमुद्रण भविष्य (ए४ संस्करण)"
-                            : pdfLanguage === "te"
-                              ? "👑 ₹300 రాజముద్రణ భవిష్యవాణి (A4 ఎడిషన్)"
-                              : pdfLanguage === "ta"
-                                ? "👑 ₹300 ராஜமுத்திரை பலன்கள் (A4 பதிப்பு)"
-                                : "👑 ₹300 Royal A4 Printout")}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (royalA4Data) {
-                      setShowRoyalA4Preview(true);
-                    } else {
-                      setModalTriggerSource("royal-a4-preview");
-                      setIsPersonalizationModalOpen(true);
-                    }
-                  }}
-                  disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf}
-                  className={`shrink-0 flex items-center justify-center gap-2 bg-gradient-to-r from-amber-800 via-orange-700 to-amber-900 hover:from-amber-700 hover:to-orange-600 text-white font-serif px-4 py-4 rounded-xl font-bold text-sm transition-all duration-300 shadow-lg border border-amber-400 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${isGeneratingRoyalA4Pdf ? 'opacity-50 cursor-not-allowed' : ''
-                    }`}
-                  title="Interactive Page-by-Page Preview and Direct Print"
-                >
-                  <span className="text-lg">👁️</span>
-                  <span>
-                    {pdfLanguage === "kn"
-                      ? "ರಾಜಮುದ್ರಣ ಮುನ್ನೋಟ"
-                      : pdfLanguage === "hi"
-                        ? "राजमुद्रण पूर्वावलोकन"
-                        : pdfLanguage === "te"
-                          ? "రాజముద్రణ ప్రివ్యూ"
-                          : pdfLanguage === "ta"
-                            ? "ராஜமுத்திரை முன்னோட்டம்"
-                            : "Preview & Print"}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {/* Interactive Live Personalization Bar & Real-time Dynamic Narration */}
-            <div className="relative z-10 bg-black/40 border border-amber-500/40 rounded-2xl p-4 md:p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-500/30 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-amber-400 text-base">⚙️</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-amber-200 tracking-wide uppercase">
-                    {pdfLanguage === "kn"
-                      ? "ಜಾತಕ ಗ್ರಾಹಕೀಕರಣ (ವೈವಾಹಿಕ & ಸಂತಾನ ಸ್ಥಿತಿ ಆಯ್ಕೆ)"
-                      : pdfLanguage === "hi"
-                        ? "कुंडली कस्टमाइज़ेशन (वैवाहिक एवं संतान स्थिति चयन)"
-                        : pdfLanguage === "te"
-                          ? "జాతక అనుకూలీకరణ (వైవాహిక & సంతాన స్థితి ఎంపిక)"
-                          : pdfLanguage === "ta"
-                            ? "ஜாதகத் தனிப்பயனாக்கம் (திருமண & சந்ததி நிலை தேர்வு)"
-                            : "Horoscope Personalization (Marital & Children Status)"}
-                  </span>
-                </div>
-                <div className="text-[11px] text-amber-400 font-medium italic">
-                  ⚡ {pdfLanguage === "kn"
-                    ? "ಆಯ್ಕೆ ಕ್ಲಿಕ್ ಮಾಡಿದ ತಕ್ಷಣ ಕೆಳಗೆ ಲೈವ್ ನಿರೂಪಣೆ ನವೀಕರಣಗೊಳ್ಳುತ್ತದೆ"
-                    : pdfLanguage === "hi"
-                      ? "विकल्प चुनते ही नीचे लाइव विश्लेषण तुरंत अपडेट होता है"
-                      : pdfLanguage === "te"
-                        ? "ఎంపిక క్లిక్ చేయగానే కింద లైవ్ విశ్లేషణ వెంటనే అప్‌డేట్ అవుతుంది"
-                        : pdfLanguage === "ta"
-                          ? "தேர்வு செய்தவுடன் கீழே நேரடி பகுப்பாய்வு உடனடியாக புதுப்பிக்கப்படும்"
-                          : "Narration dynamically updates live below on click"}
-                </div>
-              </div>
-
-              {/* Two Selector Rows: Marital Status & Children Status */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* 1. Marital Status */}
-                <div className="space-y-1.5 bg-amber-950/40 p-3 rounded-xl border border-amber-500/20">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                    {pdfLanguage === "kn"
-                      ? "೧. ವೈವಾಹಿಕ ಸ್ಥಿತಿ:"
-                      : pdfLanguage === "hi"
-                        ? "१. वैवाहिक स्थिति:"
-                        : pdfLanguage === "te"
-                          ? "1. వైవాహిక స్థితి:"
-                          : pdfLanguage === "ta"
-                            ? "1. திருமண நிலை:"
-                            : "1. Marital Status:"}
-                  </span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: "married", label: { kn: "💍 ವಿವಾಹಿತರು", en: "💍 Married", hi: "💍 विवाहित", te: "💍 వివాహితులు", ta: "💍 திருமணமானவர்" } },
-                      { id: "unmarried", label: { kn: "🌸 ಅವಿವಾಹಿತರು", en: "🌸 Unmarried", hi: "🌸 अविवाहित", te: "🌸 అవివాహితులు", ta: "🌸 திருமணமாகாதவர்" } },
-                      { id: "general", label: { kn: "❓ ಸಾಮಾನ್ಯ", en: "❓ Samanya", hi: "❓ सामान्य", te: "❓ సాధారణం", ta: "❓ பொதுவானது" } }
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setLiveMaritalStatus(opt.id as any);
-                          setActiveLivePreviewTab("marriage");
-                        }}
-                        className={`rounded-lg py-2 px-1 text-xs font-bold transition text-center cursor-pointer ${liveMaritalStatus === opt.id
-                          ? "bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-md ring-2 ring-yellow-300 font-black scale-[1.02]"
-                          : "bg-white/10 hover:bg-white/20 text-amber-100 border border-amber-500/30"
-                          }`}
-                      >
-                        {pick(opt.label, pdfLanguage)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 2. Children Status */}
-                <div className="space-y-1.5 bg-amber-950/40 p-3 rounded-xl border border-amber-500/20">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                    {pdfLanguage === "kn"
-                      ? "೨. ಸಂತಾನ ಸ್ಥಿತಿ:"
-                      : pdfLanguage === "hi"
-                        ? "२. संतान स्थिति:"
-                        : pdfLanguage === "te"
-                          ? "2. సంతాన స్థితి:"
-                          : pdfLanguage === "ta"
-                            ? "2. சந்ததி நிலை:"
-                            : "2. Children Status:"}
-                  </span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: "has_children", label: { kn: "👶 ಸಂತಾನವಿದೆ", en: "👶 Has Children", hi: "👶 संतान है", te: "👶 పిల్లలు ఉన్నారు", ta: "👶 குழந்தைகள் உள்ளனர்" } },
-                      { id: "no_children", label: { kn: "🙏 ಸಂತಾನವಿಲ್ಲ", en: "🙏 Not Has Children", hi: "🙏 संतान नहीं", te: "🙏 సంతానం లేదు", ta: "🙏 குழந்தைகள் இல்லை" } },
-                      { id: "general", label: { kn: "❓ ಸಾಮಾನ್ಯ", en: "❓ Samanya", hi: "❓ सामान्य", te: "❓ సాధారణం", ta: "❓ பொதுவானது" } }
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setLiveChildrenStatus(opt.id as any);
-                          setActiveLivePreviewTab("children");
-                        }}
-                        className={`rounded-lg py-2 px-1 text-xs font-bold transition text-center cursor-pointer ${liveChildrenStatus === opt.id
-                          ? "bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-md ring-2 ring-yellow-300 font-black scale-[1.02]"
-                          : "bg-white/10 hover:bg-white/20 text-amber-100 border border-amber-500/30"
-                          }`}
-                      >
-                        {pick(opt.label, pdfLanguage)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Live Narration Dynamic Preview Container */}
-              <div className="bg-black/50 border border-amber-500/50 rounded-xl p-3.5 md:p-4.5 space-y-3">
-                <div className="flex items-center justify-between border-b border-amber-500/30 pb-2 flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                    <span className="text-xs font-extrabold text-amber-300 uppercase tracking-wide">
-                      {pdfLanguage === "kn"
-                        ? "ಲೈವ್ ವೈಯಕ್ತಿಕಗೊಳಿಸಿದ ಅಧ್ಯಾಯ ನಿರೂಪಣೆ ಮುನ್ನೋಟ"
-                        : pdfLanguage === "hi"
-                          ? "लाइव व्यक्तिगत अध्याय विश्लेषण पूर्वावलोकन"
-                          : pdfLanguage === "te"
-                            ? "లైవ్ వ్యక్తిగతీకరించిన అధ్యాయ విశ్లేషణ ప్రివ్యూ"
-                            : pdfLanguage === "ta"
-                              ? "நேரடி தனிப்பயனாக்கப்பட்ட அத்தியாய பகுப்பாய்வு முன்னோட்டம்"
-                              : "Live Personalized Chapter Narration Preview"}
-                    </span>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveLivePreviewTab("marriage")}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${activeLivePreviewTab === "marriage"
-                        ? "bg-amber-400 text-slate-950 shadow-md font-black"
-                        : "bg-white/10 text-amber-200 hover:bg-white/20"
-                        }`}
-                    >
-                      {pdfLanguage === "kn"
-                        ? "💍 ವಿವಾಹ ಅಧ್ಯಾಯ"
-                        : pdfLanguage === "hi"
-                          ? "💍 विवाह अध्याय"
-                          : pdfLanguage === "te"
-                            ? "💍 వివాహ అధ్యాయం"
-                            : pdfLanguage === "ta"
-                              ? "💍 திருமண அத்தியாயம்"
-                              : "💍 Marriage"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveLivePreviewTab("children")}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${activeLivePreviewTab === "children"
-                        ? "bg-amber-400 text-slate-950 shadow-md font-black"
-                        : "bg-white/10 text-amber-200 hover:bg-white/20"
-                        }`}
-                    >
-                      {pdfLanguage === "kn"
-                        ? "👶 ಸಂತಾನ ಅಧ್ಯಾಯ"
-                        : pdfLanguage === "hi"
-                          ? "👶 संतान अध्याय"
-                          : pdfLanguage === "te"
-                            ? "👶 సంతాన అధ్యాయం"
-                            : pdfLanguage === "ta"
-                              ? "👶 சந்ததி அத்தியாயம்"
-                              : "👶 Children"}
-                    </button>
-                  </div>
-                </div>
-
-                {/* The 3 Paragraphs (5-6 lines each) */}
-                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-amber-600 font-sans text-xs sm:text-[13px] leading-relaxed">
-                  {(activeLivePreviewTab === "marriage" ? liveMarriageNarration : liveChildrenNarration)
-                    .split("\n\n")
-                    .map((para: string, idx: number) => (
-                      <div key={idx} className="bg-stone-900/80 p-3 rounded-xl border border-amber-500/30 shadow-sm text-amber-100">
-                        <span className="text-[11px] font-black text-amber-400 uppercase tracking-wider block mb-1">
-                          {pdfLanguage === "kn"
-                            ? `✦ ಪರಿಚ್ಛೇದ ${toKnDigits(idx + 1)} (೫-೬ ಸಾಲುಗಳು):`
-                            : pdfLanguage === "hi"
-                              ? `✦ परिच्छेद ${idx + 1} (५-६ पंक्तियां):`
-                              : pdfLanguage === "te"
-                                ? `✦ పేరా ${idx + 1} (5-6 పంక్తులు):`
-                                : pdfLanguage === "ta"
-                                  ? `✦ பத்தி ${idx + 1} (5-6 வரிகள்):`
-                                  : `✦ Paragraph ${idx + 1} (5-6 Lines):`}
-                        </span>
-                        <p className="text-amber-100/90 leading-relaxed whitespace-pre-line">{para}</p>
-                      </div>
-                    ))}
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-amber-300/80 pt-1 border-t border-amber-500/20">
-                  <span className="text-emerald-300 font-semibold">
-                    ✓ {pdfLanguage === "kn"
-                      ? "ಖಚಿತ ಕನಿಷ್ಠ ೩ ಪರಿಚ್ಛೇದಗಳು (ಪ್ರತಿಯೊಂದೂ ೫-೬ ಸಾಲುಗಳು)"
-                      : pdfLanguage === "hi"
-                        ? "निश्चित न्यूनतम ३ परिच्छेद (प्रत्येक ५-६ पंक्तियां)"
-                        : pdfLanguage === "te"
-                          ? "ఖచ్చితమైన కనీసం 3 పేరాలు (ఒక్కొక్కటి 5-6 పంక్తులు)"
-                          : pdfLanguage === "ta"
-                            ? "உறுதியான குறைந்தபட்சம் 3 பத்திகள் (ஒவ்வொன்றும் 5-6 வரிகள்)"
-                            : "Guaranteed Minimum 3 Paragraphs (5-6 Lines Each)"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setModalTriggerSource("v1");
-                      setIsPersonalizationModalOpen(true);
-                    }}
-                    className="text-amber-300 underline hover:text-amber-100 font-bold cursor-pointer"
-                  >
-                    {pdfLanguage === "kn"
-                      ? "⚙️ ಪಾಪ್-ಅಪ್ ಸಂವಾದದಲ್ಲಿ ಕಸ್ಟಮೈಸ್ ಮಾಡಿ"
-                      : pdfLanguage === "hi"
-                        ? "⚙️ पॉप-अप में कस्टमाइज़ करें"
-                        : pdfLanguage === "te"
-                          ? "⚙️ పాప్-అప్‌లో అనుకూలీకరించండి"
-                          : pdfLanguage === "ta"
-                            ? "⚙️ பாப்-அப்பில் தனிப்பயனாக்குங்கள்"
-                            : "⚙️ Open In Modal"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Dedicated Executive Feature Card 2: 100% Deterministic & Age-Adaptive Current Reality + 5-Year Master Destiny Roadmap (2026 - 2031 • ₹299) */}
-          <div className="w-full bg-gradient-to-r from-amber-950 via-slate-900 to-amber-950 border-2 border-yellow-400/90 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden mb-6 ring-2 ring-amber-400/30 text-amber-50 space-y-5">
-            <div className="absolute top-0 right-0 -mr-6 -mt-6 w-48 h-48 bg-yellow-500/15 rounded-full blur-3xl pointer-events-none" />
-            <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="space-y-1 text-center md:text-left">
-                <div className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500/30 to-yellow-500/30 border border-yellow-400/60 px-3 py-1 rounded-full text-[10px] font-extrabold text-yellow-300 uppercase tracking-widest shadow-sm">
-                  <span>⭐ ಸುವರ್ಣ ಸಂಯೋಗ • ಪ್ರಸ್ತುತ ಜೀವನ ಸ್ಥಿತಿ + ೫ ವರ್ಷಗಳ ಮಹಾ ಭವಿಷ್ಯ (೬ ಭಾಷೆಗಳು)</span>
-                </div>
-                <h4 className="text-lg sm:text-xl font-black text-amber-100 font-serif tracking-wide">
-                  {pdfLanguage === "kn"
-                    ? "ಪ್ರಸ್ತುತ ಜೀವನ ಸ್ಥಿತಿ & ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಸುವರ್ಣ ಮಹಾ ಭವಿಷ್ಯ (Current Reality & Next 5 Years • ₹೨೯೯)"
-                    : pdfLanguage === "mr"
-                      ? "वर्तमान जीवन स्थिती व पुढील ५ वर्षांचे महा भविष्य दर्शन (Current Reality & Next 5 Years • ₹२९९)"
-                      : pdfLanguage === "hi"
-                        ? "वर्तमान जीवन स्थिति एवं आगामी ५ वर्षों का महा भविष्य दर्शन (Current Reality & Next 5 Years • ₹२९९)"
-                        : pdfLanguage === "te"
-                          ? "ప్రస్తుత జీవిత స్థితి & తదుపరి 5 సంవత్సరాల మహా భవిష్యదర్శనం (Current Reality & Next 5 Years • ₹299)"
-                          : pdfLanguage === "ta"
-                            ? "தற்போதைய வாழ்க்கை நிலை & அடுத்த 5 ஆண்டுகள் மகா ஜோதிட பலன்கள் (Current Reality & Next 5 Years • ₹299)"
-                            : "Current Life Reality & Next 5 Years Master Destiny Blueprint (2026 - 2031 • ₹299)"}
-                </h4>
-                <p className="text-xs text-amber-200/90 font-sans max-w-2xl leading-relaxed">
-                  {pdfLanguage === "kn"
-                    ? "೧. ಪ್ರಸ್ತುತ ಜೀವನ ವಾಸ್ತವ (ಚಾಲ್ತಿ ಮಹಾದಶೆ-ಅಂತರ್ದಶೆ, ಶನಿ ಸಾಡೇಸಾತಿ/ಕಂಟಕ ಶನಿ, ಗುರು ಗೋಚಾರ, ತಕ್ಷಣದ ೬-೧೨ ತಿಂಗಳ ಮಾರ್ಗದರ್ಶನ) + ೨. ಮುಂದಿನ ೫ ವರ್ಷಗಳ ವಾರ್ಷಿಕ ಸಂವತ್ಸರಗಳು (2026-2031) + ೩. ಪರಾಶರ ರತ್ನ-ರುದ್ರಾಕ್ಷಿ, ಸಿದ್ಧ ಸ್ತೋತ್ರ + ೪. ಶ್ರೀ ಕ್ಷೇತ್ರ ಗೋಕರ್ಣ ಯಾತ್ರಾರ್ಥಿ ವಾಸ್ತವ್ಯ ಸವಲತ್ತು. ಎಲ್ಲವೂ ಒಂದೇ ಪ್ರೀಮಿಯಂ ರಾಜವಂಶೀಯ PDF ದಾಖಲೆಯಲ್ಲಿ."
-                    : pdfLanguage === "mr"
-                      ? "१. चालू महादशा-अंतर्दशा, थेट शनि साडेसाती/कंटक व गुरू गोचर, आगामी ६-१२ महिन्यांचे मार्गदर्शन + २. पुढील ५ वर्षांचा अचूक रोडमॅप (२०२६-२०३१) + ३. सिद्ध रत्न-रुद्राक्ष व स्तोत्र कवच + ४. गोकर्ण तीर्थयात्री निवास सवलत. सर्व एकाच प्रीमियम राजमुद्रण PDF मध्ये."
-                      : pdfLanguage === "hi"
-                        ? "१. वर्तमान महादशा-अंतर्दशा, लाइव शनि साढ़ेसाती/कंटक एवं गुरु गोचर, आगामी ६-१२ महीनों का मार्गदर्शन + २. आगामी ५ वर्षों का वार्षिक खाका (२०२६-२०३१) + ३. सिद्ध रत्न-रुद्राक्ष एवं स्तोत्र कवच + ४. गोकर्ण तीर्थयात्री निवास छूट। सभी एक ही संपूर्ण प्रीमियम PDF में।"
-                        : "1. Current Life Reality (Running Dasha-Bhukti, Live Saturn Sade Sati, Guru Transit, immediate 6-12 months) + 2. Next 5-Year Chronological Horizon (2026-2031) + 3. Classical Gemstones & Stotras + 4. Gokarna Devotee Hotel Stay Privilege. All in one royal PDF for ₹299."}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsFiveYearModalOpen(true)}
-                  disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf || isGeneratingFiveYearPdf}
-                  className={`shrink-0 flex items-center justify-center gap-2.5 bg-gradient-to-r from-yellow-500 via-amber-400 to-orange-500 hover:from-yellow-400 hover:via-amber-300 hover:to-orange-400 text-slate-950 px-6 py-4 rounded-xl font-black text-sm transition-all duration-300 shadow-2xl border-2 border-yellow-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
-                    isGeneratingFiveYearPdf ? 'opacity-50 cursor-not-allowed' : ''
-                  }`}
-                >
-                  <span className="text-xl animate-pulse">🔮✨</span>
-                  <span>
-                    {isGeneratingFiveYearPdf
-                      ? (pdfLanguage === "kn" ? "ಮಹಾ ವರದಿ ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : pdfLanguage === "mr" ? "महा अहवाल तयार होत आहे..." : "Crafting Master Blueprint...")
-                      : (pdfLanguage === "kn" ? "ಪ್ರಸ್ತುತ & ೫ ವರ್ಷಗಳ ಮುನ್ನೋಟ (₹೨೯೯)" : pdfLanguage === "mr" ? "वर्तमान व ५ वर्षांचे तपशील (₹२९९)" : pdfLanguage === "hi" ? "वर्तमान एवं ५ वर्षों का विवरण (₹२९९)" : "Current & 5-Year Master (₹299)")}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDownloadFiveYearPdf((pdfLanguage as SixLang) || "kn")}
-                  disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf || isGeneratingFiveYearPdf}
-                  className={`shrink-0 flex items-center justify-center gap-2 bg-gradient-to-r from-amber-700 via-orange-600 to-amber-800 hover:from-amber-600 hover:via-orange-500 hover:to-amber-700 text-amber-50 font-serif px-5 py-4 rounded-xl font-black text-sm transition-all duration-300 shadow-xl border-2 border-amber-400 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
-                    isGeneratingFiveYearPdf ? 'opacity-50 cursor-not-allowed' : ''
-                  }`}
-                >
-                  <span className="text-lg">📜⚡</span>
-                  <span>
-                    {pdfLanguage === "kn" ? "ತ್ವರಿತ ಮಹಾ PDF ಡೌನ್‌ಲೋಡ್ (₹೨೯೯)" : pdfLanguage === "mr" ? "त्वरित महा PDF डाउनलोड (₹२९९)" : pdfLanguage === "hi" ? "त्वरित महा PDF डाउनलोड (₹२९९)" : "Instant Master ₹299 PDF"}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Standard 5-Button PDF Generation Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 w-full">
-            <button
-              onClick={generatePDF}
-              disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf}
-              className={`group flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-4 py-3 rounded-xl font-bold text-sm transition-all duration-300 shadow-md hover:shadow-lg border border-amber-400 w-full ${isGeneratingPdf ? 'opacity-50 cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
-            >
-              {isGeneratingPdf ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              ) : (
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-              )}
-              <span>{isGeneratingPdf ? "Generating..." : "Download PDF"}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setModalTriggerSource("regular");
-                setIsPersonalizationModalOpen(true);
-              }}
-              disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf}
-              className={`group flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-4 py-3 rounded-xl font-bold text-sm transition-all duration-300 shadow-md hover:shadow-lg border border-indigo-400 w-full ${isGeneratingPremiumPdf ? 'opacity-50 cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
-            >
-              {isGeneratingPremiumPdf ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              ) : (
-                <span className="text-base">📄✨</span>
-              )}
-              <span>{isGeneratingPremiumPdf ? "Crafting..." : "Premium PDF"}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setModalTriggerSource("royal-a4");
-                setIsPersonalizationModalOpen(true);
-              }}
-              disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf}
-              className={`group flex items-center justify-center gap-2 bg-gradient-to-r from-red-700 via-amber-600 to-yellow-600 hover:from-red-600 hover:to-yellow-500 text-white px-4 py-3 rounded-xl font-bold text-sm transition-all duration-300 shadow-md hover:shadow-lg border border-yellow-300 w-full ${isGeneratingRoyalA4Pdf ? 'opacity-50 cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
-            >
-              {isGeneratingRoyalA4Pdf ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              ) : (
-                <span className="text-base">👑</span>
-              )}
-              <span>{isGeneratingRoyalA4Pdf ? "Crafting Royal..." : "₹300 Royal A4 Print"}</span>
-            </button>
-
-            <button
-              onClick={generateA4PDF}
-              disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf}
-              className={`group flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-4 py-3 rounded-xl font-bold text-sm transition-all duration-300 shadow-md hover:shadow-lg border border-emerald-400 w-full ${isGeneratingA4Pdf ? 'opacity-50 cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
-            >
-              {isGeneratingA4Pdf ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              ) : (
-                <span className="text-base">📑</span>
-              )}
-              <span>{isGeneratingA4Pdf ? "Crafting A4..." : "Premium A4 PDF"}</span>
-            </button>
-
-            <button
-              onClick={generateSummaryPDF}
-              disabled={isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingPremiumPdfV1 || isGeneratingA4Pdf || isGeneratingSummaryPdf || isGeneratingRoyalA4Pdf}
-              className={`group flex items-center justify-center gap-2 bg-gradient-to-r from-amber-600 via-orange-600 to-yellow-600 hover:from-amber-700 hover:to-yellow-700 text-white px-4 py-3 rounded-xl font-bold text-sm transition-all duration-300 shadow-md hover:shadow-lg border border-amber-400 w-full ${isGeneratingSummaryPdf ? 'opacity-50 cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
-            >
-              {isGeneratingSummaryPdf ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              ) : (
-                <span className="text-base">📜</span>
-              )}
-              <span>{isGeneratingSummaryPdf ? "Crafting Summary..." : "Summary PDF"}</span>
-            </button>
-          </div>
-
-          {/* Multi-Question Custom Prediction & PDF Generator Section */}
-          <div className="flex flex-col gap-5 bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-yellow-500/15 border-2 border-amber-400/90 p-6 rounded-3xl shadow-md mt-6">
-            <div className="flex items-center justify-between flex-wrap gap-3 border-b border-amber-300/80 pb-4">
-              <div className="flex items-center gap-3">
-                <span className="text-2xl bg-amber-600 text-white p-2 rounded-2xl shadow-sm">🔮</span>
-                <div>
-                  <h3 className="font-bold text-amber-950 text-lg sm:text-xl font-sans">
-                    {t("Multi-Question Custom Prediction & PDF Generator", "Multi-Question Custom Prediction & PDF Generator")}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-amber-800 font-sans leading-relaxed">
-                    {t("Add multiple custom questions via suggested topic chips, text, or microphone voice input. Generate 3 detailed prediction paragraphs + 1 remedy paragraph for each question and download a combined PDF.", "Add multiple custom questions via suggested topic chips, text, or microphone voice input. Generate 3 detailed prediction paragraphs + 1 remedy paragraph for each question and download a combined PDF.")}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Suggested Topic Quick Add Chips */}
-            <div>
-              <span className="text-xs font-bold text-amber-900 uppercase tracking-wider block mb-2 font-sans">
-                💡 {t("Quick Add Suggested Questions:", "Quick Add Suggested Questions:")}
+        {/* 4-Card Luxury Instant Action Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Card 1: 10-Chapter Forecast (V1 Engine) & Audio Story */}
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-400/50 bg-gradient-to-br from-[#0d0a24] via-[#171338] to-[#241944] p-5 text-amber-50 shadow-lg">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 border border-amber-300/35 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                ✨ V1 Engine • 10 Chapters
               </span>
-              <div className="flex flex-wrap gap-2">
-                {MULTI_QUESTION_TOPICS.map(tObj => (
-                  <button
-                    key={tObj.id}
-                    type="button"
-                    onClick={() => handleAddMultiQuestion(undefined, tObj.id)}
-                    className="bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold px-3 py-2 rounded-xl transition-all shadow-sm hover:-translate-y-0.5 font-sans"
-                  >
-                    ➕ {tObj.label[pdfLanguage as keyof typeof tObj.label] || tObj.label.en}
-                  </button>
-                ))}
-              </div>
+              <h3 className="font-serif text-base sm:text-lg font-black text-amber-100">
+                {pdfLanguage === "kn"
+                  ? "ಸಂಪೂರ್ಣ ೧೦-ಅಧ್ಯಾಯಗಳ ಭವಿಷ್ಯ PDF"
+                  : pdfLanguage === "hi"
+                  ? "सम्पूर्ण १०-अध्यायों का जीवन भविष्यफल"
+                  : "10-Chapter Complete Life Forecast"}
+              </h3>
+              <p className="text-xs text-indigo-100/75 leading-relaxed">
+                {pdfLanguage === "kn"
+                  ? "ಲಗ್ನ, ಸಪ್ತಮ/ಪಂಚಮ ಭಾವ, ನವಾಂಶ, ದಶಾ-ಭುಕ್ತಿ & ಗೋಚಾರ ಆಧಾರಿತ ವಿಸ್ತೃತ PDF."
+                  : "Dynamic chart-based report across 10 life chapters with optional audio-story mode."}
+              </p>
             </div>
-
-            {/* Custom Question Input Bar */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-white/80 p-3 rounded-2xl border border-amber-300/80 shadow-sm">
-              <div className="md:col-span-4">
-                <select
-                  value={mqTopic}
-                  onChange={(e) => setMqTopic(e.target.value)}
-                  className="w-full bg-amber-50 border-2 border-amber-300 text-amber-950 font-bold rounded-xl px-3 py-2.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-amber-500 font-sans cursor-pointer"
-                >
-                  {MULTI_QUESTION_TOPICS.map(tObj => (
-                    <option key={tObj.id} value={tObj.id}>
-                      {tObj.label[pdfLanguage as keyof typeof tObj.label] || tObj.label.en}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-5 relative">
-                <input
-                  type="text"
-                  value={mqInputText}
-                  onChange={(e) => setMqInputText(e.target.value)}
-                  placeholder={t("Type your custom question or use mic...", "Type your custom question or use mic...")}
-                  className="w-full bg-white border-2 border-amber-300 text-amber-950 font-medium rounded-xl pl-3 pr-10 py-2.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-amber-500 font-sans"
-                />
-                <button
-                  type="button"
-                  onClick={toggleMQVoiceInput}
-                  className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-all ${isListeningMQ ? "bg-red-500 text-white animate-pulse" : "text-amber-700 hover:text-amber-900"
-                    }`}
-                  title="Speak question via microphone"
-                >
-                  🎙️
-                </button>
-              </div>
-
-              <div className="md:col-span-3">
-                <button
-                  type="button"
-                  onClick={() => handleAddMultiQuestion()}
-                  className="w-full flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-3 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-md transition-all border border-amber-400 hover:-translate-y-0.5"
-                >
-                  <span>➕</span>
-                  <span>{t("Add Question", "Add Question")}</span>
-                </button>
-              </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  generatePremiumPDFV1({ maritalStatus: liveMaritalStatus, childrenStatus: liveChildrenStatus });
+                }}
+                disabled={anyPdfBusy}
+                className="flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 px-4 py-2.5 text-xs font-black text-slate-950 shadow hover:brightness-105 disabled:opacity-50 transition cursor-pointer"
+              >
+                <span>📜</span>
+                <span>
+                  {isGeneratingPremiumPdfV1
+                    ? isKnUi ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Crafting V1..."
+                    : isKnUi ? "ಪ್ರೀಮಿಯಂ PDF V1" : "Premium PDF V1"}
+                </span>
+              </button>
+              <button
+                type="button"
+                data-testid="open-bhavishya-audio-story-btn"
+                onClick={() => { void handleOpenAudioStoryMode(); }}
+                disabled={isPreparingStory || isGeneratingPremiumPdfV1}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/60 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-amber-100 hover:bg-white/20 disabled:opacity-50 transition cursor-pointer"
+              >
+                <span>🎧</span>
+                <span>{isPreparingStory ? (isKnUi ? "ಸಿದ್ಧವಾಗುತ್ತಿದೆ..." : "Loading...") : isKnUi ? "ಆಡಿಯೋ ಸ್ಟೋರಿ" : "Audio-Story"}</span>
+              </button>
             </div>
+          </div>
 
-            {/* Questions List & Interactive Preview */}
-            {multiQuestions.length > 0 && (
-              <div className="space-y-4 mt-2">
-                <div className="flex items-center justify-between border-b border-amber-300/60 pb-2">
-                  <h4 className="font-bold text-amber-950 text-base font-sans flex items-center gap-2">
-                    <span>📋</span>
-                    <span>{t("Added Questions List", "Added Questions List")} ({multiQuestions.length})</span>
-                  </h4>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={handleGenerateMultiAnswers}
-                      disabled={isGeneratingMultiAnswers}
-                      className="bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition shadow-sm"
-                    >
-                      {isGeneratingMultiAnswers ? "Generating..." : "⚡ Generate Answers"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMultiQuestions([])}
-                      className="text-xs font-semibold text-red-600 hover:text-red-800"
-                    >
-                      Clear All
-                    </button>
+          {/* Card 2: On-Demand Live AI Life-Stage Readings (NO auto-call on page load!) */}
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+                🤖 On-Demand AI Reading
+              </span>
+              <h3 className="font-serif text-base sm:text-lg font-black text-indigo-950">
+                {isKnUi ? "ನೇರ ಜೀವನ ಹಂತಗಳ ಫಲಿತಾಂಶಗಳು" : "Live Life-Stage Readings"}
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {isKnUi
+                  ? "ಮನಸ್ಸಿನ ಸ್ಥಿತಿ, ಮುಂದಿನ ೬ ತಿಂಗಳು, ವಿವಾಹ, ವೃತ್ತಿ, ಧನ ಹಾಗೂ ಆಶೀರ್ವಾದ — ಕ್ಲಿಕ್ ಮಾಡಿದಾಗ ಮಾತ್ರ API ಕರೆ."
+                  : "Mindset, next 6 months, marriage, career, wealth & blessing — fetches only when you tap below."}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="bhavishya-generate-ai-btn"
+              onClick={() => void generateReadings()}
+              disabled={isLoading}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-950 to-slate-900 px-4 py-2.5 text-xs font-bold text-amber-200 shadow hover:brightness-110 disabled:opacity-60 transition cursor-pointer"
+            >
+              {isLoading ? (
+                <span className="h-3.5 w-3.5 rounded-full border-2 border-amber-300 border-t-transparent animate-spin" />
+              ) : (
+                <span>✨</span>
+              )}
+              <span>
+                {isLoading
+                  ? isKnUi ? "ವಿಶ್ಲೇಷಣೆ ನಡೆಯುತ್ತಿದೆ..." : "Generating readings..."
+                  : hasGenerated && predictions.length > 0
+                  ? isKnUi ? "ಮತ್ತೊಮ್ಮೆ ರಚಿಸಿ" : "Regenerate Live Readings"
+                  : isKnUi ? "ಈಗ ಫಲಿತಾಂಶ ರಚಿಸಿ" : "Generate Live Readings"}
+              </span>
+            </button>
+          </div>
+
+          {/* Card 3: Current Reality & Next 5 Years Master Blueprint (₹299) */}
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-300/80 bg-white p-5 shadow-sm">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                ⭐ 2026–2031 • ₹299
+              </span>
+              <h3 className="font-serif text-base sm:text-lg font-black text-amber-950">
+                {pdfLanguage === "kn"
+                  ? "ಪ್ರಸ್ತುತ & ಮುಂದಿನ ೫ ವರ್ಷಗಳ ಭವಿಷ್ಯ"
+                  : "Current Reality & 5-Year Master"}
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {pdfLanguage === "kn"
+                  ? "ಚಾಲ್ತಿ ದಶಾ-ಭುಕ್ತಿ, ಶನಿ/ಗುರು ಗೋಚಾರ, ೫ ವರ್ಷಗಳ ವಾರ್ಷಿಕ ಮಾರ್ಗದರ್ಶಿ & ರತ್ನ-ಸ್ತೋತ್ರ."
+                  : "Running Dasha, Saturn/Jupiter transits, 5-year chronological roadmap & remedies."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setIsFiveYearModalOpen(true)}
+                disabled={anyPdfBusy || isGeneratingFiveYearPdf}
+                className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-black text-slate-950 shadow hover:brightness-105 disabled:opacity-50 transition cursor-pointer"
+              >
+                <span>🔮</span>
+                <span>{isGeneratingFiveYearPdf ? (isKnUi ? "ಸಿದ್ಧ..." : "Crafting...") : isKnUi ? "೫ ವರ್ಷಗಳ ವಿವರ" : "Open ₹299 Hub"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadFiveYearPdf((pdfLanguage as SixLang) || "kn")}
+                disabled={anyPdfBusy || isGeneratingFiveYearPdf}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50 transition cursor-pointer"
+              >
+                <span>⚡</span>
+                <span>{isKnUi ? "PDF" : "Instant PDF"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Card 4: ₹300 Royal A4 Printout */}
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-rose-200/80 bg-white p-5 shadow-sm">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-900">
+                👑 Royal Edition • ₹300
+              </span>
+              <h3 className="font-serif text-base sm:text-lg font-black text-slate-900">
+                {pdfLanguage === "kn"
+                  ? "ರಾಜಮುದ್ರಣ ಭವಿಷ್ಯ (A4 ಮುದ್ರಣ)"
+                  : "Royal A4 Printout Edition"}
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {pdfLanguage === "kn"
+                  ? "ಪ್ರಿಂಟ್-ರೆಡಿ ೫ ಪುಟಗಳ ರಾಜಮುದ್ರಣ A4 ಆವೃತ್ತಿ ಹಾಗೂ ನೇರ ಪುಟ ಮುನ್ನೋಟ."
+                  : "Print-ready multi-page royal A4 booklet with interactive page-by-page preview."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalTriggerSource("royal-a4");
+                  setIsPersonalizationModalOpen(true);
+                }}
+                disabled={anyPdfBusy}
+                className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-red-700 via-amber-600 to-amber-500 px-4 py-2.5 text-xs font-black text-white shadow hover:brightness-105 disabled:opacity-50 transition cursor-pointer"
+              >
+                <span>👑</span>
+                <span>{isGeneratingRoyalA4Pdf ? (isKnUi ? "ಸಿದ್ಧ..." : "Crafting...") : isKnUi ? "ರಾಜಮುದ್ರಣ" : "Royal A4 PDF"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (royalA4Data) {
+                    setShowRoyalA4Preview(true);
+                  } else {
+                    setModalTriggerSource("royal-a4-preview");
+                    setIsPersonalizationModalOpen(true);
+                  }
+                }}
+                disabled={anyPdfBusy}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50 transition cursor-pointer"
+              >
+                <span>👁️</span>
+                <span>{isKnUi ? "ಮುನ್ನೋಟ" : "Preview"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Clean Collapsible Accordions (closed by default for serene UX) */}
+        <div className="space-y-2.5 pt-1">
+          {/* 1. Personalization (Marital & Children Status) */}
+          <div className="rounded-2xl border border-amber-200/80 bg-white/90 overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={showPersonalizePanel}
+              onClick={() => setShowPersonalizePanel((v) => !v)}
+              className="w-full flex items-center justify-between px-4 py-3 text-left text-xs font-bold text-indigo-950 hover:bg-amber-50/70 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span>⚙️</span>
+                <span>{isKnUi ? "ವೈವಾಹಿಕ & ಸಂತಾನ ಸ್ಥಿತಿ ಗ್ರಾಹಕೀಕರಣ (ಐಚ್ಛಿಕ)" : "Personalize Marital & Children Status (Optional)"}</span>
+              </span>
+              <span className={`transition-transform ${showPersonalizePanel ? "rotate-180" : ""}`}>▾</span>
+            </button>
+            {showPersonalizePanel && (
+              <div className="px-4 pb-4 pt-3 border-t border-amber-100 space-y-4 animate-fadeIn">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-900/75">
+                      {isKnUi ? "ವೈವಾಹಿಕ ಸ್ಥಿತಿ" : "Marital Status"}
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { id: "married", label: { kn: "ವಿವಾಹಿತರು", en: "Married", hi: "विवाहित", te: "వివాహితులు", ta: "திருமணமானவர்" } },
+                        { id: "unmarried", label: { kn: "ಅವಿವಾಹಿತರು", en: "Unmarried", hi: "अविवाहित", te: "అవివాహితులు", ta: "திருமணமாகாதவர்" } },
+                        { id: "general", label: { kn: "ಸಾಮಾನ್ಯ", en: "General", hi: "सामान्य", te: "సాధారణం", ta: "பொதுவானது" } }
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setLiveMaritalStatus(opt.id as any);
+                            setActiveLivePreviewTab("marriage");
+                          }}
+                          className={`rounded-xl py-2 px-2 text-xs font-bold transition cursor-pointer ${
+                            liveMaritalStatus === opt.id
+                              ? "bg-slate-950 text-amber-300 shadow"
+                              : "bg-amber-50/70 text-slate-700 border border-amber-200 hover:bg-amber-100"
+                          }`}
+                        >
+                          {pick(opt.label, pdfLanguage)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-900/75">
+                      {isKnUi ? "ಸಂತಾನ ಸ್ಥಿತಿ" : "Children Status"}
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { id: "has_children", label: { kn: "ಸಂತಾನವಿದೆ", en: "Has Kids", hi: "संतान है", te: "పిల్లలు ఉన్నారు", ta: "குழந்தைகள் உண்டு" } },
+                        { id: "no_children", label: { kn: "ಸಂತಾನವಿಲ್ಲ", en: "No Kids", hi: "संतान नहीं", te: "సంతానం లేదు", ta: "குழந்தைகள் இல்லை" } },
+                        { id: "general", label: { kn: "ಸಾಮಾನ್ಯ", en: "General", hi: "सामान्य", te: "సాధారణం", ta: "பொதுவானது" } }
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setLiveChildrenStatus(opt.id as any);
+                            setActiveLivePreviewTab("children");
+                          }}
+                          className={`rounded-xl py-2 px-2 text-xs font-bold transition cursor-pointer ${
+                            liveChildrenStatus === opt.id
+                              ? "bg-slate-950 text-amber-300 shadow"
+                              : "bg-amber-50/70 text-slate-700 border border-amber-200 hover:bg-amber-100"
+                          }`}
+                        >
+                          {pick(opt.label, pdfLanguage)}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3">
-                  {multiQuestions.map((qObj, idx) => (
-                    <div key={qObj.id} className="bg-white border-2 border-amber-200 rounded-2xl p-4 shadow-sm relative">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3">
-                          <span className="flex items-center justify-center w-7 h-7 rounded-full bg-amber-600 text-white font-extrabold text-xs shrink-0 mt-0.5">
-                            Q{idx + 1}
-                          </span>
-                          <div>
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 block font-sans">
-                              {qObj.topicLabel}
-                            </span>
-                            <h5 className="font-bold text-amber-950 text-sm md:text-base font-sans">
-                              "{qObj.questionText}"
-                            </h5>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveMultiQuestion(qObj.id)}
-                          className="text-red-500 hover:text-red-700 p-1 font-bold text-base"
-                          title="Remove Question"
-                        >
-                          ✕
-                        </button>
-                      </div>
-
-                      {/* Accordion / Answers Preview */}
-                      {qObj.answer && (
-                        <div className="mt-3 pt-3 border-t border-amber-200/80 space-y-2.5 text-xs sm:text-sm font-sans text-amber-950">
-                          <div className="bg-amber-50/80 p-3 rounded-xl border border-amber-200">
-                            <span className="font-bold text-amber-900 block mb-1">
-                              {pdfLanguage === "kn" ? "1️⃣ ೧. ಭಾವ ಹಾಗೂ ಜನ್ಮ ಗ್ರಹಗಳ ಸ್ಥಿತಿ ವಿಶ್ಲೇಷಣೆ" : pdfLanguage === "te" ? "1️⃣ 1. భావ మరియు జన్మ గ్రహాల స్థితి విశ్లేషణ" : pdfLanguage === "ta" ? "1️⃣ 1. பாவம் மற்றும் பிறப்பு கிரகங்களின் நிலை" : pdfLanguage === "hi" ? "1️⃣ 1. भाव एवं जन्म ग्रहों की स्थिति विश्लेषण" : "1️⃣ 1. Natal House & Planetary Placement Analysis"}
-                            </span>
-                            <p className="leading-relaxed">{qObj.answer.paragraph1}</p>
-                          </div>
-                          <div className="bg-amber-50/80 p-3 rounded-xl border border-amber-200">
-                            <span className="font-bold text-amber-900 block mb-1">
-                              {pdfLanguage === "kn" ? "2️⃣ ೨. ದಶಾಕಾಲ ಹಾಗೂ ಗ್ರಹ ಗೋಚಾರ ಫಲ" : pdfLanguage === "te" ? "2️⃣ 2. దశాకాలం మరియు గ్రహ గోచార ఫలం" : pdfLanguage === "ta" ? "2️⃣ 2. தசா காலம் மற்றும் கிரக கோச்சார பலன்" : pdfLanguage === "hi" ? "2️⃣ 2. दशा काल एवं ग्रह गोचर फल" : "2️⃣ 2. Running Dasha & Live Planetary Transits"}
-                            </span>
-                            <p className="leading-relaxed">{qObj.answer.paragraph2}</p>
-                          </div>
-                          <div className="bg-amber-50/80 p-3 rounded-xl border border-amber-200">
-                            <span className="font-bold text-amber-900 block mb-1">
-                              {pdfLanguage === "kn" ? "3️⃣ ೩. ನಿಖರ ಭವಿಷ್ಯಫಲ ಹಾಗೂ ಸಮಯ ಸಿದ್ಧಿ" : pdfLanguage === "te" ? "3️⃣ 3. ఖచ్చిత భవిష్యత్తు మరియు సమయ సిద్ధత" : pdfLanguage === "ta" ? "3️⃣ 3. துல்லியமான எதிர்கால பலன் மற்றும் காலம்" : pdfLanguage === "hi" ? "3️⃣ 3. सटीक भविष्यफल एवं समय सिद्धि" : "3️⃣ 3. Accurate Predictions & Timing Window"}
-                            </span>
-                            <p className="leading-relaxed">{qObj.answer.paragraph3}</p>
-                          </div>
-                          <div className="bg-gradient-to-r from-amber-100 via-orange-100 to-amber-100 p-3.5 rounded-xl border border-amber-400/80 shadow-sm">
-                            <span className="font-bold text-amber-950 block mb-1">
-                              📿 {pdfLanguage === "kn" ? "೪. ವೈದಿಕ ಶಮನ ಪರಿಹಾರ ಹಾಗೂ ಪ್ರಾರ್ಥನೆ" : pdfLanguage === "te" ? "4. వైదిక శమన పరిహారం మరియు ప్రార్థన" : pdfLanguage === "ta" ? "4. வைதிக சாந்தி பரிகாரம் மற்றும் பிரார்த்தனை" : pdfLanguage === "hi" ? "4. वैदिक समाधान, उपाय एवं प्रार्थना" : "4. Recommended Vedic Remedies & Parihara"}
-                            </span>
-                            <p className="font-medium leading-relaxed">{qObj.answer.paragraph4}</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Download Multi-Question PDF Button */}
-                <div className="pt-3">
-                  <button
-                    type="button"
-                    onClick={generateMultiQuestionPDF}
-                    disabled={isGeneratingMultiPdf || isGeneratingMultiAnswers}
-                    className={`w-full flex items-center justify-center gap-3 bg-gradient-to-r from-amber-800 via-orange-700 to-yellow-800 hover:from-amber-900 hover:to-orange-800 text-white px-6 py-4 rounded-2xl font-bold text-base shadow-lg transition-all border-2 border-amber-400 ${isGeneratingMultiPdf ? "opacity-50 cursor-not-allowed" : "hover:-translate-y-0.5"
-                      }`}
-                  >
-                    <span className="text-xl">📄✨</span>
-                    <span>
-                      {isGeneratingMultiPdf
-                        ? "Crafting Multi-Question PDF..."
-                        : t("Download Multi-Question Bhavishya PDF (3-Para + 1-Remedy per Q)", "Download Multi-Question Bhavishya PDF (3-Para + 1-Remedy per Q)")}
+                <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-amber-950">
+                      {isKnUi ? "ಲೈವ್ ಮುನ್ನೋಟ (ಸ್ಥಳೀಯ ಗಣನೆ — API ಇಲ್ಲ)" : "Instant local preview (no API call)"}
                     </span>
-                  </button>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveLivePreviewTab("marriage")}
+                        className={`rounded-lg px-2.5 py-1 text-[10px] font-bold cursor-pointer ${activeLivePreviewTab === "marriage" ? "bg-amber-500 text-slate-950" : "bg-white text-slate-600 border border-amber-200"}`}
+                      >
+                        {isKnUi ? "ವಿವಾಹ" : "Marriage"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveLivePreviewTab("children")}
+                        className={`rounded-lg px-2.5 py-1 text-[10px] font-bold cursor-pointer ${activeLivePreviewTab === "children" ? "bg-amber-500 text-slate-950" : "bg-white text-slate-600 border border-amber-200"}`}
+                      >
+                        {isKnUi ? "ಸಂತಾನ" : "Children"}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="max-h-44 overflow-y-auto space-y-2 text-xs text-slate-700 leading-relaxed pr-1">
+                    {(activeLivePreviewTab === "marriage" ? liveMarriageNarration : liveChildrenNarration)
+                      .split("\n\n")
+                      .map((para: string, idx: number) => (
+                        <p key={idx} className="rounded-lg bg-white p-2.5 border border-amber-100 whitespace-pre-line">{para}</p>
+                      ))}
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Questionary & Custom 4-Paragraph Question PDF Download Panel */}
-          <div className="flex flex-col gap-4 bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/10 border-2 border-amber-300/80 p-5 rounded-2xl shadow-sm mt-4">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">🔮</span>
-              <h3 className="font-bold text-amber-950 text-base font-sans">
-                {t("Ask Specific Question & Download 4-Paragraph PDF", "Ask Specific Question & Download 4-Paragraph PDF")}
-              </h3>
-            </div>
-            <p className="text-xs sm:text-sm text-amber-800 font-sans leading-relaxed">
-              {t("Select a topic from the dropdown, type your question or click the mic to speak, then download a customized 4-paragraph PDF for that question alone.", "Select a topic from the dropdown, type your question or click the mic to speak, then download a customized 4-paragraph PDF for that question alone.")}
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-              {/* Topic Select */}
-              <div className="md:col-span-4">
-                <select
-                  value={qTopic}
-                  onChange={(e) => setQTopic(e.target.value)}
-                  className="w-full bg-white border-2 border-amber-300 text-amber-950 font-bold rounded-xl px-3 py-2.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-amber-500 font-sans cursor-pointer"
-                >
-                  {QUESTION_TOPICS.map(t => (
-                    <option key={t.id} value={t.id}>
-                      {t.label[pdfLanguage as keyof typeof t.label] || t.label.en}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Custom Question + Mic */}
-              <div className="md:col-span-5 relative">
-                <input
-                  type="text"
-                  value={qText}
-                  onChange={(e) => setQText(e.target.value)}
-                  placeholder={t("Type question or speak...", "Type question or speak...")}
-                  className="w-full bg-white border-2 border-amber-300 text-amber-950 font-medium rounded-xl pl-3 pr-9 py-2.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-amber-500 font-sans"
-                />
+          {/* 2. More Standard PDF Reports */}
+          <div className="rounded-2xl border border-amber-200/80 bg-white/90 overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={showMoreReports}
+              onClick={() => setShowMoreReports((v) => !v)}
+              className="w-full flex items-center justify-between px-4 py-3 text-left text-xs font-bold text-indigo-950 hover:bg-amber-50/70 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span>📂</span>
+                <span>{isKnUi ? "ಇನ್ನಷ್ಟು PDF ವರದಿಗಳು (Standard / Premium / A4 / Summary)" : "More PDF Editions (Standard, Premium, A4 & Summary)"}</span>
+              </span>
+              <span className={`transition-transform ${showMoreReports ? "rotate-180" : ""}`}>▾</span>
+            </button>
+            {showMoreReports && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-4 border-t border-amber-100 animate-fadeIn">
                 <button
                   type="button"
-                  onClick={toggleQVoiceInput}
-                  className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-all ${isListeningQ ? "bg-red-500 text-white animate-pulse" : "text-amber-700 hover:text-amber-900"
-                    }`}
-                  title="Speak question via microphone"
+                  onClick={generatePDF}
+                  disabled={anyPdfBusy}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-50 cursor-pointer"
                 >
-                  🎙️
+                  <span>⬇️</span>
+                  <span>{isGeneratingPdf ? "Generating..." : "Download PDF"}</span>
                 </button>
-              </div>
-
-              {/* Download Question PDF Button */}
-              <div className="md:col-span-3">
                 <button
                   type="button"
-                  onClick={generateQuestionPDF}
-                  disabled={isGeneratingSummaryPdf || isGeneratingPdf || isGeneratingPremiumPdf || isGeneratingA4Pdf}
-                  className={`w-full flex items-center justify-center gap-2 bg-gradient-to-r from-amber-700 via-orange-600 to-amber-800 hover:from-amber-800 hover:to-orange-700 text-white px-3 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-md transition-all border border-amber-400 ${isGeneratingSummaryPdf ? "opacity-50 cursor-not-allowed" : "hover:-translate-y-0.5"
-                    }`}
+                  onClick={() => {
+                    setModalTriggerSource("regular");
+                    setIsPersonalizationModalOpen(true);
+                  }}
+                  disabled={anyPdfBusy}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-3 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-50 cursor-pointer"
                 >
-                  <span>📜✨</span>
-                  <span>{isGeneratingSummaryPdf ? "Crafting..." : "Download Question PDF"}</span>
+                  <span>📄</span>
+                  <span>{isGeneratingPremiumPdf ? "Crafting..." : "Premium PDF"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={generateA4PDF}
+                  disabled={anyPdfBusy}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                >
+                  <span>📑</span>
+                  <span>{isGeneratingA4Pdf ? "Crafting A4..." : "Premium A4 PDF"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={generateSummaryPDF}
+                  disabled={anyPdfBusy}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-600 px-4 py-3 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-50 cursor-pointer"
+                >
+                  <span>📜</span>
+                  <span>{isGeneratingSummaryPdf ? "Crafting..." : "Summary PDF"}</span>
                 </button>
               </div>
-            </div>
+            )}
+          </div>
+
+          {/* 3. Custom Questions & Multi-Question PDF Tools */}
+          <div className="rounded-2xl border border-amber-200/80 bg-white/90 overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={showQuestionTools}
+              onClick={() => setShowQuestionTools((v) => !v)}
+              className="w-full flex items-center justify-between px-4 py-3 text-left text-xs font-bold text-indigo-950 hover:bg-amber-50/70 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span>🔮</span>
+                <span>{isKnUi ? "ಕಸ್ಟಮ್ ಪ್ರಶ್ನೆಗಳು & ಬಹು-ಪ್ರಶ್ನೆ PDF ಜನರೇಟರ್" : "Custom Questions & Multi-Question PDF Generator"}</span>
+              </span>
+              <span className={`transition-transform ${showQuestionTools ? "rotate-180" : ""}`}>▾</span>
+            </button>
+            {showQuestionTools && (
+              <div className="p-4 border-t border-amber-100 space-y-5 animate-fadeIn">
+                {/* Multi-Question Custom Generator */}
+                <div className="space-y-4">
+                  <div className="flex flex-wrap gap-1.5">
+                    {MULTI_QUESTION_TOPICS.map((tObj) => (
+                      <button
+                        key={tObj.id}
+                        type="button"
+                        onClick={() => handleAddMultiQuestion(undefined, tObj.id)}
+                        className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-[11px] font-bold text-amber-950 hover:bg-amber-100 transition cursor-pointer"
+                      >
+                        ➕ {tObj.label[pdfLanguage as keyof typeof tObj.label] || tObj.label.en}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                    <div className="md:col-span-4">
+                      <select
+                        value={mqTopic}
+                        onChange={(e) => setMqTopic(e.target.value)}
+                        className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-xs font-bold text-amber-950 outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
+                      >
+                        {MULTI_QUESTION_TOPICS.map((tObj) => (
+                          <option key={tObj.id} value={tObj.id}>
+                            {tObj.label[pdfLanguage as keyof typeof tObj.label] || tObj.label.en}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="md:col-span-5 relative">
+                      <input
+                        type="text"
+                        value={mqInputText}
+                        onChange={(e) => setMqInputText(e.target.value)}
+                        placeholder={t("Type your custom question or use mic...", "Type your custom question or use mic...")}
+                        className="w-full rounded-xl border border-amber-200 bg-white pl-3 pr-10 py-2.5 text-xs font-medium text-indigo-950 outline-none focus:ring-2 focus:ring-amber-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={toggleMQVoiceInput}
+                        className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg ${isListeningMQ ? "bg-red-500 text-white animate-pulse" : "text-amber-700 hover:text-amber-950"}`}
+                        title="Speak question via microphone"
+                      >
+                        🎙️
+                      </button>
+                    </div>
+                    <div className="md:col-span-3">
+                      <button
+                        type="button"
+                        onClick={() => handleAddMultiQuestion()}
+                        className="w-full rounded-xl bg-amber-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-amber-700 transition cursor-pointer"
+                      >
+                        ➕ {t("Add Question", "Add Question")}
+                      </button>
+                    </div>
+                  </div>
+
+                  {multiQuestions.length > 0 && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-amber-950">
+                          {t("Added Questions List", "Added Questions List")} ({multiQuestions.length})
+                        </span>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={handleGenerateMultiAnswers}
+                            disabled={isGeneratingMultiAnswers}
+                            className="rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
+                          >
+                            {isGeneratingMultiAnswers ? "Generating..." : "⚡ Generate Answers"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMultiQuestions([])}
+                            className="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer"
+                          >
+                            Clear All
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-2.5">
+                        {multiQuestions.map((qObj, idx) => (
+                          <div key={qObj.id} className="rounded-xl border border-amber-200 bg-amber-50/30 p-3.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start gap-2.5">
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-600 text-[10px] font-black text-white">
+                                  Q{idx + 1}
+                                </span>
+                                <div>
+                                  <span className="text-[10px] font-bold uppercase text-amber-700 block">{qObj.topicLabel}</span>
+                                  <p className="text-xs font-bold text-indigo-950">"{qObj.questionText}"</p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMultiQuestion(qObj.id)}
+                                className="text-rose-500 hover:text-rose-700 text-sm font-bold cursor-pointer"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                            {qObj.answer && (
+                              <div className="mt-2.5 space-y-2 border-t border-amber-200 pt-2.5 text-xs text-slate-700">
+                                <p>{qObj.answer.paragraph1}</p>
+                                <p>{qObj.answer.paragraph2}</p>
+                                <p>{qObj.answer.paragraph3}</p>
+                                <p className="rounded-lg bg-amber-100/70 p-2 font-medium text-amber-950">{qObj.answer.paragraph4}</p>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={generateMultiQuestionPDF}
+                        disabled={isGeneratingMultiPdf || isGeneratingMultiAnswers}
+                        className="w-full rounded-xl bg-gradient-to-r from-amber-800 via-orange-700 to-yellow-700 px-5 py-3 text-xs font-black text-white shadow cursor-pointer"
+                      >
+                        {isGeneratingMultiPdf ? "Crafting Multi-Question PDF..." : "Download Multi-Question Bhavishya PDF"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Single Specific Question 4-Paragraph PDF */}
+                <div className="border-t border-amber-100 pt-4 space-y-2.5">
+                  <p className="text-xs font-bold text-indigo-950">
+                    {isKnUi ? "ಒಂದು ವಿಶೇಷ ಪ್ರಶ್ನೆ (4-ಪರಿಚ್ಛೇದ PDF)" : "Single Specific Question (4-Paragraph PDF)"}
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                    <div className="md:col-span-4">
+                      <select
+                        value={qTopic}
+                        onChange={(e) => setQTopic(e.target.value)}
+                        className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-xs font-bold text-amber-950 cursor-pointer"
+                      >
+                        {QUESTION_TOPICS.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.label[pdfLanguage as keyof typeof item.label] || item.label.en}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="md:col-span-5 relative">
+                      <input
+                        type="text"
+                        value={qText}
+                        onChange={(e) => setQText(e.target.value)}
+                        placeholder={t("Type question or speak...", "Type question or speak...")}
+                        className="w-full rounded-xl border border-amber-200 bg-white pl-3 pr-9 py-2.5 text-xs text-indigo-950"
+                      />
+                      <button
+                        type="button"
+                        onClick={toggleQVoiceInput}
+                        className={`absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg ${isListeningQ ? "bg-red-500 text-white animate-pulse" : "text-amber-700"}`}
+                      >
+                        🎙️
+                      </button>
+                    </div>
+                    <div className="md:col-span-3">
+                      <button
+                        type="button"
+                        onClick={generateQuestionPDF}
+                        disabled={isGeneratingSummaryPdf || anyPdfBusy}
+                        className="w-full rounded-xl bg-amber-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50 cursor-pointer"
+                      >
+                        {isGeneratingSummaryPdf ? "Crafting..." : "Download Q PDF"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Inline Loading Status for On-Demand AI Readings (never blocks page options!) */}
+      {isLoading && (
+        <div
+          data-testid="bhavishya-inline-loader"
+          className="rounded-3xl border border-amber-300/60 bg-slate-950 p-6 text-center text-amber-100 shadow-xl space-y-3"
+        >
+          <div className="mx-auto h-10 w-10 rounded-full border-4 border-amber-400/25 border-t-amber-300 animate-spin" />
+          <p className="text-sm font-bold text-amber-200">{loadingText}</p>
+        </div>
+      )}
+
+      {/* Rendered On-Demand Life-Stage Readings (appears only after user taps Generate Live Readings) */}
+      {!isLoading && hasGenerated && predictions.length > 0 && (
+        <div className="space-y-4 animate-fadeIn">
+          {currentMindset && (
+            <div className="rounded-[2rem] border border-amber-200/80 bg-[#fffdf8] p-5 sm:p-7 shadow-sm space-y-3">
+              <h3 className="font-serif text-lg sm:text-xl font-black text-indigo-950">
+                {currentMindset.translatedCategory}
+              </h3>
+              <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
+                {currentMindset.translatedText.split("\n").filter((p) => p.trim() !== "").map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {Object.entries(groupedPredictions).map(([category, preds]) => (
+            <div key={category} className="rounded-[2rem] border border-amber-200/80 bg-[#fffdf8] p-5 sm:p-7 shadow-sm space-y-3">
+              <h3 className="font-serif text-lg font-black text-amber-950">{category}</h3>
+              <div className="space-y-3 text-sm text-slate-700 leading-relaxed">
+                {preds.map((pred, idx) => (
+                  <div key={idx} className="space-y-2.5">
+                    {pred.translatedText.split("\n").filter((p) => p.trim() !== "").map((para, pIdx) => (
+                      <p key={pIdx}>{para}</p>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          {ashirvada && (
+            <div className="rounded-[2rem] border border-amber-300/70 bg-gradient-to-br from-amber-50 to-orange-50/70 p-5 sm:p-7 text-center shadow-sm space-y-2">
+              <p className="font-serif text-3xl text-amber-700">ॐ</p>
+              <p className="text-sm font-medium italic text-amber-950 whitespace-pre-line">{ashirvada}</p>
+            </div>
+          )}
+        </div>
+      )}
 
       {isGeneratingPdf && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-indigo-900/60 backdrop-blur-sm">

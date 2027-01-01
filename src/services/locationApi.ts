@@ -896,6 +896,210 @@ export const findGermanCity = (query: string): GermanCity | undefined => {
   );
 };
 
+export interface CitySearchResult {
+  id: string;
+  name: string;
+  region: string;
+  country: string;
+  countryCode: string;
+  pincode?: string;
+  lat: number;
+  lng: number;
+  source: "india" | "germany" | "global" | "online";
+}
+
+/**
+ * Instant offline autocomplete across Indian cities/taluks/aliases, German cities,
+ * and 100+ international diaspora hubs. Zero network latency!
+ */
+export function searchOfflinePlaces(query: string, limit = 12): CitySearchResult[] {
+  const q = (query || "").trim().toLowerCase();
+  if (q.length < 2) return [];
+
+  type Scored = { result: CitySearchResult; score: number };
+  const scored: Scored[] = [];
+  const seen = new Set<string>();
+
+  const pushIfUnique = (result: CitySearchResult, score: number) => {
+    const key = `${result.name.toLowerCase()}|${result.countryCode.toLowerCase()}|${result.pincode || ""}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    scored.push({ result, score });
+  };
+
+  const scoreText = (name: string, aliases: string[] | undefined, region: string, pin?: string): number => {
+    const n = name.toLowerCase();
+    const r = region.toLowerCase();
+    const p = (pin || "").toLowerCase();
+    if (n === q) return 100;
+    if (p && p === q) return 96;
+    if (n.startsWith(q)) return 90;
+    if (aliases?.some((a) => a.toLowerCase() === q)) return 86;
+    if (aliases?.some((a) => a.toLowerCase().startsWith(q))) return 78;
+    if (p && p.startsWith(q)) return 72;
+    if (n.includes(q)) return 65;
+    if (aliases?.some((a) => a.toLowerCase().includes(q))) return 55;
+    if (r.startsWith(q)) return 42;
+    if (r.includes(q)) return 30;
+    return 0;
+  };
+
+  // 1. Indian cities, districts, taluks & PINs
+  for (const c of OFFLINE_INDIAN_CITIES) {
+    const region = c.district ? `${c.district}, ${c.stateName}` : c.stateName;
+    const score = scoreText(c.name, c.aliases, region, c.pincode);
+    if (score > 0) {
+      pushIfUnique(
+        {
+          id: `in-${c.name}-${c.pincode}`,
+          name: c.name,
+          region,
+          country: "India",
+          countryCode: "IN",
+          pincode: c.pincode,
+          lat: c.lat,
+          lng: c.lng,
+          source: "india"
+        },
+        score + 2 // gentle boost for Indian hometown precision
+      );
+    }
+  }
+
+  // 2. German cities
+  for (const c of GERMAN_MAJOR_CITIES) {
+    const score = scoreText(c.name, [c.nameDe], `${c.state}, Germany`, c.postalCode);
+    if (score > 0) {
+      pushIfUnique(
+        {
+          id: `de-${c.name}-${c.postalCode}`,
+          name: c.name,
+          region: c.state,
+          country: "Germany",
+          countryCode: "DE",
+          pincode: c.postalCode,
+          lat: c.lat,
+          lng: c.lng,
+          source: "germany"
+        },
+        score
+      );
+    }
+  }
+
+  // 3. International global cities
+  for (const c of OFFLINE_INTERNATIONAL_CITIES) {
+    const score = scoreText(c.name, c.aliases, c.country, c.postalCode);
+    if (score > 0) {
+      pushIfUnique(
+        {
+          id: `gl-${c.countryCode}-${c.name}-${c.postalCode || ""}`,
+          name: c.name,
+          region: c.country,
+          country: c.country,
+          countryCode: c.countryCode,
+          pincode: c.postalCode,
+          lat: c.lat,
+          lng: c.lng,
+          source: "global"
+        },
+        score
+      );
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.result.name.localeCompare(b.result.name));
+  return scored.slice(0, limit).map((item) => item.result);
+}
+
+/**
+ * Hybrid city autocomplete: returns instant offline matches and supplements with live
+ * OpenStreetMap Nominatim matches when online so even small villages worldwide appear.
+ */
+export async function searchPlacesHybrid(
+  query: string,
+  limit = 12,
+  signal?: AbortSignal
+): Promise<CitySearchResult[]> {
+  const q = (query || "").trim();
+  if (q.length < 3) return [];
+
+  const offline = searchOfflinePlaces(q, limit);
+  const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+  const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
+  if (isOffline || isJsdom || offline.length >= 8) {
+    return offline;
+  }
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=6&addressdetails=1`;
+    const resp = await withTimeout(
+      fetch(url, {
+        signal,
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "BaggonaPanchangaAstrologyPWA/1.0 (offline-first astrology; contact: local-app)"
+        }
+      }),
+      4500
+    );
+    if (!resp.ok) return offline;
+    const records = (await resp.json()) as Array<{
+      place_id?: number;
+      name?: string;
+      display_name?: string;
+      lat?: string;
+      lon?: string;
+      address?: Record<string, string | undefined>;
+    }>;
+
+    const merged = [...offline];
+    const seen = new Set(
+      offline.map((r) => `${r.name.toLowerCase()}|${r.countryCode.toLowerCase()}`)
+    );
+
+    for (const rec of records) {
+      const lat = Number(rec.lat);
+      const lng = Number(rec.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const addr = rec.address || {};
+      const cityName =
+        addr.city ||
+        addr.town ||
+        addr.village ||
+        addr.hamlet ||
+        addr.suburb ||
+        rec.name ||
+        (rec.display_name || "").split(",")[0]?.trim();
+      if (!cityName) continue;
+      const country = addr.country || "";
+      const countryCode = (addr.country_code || "").toUpperCase();
+      const dedupeKey = `${cityName.toLowerCase()}|${countryCode.toLowerCase()}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      const district = addr.state_district || addr.county || "";
+      const state = addr.state || "";
+      const regionParts = [district, state].filter(Boolean);
+      merged.push({
+        id: `osm-${rec.place_id ?? `${lat}-${lng}`}`,
+        name: cityName,
+        region: regionParts.join(", ") || country || "Location",
+        country: country || "Global",
+        countryCode: countryCode || "GL",
+        pincode: addr.postcode,
+        lat,
+        lng,
+        source: "online"
+      });
+      if (merged.length >= limit) break;
+    }
+
+    return merged;
+  } catch {
+    return offline;
+  }
+}
+
 /**
  * Universal resolver for Indian Pincodes, German Cities, International Cities, OR City / Place names.
  * Never resets to (0,0) or throws uncaught exceptions.

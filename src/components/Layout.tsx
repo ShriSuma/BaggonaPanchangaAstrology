@@ -19,6 +19,8 @@ import { getNavLabel } from "../i18n/navigationLocale";
 import InstallPrompt from "./InstallPrompt";
 import { SuperAdminAiPet } from "./pet/SuperAdminAiPet";
 import CategorizedNavDrawer from "./navigation/CategorizedNavDrawer";
+import { QuickJumpPalette, recordRecentPage } from "./navigation/QuickJumpPalette";
+import { APP_VERSION } from "../config/appVersion";
 
 type Props = {
   children: ReactNode;
@@ -33,11 +35,30 @@ export default function Layout({ children }: Props): JSX.Element {
   const placeLabel = useAppStore((s) => s.placeLabel);
   const ayanamsaModel = useAppStore((s) => s.ayanamsaModel);
   const language = useAppStore((s) => s.language);
+  const currentPage = useAppStore((s) => s.currentPage);
   const setPage = useAppStore((s) => s.setPage);
   const [online, setOnline] = useState(navigator.onLine);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
 
   const session = useKundliViewerStore((s) => s.session);
+
+  // Record visited pages for Quick-Jump Recents
+  useEffect(() => {
+    recordRecentPage(currentPage);
+  }, [currentPage]);
+
+  // Global Ctrl+K / Cmd+K Quick-Jump Palette shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsQuickJumpOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -120,121 +141,83 @@ export default function Layout({ children }: Props): JSX.Element {
         </div>
       )}
       
-      {/* Header with Hamburger & Priest Coin Wallet */}
-      <header className="border-b border-slate-800 bg-slate-950 px-2.5 sm:px-4 py-2 shadow-md flex items-center justify-between gap-1.5 sm:gap-2">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
+      {/* Spacious, zero-overlap header across mobile & desktop */}
+      <header className="sticky top-0 z-40 border-b border-amber-400/20 bg-slate-950/95 backdrop-blur-md px-3 sm:px-5 py-2.5 shadow-md flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
           {/* BURGER CONTROL: Strictly only for Super Admin and Baggona Master Profile */}
           {isMasterOrSuperAdmin ? (
-            <button 
+            <button
               onClick={() => setIsDrawerOpen(true)}
-              className="p-1.5 -ml-1 text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 rounded-xl transition-all focus:outline-none shrink-0 relative flex items-center gap-1"
+              className="p-2 text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 rounded-xl transition-all focus:outline-none shrink-0 flex items-center gap-1.5 cursor-pointer"
               aria-label="Open Menu"
               title="ಮೆನು ತೆರೆಯಿರಿ / Open Master Menu"
             >
-              <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-              <span className="text-[10px] hidden sm:inline font-bold text-amber-300">Menu</span>
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+              <span className="text-[11px] hidden sm:inline font-bold text-amber-200">Menu</span>
             </button>
           ) : (
-            <div className="flex items-center gap-1 py-1 shrink-0">
-              <span className="text-lg sm:text-xl pl-1 pr-0.5 select-none" aria-hidden>🪔</span>
+            <div className="flex items-center py-1 shrink-0">
+              <span className="text-xl select-none" aria-hidden>🪔</span>
             </div>
           )}
-          <div className="min-w-0">
-            <span className="text-sm sm:text-base md:text-lg font-bold tracking-tight text-amber-400 block leading-tight truncate">{t("app.title")}</span>
-            <p className="text-[9px] sm:text-[10px] md:text-xs text-amber-100/70 truncate">
-              {currentUser && !isMasterOrSuperAdmin
-                ? `🙏 ${wallet?.priestName || currentUser}`
-                : isMasterOrSuperAdmin
-                ? "👑 Super Admin Suite"
-                : t("app.subtitle")}
-            </p>
+
+          <div className="min-w-0 flex-1">
+            <span className="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-amber-300 block leading-tight truncate">
+              {t("app.title")}
+            </span>
+            <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+              <p className="text-[10px] sm:text-[11px] text-amber-100/70 truncate">
+                {currentUser && !isMasterOrSuperAdmin
+                  ? `🙏 ${wallet?.priestName || currentUser}`
+                  : isMasterOrSuperAdmin
+                  ? "👑 Super Admin Suite"
+                  : t("app.subtitle")}
+              </p>
+              <span
+                data-testid="app-version-badge"
+                title={`Deployment Version v${APP_VERSION}`}
+                className="shrink-0 rounded-full border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-amber-200/95 leading-none"
+              >
+                v{APP_VERSION}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Right side Actions: Wallet Pill, Super Admin & Responsive Navigation */}
-        <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 shrink-0">
+        {/* Clean, clutter-free right controls (secondary pages live inside Menu & Jump ⌘K) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
-            onClick={() => setPage("calendar")}
-            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 hover:bg-amber-500/30 text-xs font-bold transition-all shadow-xs shrink-0"
-            title="ಬಗ್ಗೋಣ ಪಂಚಾಂಗ ಕ್ಯಾಲೆಂಡರ್ / Baggona Panchanga Calendar"
+            type="button"
+            data-testid="header-quick-jump-btn"
+            onClick={() => setIsQuickJumpOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-amber-400/40 text-amber-200 text-xs font-bold transition-all shadow-xs shrink-0 cursor-pointer"
+            title={language.startsWith("kn") ? "ತ್ವರಿತ ಪುಟ ಹುಡುಕಾಟ (⌘K / Ctrl+K)" : "Jump to any page (⌘K / Ctrl+K)"}
+            aria-label={language.startsWith("kn") ? "ತ್ವರಿತ ಪುಟ ಹುಡುಕಾಟ" : "Quick jump to any page"}
           >
-            <span>📅</span>
-            <span className="hidden lg:inline">ಕ್ಯಾಲೆಂಡರ್</span>
+            <span>🔎</span>
+            <span className="hidden sm:inline">{language.startsWith("kn") ? "ಪುಟ ಹುಡುಕಿ" : "Jump"}</span>
+            <kbd className="hidden lg:inline rounded bg-slate-900/70 px-1 py-0.5 font-mono text-[9px] text-amber-300/80 border border-amber-400/30">
+              ⌘K
+            </kbd>
           </button>
-          <button
-            onClick={() => setPage("aiaastrologer")}
-            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 border border-amber-400/60 text-amber-300 hover:bg-amber-500/35 text-xs font-bold transition-all shadow-xs shrink-0"
-            title="ಜ್ಯೋತಿಷ್ಯ ಪ್ರಶ್ನೋತ್ತರ / Ask Astrology Consultation"
-          >
-            <span>🔮</span>
-            <span className="hidden lg:inline">ಪ್ರಶ್ನೋತ್ತರ</span>
-          </button>
-          <button
-            onClick={() => setPage("pooja_estimate")}
-            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 hover:bg-amber-500/30 text-xs font-bold transition-all shadow-xs shrink-0"
-            title="ಪೂಜಾ ಯೋಜನೆ & ವೆಚ್ಚ ವಿವರ / Pooja Packages & Estimate"
-          >
-            <span>📜</span>
-            <span>ಪೂಜಾ ಯೋಜನೆ</span>
-          </button>
-          <button
-            onClick={() => setPage("package_download")}
-            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/30 to-yellow-500/30 border border-amber-300 text-amber-200 hover:bg-amber-500/40 text-xs font-bold transition-all shadow-xs shrink-0"
-            title="ಸಂಪೂರ್ಣ ಜಾತಕ & ಪರಿಹಾರ ಸಂಪುಟ / Devotee Complete Astrology & Remedy Package"
-          >
-            <span>📦</span>
-            <span className="hidden xl:inline">ಸಂಪುಟ ಡೌನ್‌ಲೋಡ್</span>
-          </button>
-          <button
-            onClick={() => setPage("bhavishya_reels_studio")}
-            data-testid="nav-bhavishya-reels-btn"
-            className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#3B2606] to-[#6B480C] border border-[#D4AF37] text-[#FFE8A3] hover:brightness-110 text-xs font-black transition-all shadow-sm shrink-0"
-            title="Bhavishya 3D Reels Studio (Instagram Reels / YouTube Shorts)"
-          >
-            <span>🎬</span>
-            <span>Reels</span>
-          </button>
-          <button
-            onClick={() => setPage("janmaverse_studio")}
-            data-testid="nav-janmaverse-btn"
-            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#1E103C] to-[#441E6D] border border-purple-300/70 text-purple-100 hover:brightness-110 text-xs font-black transition-all shadow-sm shrink-0"
-            title="Janmaverse Gen Z 3D Life-Journey Game Studio (₹199 / ₹299)"
-          >
-            <span>🌌</span>
-            <span>Janmaverse</span>
-          </button>
-          {/* Super Admin Control Center & 20-Minute Link Generator */}
+
+          {/* Super Admin Master Control Center */}
           {isMasterOrSuperAdmin && (
-            <>
-              <button
-                onClick={() => {
-                  setPage("consultation_generator");
-                  if (typeof window !== "undefined" && window.location.pathname !== "/consultation-generator") {
-                    window.location.href = "/consultation-generator";
-                  }
-                }}
-                className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500 text-xs font-bold transition-all shadow-md shrink-0"
-                title="೨೦-ನಿಮಿಷ ಚಾಟ್ ಲಿಂಕ್ ಜನರೇಟರ್ (Super Admin Only)"
-              >
-                <span>🔗</span>
-                <span>೨೦-ನಿಮಿಷ ಲಿಂಕ್</span>
-              </button>
-              <button
-                onClick={() => setPage("superadmindashboard")}
-                className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 text-slate-950 hover:from-amber-400 hover:to-yellow-300 text-xs font-black transition-all shadow-md shrink-0 active:scale-95"
-                title="Super Admin Master Control Center"
-              >
-                <span className="text-sm">🛡️</span>
-                <span className="text-[11px] sm:text-xs font-black">Admin</span>
-              </button>
-            </>
+            <button
+              onClick={() => setPage("superadmindashboard")}
+              className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 text-slate-950 hover:from-amber-400 hover:to-yellow-300 text-xs font-black transition-all shadow-md shrink-0 active:scale-95 cursor-pointer"
+              title="Super Admin Master Control Center"
+            >
+              <span className="text-sm">🛡️</span>
+              <span className="hidden sm:inline text-xs font-black">Admin</span>
+            </button>
           )}
 
           {/* Admin Approval Button (if pending or admin) */}
           {(pendingAdminTransactions.length > 0 || role === "admin") && !isMasterOrSuperAdmin && (
             <button
               onClick={openAdminApprovalModal}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60 text-xs font-semibold transition-all shadow-sm shrink-0"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60 text-xs font-semibold transition-all shadow-sm shrink-0 cursor-pointer"
               title="Admin Coin Approval Desk"
             >
               <span>🛡️</span>
@@ -252,7 +235,7 @@ export default function Layout({ children }: Props): JSX.Element {
             <FloatingCoinDeductionBadge />
             <button
               onClick={isMasterOrSuperAdmin ? () => setPage("superadmindashboard") : openRechargeModal}
-              className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl transition-all text-xs font-semibold shadow-xs shrink-0 ${
+              className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl transition-all text-xs font-semibold shadow-xs shrink-0 cursor-pointer ${
                 isLowCoins
                   ? "bg-red-950/90 border-2 border-red-500 text-red-200 hover:bg-red-900 shadow-red-900/40 animate-pulse ring-2 ring-red-500/40"
                   : isMasterOrSuperAdmin
@@ -271,7 +254,7 @@ export default function Layout({ children }: Props): JSX.Element {
               <span className={`font-mono font-bold text-[11px] sm:text-xs ${isLowCoins ? "text-red-200" : "text-amber-200"}`}>
                 {isMasterOrSuperAdmin ? "ಮುಕ್ತ" : coinBalance.toLocaleString()} {isLowCoins ? "🪙" : ""}
               </span>
-              <span className={`hidden sm:inline text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase ${
+              <span className={`hidden md:inline text-[9px] font-extrabold px-1.5 py-0.5 rounded-md uppercase ${
                 isLowCoins
                   ? "bg-gradient-to-r from-red-600 to-rose-600 text-white animate-bounce"
                   : isMasterOrSuperAdmin
@@ -285,18 +268,18 @@ export default function Layout({ children }: Props): JSX.Element {
 
           {/* Reset / Edit Kundali button if a kundali exists */}
           {session && (
-            <button 
+            <button
               onClick={() => {
                 useKundliViewerStore.getState().clearSession();
                 useAppStore.getState().setPage("kundli");
               }}
-              className="flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg shadow-sm hover:bg-rose-100 transition-colors shrink-0"
+              className="flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl shadow-sm hover:bg-rose-100 transition-colors shrink-0 cursor-pointer"
               title="Reset / Edit current Kundali"
             >
               <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              <span className="hidden sm:inline">{t("app.reset", "Reset")}</span>
+              <span className="hidden md:inline">{t("app.reset", "Reset")}</span>
             </button>
           )}
           {/* Direct Sign Out Button for restricted priest profiles without drawer */}
@@ -306,7 +289,7 @@ export default function Layout({ children }: Props): JSX.Element {
               onClick={() => {
                 useAuthStore.getState().logout();
               }}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-rose-300 bg-rose-950/80 border border-rose-500/40 rounded-xl hover:bg-rose-900 transition-colors shadow-sm"
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-300 bg-rose-950/80 border border-rose-500/40 rounded-xl hover:bg-rose-900 transition-colors shadow-sm shrink-0 cursor-pointer"
               title="Sign Out"
             >
               <span>🚪</span>
@@ -316,10 +299,81 @@ export default function Layout({ children }: Props): JSX.Element {
         </div>
       </header>
 
-      <div className="mx-auto max-w-4xl px-4 pt-4 pb-12">
+      <div className="mx-auto max-w-4xl px-4 pt-4 pb-24 md:pb-12">
+        {currentPage !== "home" && (
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setPage("home")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/60 bg-white/85 px-3 py-1 text-[11px] font-bold text-indigo-950 shadow-2xs hover:bg-amber-50 transition cursor-pointer"
+            >
+              <span>←</span>
+              <span>{language.startsWith("kn") ? "ಮುಖಪುಟ" : "Home"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsQuickJumpOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/75 px-3 py-1 text-[11px] font-semibold text-slate-600 hover:border-amber-300 hover:text-indigo-950 transition cursor-pointer"
+            >
+              <span>🔎</span>
+              <span>{language.startsWith("kn") ? "ಬೇರೆ ಪುಟಕ್ಕೆ ಹೋಗಿ" : "Switch page"}</span>
+            </button>
+          </div>
+        )}
         <InstallPrompt />
         {children}
       </div>
+
+      {/* Effortless Mobile Bottom Quick-Dock */}
+      <nav
+        aria-label={language.startsWith("kn") ? "ತ್ವರಿತ ನ್ಯಾವಿಗೇಶನ್" : "Quick Navigation"}
+        className="md:hidden fixed bottom-0 inset-x-0 z-[9980] border-t border-amber-400/30 bg-slate-950/95 backdrop-blur-lg px-2 py-1.5 flex items-center justify-around shadow-[0_-8px_24px_rgba(15,23,42,0.3)]"
+      >
+        {[
+          { page: "home" as AppPage, icon: "⌂", label: language.startsWith("kn") ? "ಮುಖ" : "Home", show: true },
+          { page: "kundli" as AppPage, icon: "◈", label: language.startsWith("kn") ? "ಕುಂಡಲಿ" : "Kundli", show: hasPanchanga },
+          { page: "calendar" as AppPage, icon: "📅", label: language.startsWith("kn") ? "ಕ್ಯಾಲೆಂಡರ್" : "Calendar", show: true },
+          { page: "aiaastrologer" as AppPage, icon: "🔮", label: language.startsWith("kn") ? "ಪ್ರಶ್ನೆ" : "Q&A", show: true }
+        ]
+          .filter((item) => item.show)
+          .map((item) => {
+            const active = currentPage === item.page;
+            return (
+              <button
+                key={item.page}
+                type="button"
+                onClick={() => setPage(item.page)}
+                className={`flex flex-col items-center justify-center rounded-xl px-3 py-1 text-[10px] font-bold transition ${
+                  active ? "text-amber-300 bg-amber-500/15" : "text-slate-300 hover:text-amber-200"
+                }`}
+              >
+                <span className="text-base leading-none">{item.icon}</span>
+                <span className="mt-0.5">{item.label}</span>
+              </button>
+            );
+          })}
+        <button
+          type="button"
+          onClick={() => setIsQuickJumpOpen(true)}
+          className="flex flex-col items-center justify-center rounded-xl px-3 py-1 text-[10px] font-bold text-amber-200 bg-amber-500/15 border border-amber-400/35"
+        >
+          <span className="text-base leading-none">🔎</span>
+          <span className="mt-0.5">{language.startsWith("kn") ? "ಎಲ್ಲಾ" : "Go"}</span>
+        </button>
+      </nav>
+
+      {/* Global Quick-Jump Spotlight Palette (⌘K / Ctrl+K) */}
+      <QuickJumpPalette
+        isOpen={isQuickJumpOpen}
+        onClose={() => setIsQuickJumpOpen(false)}
+        language={language}
+        isMasterOrSuperAdmin={isMasterOrSuperAdmin}
+        hasPanchanga={hasPanchanga}
+        hasSankhya={hasSankhya}
+        hasDiksuchi={hasDiksuchi}
+        hasPurvaJanma={hasPurvaJanma}
+        hasPublicKundli={hasPublicKundli}
+      />
 
       {/* Wallet & Admin Modals */}
       <PriestWalletModal />
