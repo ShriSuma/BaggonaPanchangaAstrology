@@ -105,13 +105,14 @@ import { UserIdSuggestionChips } from "../../components/ui/UserIdSuggestionChips
 import { generateSmartUserIdSuggestions } from "../../utils/userIdSuggestionEngine";
 import { ServicePricingManager } from "../../components/wallet/ServicePricingManager";
 import { BaggonaBookPublisherDashboard } from "../admin/BaggonaBookPublisherDashboard";
+import BhaggonaPanchangaCreationPage from "../../pages/BhaggonaPanchangaCreationPage";
 import { ComicBookQuotaMonitorPanel } from "../admin/ComicBookQuotaMonitorPanel";
 import { ConsultationGeneratorPage } from "../consultation/ConsultationGeneratorPage";
 import HotelTableQrPage from "../../pages/HotelTableQrPage";
 import SuperAdminQrQaPage from "../../pages/SuperAdminQrQaPage";
 import { getIndianStandardDateStr } from "../../core/placeTime";
 
-export type AdminTab = "wallets" | "kundlis" | "ashirvada" | "audit" | "mindmap" | "panchanga_engine" | "book_publisher" | "consultation_generator" | "hotel_table_qr" | "qr_qa_studio" | "voice_db" | "pricing";
+export type AdminTab = "wallets" | "kundlis" | "ashirvada" | "audit" | "mindmap" | "panchanga_engine" | "book_publisher" | "bhaggona_creation" | "consultation_generator" | "hotel_table_qr" | "qr_qa_studio" | "voice_db" | "pricing";
 
 /* -------------------------------------------------------------------------- */
 /* 360° COMPLETE CIRCULAR PROGRESS RING COMPONENT (Visual Telemetry Gauge)    */
@@ -1996,6 +1997,24 @@ export const SuperAdminDashboard: React.FC = () => {
               1-Click Print
             </span>
           </button>
+
+          {strictSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("bhaggona_creation")}
+              className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
+                activeTab === "bhaggona_creation"
+                  ? "bg-gradient-to-r from-amber-700 via-amber-600 to-yellow-600 text-white shadow-md scale-100 ring-2 ring-amber-400"
+                  : "text-amber-950 hover:bg-amber-100"
+              }`}
+            >
+              <span>📜</span>
+              <span>Bhaggona Panchanga Creation</span>
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100 text-amber-950 border border-amber-400">
+                SuperAdmin
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -5003,6 +5022,11 @@ export const SuperAdminDashboard: React.FC = () => {
       {/* TAB: 104-PAGE BAGGONA PANCHANGA BOOK PUBLISHER (Super Admin Exclusive) */}
       {activeTab === "book_publisher" && (
         <BaggonaBookPublisherDashboard />
+      )}
+
+      {/* TAB: BHAGGONA PANCHANGA CREATION (Strict Super Admin Only — Gokarna Formula Archive + Live Engines) */}
+      {activeTab === "bhaggona_creation" && strictSuperAdmin && (
+        <BhaggonaPanchangaCreationPage />
       )}
 
       {/* TAB: 20-MINUTE DEVOTEE CONSULTATION LINK GENERATOR */}

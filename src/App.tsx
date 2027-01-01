@@ -42,6 +42,7 @@ import { PriestPanchangaPage } from "./pages/PriestPanchangaPage";
 import InstantReadingPage from "./pages/InstantReadingPage";
 import PublicKundliPage from "./pages/PublicKundliPage";
 import { BaggonaBookPublisherDashboard } from "./features/admin/BaggonaBookPublisherDashboard";
+import BhaggonaPanchangaCreationPage from "./pages/BhaggonaPanchangaCreationPage";
 import QuickCalendarPage from "./pages/QuickCalendarPage";
 import { BaggonaCalendarPage } from "./pages/BaggonaCalendarPage";
 import KundliDoshasPage from "./pages/KundliDoshasPage";
@@ -300,6 +301,14 @@ export default function App(): JSX.Element {
     window.location.search.includes("portal=publisher") ||
     window.location.search.includes("portal=book") ||
     window.location.hash.includes("#/publisher")
+  );
+
+  const isBhaggonaCreationRoute = typeof window !== "undefined" && !isPriestPanchangaRoute && !isAcademyRoute && !isDailyRoute && (
+    window.location.pathname === "/bhaggona-panchanga-creation" ||
+    window.location.pathname.startsWith("/bhaggona-panchanga-creation/") ||
+    window.location.search.includes("portal=bhaggona_creation") ||
+    window.location.search.includes("page=bhaggona_creation") ||
+    window.location.hash.includes("#/bhaggona-panchanga-creation")
   );
 
   const isCalendarRoute = typeof window !== "undefined" && !isPriestPanchangaRoute && !isAcademyRoute && !isDailyRoute && (
@@ -1013,6 +1022,17 @@ export default function App(): JSX.Element {
         <div className="min-h-screen bg-slate-950 p-2 sm:p-4 text-amber-100">
           <BaggonaBookPublisherDashboard />
         </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (isBhaggonaCreationRoute) {
+    if (!isAuthenticated) {
+      return <LoginPage />;
+    }
+    return (
+      <ErrorBoundary>
+        <BhaggonaPanchangaCreationPage />
       </ErrorBoundary>
     );
   }
