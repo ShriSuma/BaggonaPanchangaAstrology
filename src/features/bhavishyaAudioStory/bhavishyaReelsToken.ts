@@ -210,7 +210,9 @@ export function formatTimeDisplayForBand(
 }
 
 export interface BhavishyaReelsSeed {
+  reelId?: string;
   name: string;
+  priestName?: string;
   dob: string;
   timeHm: string;
   timePrecision: BirthTimePrecision;
@@ -222,6 +224,44 @@ export interface BhavishyaReelsSeed {
   voiceId: string;
   maritalStatus?: string;
   childrenStatus?: string;
+}
+
+/**
+ * Generates a unique, URL-safe ID for each newly created Reels link so its
+ * 2-question bonus quota is isolated and persisted consistently in Firestore.
+ */
+export function generateReelId(): string {
+  const ts = Date.now().toString(36);
+  let rand = "";
+  const cryptoObj = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+    const bytes = new Uint8Array(5);
+    cryptoObj.getRandomValues(bytes);
+    rand = Array.from(bytes, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 8);
+  } else {
+    rand = Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+  }
+  return `rl_${ts}_${rand}`;
+}
+
+/**
+ * Produces a deterministic fallback Reel ID for legacy tokens created before `reelId` existed
+ * so opening the same link on any device always maps to the exact same Firestore document.
+ */
+export function deriveStableReelId(seed: Pick<BhavishyaReelsSeed, "reelId" | "name" | "dob" | "timeHm" | "place" | "lat" | "lng" | "lang">): string {
+  if (seed.reelId && /^[a-zA-Z0-9_-]{4,48}$/.test(seed.reelId.trim())) {
+    return seed.reelId.trim();
+  }
+  const canonical = `${seed.name.trim().toLowerCase()}|${seed.dob}|${seed.timeHm}|${seed.place.trim().toLowerCase()}|${Number(seed.lat || 0).toFixed(3)}|${Number(seed.lng || 0).toFixed(3)}|${seed.lang}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 5381;
+  for (let i = 0; i < canonical.length; i += 1) {
+    const c = canonical.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 = ((h2 << 5) + h2 + c) >>> 0;
+  }
+  return `rl_leg_${h1.toString(36)}${h2.toString(36)}`;
 }
 
 export const CITY_COORDINATE_PRESETS: Array<{ name: string; lat: number; lng: number }> = [
@@ -290,8 +330,8 @@ export function normalizeReelsLang(lang?: string): ReelsLang {
 }
 
 export function encodeBhavishyaReelsToken(seed: BhavishyaReelsSeed): string {
-  const compact = {
-    n: (seed.name || "Devotee").trim().slice(0, 40),
+  const compact: Record<string, unknown> = {
+    n: (seed.name || "Devotee").trim().slice(0, 48),
     d: seed.dob,
     t: seed.timeHm,
     tp: seed.timePrecision,
@@ -299,11 +339,17 @@ export function encodeBhavishyaReelsToken(seed: BhavishyaReelsSeed): string {
     l: seed.lang,
     lt: Number((seed.lat || 14.55).toFixed(3)),
     lg: Number((seed.lng || 74.32).toFixed(3)),
-    p: (seed.place || "Gokarna").trim().slice(0, 36),
+    p: (seed.place || "Gokarna").trim().slice(0, 40),
     v: (seed.voiceId || "voice_sriram_pandit").trim().slice(0, 48),
     ms: seed.maritalStatus ? seed.maritalStatus.slice(0, 20) : undefined,
     cs: seed.childrenStatus ? seed.childrenStatus.slice(0, 20) : undefined
   };
+  if (seed.priestName && seed.priestName.trim()) {
+    compact.pn = seed.priestName.trim().slice(0, 48);
+  }
+  if (seed.reelId && seed.reelId.trim()) {
+    compact.id = seed.reelId.trim().slice(0, 40);
+  }
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
   return `${TOKEN_PREFIX}${bytesToBase64Url(bytes)}`;
 }
@@ -331,7 +377,9 @@ export function decodeBhavishyaReelsToken(rawToken: string): BhavishyaReelsSeed 
     const lang = VALID_LANGS.includes(p.l as ReelsLang) ? (p.l as ReelsLang) : "kn";
 
     return {
-      name: String(p.n || "Devotee").slice(0, 40),
+      reelId: typeof p.id === "string" && p.id.trim() ? p.id.trim().slice(0, 40) : undefined,
+      name: String(p.n || "Devotee").slice(0, 48),
+      priestName: typeof p.pn === "string" && p.pn.trim() ? p.pn.trim().slice(0, 48) : undefined,
       dob: p.d,
       timeHm: resolved.timeHm,
       timePrecision: tp,
@@ -339,7 +387,7 @@ export function decodeBhavishyaReelsToken(rawToken: string): BhavishyaReelsSeed 
       lang,
       lat: typeof p.lt === "number" && Number.isFinite(p.lt) ? p.lt : 14.5479,
       lng: typeof p.lg === "number" && Number.isFinite(p.lg) ? p.lg : 74.3188,
-      place: String(p.p || "Gokarna").slice(0, 36),
+      place: String(p.p || "Gokarna").slice(0, 40),
       voiceId: String(p.v || "voice_sriram_pandit").slice(0, 48),
       maritalStatus: typeof p.ms === "string" ? p.ms : undefined,
       childrenStatus: typeof p.cs === "string" ? p.cs : undefined

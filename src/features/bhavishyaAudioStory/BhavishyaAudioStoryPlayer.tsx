@@ -39,6 +39,20 @@ import {
   resolveReelBackdropTheme,
   type ReelsThemePreset
 } from "./ReelsDynamic3DBackdrop";
+import {
+  deriveStableReelId,
+  type BhavishyaReelsSeed
+} from "./bhavishyaReelsToken";
+import {
+  MAX_REELS_BONUS_QUESTIONS,
+  getReelsBonusState,
+  type ReelsBonusRecord
+} from "./reelsBonusDbService";
+import { ReelsBonusModal } from "./ReelsBonusModal";
+import {
+  REELS_EXTRA_I18N,
+  localizeProperNameForReels
+} from "./reelsLocalization";
 
 export interface BhavishyaAudioStoryPlayerProps {
   isOpen: boolean;
@@ -47,6 +61,10 @@ export interface BhavishyaAudioStoryPlayerProps {
   gender?: string;
   ageYears?: number;
   initialVoiceId?: string;
+  reelId?: string;
+  priestName?: string;
+  seed?: BhavishyaReelsSeed;
+  geminiApiKey?: string;
   isPublicStandalone?: boolean;
   isApproximateTime?: boolean;
   autoPlayOnOpen?: boolean;
@@ -78,6 +96,10 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
   gender,
   ageYears,
   initialVoiceId,
+  reelId,
+  priestName,
+  seed,
+  geminiApiKey,
   isPublicStandalone = false,
   isApproximateTime = false,
   autoPlayOnOpen = false,
@@ -87,6 +109,11 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
 }) => {
   const storyLang = normalizeStoryLang(language);
   const ui = STORY_UI_LOCALE[storyLang] || STORY_UI_LOCALE.en;
+  const extraUi = REELS_EXTRA_I18N[storyLang] || REELS_EXTRA_I18N.en;
+  const localizedPriestName = useMemo(
+    () => localizeProperNameForReels(priestName || seed?.priestName, storyLang, "priest"),
+    [priestName, seed?.priestName, storyLang]
+  );
 
   const [mode, setMode] = useState<StoryMode>("full");
   const [themePreset, setThemePreset] = useState<ReelsThemePreset>("auto");
@@ -100,8 +127,52 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
   const [translating, setTranslating] = useState<boolean>(false);
   const [flippedCardIds, setFlippedCardIds] = useState<Record<string, boolean>>({});
   const [revealedCardIds, setRevealedCardIds] = useState<Record<string, boolean>>({});
-  const [activeSheet, setActiveSheet] = useState<"none" | "read_full" | "options">("none");
+  const [activeSheet, setActiveSheet] = useState<"none" | "read_full" | "options" | "bonus">("none");
   const [hasScrolledOnce, setHasScrolledOnce] = useState<boolean>(false);
+
+  // Bonus 2-Question DB-backed state
+  const [bonusState, setBonusState] = useState<ReelsBonusRecord | null>(null);
+  const [showBonusPrompt, setShowBonusPrompt] = useState<boolean>(false);
+  const bonusPromptShownRef = useRef<boolean>(false);
+
+  const effectiveReelId = useMemo(() => {
+    if (reelId && reelId.trim()) return reelId.trim();
+    if (seed) return deriveStableReelId(seed);
+    return deriveStableReelId({
+      name: payload?.translations.nameValue || "devotee",
+      dob: payload?.translations.dobValue || "1990-01-01",
+      timeHm: "09:00",
+      place: "Gokarna",
+      lat: 14.55,
+      lng: 74.32,
+      lang: storyLang
+    });
+  }, [reelId, seed, payload?.translations.nameValue, payload?.translations.dobValue, storyLang]);
+
+  const effectiveBonusSeed: BhavishyaReelsSeed = useMemo(() => {
+    if (seed) {
+      return {
+        ...seed,
+        reelId: effectiveReelId,
+        lang: storyLang,
+        priestName: localizedPriestName
+      };
+    }
+    return {
+      reelId: effectiveReelId,
+      name: payload?.translations.nameValue || "Devotee",
+      priestName: localizedPriestName,
+      dob: "1991-09-16",
+      timeHm: "09:00",
+      timePrecision: isApproximateTime ? "morning" : "exact",
+      gender: String(gender || "").toLowerCase().startsWith("f") ? "F" : "M",
+      lang: storyLang,
+      lat: 14.5479,
+      lng: 74.3188,
+      place: "Gokarna",
+      voiceId: selectedVoiceId
+    };
+  }, [seed, effectiveReelId, storyLang, localizedPriestName, payload?.translations.nameValue, isApproximateTime, gender, selectedVoiceId]);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const slideRefs = useRef<Array<HTMLElement | null>>([]);
@@ -112,10 +183,11 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
 
   const baseDeck = useMemo(() => {
     if (!payload) return null;
-    return buildBhavishyaStoryDeck(payload, storyLang);
-  }, [payload, storyLang]);
+    return buildBhavishyaStoryDeck(payload, storyLang, localizedPriestName);
+  }, [payload, storyLang, localizedPriestName]);
 
   // Translate cleanly for Malayalam (ml) / Marathi (mr) while keeping V1 files untouched
+  // Do NOT flash untranslated English baseDeck while Marathi/Malayalam translation is running!
   useEffect(() => {
     if (!baseDeck) {
       setLocalizedDeck(null);
@@ -127,9 +199,16 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
       return;
     }
     let cancelled = false;
-    setLocalizedDeck(baseDeck);
     setTranslating(true);
-    void localizeStoryDeckIfNeeded(baseDeck, storyLang)
+    void localizeStoryDeckIfNeeded(baseDeck, storyLang, undefined, {
+      priestName: localizedPriestName,
+      lagna: payload?.translations.lagnaValue,
+      moonRashi: payload?.translations.moonValue,
+      nakshatra: payload?.translations.nakshatraValue,
+      dasha: payload?.translations.dashaPlanetValue,
+      bhukti: payload?.translations.bhuktiPlanetValue,
+      geminiApiKey
+    })
       .then((res) => {
         if (!cancelled) setLocalizedDeck(res);
       })
@@ -139,9 +218,21 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
     return () => {
       cancelled = true;
     };
-  }, [baseDeck, storyLang]);
+  }, [baseDeck, storyLang, localizedPriestName, payload?.translations.lagnaValue, payload?.translations.moonValue, payload?.translations.nakshatraValue, payload?.translations.dashaPlanetValue, payload?.translations.bhuktiPlanetValue, geminiApiKey]);
 
-  const deck = localizedDeck || baseDeck;
+  // Authoritative Firestore check for bonus 2-question count when Reels player opens
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void getReelsBonusState(effectiveReelId).then((rec) => {
+      if (!cancelled) setBonusState(rec);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, effectiveReelId]);
+
+  const deck = storyLang === "ml" || storyLang === "mr" ? localizedDeck : localizedDeck || baseDeck;
   const cards = deck?.cards || [];
 
   const devoteeKey = useMemo(() => {
@@ -279,6 +370,37 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
     }
   }, [activeSheet, controller.sentenceIndex]);
 
+  // Pop out the Bonus 2-Question invitation once after reaching slide 2 (or final slide) while < 2 used
+  const bonusRemaining = Math.max(0, MAX_REELS_BONUS_QUESTIONS - (bonusState?.questionsAsked ?? 0));
+  useEffect(() => {
+    if (!isOpen || activeSheet !== "none" || bonusPromptShownRef.current) return;
+    if (!bonusState || bonusState.questionsAsked >= MAX_REELS_BONUS_QUESTIONS) return;
+    const triggerSlide = Math.min(2, Math.max(0, cards.length - 1));
+    if (cards.length > 0 && controller.cardIndex >= triggerSlide) {
+      bonusPromptShownRef.current = true;
+      setShowBonusPrompt(true);
+    }
+  }, [isOpen, activeSheet, bonusState, controller.cardIndex, cards.length]);
+
+  // Show pure localized preparing screen for mr/ml while initial batch translation completes (zero English flash!)
+  if (isOpen && payload && (storyLang === "ml" || storyLang === "mr") && !localizedDeck) {
+    const waitNode = (
+      <div
+        role="dialog"
+        aria-modal="true"
+        data-testid="bhavishya-audio-story-translating"
+        className="fixed inset-0 m-0 h-[100dvh] w-screen z-[99999] flex flex-col items-center justify-center bg-[#090B15] text-[#FFF3C4] px-6 text-center font-sanctuary-body space-y-4"
+      >
+        <div className="h-12 w-12 rounded-full border-4 border-[#D4AF37]/30 border-t-[#FFE28A] animate-spin" />
+        <p className="font-sanctuary-display text-lg font-bold">{extraUi.preparingFullLang}</p>
+        <p className="text-xs text-amber-200/75">🙏 {localizedPriestName}</p>
+      </div>
+    );
+    return typeof document !== "undefined" && document.body
+      ? createPortal(waitNode, document.body)
+      : waitNode;
+  }
+
   if (!isOpen || !payload || !deck || cards.length === 0) return null;
 
   const currentCard = cards[controller.cardIndex] || cards[0]!;
@@ -371,7 +493,7 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
                   controller.pause();
                   onReplayIntro();
                 }}
-                aria-label="Replay 3D Intro"
+                aria-label={extraUi.replayIntroAria}
                 className="h-7 w-7 rounded-full bg-black/35 hover:bg-black/60 backdrop-blur-md text-xs text-amber-200 flex items-center justify-center cursor-pointer"
               >
                 ↻
@@ -612,8 +734,33 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
           })}
         </div>
 
-        {/* Clean 3-Button Right Rail (YouTube Shorts Ergonomics) */}
-        <div className="absolute right-3.5 bottom-20 z-30 flex flex-col items-center gap-4">
+        {/* Clean 4-Button Right Rail (YouTube Shorts Ergonomics + Glowing Bonus Gift!) */}
+        <div className="absolute right-3.5 bottom-20 z-30 flex flex-col items-center gap-3.5">
+          <button
+            type="button"
+            data-testid="reels-bonus-open-btn"
+            onClick={() => {
+              controller.pause();
+              setShowBonusPrompt(false);
+              setActiveSheet("bonus");
+            }}
+            aria-label={extraUi.bonusModalTitle}
+            className="flex flex-col items-center gap-0.5 cursor-pointer group"
+          >
+            <span
+              className={`h-11 w-11 rounded-full flex items-center justify-center text-lg shadow-lg border transition active:scale-95 ${
+                bonusRemaining > 0
+                  ? "bg-gradient-to-br from-[#8E1B1B] to-[#C87D0A] border-[#FFE59A] animate-pulse"
+                  : "bg-white/10 border-white/25 opacity-80"
+              }`}
+            >
+              🎁
+            </span>
+            <span className="rounded-full bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-[#FFE59A] whitespace-nowrap">
+              {extraUi.bonusRailLabel(bonusRemaining)}
+            </span>
+          </button>
+
           <button
             type="button"
             data-testid="story-play-pause-btn"
@@ -682,7 +829,7 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
               ))}
             </span>
             <span className="text-[11px] font-medium text-white/75 truncate">
-              {activeProfile.name}
+              {deck.priestName || localizedPriestName}
             </span>
           </div>
         </footer>
@@ -902,12 +1049,12 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-white/80 font-medium">✨ 3D Theme</span>
+                  <span className="text-white/80 font-medium">✨ {extraUi.themeLabel}</span>
                   <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px] font-bold">
                     {([
-                      ["auto", "Auto 3D"],
-                      ["royal_sanctum", "Temple"],
-                      ["celestial_cosmos", "Cosmos"]
+                      ["auto", extraUi.themeAuto],
+                      ["royal_sanctum", extraUi.themeTemple],
+                      ["celestial_cosmos", extraUi.themeCosmos]
                     ] as const).map(([key, label]) => (
                       <button
                         key={key}
@@ -968,6 +1115,77 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
                 )}
               </motion.div>
             </motion.div>
+          )}
+        </AnimatePresence>
+        {/* Pop-out Bonus 2-Question Invitation Card */}
+        <AnimatePresence>
+          {showBonusPrompt && activeSheet === "none" && bonusRemaining > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 40, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 30, scale: 0.95 }}
+              transition={{ type: "spring", stiffness: 280, damping: 24 }}
+              data-testid="reels-bonus-popout"
+              className="absolute bottom-20 left-3.5 right-3.5 z-40 rounded-3xl border-2 border-[#D4AF37] bg-gradient-to-br from-[#2B1B06]/95 via-[#1C1226]/95 to-[#120D1A]/95 backdrop-blur-xl p-4 shadow-[0_18px_50px_rgba(0,0,0,0.8)] space-y-2.5 text-white"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="inline-block rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 px-2.5 py-0.5 text-[10px] font-bold text-[#FFE59A]">
+                  {extraUi.bonusPopupBadge}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowBonusPrompt(false)}
+                  className="text-xs text-white/70 hover:text-white px-1 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="font-sanctuary-display text-base font-bold text-[#FFF5D2] leading-snug">
+                {extraUi.bonusPopupTitle}
+              </p>
+              <p className="text-[11.5px] text-amber-100/85 leading-relaxed">
+                {extraUi.bonusPopupSubtitle}
+              </p>
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  data-testid="reels-bonus-popout-yes"
+                  onClick={() => {
+                    controller.pause();
+                    setShowBonusPrompt(false);
+                    setActiveSheet("bonus");
+                  }}
+                  className="flex-1 rounded-xl bg-gradient-to-r from-[#8E6508] via-[#D4AF37] to-[#8E6508] text-[#1A1102] font-extrabold text-xs px-3 py-2.5 shadow-md cursor-pointer active:scale-95"
+                >
+                  {extraUi.bonusPopupYes}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBonusPrompt(false)}
+                  className="rounded-xl border border-white/20 bg-white/10 text-xs font-semibold text-white/85 px-3 py-2.5 cursor-pointer"
+                >
+                  {extraUi.bonusPopupLater}
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Slide-Up Sheet 3: DB-Backed Strictly 2-Question Bonus Sanctum */}
+        <AnimatePresence>
+          {activeSheet === "bonus" && (
+            <ReelsBonusModal
+              isOpen
+              reelId={effectiveReelId}
+              seed={effectiveBonusSeed}
+              language={storyLang}
+              priestName={localizedPriestName}
+              voiceProfile={activeProfile}
+              geminiApiKey={geminiApiKey}
+              initialBonusState={bonusState}
+              onBonusStateChange={(next) => setBonusState(next)}
+              onCloseToReels={() => setActiveSheet("none")}
+            />
           )}
         </AnimatePresence>
       </div>

@@ -18,6 +18,7 @@ import {
 } from "../features/premiumPdf/bhavishyaV1Service";
 import {
   decodeBhavishyaReelsToken,
+  deriveStableReelId,
   extractReelsTokenFromUrl,
   formatTimeDisplayForBand,
   getTimeBandMeta,
@@ -25,6 +26,14 @@ import {
 } from "../features/bhavishyaAudioStory/bhavishyaReelsToken";
 import { ReelsWarpIntro3D } from "../features/bhavishyaAudioStory/ReelsWarpIntro3D";
 import { BhavishyaAudioStoryPlayer } from "../features/bhavishyaAudioStory/BhavishyaAudioStoryPlayer";
+import {
+  REELS_EXTRA_I18N,
+  localizeDobDisplay,
+  localizeNakshatraLabel,
+  localizePlanetLabel,
+  localizeProperNameForReels,
+  localizeRashiLabel
+} from "../features/bhavishyaAudioStory/reelsLocalization";
 
 export default function PublicBhavishyaReelsPage(): JSX.Element {
   const seed: BhavishyaReelsSeed | null = useMemo(() => {
@@ -38,6 +47,12 @@ export default function PublicBhavishyaReelsPage(): JSX.Element {
   const [autoPlayRequested, setAutoPlayRequested] = useState<boolean>(false);
 
   const isApprox = seed ? getTimeBandMeta(seed.timePrecision).isApproximate : false;
+  const activeLang = seed?.lang || "en";
+  const extraUi = REELS_EXTRA_I18N[activeLang] || REELS_EXTRA_I18N.en;
+  const localizedDevotee = seed ? localizeProperNameForReels(seed.name, activeLang, "devotee") : "";
+  const localizedPriest = seed ? localizeProperNameForReels(seed.priestName, activeLang, "priest") : "";
+  const localizedPlace = seed ? localizeProperNameForReels(seed.place, activeLang, "place") : "";
+  const stableReelId = useMemo(() => (seed ? deriveStableReelId(seed) : ""), [seed]);
 
   useEffect(() => {
     if (!seed) return;
@@ -99,10 +114,10 @@ export default function PublicBhavishyaReelsPage(): JSX.Element {
         <div className="max-w-sm rounded-3xl border border-[#D4AF37]/50 bg-[#151B30] p-7 space-y-3 shadow-2xl">
           <div className="text-3xl">🕉️</div>
           <h1 className="font-sanctuary-display text-xl font-bold">
-            Invalid or Expired Reel Link
+            {extraUi.invalidTitle}
           </h1>
           <p className="text-xs text-amber-100/75 leading-relaxed">
-            Please open the exact personal Bhavishya Reels link shared with you by Sri Baggona Panchanga.
+            {extraUi.invalidMsg}
           </p>
         </div>
       </div>
@@ -114,7 +129,7 @@ export default function PublicBhavishyaReelsPage(): JSX.Element {
       <div className="min-h-screen flex items-center justify-center bg-[#0B0F1F] text-[#FFF3C4] p-6 text-center font-sanctuary-body">
         <div className="max-w-sm rounded-3xl border border-red-400/50 bg-[#1B1220] p-7 space-y-3 shadow-2xl">
           <div className="text-3xl">⚠️</div>
-          <h1 className="font-sanctuary-display text-lg font-bold">Unable to Open Your Patrika</h1>
+          <h1 className="font-sanctuary-display text-lg font-bold">{extraUi.errorTitle}</h1>
           <p className="text-xs text-red-200">{error}</p>
         </div>
       </div>
@@ -126,16 +141,17 @@ export default function PublicBhavishyaReelsPage(): JSX.Element {
   if (phase === "intro") {
     return (
       <ReelsWarpIntro3D
-        devoteeName={payload?.translations.nameValue || seed.name}
-        dobFormatted={payload?.translations.dobValue || seed.dob}
+        devoteeName={localizedDevotee}
+        priestName={localizedPriest}
+        dobFormatted={localizeDobDisplay(seed.dob, seed.lang)}
         timeLabel={timeDisplay}
         isApproximateTime={isApprox}
-        place={seed.place}
-        lagna={payload?.translations.lagnaValue}
-        moonRashi={payload?.translations.moonValue}
-        nakshatra={payload?.translations.nakshatraValue}
+        place={localizedPlace}
+        lagna={localizeRashiLabel(payload?.translations.lagnaValue, seed.lang)}
+        moonRashi={localizeRashiLabel(payload?.translations.moonValue, seed.lang)}
+        nakshatra={localizeNakshatraLabel(payload?.translations.nakshatraValue, seed.lang)}
         pada={payload?.translations.padaValue ? Number(payload.translations.padaValue) : undefined}
-        runningDasha={payload?.translations.dashaPlanetValue}
+        runningDasha={localizePlanetLabel(payload?.translations.dashaPlanetValue, seed.lang)}
         language={seed.lang}
         isPayloadReady={Boolean(payload)}
         onStartReels={() => {
@@ -154,6 +170,15 @@ export default function PublicBhavishyaReelsPage(): JSX.Element {
       gender={seed.gender}
       ageYears={payload?.ageYears}
       initialVoiceId={seed.voiceId}
+      reelId={stableReelId}
+      priestName={localizedPriest}
+      seed={{
+        ...seed,
+        reelId: stableReelId,
+        name: localizedDevotee,
+        priestName: localizedPriest,
+        place: localizedPlace
+      }}
       isPublicStandalone
       isApproximateTime={isApprox}
       autoPlayOnOpen={autoPlayRequested}

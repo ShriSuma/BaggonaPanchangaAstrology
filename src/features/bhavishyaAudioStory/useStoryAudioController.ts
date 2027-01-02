@@ -14,14 +14,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  DEFAULT_MASTER_CLOUD_VOICE,
+  fetchInbuiltIndicTtsAudio,
   fetchVoiceSentenceAudio,
   type CloudPriestVoiceProfile,
   type VoiceLangCode
 } from "../audio/priestVoiceCloudService";
 import type { StoryCard, StoryMode } from "./bhavishyaStoryTypes";
+import { REELS_EXTRA_I18N } from "./reelsLocalization";
 
 const RESUME_PREFIX = "bgn_audio_story_resume_v1_";
-const TTS_FETCH_TIMEOUT_MS = 5500;
+const TTS_FETCH_TIMEOUT_MS = 10000;
+const INBUILT_TTS_TIMEOUT_MS = 28000;
 
 export type AudioPlaybackStatus = "idle" | "loading" | "playing" | "fallback" | "error";
 
@@ -69,12 +73,26 @@ function pickBestSpeechVoice(lang: VoiceLangCode): SpeechSynthesisVoice | null {
     const voices = window.speechSynthesis.getVoices?.() || [];
     if (voices.length === 0) return null;
     const prefix = lang.toLowerCase();
-    return (
+    const exact =
       voices.find((v) => v.lang.toLowerCase() === `${prefix}-in`) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ||
-      voices.find((v) => v.lang.toLowerCase().endsWith("-in")) ||
-      null
-    );
+      voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+    if (exact) return exact;
+    // For Marathi (Devanagari), prefer Hindi (Devanagari) voice over English en-IN!
+    if (prefix === "mr") {
+      return (
+        voices.find((v) => v.lang.toLowerCase() === "hi-in") ||
+        voices.find((v) => v.lang.toLowerCase().startsWith("hi")) ||
+        null
+      );
+    }
+    if (prefix === "en") {
+      return (
+        voices.find((v) => v.lang.toLowerCase() === "en-in") ||
+        voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
+        null
+      );
+    }
+    return null;
   } catch {
     return null;
   }
@@ -260,7 +278,17 @@ export function useStoryAudioController({
       // Speculative lookahead prefetch for next sentence (0ms gapless transition!)
       const nextSentence = list[sIdx + 1];
       if (nextSentence && voiceProfile.cloneBackend !== "browser_dsp") {
-        void fetchVoiceSentenceAudio(nextSentence.text, language, voiceProfile).catch(() => {});
+        const useInbuiltPrefetch =
+          voiceProfile.cloneBackend === "indic_parler" ||
+          (language === "mr" &&
+            voiceProfile.cloneBackend === "studio_stream" &&
+            (voiceProfile.voiceId === DEFAULT_MASTER_CLOUD_VOICE.voiceId ||
+              voiceProfile.referenceLanguage !== "mr"));
+        if (useInbuiltPrefetch) {
+          void fetchInbuiltIndicTtsAudio(nextSentence.text, language).catch(() => {});
+        } else {
+          void fetchVoiceSentenceAudio(nextSentence.text, language, voiceProfile).catch(() => {});
+        }
       }
 
       // Update lock-screen Media Session metadata when supported
@@ -281,12 +309,22 @@ export function useStoryAudioController({
       }
 
       setIsLoadingAudio(true);
+      const preferInbuiltFirst =
+        voiceProfile.cloneBackend === "indic_parler" ||
+        (language === "mr" &&
+          voiceProfile.cloneBackend === "studio_stream" &&
+          (voiceProfile.voiceId === DEFAULT_MASTER_CLOUD_VOICE.voiceId ||
+            voiceProfile.referenceLanguage !== "mr"));
+
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       abortRef.current = controller;
       if (controller && typeof window !== "undefined") {
-        timeoutRef.current = window.setTimeout(() => {
-          controller.abort();
-        }, TTS_FETCH_TIMEOUT_MS);
+        timeoutRef.current = window.setTimeout(
+          () => {
+            controller.abort();
+          },
+          preferInbuiltFirst ? INBUILT_TTS_TIMEOUT_MS : TTS_FETCH_TIMEOUT_MS
+        );
       }
 
       const onAdvance = () => {
@@ -313,6 +351,8 @@ export function useStoryAudioController({
           if (matchedVoice) {
             u.voice = matchedVoice;
             u.lang = matchedVoice.lang;
+          } else if (language === "mr") {
+            u.lang = "hi-IN"; // Devanagari phonetic fallback
           }
           u.pitch = voiceProfile.pitch || 0.85;
           u.rate = (voiceProfile.rate || 0.92) * speed;
@@ -346,22 +386,11 @@ export function useStoryAudioController({
         }
       };
 
-      try {
-        if (voiceProfile.cloneBackend === "browser_dsp") {
-          throw new Error("use_browser_dsp");
-        }
-        const res = await fetchVoiceSentenceAudio(
-          sentence.text,
-          language,
-          voiceProfile,
-          controller?.signal
-        );
-        if (timeoutRef.current !== null && typeof window !== "undefined") {
-          window.clearTimeout(timeoutRef.current);
-          timeoutRef.current = null;
-        }
-        if (playTokenRef.current !== myToken) return;
-
+      const playAudioResult = async (res: {
+        objectUrl: string;
+        cacheHit: boolean;
+        backendUsed: string;
+      }) => {
         setLastCacheHit(res.cacheHit);
         setIsLoadingAudio(false);
 
@@ -373,7 +402,11 @@ export function useStoryAudioController({
           if (playTokenRef.current !== myToken) return;
           consecutiveErrorsRef.current = 0;
           setAudioStatus("playing");
-          setAudioNotice(null);
+          setAudioNotice(
+            res.backendUsed === "indic_parler" && voiceProfile.cloneBackend !== "indic_parler"
+              ? REELS_EXTRA_I18N[language].inbuiltVoiceNotice
+              : null
+          );
         };
         audio.onended = onAdvance;
         audio.onerror = () => {
@@ -381,6 +414,60 @@ export function useStoryAudioController({
           speakViaWebSpeechFallback();
         };
         await audio.play();
+      };
+
+      try {
+        if (voiceProfile.cloneBackend === "browser_dsp") {
+          throw new Error("use_browser_dsp");
+        }
+
+        // 1. Primary attempt (prefers inbuilt Indic-Parler Marathi voice when selected voice is Kannada-only!)
+        let res;
+        if (preferInbuiltFirst) {
+          try {
+            res = await fetchInbuiltIndicTtsAudio(sentence.text, language, controller?.signal);
+          } catch (inbuiltErr) {
+            if (playTokenRef.current !== myToken) return;
+            // Secondary: try selected cloud voice only if it isn't explicitly indic_parler
+            if (voiceProfile.cloneBackend !== "indic_parler") {
+              res = await fetchVoiceSentenceAudio(sentence.text, language, voiceProfile);
+            } else {
+              throw inbuiltErr;
+            }
+          }
+        } else {
+          try {
+            res = await fetchVoiceSentenceAudio(
+              sentence.text,
+              language,
+              voiceProfile,
+              controller?.signal
+            );
+          } catch (cloudErr) {
+            if (playTokenRef.current !== myToken) return;
+            // Automatic fallback to inbuilt AI4Bharat Indic-Parler voice before browser SpeechSynthesis!
+            const inbuiltCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const inbuiltTimer =
+              inbuiltCtrl && typeof window !== "undefined"
+                ? window.setTimeout(() => inbuiltCtrl.abort(), INBUILT_TTS_TIMEOUT_MS)
+                : null;
+            try {
+              res = await fetchInbuiltIndicTtsAudio(sentence.text, language, inbuiltCtrl?.signal);
+              if (inbuiltTimer !== null && typeof window !== "undefined") window.clearTimeout(inbuiltTimer);
+            } catch {
+              if (inbuiltTimer !== null && typeof window !== "undefined") window.clearTimeout(inbuiltTimer);
+              throw cloudErr;
+            }
+          }
+        }
+
+        if (timeoutRef.current !== null && typeof window !== "undefined") {
+          window.clearTimeout(timeoutRef.current);
+          timeoutRef.current = null;
+        }
+        if (playTokenRef.current !== myToken) return;
+
+        await playAudioResult(res);
       } catch (err) {
         if (timeoutRef.current !== null && typeof window !== "undefined") {
           window.clearTimeout(timeoutRef.current);

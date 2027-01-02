@@ -11,6 +11,17 @@
 import type { BhavishyaV1Payload } from "../premiumPdf/bhavishyaV1Service";
 import type { VoiceLangCode } from "../audio/priestVoiceCloudService";
 import { STORY_UI_LOCALE, normalizeStoryLang } from "./bhavishyaStoryLocale";
+import {
+  buildOfflineLocalizedChapterFallback,
+  localizeBadgesDeterministic,
+  localizeDobDisplay,
+  localizeDashaBalanceLabel,
+  localizeNakshatraLabel,
+  localizePlanetLabel,
+  localizeProperNameForReels,
+  localizeRashiLabel,
+  needsTranslationInTargetLang
+} from "./reelsLocalization";
 import type {
   StoryBadgeItem,
   StoryCard,
@@ -154,13 +165,23 @@ function extractChapterOneLineHook(
 
 export function buildBhavishyaStoryDeck(
   payload: BhavishyaV1Payload,
-  lang?: string
+  lang?: string,
+  priestName?: string
 ): StoryDeck {
   const language: VoiceLangCode = normalizeStoryLang(lang);
   const locale = STORY_UI_LOCALE[language] || STORY_UI_LOCALE.en;
   const hooks = locale.hookTemplates;
   const t = payload.translations;
   const p = payload.premiumData || { yogas: [], doshas: [] };
+  const localizedDevoteeName = localizeProperNameForReels(t.nameValue, language, "devotee");
+  const localizedPriestName = localizeProperNameForReels(priestName, language, "priest");
+  const localizedLagna = localizeRashiLabel(t.lagnaValue, language);
+  const localizedMoon = localizeRashiLabel(t.moonValue, language);
+  const localizedNak = localizeNakshatraLabel(t.nakshatraValue, language);
+  const localizedDasha = localizePlanetLabel(t.dashaPlanetValue, language);
+  const localizedBhukti = localizePlanetLabel(t.bhuktiPlanetValue, language);
+  const localizedDob = t.dobValue ? localizeDobDisplay(t.dobValue, language) : "";
+  const localizedBalance = t.dashaBalanceValue ? localizeDashaBalanceLabel(t.dashaBalanceValue, language) : "";
   const cards: StoryCard[] = [];
 
   // 1. Intro & Birth Sky Snapshot
@@ -170,13 +191,16 @@ export function buildBhavishyaStoryDeck(
     t.introRunning || "",
     t.introBegin || ""
   ].filter(Boolean);
-  const introBadges: StoryBadgeItem[] = [
-    t.lagnaValue ? { label: t.lagnaLabel || "Lagna", value: t.lagnaValue, tone: "gold" } : null,
-    t.moonValue ? { label: t.moonLabel || "Moon", value: t.moonValue, tone: "gold" } : null,
-    t.nakshatraValue ? { label: t.nakshatraLabel || "Nakshatra", value: t.nakshatraValue, tone: "amber" } : null,
-    t.dashaPlanetValue ? { label: t.dashaLabel || "Dasha", value: t.dashaPlanetValue, tone: "emerald" } : null,
-    t.bhuktiPlanetValue ? { label: t.bhuktiLabel || "Bhukti", value: t.bhuktiPlanetValue, tone: "slate" } : null
-  ].filter(Boolean) as StoryBadgeItem[];
+  const introBadges: StoryBadgeItem[] = localizeBadgesDeterministic(
+    [
+      localizedLagna ? { label: t.lagnaLabel || "Lagna", value: localizedLagna, tone: "gold" } : null,
+      localizedMoon ? { label: t.moonLabel || "Moon", value: localizedMoon, tone: "gold" } : null,
+      localizedNak ? { label: t.nakshatraLabel || "Nakshatra", value: localizedNak, tone: "amber" } : null,
+      localizedDasha ? { label: t.dashaLabel || "Dasha", value: localizedDasha, tone: "emerald" } : null,
+      localizedBhukti ? { label: t.bhuktiLabel || "Bhukti", value: localizedBhukti, tone: "slate" } : null
+    ].filter(Boolean) as StoryBadgeItem[],
+    language
+  ) || [];
 
   {
     const built = makeSentences("intro", introParas, 2);
@@ -188,10 +212,10 @@ export function buildBhavishyaStoryDeck(
         kind: "intro",
         heading: extractChapterOneLineHook(
           introParas,
-          hooks.intro(t.lagnaValue, t.dashaPlanetValue),
+          hooks.intro(localizedLagna, localizedDasha),
           64
         ),
-        subheading: t.dobValue ? `${t.dobLabel || "DOB"}: ${t.dobValue}` : t.subtitle,
+        subheading: localizedDob ? `${t.dobLabel || "DOB"}: ${localizedDob}` : t.subtitle,
         icon: "🕉️",
         sentences: built.sentences,
         badges: introBadges,
@@ -242,7 +266,7 @@ export function buildBhavishyaStoryDeck(
           ]
         : undefined,
       badges: sm.elemental?.shieldGrahaName
-        ? [{ label: shieldLbl, value: sm.elemental.shieldGrahaName, tone: "gold" }]
+        ? [{ label: shieldLbl, value: localizePlanetLabel(sm.elemental.shieldGrahaName, language), tone: "gold" }]
         : undefined,
       rawParagraphs: built.cleanParagraphs,
       estimatedSeconds: built.seconds
@@ -282,10 +306,13 @@ export function buildBhavishyaStoryDeck(
         heading: extractChapterOneLineHook(paras, hooks.secretPrefix, 68),
         subheading: t.darkSecretQuestion,
         icon: "🔐",
-        badges: [
-          t.lagnaValue ? { label: t.lagnaLabel || "Lagna", value: t.lagnaValue, tone: "gold" as const } : null,
-          t.moonValue ? { label: t.moonLabel || "Moon", value: t.moonValue, tone: "amber" as const } : null
-        ].filter(Boolean) as StoryBadgeItem[],
+        badges: localizeBadgesDeterministic(
+          [
+            localizedLagna ? { label: t.lagnaLabel || "Lagna", value: localizedLagna, tone: "gold" as const } : null,
+            localizedMoon ? { label: t.moonLabel || "Moon", value: localizedMoon, tone: "amber" as const } : null
+          ].filter(Boolean) as StoryBadgeItem[],
+          language
+        ),
         sentences: built.sentences,
         rawParagraphs: built.cleanParagraphs,
         estimatedSeconds: built.seconds
@@ -313,8 +340,8 @@ export function buildBhavishyaStoryDeck(
         subheading: t.currentPhaseQuestion || t.dashaPlanetValue,
         icon: "⏳",
         sentences: built.sentences,
-        badges: t.dashaBalanceValue
-          ? [{ label: t.dashaBalanceLabel || "Balance", value: t.dashaBalanceValue, tone: "gold" }]
+        badges: localizedBalance
+          ? [{ label: language === "mr" ? "दशा शिल्लक" : language === "ml" ? "ദശാ ശിഷ്ടം" : t.dashaBalanceLabel || "Balance", value: localizedBalance, tone: "gold" }]
           : undefined,
         rawParagraphs: built.cleanParagraphs,
         estimatedSeconds: built.seconds
@@ -552,7 +579,8 @@ export function buildBhavishyaStoryDeck(
   }, 0);
 
   return {
-    devoteeName: t.nameValue || "Devotee",
+    devoteeName: localizedDevoteeName,
+    priestName: localizedPriestName,
     language,
     cards,
     totalFullSeconds,
@@ -560,64 +588,393 @@ export function buildBhavishyaStoryDeck(
   };
 }
 
+const memoryTranslationCache = new Map<string, string>();
+
+async function batchTranslateViaApi(
+  texts: string[],
+  targetLang: VoiceLangCode,
+  sourceLang = "en"
+): Promise<string[]> {
+  const results = new Array<string>(texts.length);
+  const pending: Array<{ idx: number; text: string }> = [];
+
+  for (let i = 0; i < texts.length; i += 1) {
+    const raw = (texts[i] || "").trim();
+    if (!raw || !needsTranslationInTargetLang(raw, targetLang)) {
+      results[i] = texts[i] || "";
+      continue;
+    }
+    const key = `${targetLang}:${raw}`;
+    const hit = memoryTranslationCache.get(key);
+    if (hit) {
+      results[i] = hit;
+      continue;
+    }
+    pending.push({ idx: i, text: raw });
+  }
+
+  if (pending.length === 0) return results;
+
+  const CHUNK_SIZE = 24;
+  for (let start = 0; start < pending.length; start += CHUNK_SIZE) {
+    const slice = pending.slice(start, start + CHUNK_SIZE);
+    const payloadTexts = slice.map((p) => p.text);
+    let translatedSlice: string[] | null = null;
+
+    // 1. Primary: server-side batched `/api/translate` (supports mr/ml, zero browser CORS/429 spam!)
+    try {
+      const apiUrl =
+        typeof window !== "undefined" && window.location?.origin
+          ? `${window.location.origin}/api/translate`
+          : "/api/translate";
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 9000) : null;
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          texts: payloadTexts,
+          target: targetLang,
+          source: sourceLang
+        }),
+        signal: controller?.signal
+      });
+      if (timer) clearTimeout(timer);
+      if (res.ok) {
+        const data = (await res.json()) as { translations?: unknown };
+        if (Array.isArray(data.translations) && data.translations.length === payloadTexts.length) {
+          translatedSlice = data.translations.map(String);
+        }
+      }
+    } catch {
+      translatedSlice = null;
+    }
+
+    // 2. Secondary fallback: sequential client `translateText` for any chunk `/api/translate` couldn't translate
+    if (!translatedSlice) {
+      const { translateText } = await import("../../utils/translator");
+      translatedSlice = [];
+      for (const item of payloadTexts) {
+        try {
+          const out = await translateText(item, targetLang, sourceLang);
+          translatedSlice.push((out || item).trim());
+        } catch {
+          translatedSlice.push(item);
+        }
+      }
+    }
+
+    for (let j = 0; j < slice.length; j += 1) {
+      const slot = slice[j]!;
+      const cand = (translatedSlice[j] || slot.text).trim();
+      results[slot.idx] = cand;
+      if (!needsTranslationInTargetLang(cand, targetLang)) {
+        memoryTranslationCache.set(`${targetLang}:${slot.text}`, cand);
+      }
+    }
+  }
+
+  return results;
+}
+
+export interface LocalizeDeckOptions {
+  priestName?: string;
+  lagna?: string;
+  moonRashi?: string;
+  nakshatra?: string;
+  dasha?: string;
+  bhukti?: string;
+  geminiApiKey?: string;
+}
+
 /**
  * Ensures full 7-language parity (`ml` Malayalam and `mr` Marathi) without touching
- * `bhavishyaV1Service.ts`: when a target language is not natively generated by V1
- * (`kn`, `hi`, `te`, `ta`, `en`), translates the built deck cleanly via `translateText()`.
+ * `bhavishyaV1Service.ts`:
+ *  - Localizes `devoteeName`, `priestName`, and all chart badges deterministically FIRST.
+ *  - Batch-translates ALL card headings, eyebrows, sentences, remedy sentences, paragraphs,
+ *    and remaining badge text via `/api/translate` (with `gtx` fallback & memory cache).
+ *  - Guarantees ZERO English leak on `mr`/`ml` even if remote translation APIs are down
+ *    by falling back to Gemini (when API key exists) or pure-script chart-grounded Marathi/Malayalam!
  */
 export async function localizeStoryDeckIfNeeded(
   deck: StoryDeck,
   targetLang: VoiceLangCode,
-  translatorFn?: (text: string, target: string, source?: string) => Promise<string>
+  translatorFn?: (text: string, target: string, source?: string) => Promise<string>,
+  options?: LocalizeDeckOptions
 ): Promise<StoryDeck> {
-  if (targetLang !== "ml" && targetLang !== "mr") {
-    return { ...deck, language: targetLang };
-  }
-  const doTranslate =
-    translatorFn ||
-    (await import("../../utils/translator")).translateText;
+  const safeDevotee = localizeProperNameForReels(deck.devoteeName, targetLang, "devotee");
+  const safePriest = localizeProperNameForReels(
+    options?.priestName || deck.priestName,
+    targetLang,
+    "priest"
+  );
 
-  const translateSafe = async (txt: string | undefined): Promise<string> => {
-    const clean = (txt || "").trim();
-    if (!clean) return "";
+  if (targetLang !== "ml" && targetLang !== "mr") {
+    return {
+      ...deck,
+      devoteeName: safeDevotee,
+      priestName: safePriest,
+      language: targetLang
+    };
+  }
+
+  // Unit-test / injected custom translator path (backward compatible)
+  if (translatorFn) {
+    const translateSafe = async (txt: string | undefined): Promise<string> => {
+      const clean = (txt || "").trim();
+      if (!clean) return "";
+      try {
+        const out = await translatorFn(clean, targetLang, "en");
+        return (out || clean).trim();
+      } catch {
+        return clean;
+      }
+    };
+
+    const translatedCards: StoryCard[] = [];
+    for (const card of deck.cards) {
+      const [chapterTitle, heading, subheading, remedyText] = await Promise.all([
+        translateSafe(card.chapterTitle),
+        translateSafe(card.heading),
+        card.subheading ? translateSafe(card.subheading) : Promise.resolve(undefined),
+        card.remedyText ? translateSafe(card.remedyText) : Promise.resolve(undefined)
+      ]);
+      const sentences = await Promise.all(
+        card.sentences.map(async (s) => ({ ...s, text: await translateSafe(s.text) }))
+      );
+      const remedySentences = card.remedySentences
+        ? await Promise.all(
+            card.remedySentences.map(async (s) => ({ ...s, text: await translateSafe(s.text) }))
+          )
+        : undefined;
+      const rawParagraphs = await Promise.all(card.rawParagraphs.map((p) => translateSafe(p)));
+      const detBadges = localizeBadgesDeterministic(card.badges, targetLang);
+      translatedCards.push({
+        ...card,
+        chapterTitle,
+        heading,
+        subheading,
+        remedyText,
+        sentences,
+        remedySentences,
+        rawParagraphs,
+        badges: detBadges
+      });
+    }
+
+    return {
+      ...deck,
+      devoteeName: safeDevotee,
+      priestName: safePriest,
+      language: targetLang,
+      cards: translatedCards
+    };
+  }
+
+  // Production batched translation path (ZERO parallel HTTP 429 floods!)
+  const slots: string[] = [];
+  const register = (txt?: string): number => {
+    const idx = slots.length;
+    slots.push((txt || "").trim());
+    return idx;
+  };
+
+  const cardPointers = deck.cards.map((card) => {
+    const detBadges = localizeBadgesDeterministic(card.badges, targetLang) || [];
+    return {
+      chapterTitle: register(card.chapterTitle),
+      heading: register(card.heading),
+      subheading: card.subheading ? register(card.subheading) : -1,
+      remedyText: card.remedyText ? register(card.remedyText) : -1,
+      sentences: card.sentences.map((s) => register(s.text)),
+      remedySentences: card.remedySentences?.map((s) => register(s.text)),
+      rawParagraphs: card.rawParagraphs.map((p) => register(p)),
+      badges: detBadges.map((b) => ({
+        tone: b.tone,
+        label: register(b.label),
+        value: register(b.value)
+      }))
+    };
+  });
+
+  const translatedSlots = await batchTranslateViaApi(slots, targetLang, "en");
+  const getT = (idx: number): string => (idx >= 0 ? translatedSlots[idx] || slots[idx] || "" : "");
+
+  // Optional Gemini rescue if remote gtx translation failed for >30% of prose AND API key is available
+  const activeKey = (
+    options?.geminiApiKey ||
+    (typeof import.meta !== "undefined" ? (import.meta as { env?: Record<string, string> }).env?.VITE_GEMINI_API_KEY : "") ||
+    ""
+  ).trim();
+  const untranslatedIndices: number[] = [];
+  for (let i = 0; i < translatedSlots.length; i += 1) {
+    if (needsTranslationInTargetLang(translatedSlots[i], targetLang)) {
+      untranslatedIndices.push(i);
+    }
+  }
+
+  if (activeKey && untranslatedIndices.length > 0 && untranslatedIndices.length <= 120) {
     try {
-      const out = await doTranslate(clean, targetLang, "en");
-      return (out || clean).trim();
+      const { askGemini } = await import("../../core/GeminiEngine");
+      const langFullName = targetLang === "mr" ? "Marathi (pure Devanagari script)" : "Malayalam (pure Malayalam script)";
+      const sampleBatches: number[][] = [];
+      for (let i = 0; i < untranslatedIndices.length; i += 20) {
+        sampleBatches.push(untranslatedIndices.slice(i, i + 20));
+      }
+      for (const batch of sampleBatches) {
+        const numbered = batch.map((slotIdx, k) => `${k + 1}. ${slots[slotIdx]}`).join("\n");
+        const prompt = `Translate EVERY numbered line below faithfully into natural, warm, pure ${langFullName}. Keep the exact numbering format (1., 2., ...). Zero English words or explanations.\n\n${numbered}`;
+        const rawOut = await askGemini("Translate", prompt, activeKey, targetLang, {
+          raw: true,
+          retries: 1,
+          timeoutMs: 12000
+        });
+        const lines = (rawOut || "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
+        for (const line of lines) {
+          const m = line.match(/^(\d+)[.)]\s+(.+)$/);
+          if (!m) continue;
+          const k = parseInt(m[1]!, 10) - 1;
+          if (k >= 0 && k < batch.length) {
+            const targetIdx = batch[k]!;
+            const val = m[2]!.trim();
+            if (!needsTranslationInTargetLang(val, targetLang)) {
+              translatedSlots[targetIdx] = val;
+              memoryTranslationCache.set(`${targetLang}:${slots[targetIdx]}`, val);
+            }
+          }
+        }
+      }
     } catch {
-      return clean;
+      // Proceed cleanly to deterministic pure-script safety net
+    }
+  }
+
+  const locale = STORY_UI_LOCALE[targetLang] || STORY_UI_LOCALE.en;
+  const lagnaLoc = localizeRashiLabel(options?.lagna, targetLang);
+  const moonLoc = localizeRashiLabel(options?.moonRashi, targetLang);
+  const nakLoc = localizeNakshatraLabel(options?.nakshatra, targetLang);
+  const dashaLoc = localizePlanetLabel(options?.dasha, targetLang);
+  const bhuktiLoc = localizePlanetLabel(options?.bhukti, targetLang);
+
+  const chapterFallbackTitle = (kind: StoryCard["kind"]): string => {
+    const h = locale.hookTemplates;
+    switch (kind) {
+      case "intro": return targetLang === "mr" ? "जन्मपत्रिका परिचय" : "ജാതക ആമുഖം";
+      case "soul_mirror": return targetLang === "mr" ? "आत्मदर्पण" : "ആത്മദർപ്പണം";
+      case "secret_reveal": return h.secretPrefix;
+      case "yoga": return h.yogaTag;
+      case "dosha_flip": return h.doshaTag;
+      case "gochara": return h.gocharaTag;
+      case "timeline_month": return h.timelineTag;
+      case "compass": return h.annualTag;
+      case "ashirvada": return h.blessingTag;
+      default: return h.summaryTag;
     }
   };
 
-  const translatedCards: StoryCard[] = [];
-  for (const card of deck.cards) {
-    const [chapterTitle, heading, subheading, remedyText] = await Promise.all([
-      translateSafe(card.chapterTitle),
-      translateSafe(card.heading),
-      card.subheading ? translateSafe(card.subheading) : Promise.resolve(undefined),
-      card.remedyText ? translateSafe(card.remedyText) : Promise.resolve(undefined)
-    ]);
-    const sentences = await Promise.all(
-      card.sentences.map(async (s) => ({
+  const translatedCards: StoryCard[] = deck.cards.map((card, cIdx) => {
+    const ptr = cardPointers[cIdx]!;
+    const offline = buildOfflineLocalizedChapterFallback({
+      cardId: card.id,
+      cardKind: card.kind,
+      devoteeName: safeDevotee,
+      priestName: safePriest,
+      lagna: lagnaLoc,
+      moonRashi: moonLoc,
+      nakshatra: nakLoc,
+      dasha: dashaLoc,
+      bhukti: bhuktiLoc,
+      lang: targetLang
+    });
+
+    const rawChapterTitle = getT(ptr.chapterTitle);
+    const chapterTitle = needsTranslationInTargetLang(rawChapterTitle, targetLang)
+      ? chapterFallbackTitle(card.kind)
+      : rawChapterTitle;
+
+    const rawHeading = getT(ptr.heading);
+    const heading = needsTranslationInTargetLang(rawHeading, targetLang)
+      ? offline.heading
+      : rawHeading;
+
+    const rawSub = ptr.subheading >= 0 ? getT(ptr.subheading) : undefined;
+    const subheading = rawSub && needsTranslationInTargetLang(rawSub, targetLang) ? undefined : rawSub;
+
+    const rawRem = ptr.remedyText >= 0 ? getT(ptr.remedyText) : undefined;
+    const remedyText = rawRem && needsTranslationInTargetLang(rawRem, targetLang)
+      ? (targetLang === "mr"
+          ? "दररोज शांत चित्ताने इष्टदेवतेचे स्मरण करा आणि सात्त्विक दिनचर्या पाळा."
+          : "ദിവസവും ശാന്തമായ മനസ്സോടെ ഇഷ്ടദേവതയെ സ്മരിച്ച് സാത്വിക ദിനചര്യ പാലിക്കുക.")
+      : rawRem;
+
+    const mappedSentences = card.sentences.map((s, sIdx) => {
+      const val = getT(ptr.sentences[sIdx]!);
+      return {
         ...s,
-        text: await translateSafe(s.text)
-      }))
-    );
-    const rawParagraphs = await Promise.all(
-      card.rawParagraphs.map((p) => translateSafe(p))
-    );
-    translatedCards.push({
+        text: val
+      };
+    });
+    const stillMostlyEnglish =
+      mappedSentences.length > 0 &&
+      mappedSentences.filter((s) => needsTranslationInTargetLang(s.text, targetLang)).length >=
+        Math.ceil(mappedSentences.length / 2);
+
+    const sentences: StorySentence[] = stillMostlyEnglish
+      ? splitIntoSpokenSentences(offline.paragraphs.join(" ")).map((text, idx) => ({
+          id: `${card.id}_fb_${idx}`,
+          text,
+          isExpressHighlight: idx < 2
+        }))
+      : mappedSentences.filter((s) => !needsTranslationInTargetLang(s.text, targetLang));
+
+    const finalSentences =
+      sentences.length > 0
+        ? sentences
+        : splitIntoSpokenSentences(offline.paragraphs.join(" ")).map((text, idx) => ({
+            id: `${card.id}_fb_${idx}`,
+            text,
+            isExpressHighlight: idx < 2
+          }));
+
+    const rawParagraphs = stillMostlyEnglish
+      ? offline.paragraphs
+      : ptr.rawParagraphs
+          .map((idx) => getT(idx))
+          .filter((p) => p && !needsTranslationInTargetLang(p, targetLang));
+
+    const remedySentences = ptr.remedySentences && card.remedySentences
+      ? card.remedySentences
+          .map((s, sIdx) => ({ ...s, text: getT(ptr.remedySentences![sIdx]!) }))
+          .filter((s) => !needsTranslationInTargetLang(s.text, targetLang))
+      : undefined;
+
+    const badges = ptr.badges.length > 0
+      ? ptr.badges
+          .map((b) => ({
+            label: getT(b.label),
+            value: getT(b.value),
+            tone: b.tone
+          }))
+          .filter((b) => !needsTranslationInTargetLang(b.value, targetLang))
+      : undefined;
+
+    return {
       ...card,
       chapterTitle,
       heading,
       subheading,
       remedyText,
-      sentences,
-      rawParagraphs
-    });
-  }
+      sentences: finalSentences,
+      remedySentences: remedySentences && remedySentences.length > 0 ? remedySentences : undefined,
+      rawParagraphs: rawParagraphs.length > 0 ? rawParagraphs : offline.paragraphs,
+      badges: badges && badges.length > 0 ? badges : undefined
+    };
+  });
 
   return {
     ...deck,
+    devoteeName: safeDevotee,
+    priestName: safePriest,
     language: targetLang,
     cards: translatedCards
   };

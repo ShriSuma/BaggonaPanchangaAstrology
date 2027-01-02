@@ -1,6 +1,6 @@
 import { translateTextsServer } from "../lib/translateCore.mjs";
 
-const ALLOWED = new Set(["en", "hi", "kn", "te", "ta"]);
+const ALLOWED = new Set(["en", "hi", "kn", "te", "ta", "mr", "ml"]);
 
 const readJsonBody = (req) =>
   new Promise((resolve, reject) => {

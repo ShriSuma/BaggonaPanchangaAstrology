@@ -35,7 +35,7 @@ import {
 
 export type VoiceLangCode = "kn" | "hi" | "te" | "ta" | "ml" | "mr" | "en";
 
-export type VoiceCloneBackend = "studio_stream" | "indicf5_selfhosted" | "browser_dsp";
+export type VoiceCloneBackend = "studio_stream" | "indic_parler" | "indicf5_selfhosted" | "browser_dsp";
 
 export interface CloudPriestVoiceProfile {
   voiceId: string;
@@ -81,6 +81,28 @@ export const DEFAULT_MASTER_CLOUD_VOICE: CloudPriestVoiceProfile = {
 };
 
 /**
+ * Built-in AI4Bharat Indic-Parler-TTS Vedic voice served via `/api/indic-tts`.
+ * Explicitly supports pure Marathi (`mr`), Malayalam (`ml`), Kannada (`kn`), Hindi (`hi`),
+ * Telugu (`te`), Tamil (`ta`), and Indian English (`en`) — used directly when chosen OR
+ * automatically as the primary fallback when a custom/cloud voice is unavailable!
+ */
+export const INBUILT_INDIC_PARLER_VOICE: CloudPriestVoiceProfile = {
+  voiceId: "voice_inbuilt_indic",
+  name: "Inbuilt Indic Vedic Voice (Marathi / All 7 Languages)",
+  title: "AI4Bharat Indic-Parler-TTS • Built-In Sacred Narrator",
+  referenceLanguage: "mr",
+  referenceTranscript: "",
+  cloneBackend: "indic_parler",
+  pitch: 0.85,
+  rate: 0.92,
+  supportedLanguages: ALL_LANGS,
+  isDefault: false,
+  storageMode: "cloud",
+  createdAt: "2026-09-01T00:00:00Z",
+  updatedAt: "2026-09-01T00:00:00Z"
+};
+
+/**
  * Generates a clean, URL-safe, ElevenLabs-style Voice ID from a priest's name.
  */
 export function generateVoiceSlugId(name: string, seedSuffix?: string): string {
@@ -111,6 +133,7 @@ export function sanitizeVoiceId(raw: string): string {
 export function getLocalCloudVoiceProfiles(): CloudPriestVoiceProfile[] {
   const map = new Map<string, CloudPriestVoiceProfile>();
   map.set(DEFAULT_MASTER_CLOUD_VOICE.voiceId, DEFAULT_MASTER_CLOUD_VOICE);
+  map.set(INBUILT_INDIC_PARLER_VOICE.voiceId, INBUILT_INDIC_PARLER_VOICE);
 
   // Import existing local priest voice database entries non-destructively
   try {
@@ -447,6 +470,62 @@ function cleanSpeechSentence(raw: string): string {
 }
 
 /**
+ * Synthesizes speech using the app's inbuilt AI4Bharat Indic-Parler-TTS server (`/api/indic-tts`).
+ * Explicitly supports Marathi (`mr`) and all 7 Indic languages with IndexedDB caching.
+ */
+export async function fetchInbuiltIndicTtsAudio(
+  text: string,
+  lang: VoiceLangCode,
+  signal?: AbortSignal
+): Promise<SynthesizedSpeechResult> {
+  const cleanText = cleanSpeechSentence(text);
+  if (!cleanText) {
+    throw new Error("Empty sentence");
+  }
+  const cacheKey = getClientAudioCacheKey(cleanText, lang, "indic_parler:inbuilt");
+  try {
+    const cachedUrl = await getPersistentCachedAudio(cacheKey);
+    if (cachedUrl) {
+      return {
+        objectUrl: cachedUrl,
+        cacheHit: true,
+        backendUsed: "indic_parler",
+        voiceIdUsed: INBUILT_INDIC_PARLER_VOICE.voiceId
+      };
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  const endpoint =
+    typeof window !== "undefined" && window.location?.origin
+      ? `${window.location.origin}/api/indic-tts`
+      : "/api/indic-tts";
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: cleanText, lang }),
+    signal
+  });
+  if (!res.ok) {
+    throw new Error(`Inbuilt Indic TTS returned ${res.status}`);
+  }
+  const data = (await res.json()) as { audioUrl?: string };
+  if (!data?.audioUrl || typeof data.audioUrl !== "string") {
+    throw new Error("Inbuilt Indic TTS returned empty audioUrl");
+  }
+  if (data.audioUrl.startsWith("data:") || data.audioUrl.startsWith("blob:")) {
+    void storeAudioInPersistentCache(cacheKey, data.audioUrl, cleanText, lang, false).catch(() => {});
+  }
+  return {
+    objectUrl: data.audioUrl,
+    cacheHit: false,
+    backendUsed: "indic_parler",
+    voiceIdUsed: INBUILT_INDIC_PARLER_VOICE.voiceId
+  };
+}
+
+/**
  * Fetches (or retrieves from IndexedDB in 0-5ms) synthesized speech for a single sentence
  * strictly keyed by (backend, voiceId, lang, text) so different Priest Voice IDs never collide!
  */
@@ -461,6 +540,9 @@ export async function fetchVoiceSentenceAudio(
     throw new Error("Empty sentence");
   }
   const backend = profile.cloneBackend || "studio_stream";
+  if (backend === "indic_parler") {
+    return fetchInbuiltIndicTtsAudio(cleanText, lang, signal);
+  }
   const cacheProviderKey = `${backend}:${profile.voiceId}`;
   const cacheKey = getClientAudioCacheKey(cleanText, lang, cacheProviderKey);
 

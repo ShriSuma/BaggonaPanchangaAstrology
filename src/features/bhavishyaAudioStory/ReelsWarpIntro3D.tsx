@@ -14,9 +14,18 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import type { ReelsLang } from "./bhavishyaReelsToken";
+import { toIndicDigits } from "../../utils/transliterator";
+import {
+  localizeDobDisplay,
+  localizeNakshatraLabel,
+  localizePlanetLabel,
+  localizeProperNameForReels,
+  localizeRashiLabel
+} from "./reelsLocalization";
 
 export interface ReelsWarpIntro3DProps {
   devoteeName: string;
+  priestName?: string;
   dobFormatted: string;
   timeLabel: string;
   isApproximateTime?: boolean;
@@ -155,6 +164,7 @@ function canRunFastWebGL(): boolean {
 
 export const ReelsWarpIntro3D: React.FC<ReelsWarpIntro3DProps> = ({
   devoteeName,
+  priestName,
   dobFormatted,
   timeLabel,
   isApproximateTime = false,
@@ -174,6 +184,16 @@ export const ReelsWarpIntro3D: React.FC<ReelsWarpIntro3DProps> = ({
   const [webglActive, setWebglActive] = useState<boolean>(false);
 
   const ui = INTRO_I18N[language] || INTRO_I18N.en;
+  const displayDevotee = localizeProperNameForReels(devoteeName, language, "devotee");
+  const displayPriest = priestName ? localizeProperNameForReels(priestName, language, "priest") : "";
+  const displayPlace = localizeProperNameForReels(place, language, "place");
+  const displayDob = localizeDobDisplay(dobFormatted, language);
+  const displayTime = language === "en" ? timeLabel : toIndicDigits(timeLabel, language);
+  const displayLagna = localizeRashiLabel(lagna, language);
+  const displayMoon = localizeRashiLabel(moonRashi, language);
+  const displayNak = localizeNakshatraLabel(nakshatra, language);
+  const displayPada = pada ? (language === "en" ? String(pada) : toIndicDigits(pada, language)) : "";
+  const displayDasha = localizePlanetLabel(runningDasha, language);
 
   useEffect(() => {
     // Safety timer guarantees Patrika always locks in cleanly within 2.5s even on slow mobile GPUs
@@ -470,11 +490,16 @@ export const ReelsWarpIntro3D: React.FC<ReelsWarpIntro3DProps> = ({
 
             <div className="space-y-1">
               <h1 className="font-sanctuary-display text-2xl sm:text-3xl font-extrabold leading-tight text-[#1E1404]">
-                {devoteeName}
+                {displayDevotee}
               </h1>
               <p className="font-sanctuary-mono text-xs text-[#5A441F]">
-                {[dobFormatted, timeLabel, place].filter(Boolean).join(" • ")}
+                {[displayDob, displayTime, displayPlace].filter(Boolean).join(" • ")}
               </p>
+              {displayPriest && (
+                <p className="text-[11px] font-semibold text-[#7A5610]">
+                  🙏 {displayPriest}
+                </p>
+              )}
               {isApproximateTime && (
                 <span className="inline-block rounded-full bg-amber-200/85 border border-amber-500/60 px-2.5 py-0.5 text-[10px] font-bold text-amber-950">
                   ⓘ {ui.approxTag}
@@ -483,32 +508,32 @@ export const ReelsWarpIntro3D: React.FC<ReelsWarpIntro3DProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-left text-xs">
-              {lagna && (
+              {displayLagna && (
                 <div className="rounded-xl border border-[#D4AF37]/50 bg-white/85 px-3 py-2">
                   <p className="text-[10px] font-bold uppercase text-[#8B6508]">
                     {ui.lagna}{isApproximateTime ? " (~)" : ""}
                   </p>
-                  <p className="font-bold text-[#231A0E] truncate">{lagna}</p>
+                  <p className="font-bold text-[#231A0E] truncate">{displayLagna}</p>
                 </div>
               )}
-              {moonRashi && (
+              {displayMoon && (
                 <div className="rounded-xl border border-[#D4AF37]/50 bg-white/85 px-3 py-2">
                   <p className="text-[10px] font-bold uppercase text-[#8B6508]">{ui.rashi}</p>
-                  <p className="font-bold text-[#231A0E] truncate">{moonRashi}</p>
+                  <p className="font-bold text-[#231A0E] truncate">{displayMoon}</p>
                 </div>
               )}
-              {nakshatra && (
+              {displayNak && (
                 <div className="rounded-xl border border-[#D4AF37]/50 bg-white/85 px-3 py-2">
                   <p className="text-[10px] font-bold uppercase text-[#8B6508]">{ui.nak}</p>
                   <p className="font-bold text-[#231A0E] truncate">
-                    {nakshatra}{pada ? ` (${pada})` : ""}
+                    {displayNak}{displayPada ? ` (${displayPada})` : ""}
                   </p>
                 </div>
               )}
-              {runningDasha && (
+              {displayDasha && (
                 <div className="rounded-xl border border-[#D4AF37]/50 bg-white/85 px-3 py-2">
                   <p className="text-[10px] font-bold uppercase text-[#8B6508]">{ui.dasha}</p>
-                  <p className="font-bold text-[#231A0E] truncate">{runningDasha}</p>
+                  <p className="font-bold text-[#231A0E] truncate">{displayDasha}</p>
                 </div>
               )}
             </div>

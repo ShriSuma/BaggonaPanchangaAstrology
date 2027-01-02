@@ -25,6 +25,7 @@ import {
 } from "../features/premiumPdf/bhavishyaV1Service";
 import {
   DEFAULT_MASTER_CLOUD_VOICE,
+  INBUILT_INDIC_PARLER_VOICE,
   getActiveSelectedVoiceId,
   listCloudPriestVoices,
   type CloudPriestVoiceProfile
@@ -35,6 +36,7 @@ import {
   CITY_COORDINATE_PRESETS,
   buildBhavishyaReelsUrl,
   formatTimeDisplayForBand,
+  generateReelId,
   getTimeBandMeta,
   normalizeReelsLang,
   resolveEffectiveBirthTime,
@@ -44,6 +46,14 @@ import {
 } from "../features/bhavishyaAudioStory/bhavishyaReelsToken";
 import { ReelsWarpIntro3D } from "../features/bhavishyaAudioStory/ReelsWarpIntro3D";
 import { BhavishyaAudioStoryPlayer } from "../features/bhavishyaAudioStory/BhavishyaAudioStoryPlayer";
+import {
+  REELS_EXTRA_I18N,
+  localizeDobDisplay,
+  localizeNakshatraLabel,
+  localizePlanetLabel,
+  localizeProperNameForReels,
+  localizeRashiLabel
+} from "../features/bhavishyaAudioStory/reelsLocalization";
 
 const LANG_CHOICES = ALL_REELS_LANGS.map((l) => ({ code: l.code, label: l.nativeLabel }));
 
@@ -54,6 +64,7 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
 
   // Source Form State — auto-fills from active Kundli if already generated!
   const [name, setName] = useState<string>(() => activeSession?.input.name || "");
+  const [priestName, setPriestName] = useState<string>("Shreeram Pandit");
   const [dob, setDob] = useState<string>(() => activeSession?.birthDateYmd || activeSession?.input.birthDate || "");
   const [timePrecision, setTimePrecision] = useState<BirthTimePrecision>(() =>
     activeSession?.birthTimeHm || activeSession?.input.birthTime ? "exact" : "morning"
@@ -77,15 +88,33 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
   const [loadingDb, setLoadingDb] = useState<boolean>(false);
 
   // Cloud Priest Voices
-  const [voices, setVoices] = useState<CloudPriestVoiceProfile[]>([DEFAULT_MASTER_CLOUD_VOICE]);
+  const [voices, setVoices] = useState<CloudPriestVoiceProfile[]>([
+    DEFAULT_MASTER_CLOUD_VOICE,
+    INBUILT_INDIC_PARLER_VOICE
+  ]);
   const [selectedVoiceId, setSelectedVoiceId] = useState<string>(getActiveSelectedVoiceId());
 
   // Output Link & Live Preview State
   const [generatedUrl, setGeneratedUrl] = useState<string>("");
+  const [activePreviewSeed, setActivePreviewSeed] = useState<BhavishyaReelsSeed | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
   const [previewPhase, setPreviewPhase] = useState<"idle" | "intro" | "reels">("idle");
   const [previewPayload, setPreviewPayload] = useState<BhavishyaV1Payload | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Live check-then-convert previews for Devotee Name, Priest Name, and Birth Place
+  const localizedDevoteeName = useMemo(
+    () => (name.trim() ? localizeProperNameForReels(name, lang, "devotee") : ""),
+    [name, lang]
+  );
+  const localizedPriestName = useMemo(
+    () => localizeProperNameForReels(priestName, lang, "priest"),
+    [priestName, lang]
+  );
+  const localizedPlaceName = useMemo(
+    () => localizeProperNameForReels(place, lang, "place"),
+    [place, lang]
+  );
 
   // Sync automatically if user generates a Kundli and navigates here later
   useEffect(() => {
@@ -149,7 +178,7 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
       .slice(0, 12);
   }, [dbRecords, dbSearch]);
 
-  const buildSeed = (): BhavishyaReelsSeed | null => {
+  const buildSeed = (assignFreshReelId = false): BhavishyaReelsSeed | null => {
     if (!name.trim()) {
       setFormError("Please enter the devotee name.");
       return null;
@@ -160,8 +189,17 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
     }
     setFormError(null);
     const resolved = resolveEffectiveBirthTime(timePrecision, exactTime);
+    const finalName = localizeProperNameForReels(name, lang, "devotee");
+    const finalPriest = localizeProperNameForReels(priestName, lang, "priest");
+    const finalPlace = localizeProperNameForReels(place, lang, "place");
+    const chosenVoice =
+      lang === "mr" && selectedVoiceId === DEFAULT_MASTER_CLOUD_VOICE.voiceId
+        ? INBUILT_INDIC_PARLER_VOICE.voiceId
+        : selectedVoiceId;
     return {
-      name: name.trim(),
+      reelId: assignFreshReelId ? generateReelId() : activePreviewSeed?.reelId || generateReelId(),
+      name: finalName,
+      priestName: finalPriest,
       dob,
       timeHm: resolved.timeHm,
       timePrecision,
@@ -169,23 +207,25 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
       lang,
       lat,
       lng,
-      place: place.trim() || "Gokarna",
-      voiceId: selectedVoiceId,
+      place: finalPlace,
+      voiceId: chosenVoice,
       maritalStatus
     };
   };
 
   const handleGenerateLockedLink = () => {
-    const seed = buildSeed();
+    const seed = buildSeed(true);
     if (!seed) return;
+    setActivePreviewSeed(seed);
     const url = buildBhavishyaReelsUrl(seed);
     setGeneratedUrl(url);
     setCopied(false);
   };
 
   const handlePreviewReels = async () => {
-    const seed = buildSeed();
+    const seed = buildSeed(false);
     if (!seed) return;
+    setActivePreviewSeed(seed);
     setPreviewPayload(null);
     setPreviewPhase("intro");
 
@@ -286,8 +326,27 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
                 data-testid="reels-name-input"
                 className="w-full rounded-xl border border-sanctuary-outline-variant bg-white px-3.5 py-2.5 text-sm text-[#231A0E]"
               />
+              {localizedDevoteeName && (
+                <p className="text-[11px] font-semibold text-emerald-700" data-testid="reels-localized-name-preview">
+                  ✓ {lang.toUpperCase()}: {localizedDevoteeName}
+                </p>
+              )}
             </label>
             <label className="space-y-1">
+              <span className="text-xs font-bold text-[#4A3512]">Priest Name</span>
+              <input
+                type="text"
+                value={priestName}
+                onChange={(e) => setPriestName(e.target.value)}
+                placeholder="e.g., Shreeram Pandit"
+                data-testid="reels-priest-name-input"
+                className="w-full rounded-xl border border-sanctuary-outline-variant bg-white px-3.5 py-2.5 text-sm text-[#231A0E]"
+              />
+              <p className="text-[11px] font-semibold text-emerald-700" data-testid="reels-localized-priest-preview">
+                ✓ {lang.toUpperCase()}: {localizedPriestName}
+              </p>
+            </label>
+            <label className="space-y-1 sm:col-span-2">
               <span className="text-xs font-bold text-[#4A3512]">Date of Birth *</span>
               <input
                 type="date"
@@ -415,6 +474,11 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
                   </option>
                 ))}
               </select>
+              {lang === "mr" && (
+                <p className="text-[11px] font-medium text-amber-800">
+                  🔊 Marathi auto-uses inbuilt Indic Vedic voice when custom Marathi voice is unavailable.
+                </p>
+              )}
             </label>
           </div>
 
@@ -468,7 +532,7 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
                   ↗ Open Locked Link
                 </a>
                 <a
-                  href={`https://wa.me/?text=${encodeURIComponent(`॥ Baggona Panchanga ॥\nYour personal 3D Bhavishya Reels are ready, ${name}:\n${generatedUrl}`)}`}
+                  href={`https://wa.me/?text=${encodeURIComponent(REELS_EXTRA_I18N[lang].whatsappShareMsg(localizedDevoteeName || name, generatedUrl))}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="rounded-xl bg-[#25D366] text-slate-950 px-3.5 py-2 text-xs font-extrabold"
@@ -530,16 +594,17 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
       {/* In-Studio Preview (exact same 3D Warp Intro -> Reels flow the end user sees!) */}
       {previewPhase === "intro" && (
         <ReelsWarpIntro3D
-          devoteeName={previewPayload?.translations.nameValue || name}
-          dobFormatted={previewPayload?.translations.dobValue || dob}
+          devoteeName={localizedDevoteeName || name}
+          priestName={localizedPriestName}
+          dobFormatted={localizeDobDisplay(dob, lang)}
           timeLabel={formatTimeDisplayForBand(timePrecision, exactTime, lang)}
           isApproximateTime={bandMeta.isApproximate}
-          place={place}
-          lagna={previewPayload?.translations.lagnaValue}
-          moonRashi={previewPayload?.translations.moonValue}
-          nakshatra={previewPayload?.translations.nakshatraValue}
+          place={localizedPlaceName}
+          lagna={localizeRashiLabel(previewPayload?.translations.lagnaValue, lang)}
+          moonRashi={localizeRashiLabel(previewPayload?.translations.moonValue, lang)}
+          nakshatra={localizeNakshatraLabel(previewPayload?.translations.nakshatraValue, lang)}
           pada={previewPayload?.translations.padaValue ? Number(previewPayload.translations.padaValue) : undefined}
-          runningDasha={previewPayload?.translations.dashaPlanetValue}
+          runningDasha={localizePlanetLabel(previewPayload?.translations.dashaPlanetValue, lang)}
           language={lang}
           isPayloadReady={Boolean(previewPayload)}
           onStartReels={() => setPreviewPhase("reels")}
@@ -553,7 +618,11 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
           language={lang}
           gender={gender}
           ageYears={previewPayload?.ageYears}
-          initialVoiceId={selectedVoiceId}
+          initialVoiceId={activePreviewSeed?.voiceId || selectedVoiceId}
+          reelId={activePreviewSeed?.reelId}
+          priestName={localizedPriestName}
+          seed={activePreviewSeed || undefined}
+          geminiApiKey={geminiApiKey}
           isApproximateTime={bandMeta.isApproximate}
           autoPlayOnOpen
           onReplayIntro={() => setPreviewPhase("intro")}

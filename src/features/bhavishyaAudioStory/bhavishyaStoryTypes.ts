@@ -58,6 +58,7 @@ export interface StoryCard {
 
 export interface StoryDeck {
   devoteeName: string;
+  priestName?: string;
   language: VoiceLangCode;
   cards: StoryCard[];
   totalFullSeconds: number;
