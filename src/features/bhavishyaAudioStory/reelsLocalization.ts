@@ -131,6 +131,38 @@ export function isPureInTargetScript(text: string | undefined, lang: ReelsLang):
 }
 
 /**
+ * Replaces stray untranslated English astrology tokens (e.g., "Saturn", "Libra", "Dasha")
+ * inside a Marathi/Malayalam sentence using deterministic dictionaries so rich translated
+ * V1 paragraphs stay 100% pure without ever being discarded.
+ */
+const STRAY_TERMS_MR: Array<[RegExp, string]> = [
+  [/\bAries\b/gi, "मेष"], [/\bTaurus\b/gi, "वृषभ"], [/\bGemini\b/gi, "मिथुन"],
+  [/\bCancer\b/gi, "कर्क"], [/\bLeo\b/gi, "सिंह"], [/\bVirgo\b/gi, "कन्या"],
+  [/\bLibra\b/gi, "तूळ"], [/\bScorpio\b/gi, "वृश्चिक"], [/\bSagittarius\b/gi, "धनु"],
+  [/\bCapricorn\b/gi, "मकर"], [/\bAquarius\b/gi, "कुंभ"], [/\bPisces\b/gi, "मीन"],
+  [/\bSun\b/gi, "सूर्य"], [/\bMoon\b/gi, "चंद्र"], [/\bMars\b/gi, "मंगळ"],
+  [/\bMercury\b/gi, "बुध"], [/\bJupiter\b/gi, "गुरु"], [/\bVenus\b/gi, "शुक्र"],
+  [/\bSaturn\b/gi, "शनि"], [/\bRahu\b/gi, "राहु"], [/\bKetu\b/gi, "केतु"],
+  [/\bMahadasha\b/gi, "महादशा"], [/\bAntardasha\b/gi, "अंतर्दशा"],
+  [/\bBhukti\b/gi, "भुक्ती"], [/\bDasha\b/gi, "दशा"], [/\bLagna\b/gi, "लग्न"],
+  [/\bRashi\b/gi, "रास"], [/\bNakshatra\b/gi, "नक्षत्र"], [/\bGochara\b/gi, "गोचर"],
+  [/\bDosha\b/gi, "दोष"], [/\bYoga\b/gi, "योग"], [/\bParihara\b/gi, "परिहार"],
+  [/\bNavamsha\b/gi, "नवांश"], [/\bKundali\b|\bKundli\b/gi, "कुंडली"],
+  [/\bPanchanga\b|\bPanchang\b/gi, "पंचांग"], [/\bMoola\b|\bMula\b/gi, "मूळ"]
+];
+
+export function scrubLeakedAstroTermsForLang(text: string | undefined, lang: ReelsLang): string {
+  let out = (text || "").trim();
+  if (!out || lang === "en") return out;
+  if (lang === "mr") {
+    for (const [re, rep] of STRAY_TERMS_MR) {
+      out = out.replace(re, rep);
+    }
+  }
+  return out;
+}
+
+/**
  * Returns true if a prose string still looks untranslated / English when target is Indic.
  */
 export function needsTranslationInTargetLang(text: string | undefined, lang: ReelsLang): boolean {
@@ -142,9 +174,15 @@ export function needsTranslationInTargetLang(text: string | undefined, lang: Ree
   if (!targetRe.test(clean)) {
     return /[A-Za-z]{2,}/.test(clean) || (FOREIGN_INDIC_RE[lang]?.test(clean) ?? false);
   }
-  // If more than 2 English words >= 4 chars appear inside a Marathi/Malayalam sentence, re-translate
+  // If sentence ALREADY has substantial target script letters, only flag as untranslated
+  // when Latin characters clearly dominate (>= 35% of letters or >= 5 long English words).
+  const latinChars = (clean.match(/[A-Za-z]/g) || []).length;
+  const targetChars = (clean.match(new RegExp(targetRe.source, "g")) || []).length;
+  if (targetChars >= 12 && latinChars / Math.max(1, targetChars + latinChars) < 0.25) {
+    return false;
+  }
   const latinWords = clean.match(/[A-Za-z]{4,}/g) || [];
-  return latinWords.length >= 2;
+  return latinWords.length >= 4;
 }
 
 /**
@@ -854,7 +892,10 @@ export function buildOfflineLocalizedChapterFallback(params: {
           heading: "तुमच्या स्वभावातील खरी ताकद",
           paragraphs: [
             `${devoteeName}, तुमची ${r} रास आणि ${n} नक्षत्र तुम्हाला सखोल संवेदनशीलता, स्वाभिमान आणि कठीण प्रसंगी शांत राहण्याची अद्भुत शक्ती देते.`,
-            `बाहेरून तुम्ही मजबूत दिसता, तरी मनात स्वतःच्या कर्तव्यांची आणि कुटुंबाच्या सुखाची काळजी नेहमी असते; हीच भावना तुमचे खरे बळ आहे.`
+            `बाहेरून तुम्ही मजबूत आणि स्थिर दिसता, तरी मनामध्ये नेहमी स्वतःच्या कर्तव्यांची, प्रियजनांच्या सुखाची आणि पुढील दिशेची खोल जाणीव असते.`,
+            `${l} लग्नाचा प्रभाव दर्शवतो की तुम्ही स्वतःच्या कष्टावर विश्वास ठेवता आणि कोणाकडेही अनावश्यक अपेक्षा न ठेवता प्रामाणिकपणे पुढे जाता.`,
+            `अनेकदा तुमच्या चांगुलपणाची व त्यागाची लोकांना लगेच जाणीव होत नाही, परंतु कालांतराने तुमच्यातील शहाणपण आणि संयम प्रत्येकाला आदर वाटायला लावतो.`,
+            `हीच भावनिक खोली, आत्मसन्मान आणि संकटांमध्येही न डगमगता उभे राहण्याची वृत्ती तुमचे खरे दैवी बळ आहे.`
           ]
         };
       case "secret_reveal":

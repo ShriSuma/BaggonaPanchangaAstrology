@@ -17,16 +17,19 @@ import {
   localizePlanetLabel,
   localizeProperNameForReels,
   localizeRashiLabel,
-  needsTranslationInTargetLang
+  needsTranslationInTargetLang,
+  scrubLeakedAstroTermsForLang
 } from "../features/bhavishyaAudioStory/reelsLocalization";
 import {
   buildBhavishyaStoryDeck,
   localizeStoryDeckIfNeeded
 } from "../features/bhavishyaAudioStory/bhavishyaStoryAdapter";
 import {
+  DEFAULT_MASTER_CLOUD_VOICE,
   INBUILT_INDIC_PARLER_VOICE,
   fetchInbuiltIndicTtsAudio,
-  getLocalCloudVoiceProfiles
+  getLocalCloudVoiceProfiles,
+  resolveStudioVoiceIdForLang
 } from "../features/audio/priestVoiceCloudService";
 import {
   MAX_REELS_BONUS_QUESTIONS,
@@ -222,10 +225,27 @@ describe("Bhavishya Reels — Marathi Full Localization, Inbuilt Voice & 2-Quest
     vi.unstubAllGlobals();
   });
 
-  it("exposes inbuilt Indic-Parler-TTS voice for Marathi and invokes /api/indic-tts", async () => {
+  it("routes Marathi seamlessly to live voice_marathi_male (even from legacy inbuilt ID) and exposes /api/indic-tts fallback", async () => {
     const profiles = getLocalCloudVoiceProfiles();
     expect(profiles.some((p) => p.voiceId === INBUILT_INDIC_PARLER_VOICE.voiceId)).toBe(true);
     expect(INBUILT_INDIC_PARLER_VOICE.cloneBackend).toBe("indic_parler");
+    // Both default master voice & legacy inbuilt voice route Marathi to live `voice_marathi_male`!
+    expect(resolveStudioVoiceIdForLang(DEFAULT_MASTER_CLOUD_VOICE, "mr")).toBe("voice_marathi_male");
+    expect(resolveStudioVoiceIdForLang(INBUILT_INDIC_PARLER_VOICE, "mr")).toBe("voice_marathi_male");
+    // Custom recorded Marathi priest voice stays untouched
+    expect(
+      resolveStudioVoiceIdForLang(
+        { ...DEFAULT_MASTER_CLOUD_VOICE, voiceId: "voice_custom_pune" },
+        "mr"
+      )
+    ).toBe("voice_custom_pune");
+    // Stray English astrology words inside rich Marathi sentences are scrubbed cleanly
+    const scrubbed = scrubLeakedAstroTermsForLang(
+      "तुमच्या कुंडलीत Saturn आणि Jupiter मुळे Libra लग्न बळकट आहे.",
+      "mr"
+    );
+    expect(scrubbed).toBe("तुमच्या कुंडलीत शनि आणि गुरु मुळे तूळ लग्न बळकट आहे.");
+    expect(needsTranslationInTargetLang(scrubbed, "mr")).toBe(false);
 
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -461,7 +481,7 @@ describe("Bhavishya Reels — Marathi Full Localization, Inbuilt Voice & 2-Quest
     expect(decoded?.lang).toBe("mr");
     expect(decoded?.name).toBe("विनायक कुलकर्णी");
     expect(decoded?.priestName).toBe("श्रीराम पंडित");
-    expect(decoded?.voiceId).toBe(INBUILT_INDIC_PARLER_VOICE.voiceId);
+    expect(decoded?.voiceId).toBe(DEFAULT_MASTER_CLOUD_VOICE.voiceId);
     expect(decoded?.reelId?.startsWith("rl_")).toBe(true);
     expect(box.textContent).toContain("Share on WhatsApp");
     expect(REELS_EXTRA_I18N.mr.whatsappShareMsg("विनायक", "https://x.test")).toContain("तुमचे वैयक्तिक ३डी भविष्य रील्स");

@@ -34,6 +34,10 @@ import {
   localizeProperNameForReels,
   localizeRashiLabel
 } from "../features/bhavishyaAudioStory/reelsLocalization";
+import {
+  buildBhavishyaStoryDeck,
+  localizeStoryDeckIfNeeded
+} from "../features/bhavishyaAudioStory/bhavishyaStoryAdapter";
 
 export default function PublicBhavishyaReelsPage(): JSX.Element {
   const seed: BhavishyaReelsSeed | null = useMemo(() => {
@@ -94,7 +98,21 @@ export default function PublicBhavishyaReelsPage(): JSX.Element {
           },
           () => {}
         );
-        if (!cancelled) setPayload(prepared);
+        if (!cancelled) {
+          setPayload(prepared);
+          // Warm Marathi/Malayalam translation cache during the 3D Warp Intro for instant open!
+          if (seed.lang === "ml" || seed.lang === "mr") {
+            const warmDeck = buildBhavishyaStoryDeck(prepared, seed.lang, localizedPriest);
+            void localizeStoryDeckIfNeeded(warmDeck, seed.lang, undefined, {
+              priestName: localizedPriest,
+              lagna: prepared.translations.lagnaValue,
+              moonRashi: prepared.translations.moonValue,
+              nakshatra: prepared.translations.nakshatraValue,
+              dasha: prepared.translations.dashaPlanetValue,
+              bhukti: prepared.translations.bhuktiPlanetValue
+            }).catch(() => {});
+          }
+        }
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Could not generate your Panchanga Reel.");

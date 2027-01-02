@@ -54,6 +54,10 @@ import {
   localizeProperNameForReels,
   localizeRashiLabel
 } from "../features/bhavishyaAudioStory/reelsLocalization";
+import {
+  buildBhavishyaStoryDeck,
+  localizeStoryDeckIfNeeded
+} from "../features/bhavishyaAudioStory/bhavishyaStoryAdapter";
 
 const LANG_CHOICES = ALL_REELS_LANGS.map((l) => ({ code: l.code, label: l.nativeLabel }));
 
@@ -192,10 +196,7 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
     const finalName = localizeProperNameForReels(name, lang, "devotee");
     const finalPriest = localizeProperNameForReels(priestName, lang, "priest");
     const finalPlace = localizeProperNameForReels(place, lang, "place");
-    const chosenVoice =
-      lang === "mr" && selectedVoiceId === DEFAULT_MASTER_CLOUD_VOICE.voiceId
-        ? INBUILT_INDIC_PARLER_VOICE.voiceId
-        : selectedVoiceId;
+    const chosenVoice = selectedVoiceId || DEFAULT_MASTER_CLOUD_VOICE.voiceId;
     return {
       reelId: assignFreshReelId ? generateReelId() : activePreviewSeed?.reelId || generateReelId(),
       name: finalName,
@@ -259,6 +260,19 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
         () => {}
       );
       setPreviewPayload(prepared);
+      // Warm Marathi/Malayalam translation cache in background while the 3D Warp Intro plays!
+      if (seed.lang === "ml" || seed.lang === "mr") {
+        const warmDeck = buildBhavishyaStoryDeck(prepared, seed.lang, seed.priestName);
+        void localizeStoryDeckIfNeeded(warmDeck, seed.lang, undefined, {
+          priestName: seed.priestName,
+          lagna: prepared.translations.lagnaValue,
+          moonRashi: prepared.translations.moonValue,
+          nakshatra: prepared.translations.nakshatraValue,
+          dasha: prepared.translations.dashaPlanetValue,
+          bhukti: prepared.translations.bhuktiPlanetValue,
+          geminiApiKey
+        }).catch(() => {});
+      }
     } catch (err) {
       setPreviewPhase("idle");
       setFormError(err instanceof Error ? err.message : "Could not prepare Reels preview.");
@@ -476,7 +490,7 @@ export default function BhavishyaReelsStudioPage(): JSX.Element {
               </select>
               {lang === "mr" && (
                 <p className="text-[11px] font-medium text-amber-800">
-                  🔊 Marathi auto-uses inbuilt Indic Vedic voice when custom Marathi voice is unavailable.
+                  🔊 Marathi auto-routes to live Marathi neural voice (with Sri Shreeram Pandit &amp; inbuilt fallback).
                 </p>
               )}
             </label>

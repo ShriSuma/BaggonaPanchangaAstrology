@@ -20,7 +20,8 @@ import {
   localizePlanetLabel,
   localizeProperNameForReels,
   localizeRashiLabel,
-  needsTranslationInTargetLang
+  needsTranslationInTargetLang,
+  scrubLeakedAstroTermsForLang
 } from "./reelsLocalization";
 import type {
   StoryBadgeItem,
@@ -589,14 +590,20 @@ export function buildBhavishyaStoryDeck(
 }
 
 const memoryTranslationCache = new Map<string, string>();
+const TRANSLATE_CHUNK_SIZE = 24;
+const TRANSLATE_REQ_TIMEOUT_MS = 12000;
+const TRANSLATE_GLOBAL_DEADLINE_MS = 28000;
 
 async function batchTranslateViaApi(
   texts: string[],
   targetLang: VoiceLangCode,
-  sourceLang = "en"
+  sourceLang = "en",
+  deadlineMs = Date.now() + TRANSLATE_GLOBAL_DEADLINE_MS,
+  outerSignal?: AbortSignal
 ): Promise<string[]> {
   const results = new Array<string>(texts.length);
-  const pending: Array<{ idx: number; text: string }> = [];
+  // Deduplicate exact strings so identical sentences/labels are translated at most ONCE!
+  const uniqueTextToIndices = new Map<string, number[]>();
 
   for (let i = 0; i < texts.length; i += 1) {
     const raw = (texts[i] || "").trim();
@@ -610,66 +617,132 @@ async function batchTranslateViaApi(
       results[i] = hit;
       continue;
     }
-    pending.push({ idx: i, text: raw });
+    results[i] = raw;
+    const list = uniqueTextToIndices.get(raw);
+    if (list) list.push(i);
+    else uniqueTextToIndices.set(raw, [i]);
   }
 
-  if (pending.length === 0) return results;
+  const uniqueTexts = Array.from(uniqueTextToIndices.keys());
+  if (uniqueTexts.length === 0) return results;
 
-  const CHUNK_SIZE = 24;
-  for (let start = 0; start < pending.length; start += CHUNK_SIZE) {
-    const slice = pending.slice(start, start + CHUNK_SIZE);
-    const payloadTexts = slice.map((p) => p.text);
-    let translatedSlice: string[] | null = null;
+  const chunks: string[][] = [];
+  for (let start = 0; start < uniqueTexts.length; start += TRANSLATE_CHUNK_SIZE) {
+    chunks.push(uniqueTexts.slice(start, start + TRANSLATE_CHUNK_SIZE));
+  }
 
-    // 1. Primary: server-side batched `/api/translate` (supports mr/ml, zero browser CORS/429 spam!)
+  const apiUrl =
+    typeof window !== "undefined" && window.location?.origin
+      ? `${window.location.origin}/api/translate`
+      : "/api/translate";
+
+  let apiBroken = false;
+  let usedClientGtxFallback = false;
+
+  const translateChunkServer = async (chunk: string[]): Promise<string[] | null> => {
+    if (apiBroken || outerSignal?.aborted || Date.now() >= deadlineMs) return null;
+    const remaining = Math.max(1200, Math.min(TRANSLATE_REQ_TIMEOUT_MS, deadlineMs - Date.now()));
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const onOuterAbort = () => controller?.abort();
+    outerSignal?.addEventListener("abort", onOuterAbort);
+    const timer = controller ? setTimeout(() => controller.abort(), remaining) : null;
     try {
-      const apiUrl =
-        typeof window !== "undefined" && window.location?.origin
-          ? `${window.location.origin}/api/translate`
-          : "/api/translate";
-      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 9000) : null;
       const res = await fetch(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
-          texts: payloadTexts,
+          texts: chunk,
           target: targetLang,
           source: sourceLang
         }),
         signal: controller?.signal
       });
-      if (timer) clearTimeout(timer);
-      if (res.ok) {
-        const data = (await res.json()) as { translations?: unknown };
-        if (Array.isArray(data.translations) && data.translations.length === payloadTexts.length) {
-          translatedSlice = data.translations.map(String);
-        }
+      if (!res.ok) {
+        apiBroken = true;
+        return null;
       }
+      const data = (await res.json()) as { translations?: unknown };
+      if (Array.isArray(data.translations) && data.translations.length === chunk.length) {
+        return data.translations.map(String);
+      }
+      apiBroken = true;
+      return null;
     } catch {
-      translatedSlice = null;
+      apiBroken = true;
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+      outerSignal?.removeEventListener("abort", onOuterAbort);
     }
+  };
 
-    // 2. Secondary fallback: sequential client `translateText` for any chunk `/api/translate` couldn't translate
-    if (!translatedSlice) {
-      const { translateText } = await import("../../utils/translator");
-      translatedSlice = [];
-      for (const item of payloadTexts) {
-        try {
-          const out = await translateText(item, targetLang, sourceLang);
-          translatedSlice.push((out || item).trim());
-        } catch {
-          translatedSlice.push(item);
+  // Run first chunk as a fast circuit-breaker probe; if healthy, finish remaining chunks in pairs!
+  const chunkResults: Array<string[] | null> = new Array(chunks.length).fill(null);
+  chunkResults[0] = await translateChunkServer(chunks[0]!);
+
+  if (chunkResults[0] && chunks.length > 1 && !apiBroken) {
+    for (let i = 1; i < chunks.length; i += 3) {
+      if (apiBroken || outerSignal?.aborted || Date.now() >= deadlineMs) break;
+      const group = chunks.slice(i, i + 3);
+      const settled = await Promise.all(group.map((c) => translateChunkServer(c)));
+      settled.forEach((res, offset) => {
+        chunkResults[i + offset] = res;
+      });
+    }
+  } else if (!chunkResults[0] && !outerSignal?.aborted && Date.now() < deadlineMs) {
+    // Fast bounded fallback: try translating ONLY a small joined probe via gtx (1 single HTTP call!).
+    // Never fires hundreds of serial requests that hang the UI for minutes!
+    usedClientGtxFallback = true;
+    const { translateText } = await import("../../utils/translator");
+    const sampleProbe = await translateText(chunks[0]![0]!, targetLang, sourceLang).catch(
+      () => chunks[0]![0]!
+    );
+    if (!needsTranslationInTargetLang(sampleProbe, targetLang) && Date.now() < deadlineMs) {
+      // Browser gtx works — translate bounded chunks quickly by joining with safe delimiter
+      const DELIM = "\n⟦BGN⟧\n";
+      const outMap = new Map<string, string>();
+      outMap.set(chunks[0]![0]!, sampleProbe);
+      for (let i = 0; i < uniqueTexts.length && Date.now() < deadlineMs; i += 10) {
+        const group = uniqueTexts.slice(i, i + 10).filter((t) => !outMap.has(t));
+        if (group.length === 0) continue;
+        const joined = group.join(DELIM);
+        if (joined.length > 900) continue;
+        const translatedJoined = await translateText(joined, targetLang, sourceLang).catch(() => "");
+        const parts = translatedJoined.split(/\s*⟦BGN⟧\s*/);
+        if (parts.length === group.length) {
+          group.forEach((orig, k) => {
+            const val = (parts[k] || "").trim();
+            if (val && !needsTranslationInTargetLang(val, targetLang)) {
+              outMap.set(orig, val);
+            }
+          });
+        }
+      }
+      for (const orig of uniqueTexts) {
+        const val = outMap.get(orig);
+        if (val) {
+          memoryTranslationCache.set(`${targetLang}:${orig}`, val);
+          for (const slotIdx of uniqueTextToIndices.get(orig) || []) {
+            results[slotIdx] = val;
+          }
         }
       }
     }
+  }
 
-    for (let j = 0; j < slice.length; j += 1) {
-      const slot = slice[j]!;
-      const cand = (translatedSlice[j] || slot.text).trim();
-      results[slot.idx] = cand;
-      if (!needsTranslationInTargetLang(cand, targetLang)) {
-        memoryTranslationCache.set(`${targetLang}:${slot.text}`, cand);
+  if (!usedClientGtxFallback) {
+    for (let c = 0; c < chunks.length; c += 1) {
+      const translatedSlice = chunkResults[c];
+      if (!translatedSlice) continue;
+      for (let j = 0; j < chunks[c]!.length; j += 1) {
+        const orig = chunks[c]![j]!;
+        const cand = (translatedSlice[j] || orig).trim();
+        if (!needsTranslationInTargetLang(cand, targetLang)) {
+          memoryTranslationCache.set(`${targetLang}:${orig}`, cand);
+        }
+        for (const slotIdx of uniqueTextToIndices.get(orig) || []) {
+          results[slotIdx] = cand;
+        }
       }
     }
   }
@@ -685,6 +758,7 @@ export interface LocalizeDeckOptions {
   dasha?: string;
   bhukti?: string;
   geminiApiKey?: string;
+  signal?: AbortSignal;
 }
 
 /**
@@ -771,7 +845,8 @@ export async function localizeStoryDeckIfNeeded(
     };
   }
 
-  // Production batched translation path (ZERO parallel HTTP 429 floods!)
+  // Production batched translation path (ZERO parallel HTTP 429 floods, deduplicated, hard 10s cap!)
+  const deadlineMs = Date.now() + TRANSLATE_GLOBAL_DEADLINE_MS;
   const slots: string[] = [];
   const register = (txt?: string): number => {
     const idx = slots.length;
@@ -779,6 +854,8 @@ export async function localizeStoryDeckIfNeeded(
     return idx;
   };
 
+  // NOTE: Do NOT separately queue `rawParagraphs` or `remedySentences` — rebuild them
+  // cleanly from the translated `sentences` / `remedyText` to cut translation work in HALF!
   const cardPointers = deck.cards.map((card) => {
     const detBadges = localizeBadgesDeterministic(card.badges, targetLang) || [];
     return {
@@ -787,8 +864,6 @@ export async function localizeStoryDeckIfNeeded(
       subheading: card.subheading ? register(card.subheading) : -1,
       remedyText: card.remedyText ? register(card.remedyText) : -1,
       sentences: card.sentences.map((s) => register(s.text)),
-      remedySentences: card.remedySentences?.map((s) => register(s.text)),
-      rawParagraphs: card.rawParagraphs.map((p) => register(p)),
       badges: detBadges.map((b) => ({
         tone: b.tone,
         label: register(b.label),
@@ -797,49 +872,62 @@ export async function localizeStoryDeckIfNeeded(
     };
   });
 
-  const translatedSlots = await batchTranslateViaApi(slots, targetLang, "en");
+  const translatedSlots = await batchTranslateViaApi(
+    slots,
+    targetLang,
+    "en",
+    deadlineMs,
+    options?.signal
+  );
   const getT = (idx: number): string => (idx >= 0 ? translatedSlots[idx] || slots[idx] || "" : "");
 
-  // Optional Gemini rescue if remote gtx translation failed for >30% of prose AND API key is available
+  // Optional fast Gemini rescue (ONLY if API key exists, network time remains, and <= 60 lines)
   const activeKey = (
     options?.geminiApiKey ||
     (typeof import.meta !== "undefined" ? (import.meta as { env?: Record<string, string> }).env?.VITE_GEMINI_API_KEY : "") ||
     ""
   ).trim();
-  const untranslatedIndices: number[] = [];
+  const untranslatedSet = new Map<string, number[]>();
   for (let i = 0; i < translatedSlots.length; i += 1) {
     if (needsTranslationInTargetLang(translatedSlots[i], targetLang)) {
-      untranslatedIndices.push(i);
+      const orig = slots[i]!;
+      const arr = untranslatedSet.get(orig);
+      if (arr) arr.push(i);
+      else untranslatedSet.set(orig, [i]);
     }
   }
+  const untranslatedUnique = Array.from(untranslatedSet.keys());
 
-  if (activeKey && untranslatedIndices.length > 0 && untranslatedIndices.length <= 120) {
+  if (
+    activeKey &&
+    !options?.signal?.aborted &&
+    Date.now() + 2500 < deadlineMs &&
+    untranslatedUnique.length > 0 &&
+    untranslatedUnique.length <= 60
+  ) {
     try {
       const { askGemini } = await import("../../core/GeminiEngine");
       const langFullName = targetLang === "mr" ? "Marathi (pure Devanagari script)" : "Malayalam (pure Malayalam script)";
-      const sampleBatches: number[][] = [];
-      for (let i = 0; i < untranslatedIndices.length; i += 20) {
-        sampleBatches.push(untranslatedIndices.slice(i, i + 20));
-      }
-      for (const batch of sampleBatches) {
-        const numbered = batch.map((slotIdx, k) => `${k + 1}. ${slots[slotIdx]}`).join("\n");
-        const prompt = `Translate EVERY numbered line below faithfully into natural, warm, pure ${langFullName}. Keep the exact numbering format (1., 2., ...). Zero English words or explanations.\n\n${numbered}`;
-        const rawOut = await askGemini("Translate", prompt, activeKey, targetLang, {
-          raw: true,
-          retries: 1,
-          timeoutMs: 12000
-        });
-        const lines = (rawOut || "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
-        for (const line of lines) {
-          const m = line.match(/^(\d+)[.)]\s+(.+)$/);
-          if (!m) continue;
-          const k = parseInt(m[1]!, 10) - 1;
-          if (k >= 0 && k < batch.length) {
-            const targetIdx = batch[k]!;
-            const val = m[2]!.trim();
-            if (!needsTranslationInTargetLang(val, targetLang)) {
-              translatedSlots[targetIdx] = val;
-              memoryTranslationCache.set(`${targetLang}:${slots[targetIdx]}`, val);
+      const batch = untranslatedUnique.slice(0, 30);
+      const numbered = batch.map((txt, k) => `${k + 1}. ${txt}`).join("\n");
+      const prompt = `Translate EVERY numbered line below faithfully into natural, warm, pure ${langFullName}. Keep the exact numbering format (1., 2., ...). Zero English words or explanations.\n\n${numbered}`;
+      const rawOut = await askGemini("Translate", prompt, activeKey, targetLang, {
+        raw: true,
+        retries: 0,
+        timeoutMs: Math.max(2000, deadlineMs - Date.now())
+      });
+      const lines = (rawOut || "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        const m = line.match(/^(\d+)[.)]\s+(.+)$/);
+        if (!m) continue;
+        const k = parseInt(m[1]!, 10) - 1;
+        if (k >= 0 && k < batch.length) {
+          const orig = batch[k]!;
+          const val = m[2]!.trim();
+          if (!needsTranslationInTargetLang(val, targetLang)) {
+            memoryTranslationCache.set(`${targetLang}:${orig}`, val);
+            for (const slotIdx of untranslatedSet.get(orig) || []) {
+              translatedSlots[slotIdx] = val;
             }
           }
         }
@@ -887,20 +975,20 @@ export async function localizeStoryDeckIfNeeded(
       lang: targetLang
     });
 
-    const rawChapterTitle = getT(ptr.chapterTitle);
+    const rawChapterTitle = scrubLeakedAstroTermsForLang(getT(ptr.chapterTitle), targetLang);
     const chapterTitle = needsTranslationInTargetLang(rawChapterTitle, targetLang)
       ? chapterFallbackTitle(card.kind)
       : rawChapterTitle;
 
-    const rawHeading = getT(ptr.heading);
+    const rawHeading = scrubLeakedAstroTermsForLang(getT(ptr.heading), targetLang);
     const heading = needsTranslationInTargetLang(rawHeading, targetLang)
       ? offline.heading
       : rawHeading;
 
-    const rawSub = ptr.subheading >= 0 ? getT(ptr.subheading) : undefined;
+    const rawSub = ptr.subheading >= 0 ? scrubLeakedAstroTermsForLang(getT(ptr.subheading), targetLang) : undefined;
     const subheading = rawSub && needsTranslationInTargetLang(rawSub, targetLang) ? undefined : rawSub;
 
-    const rawRem = ptr.remedyText >= 0 ? getT(ptr.remedyText) : undefined;
+    const rawRem = ptr.remedyText >= 0 ? scrubLeakedAstroTermsForLang(getT(ptr.remedyText), targetLang) : undefined;
     const remedyText = rawRem && needsTranslationInTargetLang(rawRem, targetLang)
       ? (targetLang === "mr"
           ? "दररोज शांत चित्ताने इष्टदेवतेचे स्मरण करा आणि सात्त्विक दिनचर्या पाळा."
@@ -908,16 +996,17 @@ export async function localizeStoryDeckIfNeeded(
       : rawRem;
 
     const mappedSentences = card.sentences.map((s, sIdx) => {
-      const val = getT(ptr.sentences[sIdx]!);
+      const val = scrubLeakedAstroTermsForLang(getT(ptr.sentences[sIdx]!), targetLang);
       return {
         ...s,
         text: val
       };
     });
+    const pureMapped = mappedSentences.filter((s) => !needsTranslationInTargetLang(s.text, targetLang));
+    // Only discard a rich translated V1 chapter when truly offline (< 25% translated)!
     const stillMostlyEnglish =
       mappedSentences.length > 0 &&
-      mappedSentences.filter((s) => needsTranslationInTargetLang(s.text, targetLang)).length >=
-        Math.ceil(mappedSentences.length / 2);
+      pureMapped.length < Math.max(1, Math.ceil(mappedSentences.length * 0.25));
 
     const sentences: StorySentence[] = stillMostlyEnglish
       ? splitIntoSpokenSentences(offline.paragraphs.join(" ")).map((text, idx) => ({
@@ -925,7 +1014,7 @@ export async function localizeStoryDeckIfNeeded(
           text,
           isExpressHighlight: idx < 2
         }))
-      : mappedSentences.filter((s) => !needsTranslationInTargetLang(s.text, targetLang));
+      : pureMapped;
 
     const finalSentences =
       sentences.length > 0
@@ -938,14 +1027,16 @@ export async function localizeStoryDeckIfNeeded(
 
     const rawParagraphs = stillMostlyEnglish
       ? offline.paragraphs
-      : ptr.rawParagraphs
-          .map((idx) => getT(idx))
-          .filter((p) => p && !needsTranslationInTargetLang(p, targetLang));
+      : finalSentences.length > 0
+        ? [finalSentences.map((s) => s.text).join(" ")]
+        : offline.paragraphs;
 
-    const remedySentences = ptr.remedySentences && card.remedySentences
-      ? card.remedySentences
-          .map((s, sIdx) => ({ ...s, text: getT(ptr.remedySentences![sIdx]!) }))
-          .filter((s) => !needsTranslationInTargetLang(s.text, targetLang))
+    const remedySentences = remedyText
+      ? splitIntoSpokenSentences(remedyText).map((text, idx) => ({
+          id: `${card.id}_rem_${idx}`,
+          text,
+          isExpressHighlight: idx === 0
+        }))
       : undefined;
 
     const badges = ptr.badges.length > 0

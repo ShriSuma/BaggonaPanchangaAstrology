@@ -26,7 +26,14 @@ export async function translateText(text: string, targetLanguageCode: string, so
 
   try {
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sourceLang}&tl=${targetLanguageCode}&dt=t&q=${encodeURIComponent(text)}`;
-    const response = await fetch(url);
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 5000) : null;
+    let response: Response;
+    try {
+      response = await fetch(url, { signal: controller?.signal });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
     if (!response.ok) {
       console.error("Translation API failed:", response.statusText);
       return text;

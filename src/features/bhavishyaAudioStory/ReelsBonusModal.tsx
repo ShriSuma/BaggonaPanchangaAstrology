@@ -15,7 +15,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   fetchInbuiltIndicTtsAudio,
-  fetchVoiceSentenceAudio,
+  fetchStudioStreamTtsAudio,
+  resolveStudioVoiceIdForLang,
   type CloudPriestVoiceProfile
 } from "../audio/priestVoiceCloudService";
 import type { BhavishyaReelsSeed, ReelsLang } from "./bhavishyaReelsToken";
@@ -350,22 +351,17 @@ export const ReelsBonusModal: React.FC<ReelsBonusModalProps> = ({
     const fullText = entry.paragraphs.join(" ");
 
     try {
-      const preferInbuilt =
-        voiceProfile.cloneBackend === "indic_parler" ||
-        (language === "mr" && voiceProfile.referenceLanguage !== "mr");
       let url: string | null = null;
-      if (preferInbuilt) {
-        try {
-          url = (await fetchInbuiltIndicTtsAudio(fullText, language)).objectUrl;
-        } catch {
-          url = (await fetchVoiceSentenceAudio(fullText, language, voiceProfile)).objectUrl;
-        }
-      } else {
-        try {
-          url = (await fetchVoiceSentenceAudio(fullText, language, voiceProfile)).objectUrl;
-        } catch {
-          url = (await fetchInbuiltIndicTtsAudio(fullText, language)).objectUrl;
-        }
+      try {
+        url = (
+          await fetchStudioStreamTtsAudio(
+            fullText,
+            language,
+            resolveStudioVoiceIdForLang(voiceProfile, language)
+          )
+        ).objectUrl;
+      } catch {
+        url = (await fetchInbuiltIndicTtsAudio(fullText, language)).objectUrl;
       }
       if (!url) throw new Error("no_audio");
       const audio = new Audio(url);

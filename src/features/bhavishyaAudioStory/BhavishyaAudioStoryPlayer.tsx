@@ -199,7 +199,17 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
       return;
     }
     let cancelled = false;
+    const abortCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     setTranslating(true);
+
+    // Hard UI safety watchdog (30s max): matches 28s translation deadline so rich Marathi details complete!
+    const safetyTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        abortCtrl?.abort();
+        setTranslating(false);
+      }
+    }, 30000);
+
     void localizeStoryDeckIfNeeded(baseDeck, storyLang, undefined, {
       priestName: localizedPriestName,
       lagna: payload?.translations.lagnaValue,
@@ -207,16 +217,23 @@ export const BhavishyaAudioStoryPlayer: React.FC<BhavishyaAudioStoryPlayerProps>
       nakshatra: payload?.translations.nakshatraValue,
       dasha: payload?.translations.dashaPlanetValue,
       bhukti: payload?.translations.bhuktiPlanetValue,
-      geminiApiKey
+      geminiApiKey,
+      signal: abortCtrl?.signal
     })
       .then((res) => {
         if (!cancelled) setLocalizedDeck(res);
       })
+      .catch(() => {
+        if (!cancelled) setLocalizedDeck(baseDeck);
+      })
       .finally(() => {
+        window.clearTimeout(safetyTimer);
         if (!cancelled) setTranslating(false);
       });
     return () => {
       cancelled = true;
+      window.clearTimeout(safetyTimer);
+      abortCtrl?.abort();
     };
   }, [baseDeck, storyLang, localizedPriestName, payload?.translations.lagnaValue, payload?.translations.moonValue, payload?.translations.nakshatraValue, payload?.translations.dashaPlanetValue, payload?.translations.bhuktiPlanetValue, geminiApiKey]);
 

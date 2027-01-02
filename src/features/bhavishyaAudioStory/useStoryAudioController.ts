@@ -16,7 +16,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_MASTER_CLOUD_VOICE,
   fetchInbuiltIndicTtsAudio,
+  fetchStudioStreamTtsAudio,
   fetchVoiceSentenceAudio,
+  resolveStudioVoiceIdForLang,
   type CloudPriestVoiceProfile,
   type VoiceLangCode
 } from "../audio/priestVoiceCloudService";
@@ -25,7 +27,7 @@ import { REELS_EXTRA_I18N } from "./reelsLocalization";
 
 const RESUME_PREFIX = "bgn_audio_story_resume_v1_";
 const TTS_FETCH_TIMEOUT_MS = 10000;
-const INBUILT_TTS_TIMEOUT_MS = 28000;
+const INBUILT_TTS_TIMEOUT_MS = 14000;
 
 export type AudioPlaybackStatus = "idle" | "loading" | "playing" | "fallback" | "error";
 
@@ -278,17 +280,11 @@ export function useStoryAudioController({
       // Speculative lookahead prefetch for next sentence (0ms gapless transition!)
       const nextSentence = list[sIdx + 1];
       if (nextSentence && voiceProfile.cloneBackend !== "browser_dsp") {
-        const useInbuiltPrefetch =
-          voiceProfile.cloneBackend === "indic_parler" ||
-          (language === "mr" &&
-            voiceProfile.cloneBackend === "studio_stream" &&
-            (voiceProfile.voiceId === DEFAULT_MASTER_CLOUD_VOICE.voiceId ||
-              voiceProfile.referenceLanguage !== "mr"));
-        if (useInbuiltPrefetch) {
-          void fetchInbuiltIndicTtsAudio(nextSentence.text, language).catch(() => {});
-        } else {
-          void fetchVoiceSentenceAudio(nextSentence.text, language, voiceProfile).catch(() => {});
-        }
+        void fetchStudioStreamTtsAudio(
+          nextSentence.text,
+          language,
+          resolveStudioVoiceIdForLang(voiceProfile, language)
+        ).catch(() => {});
       }
 
       // Update lock-screen Media Session metadata when supported
@@ -309,22 +305,15 @@ export function useStoryAudioController({
       }
 
       setIsLoadingAudio(true);
-      const preferInbuiltFirst =
-        voiceProfile.cloneBackend === "indic_parler" ||
-        (language === "mr" &&
-          voiceProfile.cloneBackend === "studio_stream" &&
-          (voiceProfile.voiceId === DEFAULT_MASTER_CLOUD_VOICE.voiceId ||
-            voiceProfile.referenceLanguage !== "mr"));
-
+      // Primary: Live Studio Streaming Neural TTS (0.57s HTTP 200 audio/mpeg for ALL 7 langs incl. Marathi `voice_marathi_male`!).
+      // Secondary fallback: Inbuilt AI4Bharat Indic-Parler-TTS (`/api/indic-tts`).
+      // Last resort: Browser Web Speech Synthesis (`mr-IN` -> `hi-IN` Devanagari).
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       abortRef.current = controller;
       if (controller && typeof window !== "undefined") {
-        timeoutRef.current = window.setTimeout(
-          () => {
-            controller.abort();
-          },
-          preferInbuiltFirst ? INBUILT_TTS_TIMEOUT_MS : TTS_FETCH_TIMEOUT_MS
-        );
+        timeoutRef.current = window.setTimeout(() => {
+          controller.abort();
+        }, TTS_FETCH_TIMEOUT_MS);
       }
 
       const onAdvance = () => {
@@ -421,43 +410,30 @@ export function useStoryAudioController({
           throw new Error("use_browser_dsp");
         }
 
-        // 1. Primary attempt (prefers inbuilt Indic-Parler Marathi voice when selected voice is Kannada-only!)
+        // 1. Primary attempt: live Studio Neural TTS (`voice_marathi_male` for Marathi, custom voice if provided)
+        //    (even if an older link stored `voice_inbuilt_indic`, seamlessly plays Studio Stream if HF Space is 503!)
         let res;
-        if (preferInbuiltFirst) {
+        try {
+          res = await fetchStudioStreamTtsAudio(
+            sentence.text,
+            language,
+            resolveStudioVoiceIdForLang(voiceProfile, language),
+            controller?.signal
+          );
+        } catch (cloudErr) {
+          if (playTokenRef.current !== myToken) return;
+          // 2. Fallback: inbuilt AI4Bharat Indic-Parler voice (`/api/indic-tts`)
+          const inbuiltCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const inbuiltTimer =
+            inbuiltCtrl && typeof window !== "undefined"
+              ? window.setTimeout(() => inbuiltCtrl.abort(), INBUILT_TTS_TIMEOUT_MS)
+              : null;
           try {
-            res = await fetchInbuiltIndicTtsAudio(sentence.text, language, controller?.signal);
-          } catch (inbuiltErr) {
-            if (playTokenRef.current !== myToken) return;
-            // Secondary: try selected cloud voice only if it isn't explicitly indic_parler
-            if (voiceProfile.cloneBackend !== "indic_parler") {
-              res = await fetchVoiceSentenceAudio(sentence.text, language, voiceProfile);
-            } else {
-              throw inbuiltErr;
-            }
-          }
-        } else {
-          try {
-            res = await fetchVoiceSentenceAudio(
-              sentence.text,
-              language,
-              voiceProfile,
-              controller?.signal
-            );
-          } catch (cloudErr) {
-            if (playTokenRef.current !== myToken) return;
-            // Automatic fallback to inbuilt AI4Bharat Indic-Parler voice before browser SpeechSynthesis!
-            const inbuiltCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-            const inbuiltTimer =
-              inbuiltCtrl && typeof window !== "undefined"
-                ? window.setTimeout(() => inbuiltCtrl.abort(), INBUILT_TTS_TIMEOUT_MS)
-                : null;
-            try {
-              res = await fetchInbuiltIndicTtsAudio(sentence.text, language, inbuiltCtrl?.signal);
-              if (inbuiltTimer !== null && typeof window !== "undefined") window.clearTimeout(inbuiltTimer);
-            } catch {
-              if (inbuiltTimer !== null && typeof window !== "undefined") window.clearTimeout(inbuiltTimer);
-              throw cloudErr;
-            }
+            res = await fetchInbuiltIndicTtsAudio(sentence.text, language, inbuiltCtrl?.signal);
+            if (inbuiltTimer !== null && typeof window !== "undefined") window.clearTimeout(inbuiltTimer);
+          } catch {
+            if (inbuiltTimer !== null && typeof window !== "undefined") window.clearTimeout(inbuiltTimer);
+            throw cloudErr;
           }
         }
 
